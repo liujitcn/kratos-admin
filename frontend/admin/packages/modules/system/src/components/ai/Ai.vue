@@ -1,6 +1,6 @@
 <template>
   <el-tooltip
-    v-if="aiRoute"
+    v-if="aiPath"
     effect="dark"
     :content="t('system.ai.chat.title.assistant')"
     placement="bottom"
@@ -17,25 +17,21 @@ import { ChatDotRound } from "@element-plus/icons-vue";
 import { computed } from "vue";
 import { useRouter } from "vue-router";
 import { t } from "@liujitcn/kratos-admin-core";
-import { useAuthStore } from "@liujitcn/kratos-admin-core/stores/runtime";
-import { useConfigStore } from "@liujitcn/kratos-admin-core/stores/runtime";
+import { useAuthStore, useConfigStore } from "@liujitcn/kratos-admin-core/stores/runtime";
 import { navigateTo } from "@liujitcn/kratos-admin-core/navigation";
+import { resolveAiAssistantPath } from "./assistant-entry";
 
 const router = useRouter();
 const authStore = useAuthStore();
 const configStore = useConfigStore();
-const aiRoute = computed(() => {
-  const targetName = configStore.aiEnabled && configStore.aiWorkbenchMode ? "BiAssistant" : "AiChat";
-  return (
-    authStore.flatMenuListGet.find(item => item.name === targetName && item.path) ??
-    authStore.flatMenuListGet.find(item => item.name === "AiChat" && item.path)
-  );
-});
+const aiPath = computed(() =>
+  resolveAiAssistantPath(authStore.flatMenuListGet, configStore.aiAssistantPath, configStore.aiEnabled)
+);
 
-/** 从顶部入口打开 AI 助手会话页。 */
+/** 从顶部入口打开配置的 AI 助手页面。 */
 async function openAi() {
-  if (!aiRoute.value?.path) return;
-  await navigateTo(router, aiRoute.value.path);
+  if (!aiPath.value) return;
+  await navigateTo(router, aiPath.value);
 }
 </script>
 

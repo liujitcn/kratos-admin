@@ -393,6 +393,7 @@ const statusOptions = computed<ProFormOption[]>(() => [
 
 /** 字典类系统配置与字典编码的映射关系。 */
 const BASE_CONFIG_DICT_CODE_MAP: Record<string, string> = {
+  aiWorkbenchMode: "ai_assistant_page",
   captchaType: "captcha_type",
   securityMfaPolicy: "security_mfa_policy",
   securityMfaMethod: "mfa_method"
