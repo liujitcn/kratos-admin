@@ -88,6 +88,7 @@
             </el-button>
           </div>
         </el-popover>
+        <span class="chat-composer__action-hint" role="status">{{ actionHintText }}</span>
       </div>
 
       <div class="chat-composer__actions chat-composer__actions--end">
@@ -283,6 +284,12 @@ const { loading: recording, start: startRecord, stop: stopRecord } = useSpeechRe
 const voiceActionLabel = computed(() =>
   t(recording.value ? "system.ai.chat.action.stop_voice_input" : "system.ai.chat.action.voice_input")
 );
+const actionHintText = computed(() => {
+  if (recording.value) return t("system.ai.chat.status.recognizing_voice");
+  if (uploading.value) return t("system.ai.chat.status.uploading_attachments");
+  const count = draftValue.value.attachments.length;
+  return count ? t("system.ai.chat.value.selected_attachments", { count }) : t("system.ai.chat.value.attachments_available");
+});
 const canSubmit = computed(() =>
   !props.sending && !props.blockedReason && !recording.value && !uploads.value.length &&
   (Boolean(inputText.value.trim()) || Boolean(draftValue.value.attachments.length))
@@ -569,6 +576,11 @@ function removeAttachment(attachment: AiAttachment) {
 .chat-composer__actions--end {
   justify-content: flex-end;
   margin-inline-start: auto;
+}
+.chat-composer__action-hint {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--admin-page-text-secondary);
 }
 
 .chat-composer__icon-button {

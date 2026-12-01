@@ -83,6 +83,13 @@ test("AI聊天模型选择器位于输入框操作区，空态和会话态共用
   assert.match(sender, /"model-change": \[providerId: number, modelName: string\]/);
 });
 
+test("AI输入框在附件图标旁展示操作提示，包括启用快捷提问时", async () => {
+  const sender = await readSource("src/views/ai/chat/components/ChatComposer.vue");
+
+  assert.match(sender, /<slot name="before-attachment"\s*\/>\s*<el-popover[^>]*>[\s\S]*?<Paperclip[^>]*\/>[\s\S]*?<\/el-popover>\s*<span class="chat-composer__action-hint" role="status">\{\{ actionHintText \}\}<\/span>/);
+  assert.match(sender, /t\("system\.ai\.chat\.value\.attachments_available"\)/);
+});
+
 test("AI附件上传失败时保留后端错误提示", async () => {
   const sender = await readSource("src/views/ai/chat/components/ChatComposer.vue");
 
