@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/liujitcn/kratos-admin/backend/pkg/bi"
@@ -88,6 +89,45 @@ type AskOutput struct {
 	Title         string                  `json:"title"`
 	Error         string                  `json:"error"`
 	Clarification *AskMetricClarification `json:"clarification"`
+}
+
+// Normalize 清理模型输出中的编码空白并丢弃空串维度、过滤与排序字段，
+// 修正偶发的空编码查询计划，避免直接触发目录校验失败。
+func (out *AskOutput) Normalize() {
+	out.Query.SourceCode = strings.TrimSpace(out.Query.SourceCode)
+	dimensions := out.Query.Dimensions[:0]
+	for _, dimension := range out.Query.Dimensions {
+		if dimension = strings.TrimSpace(dimension); dimension != "" {
+			dimensions = append(dimensions, dimension)
+		}
+	}
+	out.Query.Dimensions = dimensions
+	measures := out.Query.Measures[:0]
+	for _, measure := range out.Query.Measures {
+		if measure.Code = strings.TrimSpace(measure.Code); measure.Code != "" {
+			measures = append(measures, measure)
+		}
+	}
+	out.Query.Measures = measures
+	filters := out.Query.Filters[:0]
+	for _, filter := range out.Query.Filters {
+		filter.Field = strings.TrimSpace(filter.Field)
+		if filter.Field != "" {
+			filters = append(filters, filter)
+		}
+	}
+	out.Query.Filters = filters
+	if out.Query.TimeRange != nil {
+		out.Query.TimeRange.Field = strings.TrimSpace(out.Query.TimeRange.Field)
+	}
+	orders := out.Query.Orders[:0]
+	for _, order := range out.Query.Orders {
+		order.Field = strings.TrimSpace(order.Field)
+		if order.Field != "" {
+			orders = append(orders, order)
+		}
+	}
+	out.Query.Orders = orders
 }
 
 // AskMetricClarification 是问数模型提出的候选数据源与指标编码。

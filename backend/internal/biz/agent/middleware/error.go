@@ -29,6 +29,9 @@ func (e *toolErrorWithDetails) Error() string { return e.cause.Error() }
 // Unwrap 供错误分类检查原始原因。
 func (e *toolErrorWithDetails) Unwrap() error { return e.cause }
 
+// toolFailureRetryNote 附加在失败 JSON 中的防重试指令，避免模型原样重发同一调用形成审批循环。
+const toolFailureRetryNote = "The same call with identical arguments has already failed. Do not re-issue it; summarize the available information or ask the user for clarification."
+
 // MarshalToolError 将工具错误转换成稳定 JSON 文本。
 func MarshalToolError(message string) string {
 	raw, err := json.Marshal(map[string]string{"error": message})
@@ -51,13 +54,18 @@ func describeToolFailure(err error, message string) (string, string) {
 		details = visible.details
 	}
 	if reason == "" && len(details) == 0 {
-		return message, MarshalToolError(message)
+		raw, marshalErr := json.Marshal(map[string]string{"error": message, "note": toolFailureRetryNote})
+		if marshalErr != nil {
+			return message, MarshalToolError(message)
+		}
+		return message, string(raw)
 	}
 	raw, marshalErr := json.Marshal(struct {
 		Error   string         `json:"error"`
 		Reason  string         `json:"reason,omitempty"`
 		Details map[string]any `json:"details,omitempty"`
-	}{Error: message, Reason: reason, Details: details})
+		Note    string         `json:"note"`
+	}{Error: message, Reason: reason, Details: details, Note: toolFailureRetryNote})
 	if marshalErr != nil {
 		return message, MarshalToolError(message)
 	}

@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/cloudwego/eino/adk"
@@ -55,5 +56,37 @@ func TestToolFilterVerifiesResponseFragments(t *testing.T) {
 				t.Fatal("校验修改了原始模型消息")
 			}
 		})
+	}
+}
+
+// TestToolCallLoopBreaker 验证同名同参调用在历史中已执行两次后，第三次原样重发直接终止。
+func TestToolCallLoopBreaker(t *testing.T) {
+	handler := NewToolFilterHandler(nil)
+	toolCall := func(id, arguments string) *schema.AgenticMessage {
+		return &schema.AgenticMessage{Role: schema.AgenticRoleTypeAssistant, ContentBlocks: []*schema.ContentBlock{
+			schema.NewContentBlock(&schema.FunctionToolCall{CallID: id, Name: "search", Arguments: arguments}),
+		}}
+	}
+	// 两次相同调用后第三次原样重发 → 熔断。
+	state := &adk.TypedChatModelAgentState[*schema.AgenticMessage]{Messages: []*schema.AgenticMessage{
+		toolCall("call-1", `{"q":"kratos"}`), toolCall("call-2", `{"q":"kratos"}`), toolCall("call-3", `{"q":"kratos"}`),
+	}}
+	_, _, err := handler.AfterModelRewriteState(t.Context(), state, nil)
+	if err == nil || !strings.Contains(err.Error(), "已停止循环") {
+		t.Fatalf("同名同参第三次调用未熔断: %v", err)
+	}
+	// 参数不同属于模型修正，允许执行。
+	stateRevised := &adk.TypedChatModelAgentState[*schema.AgenticMessage]{Messages: []*schema.AgenticMessage{
+		toolCall("call-1", `{"q":"kratos"}`), toolCall("call-2", `{"q":"kratos"}`), toolCall("call-3", `{"q":"kratos 网关"}`),
+	}}
+	if _, _, err = handler.AfterModelRewriteState(t.Context(), stateRevised, nil); err != nil {
+		t.Fatalf("修正参数的重试不应熔断: %v", err)
+	}
+	// 仅一次历史调用时允许一次重发（失败回注已附带防重试指令）。
+	stateOnce := &adk.TypedChatModelAgentState[*schema.AgenticMessage]{Messages: []*schema.AgenticMessage{
+		toolCall("call-1", `{"q":"kratos"}`), toolCall("call-9", `{"q":"kratos"}`),
+	}}
+	if _, _, err = handler.AfterModelRewriteState(t.Context(), stateOnce, nil); err != nil {
+		t.Fatalf("单次历史调用不应熔断: %v", err)
 	}
 }

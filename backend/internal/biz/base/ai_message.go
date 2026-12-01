@@ -802,7 +802,7 @@ func (c *AiMessageCase) finishAiMessage(
 		status = int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_WAITING_APPROVAL)
 	}
 	injectAiActionState(reply, message.ID)
-	c.persistGeneratedToolFiles(ctx, message.TenantID, reply)
+	c.persistGeneratedToolFiles(ctx, message.TenantID, reply, ai.ParseAttachments(message.Attachments))
 	outputContent := ai.MarshalReplyContent(reply)
 	tools := ai.MarshalTools(nil)
 	token := ai.MarshalTokenUsage(ai.TokenUsage{})
@@ -878,9 +878,17 @@ var generatedFileURLPattern = regexp.MustCompile(`https?://[^\s"'<>\\]+`)
 // persistGeneratedToolFiles 识别工具输出中的文档产物并转存为系统持久文件。
 // 外部转换服务的签名链接存在有效期，回复落库前把产物拉取到对象存储并登记为生成文件；
 // 单个文件失败保留原始链接并明确提示未登记，不阻断回复落库。
-func (c *AiMessageCase) persistGeneratedToolFiles(ctx context.Context, tenantID int64, reply *ai.Response) {
+// existing 为消息上已有的附件（含历史审批轮次），用于按名称和体积跨轮去重。
+func (c *AiMessageCase) persistGeneratedToolFiles(ctx context.Context, tenantID int64, reply *ai.Response, existing []*basev1.AiAttachment) {
 	if reply == nil || len(reply.Tools) == 0 || c.aiFileCase == nil || c.OSS == nil {
 		return
+	}
+	stored := make(map[string]bool, len(existing))
+	for _, item := range existing {
+		if item == nil {
+			continue
+		}
+		stored[item.GetName()+"|"+strconv.FormatInt(item.GetSize(), 10)] = true
 	}
 	for _, product := range collectGeneratedProducts(reply.Tools) {
 		rawURL := product.downloadURL
@@ -889,8 +897,18 @@ func (c *AiMessageCase) persistGeneratedToolFiles(ctx context.Context, tenantID 
 			reportGeneratedFileFailure(reply, product, "拉取", err)
 			continue
 		}
+		// 搜索结果等文本页面会被裸链接兜底误采，嗅探到 HTML 时按非文件链接跳过。
+		if sniffed := http.DetectContentType(content); strings.HasPrefix(sniffed, "text/html") {
+			reportGeneratedFileFailure(reply, product, "校验", fmt.Errorf("链接返回网页而非文件"))
+			continue
+		}
 		fileName := product.filename
 		extension := strings.ToLower(path.Ext(fileName))
+		// 审批恢复会把历史工具输出合并回本轮，同名同体积产物只登记一次。
+		duplicateKey := fileName + "|" + strconv.FormatInt(int64(len(content)), 10)
+		if stored[duplicateKey] {
+			continue
+		}
 		mimeType := http.DetectContentType(content)
 		// 检测结果可能是通用二进制类型，按扩展名兜底修正为更准确的文档 MIME。
 		if inferred := mime.TypeByExtension(extension); inferred != "" {
@@ -924,6 +942,7 @@ func (c *AiMessageCase) persistGeneratedToolFiles(ctx context.Context, tenantID 
 			Url:      persistentURL,
 			MimeType: mimeType,
 		})
+		stored[duplicateKey] = true
 		// 正文里的临时签名链接一并替换为持久地址，避免过期后无法访问。
 		reply.Content = strings.ReplaceAll(reply.Content, rawURL, persistentURL)
 	}

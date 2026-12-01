@@ -54,7 +54,7 @@ func TestGeneratedFilesRespectOutboundPolicy(t *testing.T) {
 			securityconfig.Set(config)
 			signedURL := server.URL + "/files/test?sig=secret"
 			reply := &ai.Response{Content: "下载：" + signedURL, Tools: []agent.ToolUsage{{Output: `{"download_url":"` + signedURL + `","filename":"验证.pdf"}`}}}
-			c.persistGeneratedToolFiles(ctx, 7, reply)
+			c.persistGeneratedToolFiles(ctx, 7, reply, nil)
 			if requested.Load() != allowed || (len(reply.Attachments) == 1) != allowed {
 				t.Fatalf("出站边界或附件转存结果错误: requested=%v attachments=%d", requested.Load(), len(reply.Attachments))
 			}
@@ -115,6 +115,59 @@ func TestCollectGeneratedProducts(t *testing.T) {
 	}
 }
 
+// TestGeneratedFilesSkipHTMLAndDuplicates 验证网页链接按非文件跳过，且同名同体积产物跨轮只登记一次。
+func TestGeneratedFilesSkipHTMLAndDuplicates(t *testing.T) {
+	previous := securityconfig.Current()
+	t.Cleanup(func() { securityconfig.Set(previous) })
+	config := securityconfig.Default()
+	config.AIAllowedCIDRs = []string{"127.0.0.1/32"}
+	securityconfig.Set(config)
+	c, ctx, _, _ := newAiEventTestCase(t)
+	c.OSS = local.NewOSS(t.TempDir())
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		_, _ = w.Write([]byte("payload"))
+	}))
+	t.Cleanup(server.Close)
+
+	// 场景一：裸链接指向网页（text/html），应按非文件链接跳过并提示未登记。
+	htmlServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte("<html><body>README 页面</body></html>"))
+	}))
+	t.Cleanup(htmlServer.Close)
+	htmlReply := &ai.Response{Tools: []agent.ToolUsage{{Output: "文档见 " + htmlServer.URL + "/repo/main/README_zh.md"}}}
+	c.persistGeneratedToolFiles(ctx, 7, htmlReply, nil)
+	if len(htmlReply.Attachments) != 0 || !strings.Contains(htmlReply.BlocksJSON, "generated_file_issue") {
+		t.Fatalf("网页链接不应登记附件: attachments=%d blocks=%s", len(htmlReply.Attachments), htmlReply.BlocksJSON)
+	}
+
+	// 场景二：同名同体积产物在第二轮审批恢复中不再重复登记。
+	bareURL := server.URL + "/out/report.txt"
+	first := &ai.Response{Content: "已生成 " + bareURL, Tools: []agent.ToolUsage{{Output: "已生成文件 " + bareURL}}}
+	c.persistGeneratedToolFiles(ctx, 7, first, nil)
+	if len(first.Attachments) != 1 {
+		t.Fatalf("首轮应登记附件: %d", len(first.Attachments))
+	}
+	page, err := c.aiFileCase.PageAiFile(ctx, &basev1.PageAiFileRequest{PageNum: 1, PageSize: 10})
+	if err != nil || page.Total != 1 {
+		t.Fatalf("首轮登记结果: total=%d, %v", page.Total, err)
+	}
+	second := &ai.Response{Tools: []agent.ToolUsage{{Output: "已生成文件 " + bareURL}}}
+	c.persistGeneratedToolFiles(ctx, 7, second, first.Attachments)
+	if len(second.Attachments) != 0 {
+		t.Fatalf("跨轮重复产物不应再次登记: %d", len(second.Attachments))
+	}
+	page, err = c.aiFileCase.PageAiFile(ctx, &basev1.PageAiFileRequest{PageNum: 1, PageSize: 10})
+	if err != nil || page.Total != 1 {
+		t.Fatalf("跨轮登记应保持一份: total=%d, %v", page.Total, err)
+	}
+	if requests.Load() < 2 {
+		t.Fatalf("两轮都应尝试拉取原始链接: %d", requests.Load())
+	}
+}
+
 // TestPersistGeneratedToolFilesIntegration 验证生成文件拉取、转存、登记与正文链接替换的完整链路。
 func TestPersistGeneratedToolFilesIntegration(t *testing.T) {
 	dsn := *generatedTestDSNFlag
@@ -152,7 +205,7 @@ func TestPersistGeneratedToolFilesIntegration(t *testing.T) {
 		Tools:   []agent.ToolUsage{{Name: "gotenberg_pdf", Status: "success", Output: output}},
 	}
 	c := &AiMessageCase{BaseCase: baseCase, aiFileCase: aiFileCase}
-	c.persistGeneratedToolFiles(context.Background(), 7, reply)
+	c.persistGeneratedToolFiles(context.Background(), 7, reply, nil)
 
 	if len(reply.Attachments) != 1 {
 		t.Fatalf("附件数量 = %d, 期望 1", len(reply.Attachments))

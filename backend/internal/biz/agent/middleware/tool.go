@@ -159,6 +159,26 @@ func (h *ToolFilterHandler) AfterModelRewriteState(ctx context.Context, state *a
 	if err != nil {
 		return ctx, state, err
 	}
+	// 统计历史中同名同参的调用次数，阻断模型对同一调用的循环重发（审批循环防护）。
+	identical := make(map[string]int)
+	for _, history := range state.Messages[:len(state.Messages)-1] {
+		for _, call := range message.ToolCalls(history) {
+			if call.Function.Name == "" {
+				continue
+			}
+			identical[call.Function.Name+"\x00"+call.Function.Arguments]++
+		}
+	}
+	for _, block := range blocks {
+		call := block.FunctionToolCall
+		if call == nil || call.Name == "" {
+			continue
+		}
+		// 首次失败后附有防重试指令仍原样重发时，这里兜底终止，避免反复弹出审批卡。
+		if prior := identical[call.Name+"\x00"+call.Arguments]; prior >= 2 {
+			return ctx, state, fmt.Errorf("工具 %q 已用相同参数执行 %d 次仍未得到可用结果，已停止循环；请基于已有结果总结或改用其他信息来源", call.Name, prior)
+		}
+	}
 	// 仅复制消息外壳，不改模型回调仍可能读取的原消息。
 	cloned := *value
 	cloned.ContentBlocks = blocks

@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	kratosErrors "github.com/go-kratos/kratos/v3/errors"
 	"github.com/go-kratos/kratos/v3/log"
 	"github.com/liujitcn/gorm-kit/repository"
 	adminv1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/bi/admin/v1"
@@ -44,7 +45,23 @@ const (
 	biMaxResultBytes       = 48 * 1024
 	// biDuplicateQueryWindow 是判定重复问数的回看窗口：模型在审批恢复后常会重复发起同参查询。
 	biDuplicateQueryWindow = time.Minute
+	// biAskMaxAttempts 是问数生成的总尝试次数：首轮 + 一次基于校验错误的修正重试。
+	biAskMaxAttempts = 2
 )
+
+// retryableValidateError 判断校验错误是否属于模型可自行修正的编码类错误。
+func retryableValidateError(err error) bool {
+	var structuredErr *kratosErrors.Error
+	if !kratosErrors.As(err, &structuredErr) {
+		return false
+	}
+	switch structuredErr.Metadata[errorsx.METADATA_KEY_MESSAGE_KEY] {
+	case "bi.query.error.dimension_missing", "bi.query.error.measure_unavailable",
+		"bi.query.error.filter_field_unavailable", "bi.query.error.time_range_invalid":
+		return true
+	}
+	return false
+}
 
 // BiQueryCase 提供 BI 数据源目录、语义查询预览和自然语言问数。
 type BiQueryCase struct {
@@ -139,9 +156,14 @@ func (c *BiQueryCase) AskBiQuery(ctx context.Context, req *adminv1.AskBiQueryReq
 	if err != nil {
 		return nil, errorsx.Internal("生成 BI 数据源目录失败").WithCause(err)
 	}
-	var response *message.AgenticMessage
-	response, err = client.Generate(ctx, []*message.AgenticMessage{
-		message.SystemText(`你是 BI 语义查询引擎。只能根据给定数据源目录输出单个 JSON 对象，不得输出 SQL、表名、Markdown 或解释。
+	var output dto.AskOutput
+	var validated bi.QuerySpec
+	fallback := "bar"
+	attemptCorrective := ""
+	// 校验失败或输出无法解析时，把错误与原始输出回喂模型修正，最多两轮。
+	for attempt := 0; ; attempt++ {
+		messages := []*message.AgenticMessage{
+			message.SystemText(`你是 BI 语义查询引擎。只能根据给定数据源目录输出单个 JSON 对象，不得输出 SQL、表名、Markdown 或解释。
 目录缺少问题所需的指标或维度时，只输出 {"error":"明确说明缺少的指标或维度，并提示配置对应的数据源模型"}，不得输出空查询、猜测编码或用含义不同的指标替代。只能回答部分问题时也应说明限制，不得把部分结果当作完整答案。
 JSON 格式为 {"query":{"source_code":"数据源编码","dimensions":[],"measures":[{"code":"指标编码"}],"filters":[],"time_range":null,"orders":[],"limit":100,"grouping_options":[]},"chart_type":"bar","title":"统计标题"}。
 chart_type 只支持 bar、line、area、pie、donut、scatter、radar、gauge、funnel、treemap、sunburst、sankey、heatmap、metric、metric_grid。无分组的总数使用 metric；metric_grid 是不分组的多指标卡，每个单元可用一个当前数值列和一个比较数值列；桑基、热力和旭日需要两个分类维度；散点需要两个数值字段。
@@ -152,49 +174,66 @@ chart_type 只支持 bar、line、area、pie、donut、scatter、radar、gauge�
 有日期粒度的配置数据源按整日或自然周期筛选时，time_range 使用左闭右开区间，明确写 "end_exclusive":true；例如第一季度从 2026-01-01 到 2026-04-01。近30天这类滚动范围可使用 now-30d 至 now。使用当前时间和数据源报表时区解释相对日期。
 要求今年截至当前这样的滚动统计时，使用 "start":"start_of_year","end":"now","end_exclusive":true，卡片刷新时会按报表时区重新计算。用户指定具体年份或固定日期时使用实际日期。
 指标只能选择目录中的固定编码，不得输出 aggregation 或 SQL；统计总数时 dimensions 为空，选择目录中表示数量的固定指标。无过滤或排序需求时使用空数组；无时间范围需求时 time_range 为 null，否则使用 {"field":"时间维度编码","start":"开始时间","end":"结束时间"}。` + clarificationPrompt),
-		message.UserText("可用数据源目录:" + string(dictionary) + "\n当前时间:" + time.Now().Format(time.RFC3339) + "\n用户问题:" + question),
-	})
-	if err != nil {
-		return nil, errorsx.Internal("BI 问数生成失败").WithCause(err)
-	}
-	var output dto.AskOutput
-	if err = structured.DecodeContent(message.Text(response), &output); err != nil {
-		return nil, errorsx.InvalidArgument("BI 问数结果不是有效查询计划").WithCause(err)
-	}
-	// 模型判定问题无法回答时返回 error 字段，应直接透传拒绝原因而不是当作空查询计划校验。
-	if output.Error != "" {
-		return nil, errorsx.InvalidArgument(output.Error)
-	}
-	if output.Clarification != nil && clarificationPrompt != "" {
-		return nil, c.clarifyAskMetric(ctx, scope, descriptors, output.Clarification)
-	}
-	if output.Query.SourceCode == "" || len(output.Query.Measures) == 0 {
-		return nil, errorsx.InvalidArgument("BI 问数未生成完整查询计划，请检查数据源是否配置了所需指标和维度")
-	}
-	if len(output.Query.Dimensions) == 0 && biGroupingQuestionPattern.MatchString(question) {
-		return nil, errorsx.InvalidArgument("问题要求分组统计，但查询计划未选择分组维度，请检查数据源模型是否包含所需维度")
-	}
-	fallback := "bar"
-	if len(output.Query.Dimensions) == 0 {
-		fallback = "metric"
-	}
-	if !slices.Contains(biCardChartTypes, output.ChartType) {
-		output.ChartType = fallback
-	}
-	recordContext.ChartType = output.ChartType
-	var validated bi.QuerySpec
-	validated, _, err = c.validate(ctx, scope, fromProtoQuerySpec(&adminv1.BiQuerySpec{
-		SourceCode:      output.Query.SourceCode,
-		Dimensions:      output.Query.Dimensions,
-		GroupingOptions: toProtoGroupingOptions(output.Query.GroupingOptions),
-		Measures:        toProtoMeasures(output.Query.Measures),
-		Filters:         toProtoFilters(output.Query.Filters),
-		TimeRange:       toProtoAskTimeRange(output.Query.TimeRange),
-		Orders:          toProtoOrders(output.Query.Orders),
-		Limit:           output.Query.Limit,
-	}))
-	if err != nil {
-		return nil, err
+			message.UserText("可用数据源目录:" + string(dictionary) + "\n当前时间:" + time.Now().Format(time.RFC3339) + "\n用户问题:" + question),
+		}
+		if attemptCorrective != "" {
+			messages = append(messages, message.UserText(attemptCorrective))
+		}
+		// 重试会复用同一输出结构，先清空避免上一轮字段残留在本轮计划里。
+		output = dto.AskOutput{}
+		var response *message.AgenticMessage
+		response, err = client.Generate(ctx, messages)
+		if err != nil {
+			return nil, errorsx.Internal("BI 问数生成失败").WithCause(err)
+		}
+		lastOutput := message.Text(response)
+		if err = structured.DecodeContent(lastOutput, &output); err != nil {
+			if attempt+1 >= biAskMaxAttempts {
+				return nil, errorsx.InvalidArgument("BI 问数结果不是有效查询计划").WithCause(err)
+			}
+			attemptCorrective = "上一次输出无法解析为查询计划 JSON：" + err.Error() + "\n请只输出单个 JSON 对象，不要包含 Markdown 围栏、解释文字或 SQL。原始输出：" + lastOutput
+			output = dto.AskOutput{}
+			continue
+		}
+		output.Normalize()
+		// 模型判定问题无法回答时返回 error 字段，应直接透传拒绝原因而不是当作空查询计划校验。
+		if output.Error != "" {
+			return nil, errorsx.InvalidArgument(output.Error)
+		}
+		if output.Clarification != nil && clarificationPrompt != "" {
+			return nil, c.clarifyAskMetric(ctx, scope, descriptors, output.Clarification)
+		}
+		if output.Query.SourceCode == "" || len(output.Query.Measures) == 0 {
+			return nil, errorsx.InvalidArgument("BI 问数未生成完整查询计划，请检查数据源是否配置了所需指标和维度")
+		}
+		if len(output.Query.Dimensions) == 0 && biGroupingQuestionPattern.MatchString(question) {
+			return nil, errorsx.InvalidArgument("问题要求分组统计，但查询计划未选择分组维度，请检查数据源模型是否包含所需维度")
+		}
+		fallback = "bar"
+		if len(output.Query.Dimensions) == 0 {
+			fallback = "metric"
+		}
+		if !slices.Contains(biCardChartTypes, output.ChartType) {
+			output.ChartType = fallback
+		}
+		recordContext.ChartType = output.ChartType
+		validated, _, err = c.validate(ctx, scope, fromProtoQuerySpec(&adminv1.BiQuerySpec{
+			SourceCode:      output.Query.SourceCode,
+			Dimensions:      output.Query.Dimensions,
+			GroupingOptions: toProtoGroupingOptions(output.Query.GroupingOptions),
+			Measures:        toProtoMeasures(output.Query.Measures),
+			Filters:         toProtoFilters(output.Query.Filters),
+			TimeRange:       toProtoAskTimeRange(output.Query.TimeRange),
+			Orders:          toProtoOrders(output.Query.Orders),
+			Limit:           output.Query.Limit,
+		}))
+		if err == nil {
+			break
+		}
+		if attempt+1 >= biAskMaxAttempts || !retryableValidateError(err) {
+			return nil, err
+		}
+		attemptCorrective = "上一次输出的查询计划校验失败：" + err.Error() + "\ndimensions、measures、filters、orders 只能使用数据源目录中的 code，不得为空字符串或编造编码；分组维度必须存在于所选数据源。请修正后重新输出完整 JSON 对象。原始输出：" + lastOutput
 	}
 	if err = requireRequestedGrouping(question, validated); err != nil {
 		return nil, err

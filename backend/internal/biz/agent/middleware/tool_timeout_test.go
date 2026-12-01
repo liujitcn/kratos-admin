@@ -34,8 +34,11 @@ func TestToolPermissionFailurePreservesReason(t *testing.T) {
 	if err = json.Unmarshal([]byte(output), &failure); err != nil {
 		t.Fatal(err)
 	}
-	if failure["reason"] != errorsx.ReasonPermissionDenied || len(failure) != 2 || strings.Contains(output, "内部授权详情") {
+	if failure["reason"] != errorsx.ReasonPermissionDenied || len(failure) != 3 || strings.Contains(output, "内部授权详情") {
 		t.Fatalf("权限错误输出未保留结构化原因或泄漏内部详情: %s", output)
+	}
+	if note, _ := failure["note"].(string); !strings.Contains(note, "Do not re-issue") {
+		t.Fatalf("失败结果缺少防重试指令: %s", output)
 	}
 }
 

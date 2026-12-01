@@ -75,7 +75,7 @@ message UpdateAiMessageRequest {
 
   string message_id = 2 [(gnostic.openapi.v3.property) = {description: "消息ID"}, (buf.validate.field).cel = {id: "base.ai.message.update.message_id.positive" message: "消息编号不合法" expression: "this.matches('^[1-9][0-9]*$')"}]; // 消息ID
 
-  string content = 3 [(gnostic.openapi.v3.property) = {description: "更新后的消息内容"}, (buf.validate.field).cel = {id: "base.ai.message.update.content.required" message: "消息内容不能为空" expression: "this.size() > 0"}]; // 更新后的消息内容
+  string content = 3 [(gnostic.openapi.v3.property) = {description: "更新后的消息内容"}, (buf.validate.field).cel = {id: "base.ai.message.update.content.required" message: "消息内容不能为空" expression: "this.size() > 0"}, (buf.validate.field).string = {max_len: 16000}]; // 更新后的消息内容
 }
 
 // AI 助手消息发送响应
@@ -99,7 +99,7 @@ message DeleteAiMessageResponse {}
 message SendAiMessageRequest {
   string session_id = 1 [(gnostic.openapi.v3.property) = {description: "会话ID"}, (buf.validate.field).cel = {id: "base.ai.message.send.session_id.positive" message: "会话编号不合法" expression: "this.matches('^[1-9][0-9]*$')"}]; // 会话ID
 
-  string content = 2 [(gnostic.openapi.v3.property) = {description: "消息内容"}]; // 消息内容
+  string content = 2 [(gnostic.openapi.v3.property) = {description: "消息内容"}, (buf.validate.field).string = {max_len: 16000}]; // 消息内容
 
   repeated AiAttachment attachments = 3 [(gnostic.openapi.v3.property) = {description: "附件列表"}]; // 附件列表
 
