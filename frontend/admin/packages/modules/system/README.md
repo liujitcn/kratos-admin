@@ -83,7 +83,6 @@ packages/modules/system
 | `src/api/system/admin/v1/base_*.ts`          | System 基础服务请求。                     |
 | `src/api/system/admin/v1/base_rate_limit_rule.ts` | 限流规则模板服务请求。                 |
 | `src/api/system/admin/v1/ai_provider.ts`            | AI供应商与启用供应商选项请求。            |
-| `src/api/system/admin/v1/ai_model.ts`               | AI模型（按分类维护与连通性测试）请求。     |
 | `src/api/system/admin/v1/base_api_rate_limit_policy.ts` | 接口限流策略服务请求，策略接口以数组维护。 |
 | `src/api/system/admin/v1/base_i18n_custom.ts` | 管理端固定文案自定义翻译请求。             |
 | `src/api/system/admin/v1/code_gen*.ts`       | 代码生成服务请求。                        |
@@ -115,12 +114,10 @@ packages/modules/system
 | `src/views/base/api/index.vue`                                 | API 资源管理页。                   |
 | `src/views/base/rate-limit-rule/index.vue`                     | 限流规则模板管理页。               |
 | `src/views/base/api-rate-limit-policy/index.vue`               | 接口限流策略页；同一接口多策略按 ID 升序首条生效。 |
-| `src/views/base/ai-provider/index.vue`                         | AI供应商维护页。                          |
-| `src/views/base/ai-model/index.vue`                            | AI模型维护页；按分类维护模型与分类配置。   |
+| `src/views/base/ai-provider/index.vue`                         | AI 供应商维护页，在同一表单维护模型与分类配置。                          |
 | `src/views/base/area/index.vue`                                | 行政区域管理页。                   |
-| `src/views/base/config/index.vue`                              | 系统配置管理页。                   |
+| `src/views/base/config/index.vue`                              | 系统配置管理页，包含普通配置和日志入库回退等表单配置。                   |
 | `src/views/base/i18n-custom/index.vue`                         | 国际化自定义翻译管理页。           |
-| `src/views/base/runtime-config/index.vue`                      | 日志入库回退配置页。               |
 | `src/views/base/backup-management/archive-config/index.vue`    | 数据归档配置页。                   |
 | `src/views/base/backup-management/archive-record/index.vue`    | 数据归档执行记录页。               |
 | `src/views/base/backup-management/archive-restore/index.vue`   | 数据归档人工恢复与恢复记录页。     |
@@ -132,7 +129,6 @@ packages/modules/system
 | `src/views/base/dict/item.vue`                                 | 字典项管理页。                     |
 | `src/views/base/job/index.vue`                                 | 定时任务管理页。                   |
 | `src/views/base/job/log.vue`                                   | 定时任务执行日志页。               |
-| `src/views/base/log/index.vue`                                 | 系统日志页。                       |
 | `src/views/base/menu/index.vue`                                | 菜单管理页。                       |
 | `src/views/base/migration/index.vue`                           | 数据迁移管理页。                   |
 | `src/views/base/post/index.vue`                                | 岗位管理页。                       |

@@ -8,7 +8,8 @@ AI 助手是管理端、uni-app 和 Taro 应用端共用的会话能力。三个
 - 消息列表、文本与附件发送、编辑最后一条消息、删除、失败重试和重新生成。
 - `delta`、`activity`、`finish`、`approval_required`、`error` 五类 SSE 事件的直接流式响应。
 - Markdown、模型来源、Token、首 Token 耗时、总耗时和工具调用记录。
-- 按终端、接口开关和用户权限筛选生成的 Agent Tool。
+- 按终端、插件账号和用户权限发现工具。读取自动执行，写入或影响未知的调用先等待确认。
+- 管理端工作区提供会话、定时自动化、文件和插件视图。
 - 固定流程快捷入口和结构化动作；旧消息动作会被服务端判定为过期。
 - Responses 服务端工具记录；当前模型未启用时返回明确的不可用错误。
 
@@ -20,6 +21,9 @@ AI 助手是管理端、uni-app 和 Taro 应用端共用的会话能力。三个
 | Provider 模型选项 | `backend/api/proto/base/v1/ai_provider.proto` | `/api/v1/base/ai/provider-models` |
 | 会话 | `ai_session.proto` | `/api/v1/base/ai/session` |
 | 消息 | `ai_message.proto` | `/api/v1/base/ai/session/{session_id}/message` |
+| 插件与账号 | `ai_plugin.proto` | `/api/v1/base/ai/plugin`、`/api/v1/base/ai/plugin-connection` |
+| 自动化 | `ai_automation.proto` | `/api/v1/base/ai/automation`、`/api/v1/base/ai/automation-run` |
+| 文件工作区 | `ai_file.proto` | `/api/v1/base/ai/file` |
 | 智能问数 | `backend/api/proto/bi/admin/v1/bi_query.proto` | `/api/v1/admin/bi/query/ask`、`/api/v1/admin/bi/sources` |
 
 数据持久化到 `ai_session` 和 `ai_message`。一轮消息保存输入、输出、附件、工具、Token、耗时、状态和可选结构化流程内容。动作必须携带当前最新成功消息的 `source_message_id`、`action_id` 和 `flow_version`。智能问数每次调用（含失败）都会在 `bi_query` 表留痕：提问内容、语义查询计划、数据源、项目、状态、结果行数、总耗时和失败原因。
@@ -69,9 +73,11 @@ Agent Tool 来自生成代码，`agent_status` 控制是否可被 AI 使用；`m
 | `components/AiMarkdown.vue` | Markdown 与代码内容。 |
 | `stream.ts`、`message.ts` | SSE 解析和消息状态归一化。 |
 
-AI 助手目录下另有管理页面：`views/base/ai-provider`（AI 供应商）和 `views/ai/session`（AI 会话）。查询记录页属于 BI 模块的 `views/query-record`，通过 `bi.admin.v1.BiQueryRecordService` 查询 `bi_query`，展示问题、数据源、语义查询计划、状态、行数、耗时与结果快照。AI 知识库在独立模块 `frontend/admin/packages/modules/rag`（`@liujitcn/kratos-admin-rag`），页面为该包的 `views/ai-knowledge`。
+AI 助手目录下另有管理页面：`views/base/ai-provider`（AI 供应商）和 `views/ai/session`（AI 会话）。BI 模块的 `views/query` 承载智能问数及其自然语言查询历史，通过 `bi.admin.v1.BiQueryRecordService` 查询记录和结果快照。AI 知识库在独立模块 `frontend/admin/packages/modules/rag`（`@liujitcn/kratos-admin-rag`），页面为该包的 `views/ai-knowledge`。
 
-System 模块还把 AI 图标注册为顶部工具。结构化流程块组件不是内置固定实现；其他业务模块可通过 `ADMIN_AI_EXTENSION` 提供旧版 `flowBlocks`，或通过 `flowBlockRenderers` 注册带类型筛选的可组合渲染器，页面按模块顺序编排多个组件。需要由流程块打开的业务弹窗通过 `dialogs` 按业务键注册，旧的 BI 专用字段仅保留兼容读取。
+System 模块注册顶部 AI 图标。在「系统配置 → 管理端」的「AI 助手页面配置」中，从 `ai_assistant_page` 字典选择目标路由。默认 `/ai/chat`，可选 `/ai/bi-assistant` 或字典中配置的已授权页面。目标不可用时回退到已授权的 AI 对话。已有数据库的旧布尔值转换见 [初始化资源说明](../backend/migration/assets/v0.0.1/README.md#存量库的-ai-助手页面配置)。
+
+管理端自动化可按时区设置计划，查看每次执行和待处理审批。扫描任务 `base.AiAutomationDispatch` 每分钟检查到期计划，结果会话只读，可用「继续讨论」创建普通会话。文件视图区分上传文件、生成文件和回收站。插件视图管理可用插件及账号，保存会话选择时不会执行工具。结构化流程块组件不是内置固定实现；其他业务模块可通过 `ADMIN_AI_EXTENSION` 提供旧版 `flowBlocks`，或通过 `flowBlockRenderers` 注册带类型筛选的可组合渲染器，页面按模块顺序编排多个组件。需要由流程块打开的业务弹窗通过 `dialogs` 按业务键注册，旧的 BI 专用字段仅保留兼容读取。
 
 ## 应用端
 
@@ -89,7 +95,7 @@ uni-app x 与 Taro 以同一原型实现定时任务、文件和插件工作区�
 
 知识库是独立于会话主库的 RAG 能力，接口包为 `rag.admin.v1`（`backend/api/proto/rag/admin/v1/`），包含三个服务：`AiKnowledgeService`（知识库 CRUD 与模型选项）、`AiKnowledgeDocService`（文档分页、文本/文件上传、删除、重新处理）、`AiKnowledgeChunkService.SearchAiKnowledge`（检索），HTTP 前缀 `/api/v1/admin/rag/*`。
 
-数据存储在独立 PostgreSQL 数据源（`backend/configs/data.yaml` 的 `data.databases.rag`，未配置时回落默认库），三张表：
+可用 `data.databases.rag` 配置独立 PostgreSQL 数据源，完整配置示例见 [full/data.yaml](../backend/configs/full/data.yaml)。未配置 `rag` 时使用默认数据源。知识库使用三张表：
 
 | 表 | 关键字段 | 说明 |
 | --- | --- | --- |

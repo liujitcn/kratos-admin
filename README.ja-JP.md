@@ -14,7 +14,10 @@
 - メッセージ分類、テナント内の対象指定/全員向けアプリ内メッセージ、受信トレイの既読/アーカイブ、Redis 配信復旧、Admin/uni-app/Taro メッセージセンター。
 - Proto 駆動の HTTP、gRPC、OpenAPI、Agent Tool、MCP Tool、TypeScript RPC 生成。
 - AI セッション、ストリーミングメッセージ、添付ファイル、ツール呼び出し、リトライ、再生成、分岐セッション。
-- AI プロバイダーとモデル管理：プロバイダーダイアログ内でモデルサブリストを維持、`chat` から `audio` のカテゴリ列挙、モデル接続テスト。AI ナレッジベースは独立した PostgreSQL ストレージを使用し、ドキュメントアップロード、チャンク分割、embedding の保存、検索拡張対話をサポートします。
+- AI プロバイダーとモデル管理：プロバイダーダイアログ内でモデルサブリストを維持、`chat` から `audio` のカテゴリ列挙、モデル接続テスト。AI ナレッジベースは独立した PostgreSQL データソースを使用でき、ドキュメントアップロード、チャンク分割、embedding の保存、検索拡張対話をサポートします。
+- 管理画面の AI ワークスペースでプラグインのアカウント、定期実行、ファイルを管理できます。上部の AI アシスタントボタンの遷移先は辞書から選択でき、既定では AI チャットを開きます。
+- BI はセマンティックモデル、自然言語クエリ、データカード、ダッシュボードの公開、個人ワークベンチを提供します。詳細は [BI の設計](docs/BI与智能问数设计.md) を参照してください。
+- 承認ワークフローはフォーム、並列分岐、委任、スクリプトノードに対応します。シードにはテナントとテナントプロジェクトの新規申請フローが含まれます。詳細は [ワークフロー連携ガイド](docs/工作流接入指南.md) を参照してください。
 - 機密フィールドのエンドツーエンド暗号化：フロントエンドは SecretCrypto ワンタイム公開鍵で暗号化して送信し、サーバーは復号後、API キーや OAuth/メッセージプロバイダー資格情報などの列をエンベロープ暗号化して保存し、管理画面では目のアイコンで必要時に平文を表示します。
 - 管理画面のコード生成設定、プレビュー、生成進捗、復元。
 - 実行ログ閲覧：リアルタイムコンソール SSE、履歴ログ検索、レベルとキーワードによる絞り込み、履歴元ファイルのダウンロード。
@@ -31,7 +34,7 @@
 | ディレクトリ | 説明 | ドキュメント |
 | --- | --- | --- |
 | `backend` | Kratos サービス、Proto、GORM、マイグレーション、ジョブ、静的リソース。 | [backend/README.md](backend/README.md) |
-| `frontend/admin` | デフォルトホスト、core、System、CLI を含む管理画面 workspace。 | [frontend/admin/README.md](frontend/admin/README.md) |
+| `frontend/admin` | デフォルトホスト、core、System、RAG、BI、CLI を含む管理画面 workspace。 | [frontend/admin/README.md](frontend/admin/README.md) |
 | `frontend/uni-app` | デフォルトホスト、core、system、CLI を含む uni-app x workspace。 | [frontend/uni-app/README.md](frontend/uni-app/README.md) |
 | `frontend/taro-app` | デフォルトホスト、core、UI、system、CLI を含む React/Taro workspace。 | [frontend/taro-app/README.md](frontend/taro-app/README.md) |
 | `docs` | 現在のアーキテクチャ、運用手順、テーマ別ドキュメント。 | [docs/README.md](docs/README.md) |
@@ -40,10 +43,10 @@
 
 ## 環境
 
-- Go `1.27.0`。
-- Node.js `^20.19.0` または `>=22.12.0`。
+- Go `1.27.3` 以降のパッチバージョン。
+- Node.js `24`。`frontend/admin` で `nvm install && nvm use` を実行します。
 - pnpm のバージョンは各 workspace の `packageManager` に従います。管理画面、uni-app、Taro はすべて `10.33.4` です。
-- MySQL、Consul、Vault。Redis とキューは任意で、未設定の単一インスタンス環境ではプロセス内実装を使用します。用途と設定入口は以下を参照してください。
+- 主データベースは既定で MySQL を使用し、TiDB と PostgreSQL にも対応します。Vault は実行時の鍵を提供します。Consul と Redis は任意です。Redis が未設定の単一インスタンス環境ではプロセス内実装を使用します。
 - Docker デプロイには利用可能な Docker CLI と Docker daemon が必要です。
 - TOTP のバインドを有効にする場合、`mfa.encryption_key` に明示値があればそれを使用し、空の場合は実行時キースサービスから派生します。WebAuthn を有効にする場合は `mfa.webauthn.rp_id` と `mfa.webauthn.rp_origins` も設定します。設定ファイルの機密値は `ENC[...]` で保存してください。
 - Buf、protoc プラグイン、Wire、gorm-gen はコード再生成時だけ必要で、`make -C backend init` でインストールできます。
@@ -54,9 +57,9 @@
 
 | ミドルウェア | 用途 | 設定入口 |
 | --- | --- | --- |
-| MySQL | 業務データの永続化とデータベースマイグレーション。 | `backend/configs/data.yaml` |
+| MySQL / TiDB / PostgreSQL | 業務データの永続化とマイグレーション。TiDB は MySQL 用の初期化 SQL を使用します。 | `backend/configs/data.yaml`, `backend/configs/data.tidb.yaml`, `backend/configs/data.pg.yaml` |
 | Redis（任意） | キャッシュ、分散ロック、キュー、メッセージ配信。未設定の単一インスタンス環境ではプロセス内実装を使用します。 | `backend/configs/data.yaml` |
-| Consul | サービス登録と検出。 | `backend/configs/full/registry.yaml` |
+| Consul（任意） | サービス登録と検出。 | `backend/configs/full/registry.yaml` |
 | Vault | アプリケーションのルートキー管理、設定復号、業務キー派生。 | `backend/configs/key.yaml` |
 
 各環境の接続先とアクセスパラメータは、対応する `<name>.<env>.yaml` で設定します。起動前にミドルウェアへ接続でき、Vault が初期化・アンシール済みで、`VAULT_TOKEN` が必要なルートキーを読み取れることを確認してください。デプロイ、初期化、認証情報の管理は実行環境の責務であり、プロジェクトの起動とは連動しません。本番環境では安全な接続と最小権限の認証情報を使用してください。
@@ -242,7 +245,7 @@ Backend の `NewModules` と `NewStreams` はホストから注入された `*ba
 
 システム管理の基礎管理は「システム設定」入口に統一し、通常設定とフォーム設定を管理します。フォームタイプは設定キーでモジュール登録済みフォームを読み込み、統一された検索・更新 API を再利用します。
 
-データベースマイグレーションファイルはバックエンドバイナリに内蔵されます。Docker とバックエンドの圧縮アーカイブにはリリースアーカイブ用として引き続きこのディレクトリが含まれます。データベースにはマイグレーションファイルの参照とチェックサムだけを保存するため、履歴ファイルは保持してください。既存の本文レコードはアップグレード前にバックアップして変換する必要があります。詳しくは [Backend Migration Files and Records](backend/README.md#迁移文件与记录) を参照してください。
+データベースマイグレーションファイルはバックエンドバイナリに内蔵されます。Docker とバックエンドの圧縮アーカイブにはリリースアーカイブ用として引き続きこのディレクトリが含まれます。データベースにはマイグレーションファイルの参照とチェックサムだけを保存するため、履歴ファイルは保持してください。既存の本文レコードはアップグレード前にバックアップして変換する必要があります。詳しくは [Backend Migration Files and Records](backend/README.md#数据与迁移) を参照してください。
 
 ## テナントプロジェクト認可
 

@@ -6,9 +6,9 @@
 
 `kratos-admin` 是一个前后端分离的管理系统仓库，包含 Go + Kratos 后端、Vue 管理后台、uni-app x 应用底座、React/Taro 应用底座、版本化数据库迁移和模块脚手架。
 
-仓库根目录的 `go.work` 连接后端、API、客户端及可选的独立组件模块，具体清单以该文件为准；本地生成协议后直接使用本地模块编译和测试；Docker 构建也使用源码内的本地 API 模块。对外发布仍需先发布 API 模块，再更新后端和客户端的 API 依赖版本。
+仓库根目录的 `go.work` 连接后端、API 和客户端三个模块；本地生成协议后直接使用本地模块编译和测试；Docker 构建也使用源码内的本地 API 模块。对外发布仍需先发布 API 模块，再更新后端和客户端的 API 依赖版本。
 
-AI 助手通过 Eino 按当前会话选用的插件与具体账号发现工具；空选择可普通聊天。读取操作自动执行，写入或未知效果先显示冻结参数，由本人确认或拒绝；确认有效期为 10 分钟，执行前再次校验插件、账号、工具契约和当前权限。内置 API、本地组件的移动端工具及对外 MCP 保持只读；外部插件按获准的终端策略使用并逐次确认。脚本、代码生成执行、定时任务及工作流写入工具暂不开放；以后新增命令或代码执行工具必须先接入隔离沙箱。
+AI 助手通过 Eino 按当前会话选用的插件与具体账号发现工具；空选择可普通聊天。读取操作自动执行，写入或未知效果先显示冻结参数，由本人确认或拒绝；确认有效期为 10 分钟，执行前再次校验插件、账号、工具契约和当前权限。内置 API、本地组件的移动端工具及对外 MCP 保持只读；外部插件按获准的终端策略使用并逐次确认。AI 工具目录不开放脚本执行、代码生成执行、定时任务管理及工作流写入；以后新增命令或代码执行工具必须先接入隔离沙箱。
 
 MCP 服务端和生成的工具注册代码统一使用 `github.com/mark3labs/mcp-go`，保留终端隔离、工具权限校验和只读限制。升级时需同步更新 Core，并通过 `make -C backend api` 重新生成 MCP 工具。
 
@@ -36,10 +36,11 @@ MCP 服务端和生成的工具注册代码统一使用 `github.com/mark3labs/mc
   - 存量环境升级时，将菜单中的 `BaseTableSourceService` 授权替换为 `DatabaseService` 的同名方法授权，`TestBiSource` 替换为 `DatabaseService/TestConnection`，`ListCodeGenDatabaseColumn` 替换为 `DatabaseService/ListTableColumns`。已执行的 `v0.0.1` 初始化脚本不会自动重放。
   - 为代码生成的字段配置（`97501000`）、Proto 配置（`97501500`）和页面预览（`97502000`）菜单授予 `/system.admin.v1.DatabaseService/OptionBaseTable`；新增（`97500501`）和编辑（`97500502`）表配置仍需保留 `/system.admin.v1.CodeGenTableService/ListCodeGenDatabaseTable`。完成授权调整后同步权限。
 - AI 会话、流式消息、附件、工具调用、重试、再生成和分支会话。
-- 显式装配可选报告模块后，管理端 AI 助手可生成 HTML/PDF 报告，沿用工具写操作确认；报告登记到文件管理，下载需要登录。
-- AI 供应商与模型管理：供应商弹窗内维护模型子列表、`chat` 到 `audio` 分类枚举、模型连通性测试；AI 知识库使用独立 PostgreSQL 存储，支持文档上传、切片、embedding 入库与检索增强对话。
+- 管理端 AI 工作区提供插件和账号、定时自动化及文件管理。可配置 Gotenberg MCP 作为文档转换工具，符合转存条件的产物登记到文件工作区。
+- AI 供应商与模型管理：供应商弹窗内维护模型子列表、`chat` 到 `audio` 分类枚举、模型连通性测试；AI 知识库可使用独立 PostgreSQL 数据源，支持文档上传、切片、embedding 入库与检索增强对话。
 - BI 分析与智能问数：先保存数据库连接，再发现并勾选表结构，通过关系画布配置多表语义模型；查询使用受控维度、指标和服务端租户范围。一个模型支持按日历粒度和部门层级组合统计。AI 对话与 BI 页面统一使用语义问数，可从结果调整分组和时间、保存卡片、发布仪表盘。问数、调整、预览、卡片和仪表盘执行统一记录到 `bi_query`。BI 前端依赖 System 的共享模型选择与历史记录组件，问数使用当前选择的模型；通过 System 的 AI 扩展注册建卡弹窗，System 无需依赖 BI。详见 [BI 与智能问数设计](docs/BI与智能问数设计.md)。
 - 敏感字段全链路加密：前端以 SecretCrypto 临时公钥加密提交，服务端解密后对 API Key、OAuth/消息 Provider 凭据等列信封加密落库，管理端通过“眼睛”按需查看明文。
+- 审批工作流支持可视化流程、申请表单、会签或签、转办加签、审批委托及脚本节点。默认初始化提供新增租户和新增租户项目的审批流程。详见 [工作流接入指南](docs/工作流接入指南.md)。
 - 管理端代码生成配置、预览、生成进度和还原。
 - 运行日志浏览：实时控制台 SSE、历史日志查询、级别和关键字筛选及历史原文件下载。
 - 登录来源策略（全局及租户/用户定向规则）、密码复杂度策略、按策略启用多设备登录、独立会话超时与撤销、本人登录记录、平台在线会话管理、审计日志异步落库与保留清理、受控 MySQL 备份恢复任务。
@@ -58,7 +59,7 @@ BI 卡片保存一份参数化 SQL 执行定义。公共指标按数据源统一
 | 目录 | 说明 | 文档 |
 | --- | --- | --- |
 | `backend` | Kratos 服务、Proto、GORM、迁移、任务和静态资源托管。 | [backend/README.md](backend/README.md) |
-| `frontend/admin` | 管理端 workspace，包含默认宿主、core、System 和 CLI。 | [frontend/admin/README.md](frontend/admin/README.md) |
+| `frontend/admin` | 管理端 workspace，包含默认宿主、core、System、RAG、BI 和 CLI。 | [frontend/admin/README.md](frontend/admin/README.md) |
 | `frontend/uni-app` | uni-app x workspace，包含默认宿主、core、system 和 CLI。 | [frontend/uni-app/README.md](frontend/uni-app/README.md) |
 | `frontend/taro-app` | React/Taro workspace，包含默认宿主、core、UI、system 和 CLI。 | [frontend/taro-app/README.md](frontend/taro-app/README.md) |
 | `docs` | 当前架构、操作流程和专题说明。 | [docs/README.md](docs/README.md) |
@@ -72,7 +73,7 @@ BI 卡片保存一份参数化 SQL 执行定义。公共指标按数据源统一
 - Go `1.27.3` 或更高补丁版本。
 - Node.js `24`；管理端及其 CLI 模板使用 `frontend/admin/.nvmrc`，进入该目录后执行 `nvm install && nvm use`。
 - pnpm 版本以各 workspace 的 `packageManager` 为准：管理端、uni-app 与 Taro 应用端均为 `10.33.4`。
-- MySQL 或 TiDB、Consul 和 Vault；Redis 与队列按需启用，未配置时单实例使用进程内实现。用途与最小/完整配置入口见下方说明。
+- 主库默认使用 MySQL，也可配置 TiDB 或 PostgreSQL。Vault 提供运行时密钥，Consul 按需用于服务注册。Redis 按需启用，未配置时单实例使用进程内实现。
 - Docker 部署需要可用的 Docker CLI 与 Docker daemon。
 - 启用 TOTP 绑定时，`mfa.encryption_key` 有显式值则使用该值，留空时由运行时密钥服务派生；启用 WebAuthn 时还要配置 `mfa.webauthn.rp_id` 与 `mfa.webauthn.rp_origins`。配置文件中的敏感值应使用 `ENC[...]` 保存。
 - Buf、protoc 插件、Wire 和 gorm-gen 只在重新生成代码时需要，可通过 `make -C backend init` 安装。
@@ -85,20 +86,22 @@ BI 卡片保存一份参数化 SQL 执行定义。公共指标按数据源统一
 
 | 中间件 | 用途 | 配置入口 |
 | --- | --- | --- |
-| MySQL/TiDB | 业务数据持久化与数据库迁移；TiDB 使用 MySQL 兼容协议和迁移资源。 | `backend/configs/data.yaml`、`backend/configs/full/data.yaml` |
+| MySQL / TiDB / PostgreSQL | 持久化业务数据并执行迁移。TiDB 复用 MySQL 初始化资源。 | `backend/configs/data.yaml`、`backend/configs/data.tidb.yaml`、`backend/configs/data.pg.yaml` |
 | Redis（可选） | 缓存、分布式锁、队列和消息投递；未配置时单实例使用进程内实现。 | `backend/configs/data.yaml`、`backend/configs/full/data.yaml` |
-| Consul | 服务注册与发现。 | `backend/configs/full/registry.yaml` |
+| Consul（按需） | 服务注册与发现。 | `backend/configs/full/registry.yaml` |
 | Vault | 应用根密钥管理、配置解密及业务密钥派生。 | `backend/configs/key.yaml`、`backend/configs/full/key.yaml` |
 
 默认启动只读取配置目录顶层的基础 YAML 文件；需要环境覆盖时显式传入 `APP_ENV`，再加载对应的 `<name>.<env>.yaml`。`backend/configs` 是最小启动配置，`backend/configs/full` 是包含全部可选字段的完整配置。启动前应保证已启用的中间件可访问，密钥服务已初始化、已解封，且 `VAULT_TOKEN` 具有读取所需根密钥的权限；部署、初始化和凭据维护由运行环境负责，不与项目启动联动。生产环境应使用安全连接和最小权限凭据。
 
 ## 本地启动
 
-先创建 MySQL 或 TiDB 数据库：
+按选定的驱动创建业务库，例如默认的 MySQL 主库。
 
 ```sql
 CREATE DATABASE kratos_admin CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 ```
+
+使用 TiDB 或 PostgreSQL 时，填写对应数据库连接，再用 `make -C backend run-minimal APP_ENV=tidb` 或 `make -C backend run-minimal APP_ENV=pg` 加载环境配置。配置和初始化资源见 [数据库与初始化数据设计](docs/数据库与初始化数据设计.md)。
 
 安装前端依赖：
 
@@ -191,13 +194,11 @@ make docker-stop IMAGE=kratos-admin
 
 Docker 镜像 `TAG` 默认读取 `backend/internal/const/project.go` 中的服务版本，也可以通过命令行显式覆盖。`docker-build` 使用 Docker Buildx 同时构建 `linux/amd64` 和 `linux/arm64`，默认使用 Docker media types、关闭 provenance 附件，并将双架构镜像写入本地容器镜像存储；可用 `DOCKER_PLATFORMS` 和 `DOCKER_LOCAL_OUTPUT` 覆盖平台及输出方式。`docker-push` 将本地镜像按相同 `TAG` 标记为 `DOCKER_PUSH_IMAGE` 并推送，默认目标为 `swr.cn-north-4.myhuaweicloud.com/newcapec/$(IMAGE)`。Docker 内的 Go 模块下载默认使用官方代理并允许 direct 回源，以保持模块校验一致；需要使用其他代理时可通过 `DOCKER_GOPROXY` 显式覆盖。构建命令先检查 Docker，再重新构建管理后台、uni-app x H5、Taro H5，后端程序由 Docker 多阶段构建按目标架构编译。三个 H5 构建会并行执行；Dockerfile 会复用项目独立的 Go 模块和编译缓存。运行命令发布宿主机 `7001/6001` 端口，将 `backend/data`、`backend/logs`、`backend/backups` 和 `backend/configs` 分别映射到容器的 `/app/data`、`/app/logs`、`/app/backups` 和 `/app/configs`。镜像内包含默认 `configs` 和三端静态资源；容器启动时仅将镜像中的缺失配置补充到宿主机的 `backend/configs`，不会覆盖宿主机已修改的配置，再使用该目录启动服务。静态站点启动时补充到 `backend/data`，已有上传文件不会被清空；后端根据 `oss.root_directory` 将本地对象统一映射到 `/data/`。完整构建参数和运行示例见本节。
 
-报告使用独立的 [Eino 报告组件](backend/components/report/README.md)。宿主需要时显式 import，传入 Gotenberg 服务基础地址和现有文件保存回调，并通过 `AdminModules.RegisterAIPlugin` 登记为 `LOCAL` 写工具。可选模块未装配时跳过接入，主服务正常启动。PDF 由独立 Gotenberg 9 服务转换，业务宿主与基础镜像均不安装 Chromium 或报告字体；本地地址为 `http://127.0.0.1:3000`，容器间通过同一 Docker 网络访问 `http://gotenberg:3000`。报告历史文件仍按宿主文件权限访问。
+Xberg MCP 使用 `docker compose -f docker-compose/xberg/docker-compose.yaml up -d` 启动，MCP HTTP 地址为 `http://192.168.60.83:18001/mcp`；该 Compose 文件只启动 MCP 服务，不影响现有的 Xberg REST 服务。
 
-Xberg MCP 使用 `docker compose -f docker-compose/xberg/docker-compose.yaml up -d` 启动，MCP HTTP 地址为 `http://192.168.60.83:8001/mcp`；该 Compose 文件只启动 MCP 服务，不影响现有的 Xberg REST 服务。
+MarkItDown MCP 使用 `bash docker-compose/markitdown/init.sh` 启动，脚本通过根聚合 Compose 的 `kratos-admin-local` 项目启动 `markitdown-mcp` 服务。MCP HTTP 地址为 `http://192.168.60.83:18003/mcp`。服务只挂载 `docker-compose/markitdown/data`，不带认证且仅绑定私网地址；需要读取的文件先放入该目录。MarkItDown CLI 已包含在同一容器中，可执行 `docker compose --env-file docker-compose/gotenberg/.env -f docker-compose/docker-compose.yaml run --rm --no-deps --entrypoint markitdown markitdown-mcp /workdir/example.docx` 将文件转换为 Markdown。镜像构建固定使用 Microsoft MarkItDown 提交 `ed178952a6672abdfd35b5f9e76a80b6cefc086e`。
 
-MarkItDown MCP 使用 `bash docker-compose/markitdown/init.sh` 启动，脚本通过根聚合 Compose 的 `kratos-admin-local` 项目启动 `markitdown-mcp` 服务。MCP HTTP 地址为 `http://192.168.60.83:8003/mcp`。服务只挂载 `docker-compose/markitdown/data`，不带认证且仅绑定私网地址；需要读取的文件先放入该目录。MarkItDown CLI 已包含在同一容器中，可执行 `docker compose --env-file docker-compose/gotenberg/.env -f docker-compose/docker-compose.yaml run --rm --no-deps --entrypoint markitdown markitdown-mcp /workdir/example.docx` 将文件转换为 Markdown。镜像构建固定使用 Microsoft MarkItDown 提交 `ed178952a6672abdfd35b5f9e76a80b6cefc086e`。
-
-Gotenberg 与第三方 MCP 适配器使用 `docker compose --env-file docker-compose/gotenberg/.env -f docker-compose/gotenberg/docker-compose.yaml up -d --build` 启动，Gotenberg 地址为 `http://192.168.60.83:3000`，MCP 地址为 `http://192.168.60.83:8002/mcp`。适配器源码固定在 `avhulst/coolify-gotenberg-mcp` 的提交 `f0c1264`；当前无官方 Gotenberg MCP 实现，且该第三方项目星数较低，令牌模板见 `docker-compose/gotenberg/.env.example`。
+Gotenberg 文档转换服务与 MCP 适配器使用 `docker compose --env-file docker-compose/gotenberg/.env -f docker-compose/gotenberg/docker-compose.yaml up -d --build` 启动，Gotenberg 地址为 `http://192.168.60.83:13000`，MCP 地址为 `http://192.168.60.83:18002/mcp`。适配器源码固定在 `avhulst/coolify-gotenberg-mcp` 的提交 `f0c1264`。令牌模板见 `docker-compose/gotenberg/.env.example`。
 
 需要同时启动三套 MCP 时，可使用聚合文件：`docker compose --env-file docker-compose/gotenberg/.env -f docker-compose/docker-compose.yaml up -d --build`。
 
@@ -274,6 +275,7 @@ make -C frontend publish
 
 | 主题 | 文档 |
 | --- | --- |
+| 功能总览 | [docs/功能总览.md](docs/功能总览.md) |
 | 总体架构 | [docs/系统总体设计.md](docs/系统总体设计.md) |
 | 新能力接入 | [docs/服务接入指南.md](docs/服务接入指南.md) |
 | 数据库迁移 | [docs/数据库与初始化数据设计.md](docs/数据库与初始化数据设计.md) |
@@ -281,6 +283,8 @@ make -C frontend publish
 | 登录和密码 | [docs/登录与密码加密流程.md](docs/登录与密码加密流程.md) |
 | 敏感字段加密 | [docs/敏感字段加密设计.md](docs/敏感字段加密设计.md) |
 | AI 助手 | [docs/AI助手设计.md](docs/AI助手设计.md) |
+| BI 与智能问数 | [docs/BI与智能问数设计.md](docs/BI与智能问数设计.md) |
+| 审批工作流 | [docs/工作流接入指南.md](docs/工作流接入指南.md) |
 | 站内信 | [docs/站内信设计.md](docs/站内信设计.md) |
 | 管理端组件 | [docs/前端组件清单.md](docs/前端组件清单.md) |
 | 国际化设计与语言扩展 | [docs/国际化设计与语言扩展.md](docs/国际化设计与语言扩展.md) |
@@ -298,7 +302,7 @@ Backend 的 `NewModules` 与 `NewStreams` 共享宿主注入的 `*backend.CodeGe
 
 系统管理的基础管理统一使用“系统配置”入口维护普通配置和表单配置；表单类型按配置 key 加载模块注册的表单，复用统一查询与更新接口。
 
-数据库迁移文件内置于后端二进制；Docker 和后端压缩包仍包含该目录用于发布归档。数据库只保存迁移文件引用及校验值，历史文件需要保留；存量正文记录需在升级前备份转换。详见 [后端迁移文件与记录](backend/README.md#迁移文件与记录)。
+数据库迁移文件内置于后端二进制；Docker 和后端压缩包仍包含该目录用于发布归档。数据库只保存迁移文件引用及校验值，历史文件需要保留；存量正文记录需在升级前备份转换。详见 [后端迁移文件与记录](backend/README.md#数据与迁移)。
 
 前端统一构建使用分阶段、按任务分组的普通文本日志，关闭终端颜色。管理端自动导入声明通过 `make -C frontend types-admin` 显式生成，普通构建不再修改源码目录中的组件声明。
 

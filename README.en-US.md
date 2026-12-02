@@ -14,7 +14,10 @@
 - Message categories, tenant-targeted/all-tenant internal messages, inbox read/archive operations, Redis delivery recovery, and Admin/uni-app/Taro message centers.
 - Proto-driven generation of HTTP, gRPC, OpenAPI, Agent Tool, MCP Tool, and TypeScript RPC code.
 - AI sessions, streaming messages, attachments, tool calls, retries, regeneration, and branched conversations.
-- AI provider and model management: model sub-lists maintained inside the provider dialog, `chat` through `audio` category enums, and model connectivity testing; the AI knowledge base uses a dedicated PostgreSQL store supporting document upload, chunking, embedding ingestion, and retrieval-augmented conversations.
+- AI provider and model management: model sub-lists maintained inside the provider dialog, `chat` through `audio` category enums, and model connectivity testing; the AI knowledge base can use a dedicated PostgreSQL data source and supports document upload, chunking, embedding ingestion, and retrieval-augmented conversations.
+- The admin AI workspace manages plugin accounts, scheduled automations, and files. An authorized menu route selected from a dictionary controls the AI assistant button. The default is AI Chat.
+- BI supports semantic models, natural-language queries, reusable cards, dashboard publishing, and a personal workbench. See [BI design](docs/BI与智能问数设计.md).
+- Approval workflows support forms, parallel branches, delegation, and script nodes. The seed data includes tenant and tenant-project onboarding workflows. See [workflow guide](docs/工作流接入指南.md).
 - End-to-end sensitive field encryption: the frontend submits ciphertext encrypted with a SecretCrypto one-time public key; the server decrypts and stores columns such as API keys and OAuth/messaging provider credentials with envelope encryption, and the admin UI reveals plaintext on demand via the eye control.
 - Administration-side code generation configuration, preview, generation progress, and restoration.
 - Runtime log browsing: live console SSE, historical log queries, level and keyword filters, and original historical file downloads.
@@ -31,7 +34,7 @@ The repository does not include commerce, order, payment, or recommendation modu
 | Directory | Description | Documentation |
 | --- | --- | --- |
 | `backend` | Kratos services, Proto, GORM, migrations, jobs, and static asset hosting. | [backend/README.md](backend/README.md) |
-| `frontend/admin` | Administration workspace containing the default host, core, System, and CLI. | [frontend/admin/README.md](frontend/admin/README.md) |
+| `frontend/admin` | Administration workspace with the default host, core, System, RAG, BI, and CLI. | [frontend/admin/README.md](frontend/admin/README.md) |
 | `frontend/uni-app` | uni-app x workspace containing the default host, core, system, and CLI. | [frontend/uni-app/README.md](frontend/uni-app/README.md) |
 | `frontend/taro-app` | React/Taro workspace containing the default host, core, UI, system, and CLI. | [frontend/taro-app/README.md](frontend/taro-app/README.md) |
 | `docs` | Current architecture, operating procedures, and topic documentation. | [docs/README.md](docs/README.md) |
@@ -40,10 +43,10 @@ See [docs/开放授权协议设计.md](docs/开放授权协议设计.md) for the
 
 ## Environment
 
-- Go `1.27.0`.
-- Node.js `^20.19.0` or `>=22.12.0`.
+- Go `1.27.3` or a newer patch release.
+- Node.js `24`. Run `nvm install && nvm use` in `frontend/admin`.
 - The pnpm version follows each workspace's `packageManager`: `10.33.4` for the administration console, uni-app, and Taro.
-- MySQL, Consul, and Vault; Redis and queue support are optional, with in-process implementations for single-instance deployments when omitted. See the sections below for their purposes and configuration entry points.
+- The primary database defaults to MySQL and can also use TiDB or PostgreSQL. Vault provides runtime keys. Consul and Redis are optional. Single-instance deployments can use in-process implementations when Redis is omitted.
 - Docker deployment requires an available Docker CLI and Docker daemon.
 - When enabling TOTP enrollment, an explicit `mfa.encryption_key` takes precedence; when empty, the key is derived from the runtime key service. Enabling WebAuthn also requires `mfa.webauthn.rp_id` and `mfa.webauthn.rp_origins`. Sensitive configuration values should be stored using `ENC[...]`.
 - Buf, protoc plugins, Wire, and gorm-gen are only required when regenerating code and can be installed with `make -C backend init`.
@@ -54,9 +57,9 @@ Run `make` or `make help` to view repository-level commands. Run `make -C backen
 
 | Middleware | Purpose | Configuration |
 | --- | --- | --- |
-| MySQL | Business-data persistence and database migrations. | `backend/configs/data.yaml` |
+| MySQL / TiDB / PostgreSQL | Primary data storage and migrations. TiDB uses the MySQL seed scripts. | `backend/configs/data.yaml`, `backend/configs/data.tidb.yaml`, `backend/configs/data.pg.yaml` |
 | Redis (optional) | Caching, distributed locks, queues, and message delivery; single-instance deployments use in-process implementations when omitted. | `backend/configs/data.yaml` |
-| Consul | Service registration and discovery. | `backend/configs/full/registry.yaml` |
+| Consul (optional) | Service registration and discovery. | `backend/configs/full/registry.yaml` |
 | Vault | Application root-key management, configuration decryption, and business-key derivation. | `backend/configs/key.yaml` |
 
 Each environment configures connection addresses and access parameters through the corresponding `<name>.<env>.yaml` file. Before startup, ensure that the middleware is reachable, Vault is initialized and unsealed, and `VAULT_TOKEN` has permission to read the required root keys. Deployment, initialization, and credential management belong to the runtime environment and are not coupled to application startup. Production environments should use secure connections and least-privilege credentials.
@@ -242,7 +245,7 @@ Backend's `NewModules` and `NewStreams` share the `*backend.CodeGenManager` inje
 
 System administration's foundational management is unified under the “System Configuration” entry, which maintains ordinary and form configurations. Form types load module-registered forms by configuration key and reuse the unified query and update interfaces.
 
-Migration files are embedded in the backend binary; Docker and backend archives still include the directory for release packaging. The database stores only migration-file references and checksums, so historical files must be retained; existing body records should be backed up and converted before upgrades. See [Backend Migration Files and Records](backend/README.md#迁移文件与记录).
+Migration files are embedded in the backend binary; Docker and backend archives still include the directory for release packaging. The database stores only migration-file references and checksums, so historical files must be retained; existing body records should be backed up and converted before upgrades. See [Backend Migration Files and Records](backend/README.md#数据与迁移).
 
 ## Tenant Project Authorization
 

@@ -1,6 +1,6 @@
 # Backend
 
-`backend` 是本仓库的 Go 服务，负责 HTTP/gRPC 接口、认证授权、系统管理、AI、消息、任务、迁移和静态资源托管。后端与管理端、uni-app、Taro 共用 `backend/api/proto` 中的接口契约。
+`backend` 是本仓库的 Go 服务，负责 HTTP/gRPC 接口、认证授权、系统管理、AI、消息、任务、审批工作流、迁移和静态资源托管。后端与管理端、uni-app、Taro 共用 `backend/api/proto` 中的接口契约。
 
 ## 目录
 
@@ -8,6 +8,7 @@
 backend
 ├── api/proto                         # Proto、HTTP 路由和校验
 ├── api/gen                           # 生成的 Go 协议代码
+├── client                            # 独立 Go 客户端模块
 ├── configs                           # 最小启动配置
 ├── configs/full                      # 完整配置模板
 ├── internal/cmd/server               # 独立服务入口
@@ -16,7 +17,7 @@ backend
 ├── internal/data                     # 数据库、缓存、对象存储和仓储
 ├── internal/module                   # 模块、SSE、队列和任务装配
 ├── internal/openapi                  # OpenAPI 生成资源
-├── migration/assets/v0.0.1/mysql     # 初始化数据、菜单、权限和多语言
+├── migration/assets/v0.0.1           # MySQL 和 PostgreSQL 的初始化资源
 └── pkg/agent、pkg/notification       # AI 与消息的稳定业务入口
 ```
 
@@ -29,8 +30,8 @@ backend
 - 站内信分类、发布、投递、收件箱、Provider、失败恢复和三端通知。
 - 定时任务、运行日志、六类审计日志、表归档、数据库备份恢复、迁移记录和 MQTT 宿主订阅装配。
 - 开放授权客户端、Bearer Token、API 白名单、来源限制、请求加解密和限流。
-
-经典工作流配置样例见 [testdata/workflow](testdata/workflow/README.md)，包含串行审批、金额分支、会签、或签及并行汇聚，可作为流程配置参考。
+- AI 插件及工具策略、定时自动化和文件工作区，以及 BI 数据源模型、查询记录、卡片与仪表盘。
+- 审批工作流、委托和脚本节点。新增租户与新增租户项目的流程种子见 [workflow_default.up.sql](migration/assets/v0.0.1/mysql/workflow_default.up.sql)，接入方式见 [工作流接入指南](../docs/工作流接入指南.md)。
 
 ## 配置
 
@@ -38,7 +39,7 @@ backend
 
 | 文件 | 作用 |
 | --- | --- |
-| `data.yaml` | MySQL/TiDB、Redis 和可选 AI 知识库数据源 |
+| `data.yaml` | MySQL/TiDB/PostgreSQL、Redis 和可选 AI 知识库数据源 |
 | `oss.yaml` | 本地或 S3 兼容对象存储 |
 | `auth.yaml` | JWT、会话、验证码和认证策略 |
 | `mfa.yaml` | TOTP/WebAuthn 参数 |
@@ -65,6 +66,10 @@ data:
 ```
 
 服务会自动注册 TiDB 驱动并补充多语句连接参数；初始化迁移和版本化迁移继续读取 `migration/assets/v0.0.1/mysql`。使用 TiDB 生成业务表模型时，将 `gorm-gen` 数据源的 `driver` 同样设为 `tidb`，生成的 Model 可直接用于 GORM 自动迁移和表结构往返验证。
+
+### PostgreSQL 配置
+
+`configs/data.pg.yaml` 提供 `postgres` 驱动的环境覆盖示例。填写可用连接后，通过 `make -C backend run-minimal APP_ENV=pg` 启动。初始化读取 `migration/assets/v0.0.1/postgres`，写入固定 ID 后校准相关自增序列。详见 [数据库与初始化数据设计](../docs/数据库与初始化数据设计.md)。
 
 ### MQTT 宿主订阅
 
@@ -119,11 +124,12 @@ GORM 生成器依据列元数据统一保留大文本容量，并将可空时间
 
 ## 数据与迁移
 
-初始化资源统一位于 `migration/assets/v0.0.1/mysql`；TiDB 复用该目录，不需要复制 TiDB 专用 SQL：
+`migration/assets/v0.0.1` 维护 `mysql` 和 `postgres` 两套初始化资源。TiDB 复用 `mysql`。
 
 - `default_data.up.sql`：语言、租户、账号、菜单、按钮、API 权限和默认配置；
-- GORM Models 自动创建 AI 插件、自动化和 AI 文件表；`default_data.up.sql` 维护内置、Xberg、Gotenberg 插件初始化；
+- GORM Models 自动创建 AI 插件、自动化和 AI 文件表；`default_data.up.sql` 维护内置、Xberg、Gotenberg、MarkItDown 插件初始化；
 - `i18n.*.up.sql`：菜单、字典、配置和任务的非主语言译文；
+- `workflow_default.up.sql`：新增租户和新增租户项目的审批流程；
 - `README*.md`：迁移说明，由服务保存文件引用和校验摘要。
 
 本仓库不新增 `v0.0.2` 等迁移目录。新表由 GORM 自动迁移创建，菜单、权限和多语言在唯一的 `v0.0.1` 初始化资源中维护。
@@ -139,8 +145,6 @@ make -C backend menu-sort
 归档及归档恢复的 MySQL 集成回归默认跳过。设置 `KRATOS_ARCHIVE_TEST_DSN` 指向独立测试库后，运行 `go test ./internal/task/system/admin ./internal/biz/system/admin -run 'Test(ArchiveWithAuthenticatedContext|RestoreInternalArchiveWithAuthenticatedContext)$' -count=1`；测试仅创建并清理专用临时表，覆盖手工调度的批量归档、校验后删除、选择性恢复和幂等恢复，同时验证受控 SQL 的隔离豁免不会污染原客户端。
 
 涉及 Proto、Wire、前端调用或初始化权限时，完成后在仓库根目录执行 `make gen`、`make check` 和 `make menu-sort`。
-
-脚本工作流闭环示例见 [script-expense](testdata/workflow/script-expense/README.md)，包含提交校验、SCRIPT 变量计算、动态审批人及终态动作重试；宿主动作注册与幂等约束见 [工作流接入指南](../docs/工作流接入指南.md)。
 
 ## AI 插件与自动化接入
 
@@ -162,4 +166,4 @@ AI 生成文件转存沿用 AI 出站安全策略，私网文件服务须由管�
 
 通知分类 `ai_automation` 仅开启 inbox，`provider_id=[]`，不发邮件、钉钉或其他外部通知。结果提醒使用 `VIEW_KEY`，目标为既有 `AI`，参数仅含 `automation_id`、`run_id`、`session_id` 和安全摘要；目标页重新校验本人访问权限。提醒失败可重试，不能因此重跑工具。
 
-初始化直接维护 `migration/assets/v0.0.1/mysql`，对应默认数据、权限和三语言任务名称同步到 `postgres`：现有 AI 对话菜单承载插件与自动化权限，移动菜单仅承载查询、选用、运行、停止本次及本人审批。插件、自动化和 AI 文件表均已注册 Models，PostgreSQL 启用 `enable_migrate` 后先自动建表，再执行内置、Xberg、Gotenberg 插件和缺失安装种子；已有安装策略不会被覆盖。内置插件固定 ID `1`，Xberg 和 Gotenberg 固定 ID `2`、`3`，运行期同步要求内置种子已存在；关闭迁移时须提前完成初始化。统一登录、OAuth operation 及插件 OAuth 回调 `CompleteAiPluginOAuth` 已列入最小/完整认证白名单，插件回调仍校验一次性 state、发行方与 PKCE；HTTP 路由与其他 `base_api` 一样从 Proto/OpenAPI 启动同步，不创建第二份静态登录 API 种子。存量库需按开发环境流程重建或显式补齐初始化记录及角色授权；修改本版本不会自动重放。
+初始化在 `migration/assets/v0.0.1/mysql` 和 `postgres` 同步维护默认数据、权限和任务译文：现有 AI 对话菜单承载插件与自动化权限，移动菜单仅承载查询、选用、运行、停止本次及本人审批。插件、自动化和 AI 文件表均已注册 Models，PostgreSQL 启用 `enable_migrate` 后先自动建表，再执行内置、Xberg、Gotenberg、MarkItDown 插件和缺失安装种子；已有安装策略不会被覆盖。内置插件固定 ID `1`，Xberg、Gotenberg、MarkItDown 分别使用固定 ID `2`、`3`、`4`，运行期同步要求内置种子已存在；关闭迁移时须提前完成初始化。统一登录、OAuth operation 及插件 OAuth 回调 `CompleteAiPluginOAuth` 已列入最小/完整认证白名单，插件回调仍校验一次性 state、发行方与 PKCE；HTTP 路由与其他 `base_api` 一样从 Proto/OpenAPI 启动同步，不创建第二份静态登录 API 种子。存量库需按开发环境流程重建或显式补齐初始化记录及角色授权；修改本版本不会自动重放。

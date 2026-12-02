@@ -27,17 +27,17 @@ frontend/uni-app
 │       ├── README.md
 │       └── package.json
 ├── packages
-│   ├── core                   # @liujitcn/kratos-uni-app-core v0.0.55
+│   ├── core                   # @liujitcn/kratos-uni-app-core
 │   │   ├── src                # 底座运行时、页面、状态和 x 运行入口
 │   │   ├── test
 │   │   ├── README.md
 │   │   └── package.json
 │   ├── modules
-│   │   └── system             # @liujitcn/kratos-uni-app-system v0.0.55
+│   │   └── system             # @liujitcn/kratos-uni-app-system
 │   │       ├── src            # 个人中心、默认设置包装和 AI
 │   │       ├── README.md
 │   │       └── package.json
-│   └── cli                    # @liujitcn/kratos-uni-app-cli v0.0.55
+│   └── cli                    # @liujitcn/kratos-uni-app-cli
 │       ├── bin
 │       ├── src
 │       ├── test

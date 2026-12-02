@@ -1,5 +1,7 @@
 # BI 卡片 SQL 与公共指标实施计划
 
+> 历史实施与验证记录。当前执行规则见 [BI 卡片 SQL 与公共指标详细设计](BI卡片SQL与公共指标详细设计.md)。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans，按任务顺序在当前会话完成。
 
 **Goal:** 卡片持久化参数化 SQL，公共指标公式统一定义、原子同步，并阻止旧发布口径继续取数。

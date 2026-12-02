@@ -68,8 +68,8 @@ H5 の既定アドレスは `http://localhost:5004` です。LAN HTTPS ではル
 
 uni-app の RPC 設定は `backend/api` にあります。
 
-- `backend/api/buf.app.typescript.gen.yaml` は core RPC を生成します。
-- `backend/api/buf.app.core.typescript.gen.yaml` は system RPC を生成します。
+- `backend/api/buf.uni-app.core.typescript.gen.yaml` は core RPC を生成します。
+- `backend/api/buf.uni-app.typescript.gen.yaml` は system RPC を生成します。
 
 ```bash
 pnpm generate:rpc

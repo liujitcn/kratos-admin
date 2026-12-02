@@ -14,7 +14,10 @@
 - 訊息分類、租戶內定向/全員站內信、收件匣已讀/封存、Redis 投遞復原與 Admin/uni-app/Taro 訊息中心。
 - Proto 驅動的 HTTP、gRPC、OpenAPI、Agent Tool、MCP Tool 與 TypeScript RPC 產生。
 - AI 會話、串流訊息、附件、工具呼叫、重試、重新產生與分支會話。
-- AI 供應商與模型管理：供應商彈窗內維護模型子列表、`chat` 到 `audio` 分類枚舉、模型連通性測試；AI 知識庫使用獨立 PostgreSQL 儲存，支援文件上傳、切片、embedding 入庫與檢索增強對話。
+- AI 供應商與模型管理：供應商彈窗內維護模型子列表、`chat` 到 `audio` 分類枚舉、模型連通性測試；AI 知識庫可使用獨立 PostgreSQL 資料來源，支援文件上傳、切片、embedding 入庫與檢索增強對話。
+- 管理端 AI 工作區支援外掛帳號、排程自動化與檔案管理。頂部 AI 助手使用字典設定的授權選單路由，預設開啟 AI 對話。
+- BI 提供語意模型、自然語言問數、資料卡片、儀表板發布與個人工作台。詳見 [BI 與智慧問數設計](docs/BI与智能问数设计.md)。
+- 簽核工作流程支援表單、平行分支、委派與指令碼節點。初始資料包含新增租戶與租戶專案的流程。詳見 [工作流程接入指南](docs/工作流接入指南.md)。
 - 敏感欄位全鏈路加密：前端以 SecretCrypto 臨時公鑰加密提交，伺服器解密後對 API Key、OAuth/訊息供應商憑證等欄位信封加密入庫，管理端透過「眼睛」按需查看明文。
 - 管理端程式碼產生設定、預覽、產生進度與還原。
 - 執行日誌瀏覽：即時主控台 SSE、歷史日誌查詢、層級與關鍵字篩選，以及歷史原始檔案下載。
@@ -31,7 +34,7 @@
 | 目錄 | 說明 | 文件 |
 | --- | --- | --- |
 | `backend` | Kratos 服務、Proto、GORM、遷移、工作與靜態資源託管。 | [backend/README.md](backend/README.md) |
-| `frontend/admin` | 管理端 workspace，包含預設宿主、core、System 與 CLI。 | [frontend/admin/README.md](frontend/admin/README.md) |
+| `frontend/admin` | 管理端 workspace 包含預設宿主、core、System、RAG、BI 與 CLI。 | [frontend/admin/README.md](frontend/admin/README.md) |
 | `frontend/uni-app` | uni-app x workspace，包含預設宿主、core、system 與 CLI。 | [frontend/uni-app/README.md](frontend/uni-app/README.md) |
 | `frontend/taro-app` | React/Taro workspace，包含預設宿主、core、UI、system 與 CLI。 | [frontend/taro-app/README.md](frontend/taro-app/README.md) |
 | `docs` | 目前架構、操作流程與專題說明。 | [docs/README.md](docs/README.md) |
@@ -40,10 +43,10 @@
 
 ## 環境
 
-- Go `1.27.0`。
-- Node.js `^20.19.0` 或 `>=22.12.0`。
+- Go `1.27.3` 或更新的修補版本。
+- Node.js `24`。在 `frontend/admin` 執行 `nvm install && nvm use`。
 - pnpm 版本依各 workspace 的 `packageManager` 為準：管理後台、uni-app 與 Taro 應用端皆為 `10.33.4`。
-- MySQL、Consul 與 Vault；Redis 與佇列可按需啟用，未配置時單一實例使用進程內實作。用途與設定入口見下方說明。
+- 主資料庫預設使用 MySQL，也支援 TiDB 與 PostgreSQL。Vault 提供執行階段金鑰。Consul 與 Redis 可依需求啟用，未設定 Redis 的單一實例使用程序內實作。
 - Docker 部署需要可用的 Docker CLI 與 Docker daemon。
 - 啟用 TOTP 綁定時，`mfa.encryption_key` 有明確值則使用該值，留空時由執行時金鑰服務派生；啟用 WebAuthn 時還需設定 `mfa.webauthn.rp_id` 與 `mfa.webauthn.rp_origins`。設定檔中的敏感值應使用 `ENC[...]` 儲存。
 - Buf、protoc 插件、Wire 與 gorm-gen 僅在重新產生程式碼時需要，可透過 `make -C backend init` 安裝。
@@ -54,9 +57,9 @@
 
 | 中介軟體 | 用途 | 設定入口 |
 | --- | --- | --- |
-| MySQL | 業務資料持久化與資料庫遷移。 | `backend/configs/data.yaml` |
+| MySQL / TiDB / PostgreSQL | 儲存業務資料與執行遷移。TiDB 共用 MySQL 初始化資源。 | `backend/configs/data.yaml`, `backend/configs/data.tidb.yaml`, `backend/configs/data.pg.yaml` |
 | Redis（可選） | 快取、分散式鎖、佇列與訊息投遞；未配置時單一實例使用進程內實作。 | `backend/configs/data.yaml` |
-| Consul | 服務註冊與發現。 | `backend/configs/full/registry.yaml` |
+| Consul（選用） | 服務註冊與發現。 | `backend/configs/full/registry.yaml` |
 | Vault | 應用根金鑰管理、設定解密與業務金鑰派生。 | `backend/configs/key.yaml` |
 
 各環境透過對應的 `<name>.<env>.yaml` 設定連線位址與存取參數。啟動前應確保中介軟體可存取，Vault 已初始化並解封，且 `VAULT_TOKEN` 具有讀取所需根金鑰的權限；部署、初始化與憑據維護由執行環境負責，不與專案啟動聯動。生產環境應使用安全連線與最小權限憑據。
@@ -242,7 +245,7 @@ Backend 的 `NewModules` 與 `NewStreams` 共用宿主注入的 `*backend.CodeGe
 
 系統管理的基礎管理統一使用「系統設定」入口維護普通設定與表單設定；表單類型按設定 key 載入模組註冊的表單，重用統一查詢與更新介面。
 
-資料庫遷移檔案內建於後端二進位檔；Docker 與後端壓縮包仍包含該目錄用於發佈歸檔。資料庫只儲存遷移檔案引用及校驗值，歷史檔案需要保留；既有正文記錄需在升級前備份轉換。詳見 [後端遷移檔案與記錄](backend/README.md#迁移文件与记录)。
+資料庫遷移檔案內建於後端二進位檔；Docker 與後端壓縮包仍包含該目錄用於發佈歸檔。資料庫只儲存遷移檔案引用及校驗值，歷史檔案需要保留；既有正文記錄需在升級前備份轉換。詳見 [後端遷移檔案與記錄](backend/README.md#数据与迁移)。
 
 ## 租戶專案授權
 
