@@ -597,6 +597,76 @@
       }
     ]
   },
+  "Dialog/ProDrawer.vue": {
+    "props": [
+      {
+        "name": "title",
+        "description": "抽屉标题。",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "size",
+        "description": "抽屉宽度或高度，取决于打开方向。",
+        "type": "string | number",
+        "required": false
+      },
+      {
+        "name": "direction",
+        "description": "抽屉打开方向。",
+        "type": "\"rtl\" | \"ltr\" | \"ttb\" | \"btt\"",
+        "required": false,
+        "default": "\"rtl\""
+      },
+      {
+        "name": "destroyOnClose",
+        "description": "关闭后是否卸载内容。",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "modelValue",
+        "description": "双向绑定值",
+        "type": "boolean",
+        "required": true
+      }
+    ],
+    "events": [
+      {
+        "name": "close",
+        "description": "关闭时触发。",
+        "type": "() => void"
+      },
+      {
+        "name": "closed",
+        "description": "关闭动画完成后触发。",
+        "type": "() => void"
+      },
+      {
+        "name": "update:modelValue",
+        "description": "更新双向绑定值",
+        "type": "(value: boolean) => void"
+      }
+    ],
+    "slots": [
+      {
+        "name": "header",
+        "description": "",
+        "type": "(scope: Record<string, unknown>) => unknown"
+      },
+      {
+        "name": "default",
+        "description": "",
+        "type": "() => unknown"
+      },
+      {
+        "name": "footer",
+        "description": "",
+        "type": "() => unknown"
+      }
+    ],
+    "methods": []
+  },
   "Dict/DictLabel.vue": {
     "props": [
       {

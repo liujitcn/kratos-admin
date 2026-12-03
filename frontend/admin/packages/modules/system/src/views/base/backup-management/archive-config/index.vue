@@ -18,9 +18,10 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, reactive, ref } from "vue";
 import { CirclePlus, Delete, EditPen } from "@element-plus/icons-vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
 import FormDialog from "@liujitcn/kratos-admin-core/components/Dialog/FormDialog.vue";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
@@ -149,19 +150,14 @@ async function setStatus(row: BaseTableArchiveForm) {
   const action = t(status === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
   const name = row.table_name || row.source_name || `ID:${row.id}`;
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("common.dialog.status_change", {
         action,
         resource: t("system.backup.archive.config"),
         field: t("system.backup.field.table_name"),
         value: name
       }),
-      t("common.title.notice"),
-      {
-        confirmButtonText: t("common.action.confirm"),
-        cancelButtonText: t("common.action.cancel"),
-        type: "warning"
-      }
+      { title: t("common.title.notice") }
     );
     await defBaseTableArchiveService.SetBaseTableArchiveStatus({ id: row.id, status });
     row.status = status;
@@ -172,7 +168,7 @@ async function setStatus(row: BaseTableArchiveForm) {
   }
 }
 /** 兼容行删除与批量删除两种入参，确认后批量删除并刷新列表。 */
-async function remove(selected: number | number[] | BaseTableArchiveForm) { let ids: number[]; if (Array.isArray(selected)) ids = selected.map(Number); else if (typeof selected === "object") ids = [selected.id]; else ids = normalizeSelectedIds(selected).map(Number); if (!ids.length) return; await ElMessageBox.confirm(t("common.dialog.delete_selected", { resource: t("system.backup.archive.config") }), t("common.title.warning"), { type: "warning" }); await defBaseTableArchiveService.DeleteBaseTableArchive({ id: ids.join(",") }); ElMessage.success(t("common.message.delete_success", { resource: t("system.backup.archive.config") })); refresh(); }
+async function remove(selected: number | number[] | BaseTableArchiveForm) { let ids: number[]; if (Array.isArray(selected)) ids = selected.map(Number); else if (typeof selected === "object") ids = [selected.id]; else ids = normalizeSelectedIds(selected).map(Number); if (!ids.length) return; await confirmAction(t("common.dialog.delete_selected", { resource: t("system.backup.archive.config") })); await defBaseTableArchiveService.DeleteBaseTableArchive({ id: ids.join(",") }); ElMessage.success(t("common.message.delete_success", { resource: t("system.backup.archive.config") })); refresh(); }
 /** 归档模式的展示文案。 */
 function modeLabel(value: BaseTableArchiveMode) { return modeOptions.value.find(item => item.value === value)?.label ?? String(value); }
 /** 格式化数据表选项，优先显示中文注释并保留物理表名。 */

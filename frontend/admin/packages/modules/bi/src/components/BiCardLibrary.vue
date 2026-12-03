@@ -81,16 +81,18 @@
       :total="total"
       layout="prev,pager,next"
       @current-change="loadCards"
-    /><BiCardFormDialog v-model="editorOpen" :sources="sources" :card="editingCard" @saved="reload" /><el-dialog
+    /><BiCardFormDialog v-model="editorOpen" :sources="sources" :card="editingCard" @saved="reload" /><ProDialog
       :model-value="Boolean(previewCard)"
       :title="t('bi.card.preview')"
       width="min(760px,94vw)"
+      top="15vh"
+      :show-footer="false"
       destroy-on-close
       @close="previewCard = undefined"
       ><BiDataCard
         v-if="previewCard"
         :card="previewCard"
-        :source-name="sources.find(item => item.code === previewCard?.source_code)?.name || previewCard.source_code" /></el-dialog
+        :source-name="sources.find(item => item.code === previewCard?.source_code)?.name || previewCard.source_code" /></ProDialog
     ><FormDialog
       v-model="dashboardOpen"
       :model="target"
@@ -104,6 +106,8 @@
   </div>
 </template>
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
+import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
 import { computed, onMounted, onActivated, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import { t } from "@liujitcn/kratos-admin-core";
@@ -211,7 +215,7 @@ async function toggleFavorite(card: BiCard) {
 /** 删除当前用户自己的卡片，确认时展示卡片名称。 */
 async function remove(card: BiCard) {
   try {
-    await ElMessageBox.confirm(t("bi.card.delete_confirm", { name: card.name }), t("common.action.delete"), { type: "warning" });
+    await confirmAction(t("bi.card.delete_confirm", { name: card.name }), { title: t("common.action.delete") });
   } catch {
     return;
   }

@@ -52,7 +52,7 @@ const columns = computed<ColumnProps[]>(() => [
   },
   { prop: "latency_ms", label: t("system.base.log.field.latency_ms"), minWidth: 110, align: "right" },
   { prop: "user_name", label: t("system.base.log.field.user_name"), minWidth: 130 },
-  { prop: "occurred_at", label: t("system.base.log.field.occurred_at"), minWidth: 190, align: "center", search: logDateSearch(t) },
+  { prop: "occurred_at", cellType: "datetime", label: t("system.base.log.field.occurred_at"), minWidth: 190, align: "center", search: logDateSearch(t) },
   logDetailColumn(t("common.action.view"), id => page.value?.handleOpenDialog(id))
 ]);
 

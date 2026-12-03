@@ -10,7 +10,7 @@
   各表格页把行数据组装成 DemoDetailModel 后传给本组件即可复用。
 -->
 <template>
-  <el-drawer
+  <ProDrawer
     :model-value="modelValue"
     :title="detail?.title ?? t('common.action.detail')"
     size="62%"
@@ -60,10 +60,11 @@
         </el-collapse>
       </el-tab-pane>
     </el-tabs>
-  </el-drawer>
+  </ProDrawer>
 </template>
 
 <script setup lang="ts">
+import ProDrawer from "@/components/Dialog/ProDrawer.vue";
 import { t } from "@/locales";
 import type { DemoDetailModel } from "../demo-data";
 

@@ -28,8 +28,9 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, reactive, ref } from "vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import { CirclePlus, Delete, EditPen } from "@element-plus/icons-vue";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
 import FormDialog from "@liujitcn/kratos-admin-core/components/Dialog/FormDialog.vue";
@@ -41,7 +42,7 @@ import { useTenantScope } from "@liujitcn/kratos-admin-core/tenant";
 import { t } from "@liujitcn/kratos-admin-core";
 import { encodeSecretFields } from "@liujitcn/kratos-admin-core/security";
 import { defBaseOauthProviderService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_oauth_provider";
-import { loadEnabledBaseLanguages } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_language";
+import { loadDynamicI18nLanguages } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_language";
 import type {
   BaseOauthProvider,
   BaseOauthProviderForm,
@@ -134,7 +135,7 @@ const columns = computed<ColumnProps[]>(() => [
       beforeChange: scope => handleSetStatus(scope.row as BaseOauthProvider)
     }
   },
-  { prop: "updated_at", label: t("common.field.updated_at"), minWidth: 180, align: "center" },
+  { prop: "updated_at", cellType: "datetime", label: t("common.field.updated_at"), minWidth: 180, align: "center" },
   {
     prop: "operation",
     label: t("common.field.operation"),
@@ -164,7 +165,7 @@ async function requestTable(params: Record<string, unknown>) {
 
 /** 打开 OAuth 登录方式表单。 */
 async function openDialog(id?: number) {
-  await loadEnabledBaseLanguages();
+  await loadDynamicI18nLanguages();
   await formDialogRef.value?.open({
     load: () => (id ? defBaseOauthProviderService.GetBaseOauthProvider({ id }) : undefined),
     commit: data => {
@@ -188,8 +189,8 @@ async function handleSubmit() {
   payload.config = config;
   const source = await encodeSecretFields(formFields.value, payload);
   payload.scopes = [...new Set(formData.scopes.map(value => value.trim()).filter(Boolean))];
-  source.name_i18ns = serializeDynamicI18ns(nameI18nValues.value, "base_oauth_provider.name", source.id, source.name);
-  source.description_i18ns = serializeDynamicI18ns(descriptionI18nValues.value, "base_oauth_provider.description", source.id, source.name);
+  source.name_i18ns = serializeDynamicI18ns(nameI18nValues.value, "base_oauth_provider.name", source.id);
+  source.description_i18ns = serializeDynamicI18ns(descriptionI18nValues.value, "base_oauth_provider.description", source.id);
   const form = source as BaseOauthProviderForm;
   if (form.id) await defBaseOauthProviderService.UpdateBaseOauthProvider({ base_oauth_provider: form });
   else await defBaseOauthProviderService.CreateBaseOauthProvider({ base_oauth_provider: form });
@@ -202,7 +203,7 @@ async function handleSubmit() {
 async function handleDelete(value: BaseOauthProvider | number | number[]) {
   const ids = (Array.isArray(value) ? value : typeof value === "object" ? [value.id] : normalizeSelectedIds(value)).join(",");
   if (!ids) return;
-  await ElMessageBox.confirm(t("common.confirm.delete"), t("common.title.warning"), { type: "warning" });
+  await confirmAction(t("common.confirm.delete"));
   await defBaseOauthProviderService.DeleteBaseOauthProvider({ id: ids });
   await proTable.value?.getTableList();
   ElMessage.success(t("common.message.operation_success"));
@@ -212,15 +213,14 @@ async function handleDelete(value: BaseOauthProvider | number | number[]) {
 async function handleSetStatus(row: BaseOauthProvider) {
   const status = row.status === Status.STATUS_ENABLE ? Status.STATUS_DISABLE : Status.STATUS_ENABLE;
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("common.dialog.status_change", {
         action: t(status === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled"),
         resource: t("system.base.oauth_provider.resource"),
         field: t("system.base.oauth_provider.field.name"),
         value: row.name
       }),
-      t("common.title.notice"),
-      { type: "warning" }
+      { title: t("common.title.notice") }
     );
     await defBaseOauthProviderService.SetBaseOauthProviderStatus({ id: row.id, status });
     return true;

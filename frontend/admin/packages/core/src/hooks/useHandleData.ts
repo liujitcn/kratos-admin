@@ -1,4 +1,5 @@
-import { ElMessageBox, ElMessage } from "element-plus";
+import { confirmAction } from "@/utils";
+import { ElMessage } from "element-plus";
 import { HandleData } from "./interface";
 import { t } from "@/locales";
 
@@ -17,12 +18,7 @@ export const useHandleData = (
   confirmType: HandleData.MessageType = "warning"
 ) => {
   return new Promise((resolve, reject) => {
-    ElMessageBox.confirm(t("core.data.confirm_action", { action: message }), t("common.title.warning"), {
-      confirmButtonText: t("common.action.confirm"),
-      cancelButtonText: t("common.action.cancel"),
-      type: confirmType,
-      draggable: true
-    })
+    confirmAction(t("core.data.confirm_action", { action: message }), { type: confirmType, draggable: true })
       .then(async () => {
         const res = await api(params);
         if (!res) return reject(false);

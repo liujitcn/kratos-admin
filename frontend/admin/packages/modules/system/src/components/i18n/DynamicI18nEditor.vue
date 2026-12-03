@@ -1,5 +1,5 @@
 <template>
-  <template v-if="enabled">
+  <template v-if="enabled || showWhenUnavailable || unavailable || visible">
     <slot name="trigger" :open="openDialog">
       <el-tooltip :content="t('system.base.i18n.field.i18ns')" placement="top" :show-after="250">
         <el-button
@@ -20,11 +20,16 @@
       append-to-body
       destroy-on-close
       :confirm-loading="translating"
-      :show-footer="!readonly"
+      :show-footer="enabled && !readonly"
       @confirm="confirmChanges"
       @close="closeDialog"
     >
-      <div class="i18n-editor">
+      <el-empty v-if="!enabled" :description="unavailableMessage">
+        <el-button v-if="languageState === 'failed'" @click="retryLanguages">
+          {{ t("system.base.i18n.action.retry_languages") }}
+        </el-button>
+      </el-empty>
+      <div v-else class="i18n-editor">
         <div v-if="!readonly" class="i18n-editor__toolbar">
           <el-button
             type="primary"
@@ -45,7 +50,8 @@
             <div class="i18n-editor__control">
               <el-input
                 :id="`${inputId}-${item.locale}`"
-                :model-value="item.text || source"
+                :model-value="item.text"
+                :placeholder="source"
                 :maxlength="maxlength"
                 :type="multiline ? 'textarea' : 'text'"
                 :rows="multiline ? 5 : undefined"
@@ -76,8 +82,8 @@ import { computed, ref, useId, watch } from "vue";
 import { Languages } from "@lucide/vue";
 import { t } from "@liujitcn/kratos-admin-core";
 import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
+import { loadDynamicI18nLanguages, useEnabledBaseLanguages } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_language";
 import { defBaseI18nService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_i18n";
-import { useEnabledBaseLanguages } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_language";
 import { getEditableLanguageOptions, getLanguageLabel, type DynamicI18nValue } from "./dynamicI18n";
 
 /** 字段旁国际化入口及本地草稿编辑弹窗。 */
@@ -88,6 +94,8 @@ interface DynamicI18nEditorProps {
   multiline?: boolean;
   disabled?: boolean;
   readonly?: boolean;
+  /** 没有可编辑语言时仍显示入口，并在弹窗说明原因。 */
+  showWhenUnavailable?: boolean;
 }
 const props = withDefaults(defineProps<DynamicI18nEditorProps>(), {
   source: "",
@@ -97,8 +105,15 @@ const props = withDefaults(defineProps<DynamicI18nEditorProps>(), {
   readonly: false
 });
 const emit = defineEmits<{ "update:modelValue": [value: DynamicI18nValue[]] }>();
-const { languages } = useEnabledBaseLanguages();
-const enabled = computed(() => languages.value.some(item => !item.is_primary && item.status === 1));
+const { state: languageState } = useEnabledBaseLanguages();
+const enabled = computed(() => getEditableLanguageOptions().length > 0);
+const unavailable = computed(() => languageState.value === "forbidden" || languageState.value === "failed");
+const unavailableMessage = computed(() => {
+  if (languageState.value === "loading") return t("system.base.i18n.message.languages_loading");
+  if (languageState.value === "forbidden") return t("system.base.i18n.message.languages_forbidden");
+  if (languageState.value === "failed") return t("system.base.i18n.message.languages_failed");
+  return t("system.base.i18n.message.no_target_language");
+});
 const inputId = useId();
 const visible = ref(false);
 const draftValues = ref<DynamicI18nValue[]>([]);
@@ -106,19 +121,24 @@ const translating = ref(false);
 const translatingLocale = ref("");
 let requestVersion = 0;
 
-/** 打开编辑窗口，未填写译文使用原值展示，不提前写入主表单。 */
+/** 打开编辑窗口，未填写译文使用源文占位，保留原始译文用于识别修改。 */
 function openDialog() {
-  draftValues.value = getEditableLanguageOptions().map(({ value }) => ({
-    locale: value,
-    id: props.modelValue.find(item => item.locale === value)?.id ?? 0,
-    text: props.modelValue.find(item => item.locale === value)?.text ?? ""
-  }));
+  draftValues.value = getEditableLanguageOptions().map(({ value }) => {
+    const item = props.modelValue.find(item => item.locale === value);
+    return item ? { ...item } : { locale: value, id: 0, text: "" };
+  });
   visible.value = true;
+}
+
+/** 重新加载翻译语言，成功后在当前弹窗读取原译文。 */
+async function retryLanguages() {
+  await loadDynamicI18nLanguages();
+  if (visible.value && enabled.value) openDialog();
 }
 
 /** 将用户确认的译文交给主表单，实际保存由主表单负责。 */
 function confirmChanges() {
-  if (translating.value) return;
+  if (translating.value || props.readonly) return;
   const editable = new Set(draftValues.value.map(item => item.locale));
   emit("update:modelValue", [
     ...props.modelValue.filter(item => !editable.has(item.locale)),

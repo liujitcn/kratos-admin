@@ -25,6 +25,7 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, onMounted, reactive, ref } from "vue";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
@@ -330,15 +331,13 @@ function handleSubmit() {
 async function handleSetStatus(row: OauthClient) {
   const nextStatus = row.status === Status.STATUS_ENABLE ? Status.STATUS_DISABLE : Status.STATUS_ENABLE;
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("common.dialog.status_change", {
         action: nextStatus === Status.STATUS_ENABLE ? t("common.action.enable") : t("common.action.disable"),
         resource: t("system.base.oauth_client.resource"),
         field: t("system.base.oauth_client.field.client_name"),
         value: row.client_name
-      }),
-      t("common.title.warning"),
-      { type: "warning", confirmButtonText: t("common.action.confirm"), cancelButtonText: t("common.action.cancel") }
+      })
     );
     await defOauthClientService.SetOauthClientStatus({ id: row.id, status: nextStatus });
     ElMessage.success(t("common.message.update_success", { resource: t("system.base.oauth_client.resource") }));
@@ -370,11 +369,7 @@ function handleDelete(selected?: number | string | Array<number | string> | Oaut
         .filter(Boolean)
         .join(", ")}`
     : t("system.base.oauth_client.resource");
-  ElMessageBox.confirm(t("common.dialog.delete_selected", { resource }), t("common.title.warning"), {
-    type: "warning",
-    confirmButtonText: t("common.action.confirm"),
-    cancelButtonText: t("common.action.cancel")
-  })
+  confirmAction(t("common.dialog.delete_selected", { resource }))
     .then(() => {
       return defOauthClientService.DeleteOauthClient({ id: value });
     })
@@ -386,10 +381,8 @@ function handleDelete(selected?: number | string | Array<number | string> | Oaut
 
 /** 轮换客户端凭证并复制到剪贴板：轮换后旧凭证立即失效，需二次确认。 */
 async function handleCopyCredentials(row: OauthClient) {
-  await ElMessageBox.confirm(
-    t("system.base.oauth_client.confirm.rotate_credentials"),
-    t("common.title.warning"),
-    { type: "warning" }
+  await confirmAction(
+    t("system.base.oauth_client.confirm.rotate_credentials")
   );
   const credentials = await defOauthClientService.RotateOauthClientCredentials({ id: row.id });
   const content = [

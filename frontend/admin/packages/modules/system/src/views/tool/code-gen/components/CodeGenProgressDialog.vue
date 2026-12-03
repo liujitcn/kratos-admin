@@ -3,7 +3,8 @@
     :model-value="modelValue"
     :title="t('system.code.gen.progress.title')"
     width="1080px"
-    top="4vh"
+    class="adaptive-dialog"
+    align-center
     :close-on-click-modal="false"
     :show-footer="false"
     @update:model-value="emit('update:modelValue', $event)"
@@ -287,7 +288,9 @@ onBeforeUnmount(stopTracking);
 
 <style scoped lang="scss">
 .progress-dialog {
-  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
 .task-heading,
 .table-heading,
@@ -302,6 +305,7 @@ onBeforeUnmount(stopTracking);
 }
 .task-heading > div {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   align-items: baseline;
 }
@@ -313,7 +317,8 @@ onBeforeUnmount(stopTracking);
   color: var(--el-text-color-secondary);
 }
 .table-progress-list {
-  max-height: 54vh;
+  flex: 1;
+  min-height: 120px;
   overflow: auto;
 }
 .table-heading {

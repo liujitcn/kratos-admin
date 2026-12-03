@@ -24,8 +24,9 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, reactive, ref } from "vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import { CirclePlus, Delete, EditPen } from "@element-plus/icons-vue";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
@@ -116,7 +117,7 @@ const columns = computed<ColumnProps[]>(() => [
     }
   },
   { prop: "sort", label: t("system.base.language.field.sort"), width: 80, align: "right" },
-  { prop: "created_at", align: "center", label: t("common.field.created_at"), minWidth: 180 },
+  { prop: "created_at", cellType: "datetime", align: "center", label: t("common.field.created_at"), minWidth: 180 },
   {
     prop: "operation",
     label: t("common.field.operation"),
@@ -189,10 +190,8 @@ function handleBeforeSetStatus(row: BaseLanguage) {
     ElMessage.warning(t("system.base.language.message.primary_cannot_disable"));
     return Promise.resolve(false);
   }
-  return ElMessageBox.confirm(
-    t("system.base.language.message.confirm_status", { action: row.status === Status.STATUS_ENABLE ? t("common.status.disabled") : t("common.status.enabled"), name: row.native_name }),
-    t("common.title.warning"),
-    { type: "warning", confirmButtonText: t("common.action.confirm"), cancelButtonText: t("common.action.cancel") }
+  return confirmAction(
+    t("system.base.language.message.confirm_status", { action: row.status === Status.STATUS_ENABLE ? t("common.status.disabled") : t("common.status.enabled"), name: row.native_name })
   ).then(
     () =>
       defBaseLanguageService
@@ -209,11 +208,7 @@ function handleBeforeSetStatus(row: BaseLanguage) {
 /** 设置主语言前确认切换。 */
 function handleBeforeSetPrimary(row: BaseLanguage) {
   if (row.is_primary) return Promise.resolve(false);
-  return ElMessageBox.confirm(
-    t("system.base.language.message.confirm_primary", { name: row.native_name }),
-    t("common.title.warning"),
-    { type: "warning", confirmButtonText: t("common.action.confirm"), cancelButtonText: t("common.action.cancel") }
-  ).then(
+  return confirmAction(t("system.base.language.message.confirm_primary", { name: row.native_name })).then(
     () =>
       defBaseLanguageService
         .SetBaseLanguagePrimary({ id: row.id })
@@ -239,11 +234,9 @@ function handleDelete(selected?: BaseLanguage | BaseLanguage[] | number | string
     ElMessage.warning(t("common.message.select_delete_item"));
     return;
   }
-  ElMessageBox.confirm(t("system.base.language.message.confirm_delete", { name: rows.length === 1 ? rows[0].native_name : ids }), t("common.title.warning"), {
-    type: "warning",
-    confirmButtonText: t("common.action.confirm"),
-    cancelButtonText: t("common.action.cancel")
-  }).then(() => defBaseLanguageService.DeleteBaseLanguage({ id: ids })).then(() => {
+  confirmAction(
+    t("system.base.language.message.confirm_delete", { name: rows.length === 1 ? rows[0].native_name : ids })
+  ).then(() => defBaseLanguageService.DeleteBaseLanguage({ id: ids })).then(() => {
     invalidateEnabledBaseLanguages();
     void refreshAdminLanguageConfig();
     ElMessage.success(t("common.message.delete_success", { resource: t("system.base.language.resource") }));

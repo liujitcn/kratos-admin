@@ -526,6 +526,7 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import Sortable from "sortablejs";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { Delete, Document, List, Plus, Setting } from "@element-plus/icons-vue";
@@ -535,7 +536,7 @@ import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.v
 import { useAuthButtons } from "@liujitcn/kratos-admin-core/auth";
 import { useTabsStore } from "@liujitcn/kratos-admin-core/stores/runtime";
 import { defBaseDictService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_dict";
-import { loadEnabledBaseLanguages } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_language";
+import { loadDynamicI18nLanguages } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_language";
 import { defCodeGenColumnService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/code_gen_column";
 import type { DatabaseColumn, BaseTableOption } from "@liujitcn/kratos-admin-system/rpc/system/admin/v1/database";
 import { defDatabaseService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/database";
@@ -763,16 +764,15 @@ async function handleSaveColumns(showMessage = true) {
   const consistencyIssue = findCodeGenColumnOptionConsistencyIssue(columns.value);
   if (consistencyIssue) {
     try {
-      await ElMessageBox.confirm(
+      await confirmAction(
         t("system.code.gen.column.dialog.inconsistent_source", {
           column: consistencyIssue.columnName,
           scopes: consistencyIssue.scopes
         }),
-        t("system.code.gen.column.title.option_warning"),
         {
+          title: t("system.code.gen.column.title.option_warning"),
           confirmButtonText: t("system.code.gen.column.action.continue_save"),
-          cancelButtonText: t("system.code.gen.column.action.back_to_edit"),
-          type: "warning"
+          cancelButtonText: t("system.code.gen.column.action.back_to_edit")
         }
       );
     } catch {
@@ -1289,7 +1289,7 @@ function syncOptionKind(config: CodeGenOptionContainer, scope: CodeGenOptionScop
 
 onMounted(() => {
   syncWorkspaceTitle();
-  void loadEnabledBaseLanguages();
+  void loadDynamicI18nLanguages();
   void handleQuery();
 });
 

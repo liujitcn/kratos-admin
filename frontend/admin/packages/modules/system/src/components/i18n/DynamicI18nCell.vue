@@ -9,12 +9,12 @@
     @update:model-value="saveValues"
   >
     <template #trigger="{ open }">
-      <el-link class="dynamic-i18n-cell" type="primary" underline="never" @click="open">
+      <el-link class="dynamic-i18n-cell" type="primary" underline="never" :title="displaySource" @click="open">
         <span>{{ displaySource || "--" }}</span>
       </el-link>
     </template>
   </DynamicI18nEditor>
-  <span v-else>{{ source || "--" }}</span>
+  <span v-else :title="displaySource">{{ displaySource || "--" }}</span>
 </template>
 
 <script setup lang="ts">
@@ -23,7 +23,7 @@ import { t, useLocaleStore } from "@liujitcn/kratos-admin-core";
 import { defBaseI18nService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_i18n";
 import type { BaseI18n } from "@liujitcn/kratos-admin-system/rpc/system/admin/v1/base_i18n";
 import DynamicI18nEditor from "./DynamicI18nEditor.vue";
-import { getEditableLanguageOptions, type DynamicI18nValue } from "./dynamicI18n";
+import { getEditableLanguageOptions, resolveDynamicI18nText, type DynamicI18nValue } from "./dynamicI18n";
 
 /** 列表国际化字段入口，未启用非主语言时退回普通文本。 */
 interface DynamicI18nCellProps {
@@ -33,7 +33,7 @@ interface DynamicI18nCellProps {
   i18ns?: BaseI18n[];
   editable?: boolean;
 }
-const props = withDefaults(defineProps<DynamicI18nCellProps>(), { editable: true });
+const props = defineProps<DynamicI18nCellProps>();
 const { locale } = useLocaleStore();
 const enabled = computed(() => getEditableLanguageOptions().length > 0);
 const overrides = ref(new Map<string, string>());
@@ -45,7 +45,10 @@ const values = computed<DynamicI18nValue[]>(() =>
     return { id: record?.id ?? 0, locale: value, text: overrides.value.get(value) ?? record?.name ?? "" };
   })
 );
-const displaySource = computed(() => values.value.find(item => item.locale === locale.value)?.text || props.source);
+const displaySource = computed(() => {
+  const override = overrides.value.get(locale.value);
+  return override === undefined ? resolveDynamicI18nText(props.source, props.i18ns, locale.value) : override || props.source;
+});
 
 /** 仅在确认后保存发生变化的译文，打开窗口不会自动翻译或写库。 */
 async function saveValues(next: DynamicI18nValue[]) {
@@ -81,7 +84,7 @@ async function saveValues(next: DynamicI18nValue[]) {
 }
 
 watch(
-  () => [props.targetKey, props.targetId],
+  () => [props.targetKey, props.targetId, props.i18ns],
   () => {
     resourceVersion++;
     overrides.value.clear();

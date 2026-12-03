@@ -33,7 +33,7 @@ const columns = computed<ColumnProps[]>(() => [
   { prop: "error", label: t("system.backup.field.error"), minWidth: 220, render: scope => resolvePersistedMessage(scope.row.error) },
   { prop: "started_at", align: "center", label: t("system.backup.field.started_at"), minWidth: 170, render: scope => formatDateTime(scope.row.started_at) },
   { prop: "finished_at", align: "center", label: t("system.backup.field.finished_at"), minWidth: 170, render: scope => formatDateTime(scope.row.finished_at) },
-  { prop: "verified_at", label: t("system.backup.field.verified_at"), minWidth: 170 }
+  { prop: "verified_at", cellType: "datetime", label: t("system.backup.field.verified_at"), minWidth: 170 }
 ]);
 
 /** 请求备份记录分页列表。 */

@@ -361,6 +361,58 @@
   }
 }
 
+// 内容会切换或异步增长的弹窗使用固定外框，正文随视口收缩。
+.el-dialog.adaptive-dialog {
+  display: flex;
+  flex-direction: column;
+  height: min(760px, calc(100dvh - 32px));
+  margin: auto;
+  &.adaptive-dialog--compact {
+    height: min(660px, calc(100dvh - 32px));
+  }
+  > .el-dialog__header,
+  > .el-dialog__footer {
+    flex-shrink: 0;
+  }
+  > .el-dialog__body {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden auto;
+    overflow-wrap: anywhere;
+  }
+  > .adaptive-dialog-column {
+    display: flex;
+    flex-direction: column;
+  }
+}
+.adaptive-dialog-tabs.el-tabs {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  > .el-tabs__header {
+    flex-shrink: 0;
+  }
+  > .el-tabs__content {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden auto;
+  }
+}
+.adaptive-dialog-table {
+  flex: 1;
+  min-height: 0;
+  > .table-main {
+    min-height: 0;
+    > .el-pagination {
+      flex-wrap: wrap;
+      row-gap: 8px;
+    }
+  }
+}
+
 @media screen and (width <= 768px) {
   .el-dialog {
     margin-top: 4vh;

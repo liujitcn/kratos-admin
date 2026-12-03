@@ -188,7 +188,7 @@ pnpm --filter @liujitcn/kratos-admin-core build:package
 pnpm --filter @liujitcn/kratos-admin-core pack
 ```
 
-时间列的对齐方式由页面通过 `align` 显式配置，ProTable 不按时间字段名称判断；修改时间列使用 `align: "center"` 居中显示。
+日期时间列使用 `cellType: "datetime"`，按浏览器本地时区显示 `YYYY-MM-DD HH:mm:ss`，空值显示 `-`。时间列的对齐方式由页面通过 `align` 显式配置，例如 `align: "center"`。
 
 管理端切换语言后，ProTable 同步响应式列配置中的表头、搜索项、行操作和列设置文案，保留当前筛选、分页、勾选及用户调整的列显隐、排序设置；异步枚举在公共字典刷新后重新加载，过期请求不会覆盖最新结果。页面文案应在模板或 `computed` 中调用 `t()`，避免将翻译结果保存为固定字符串。
 

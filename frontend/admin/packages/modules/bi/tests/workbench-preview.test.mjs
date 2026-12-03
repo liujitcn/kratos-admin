@@ -482,8 +482,9 @@ test("重复预览冲突只定位服务端明确给出的已保存卡片", () =>
  for(const cause of [new Error("42"),{response:{data:{code:403,metadata:{card_id:"42"}}}},{response:{data:{code:409,metadata:{card_id:"NaN"}}}}]) assert.equal(metricEdit.appliedCardID(cause),0);
 });
 
-test("数据源模型表预览使用当前表和租户列，并优先使用中文字段注释", async () => {
+test("数据源模型表预览使用当前表和租户列，显示中文注释且不固定 operation 字段", async () => {
  const calls=[];
+ const columns=[{name:"id",comment:"编号"},{name:"amount",comment:""},{name:"operation",comment:"操作方法"}];
  let emptyResponse=false;
  const props=vue.reactive({modelValue:false,source:{id:7,name:"销售数据",code:"sales"}});
  const state=setupComponent("BiSourceModelDialog",props,{
@@ -497,18 +498,26 @@ test("数据源模型表预览使用当前表和租户列，并优先使用中�
   "../api/bi/admin/v1/bi_query":{defBiQueryService:{}},
   "../api/bi/admin/v1/bi_source":{defBiSourceService:{
    GetBiSource:async()=>({}),ListBiSourceTables:async()=>({tables:[]}),
-   PageBiSourceTableData:async request=>{calls.push(request);return emptyResponse ? {columns:[{name:"id",comment:"编号"},{name:"amount",comment:""}],total:21} : {columns:[{name:"id",comment:"编号"},{name:"amount",comment:""}],rows:[{values:["1","20"]}],total:21}}
+   PageBiSourceTableData:async request=>{
+    calls.push(request);
+    return {columns,rows:emptyResponse ? undefined : [{values:["1","20","GET"]}],total:21};
+   }
   }}
  });
  state.model.value.tables=[{key:"public.orders",tenant_column:"tenant_id",x:0,y:0}];
- state.openTableData({key:"public.orders",schema_name:"public",name:"orders",columns:[{name:"id",comment:"编号"},{name:"amount",comment:""}]});
+ state.openTableData({key:"public.orders",schema_name:"public",name:"orders",columns});
  const result=await state.requestTableData({page_num:2,page_size:20});
  assert.deepEqual(calls,[{id:7,table_key:"public.orders",tenant_column:"tenant_id",page_num:2,page_size:20}]);
  assert.equal(state.dataPreviewColumns.value[0].label,"编号");
  assert.equal(state.dataPreviewColumns.value[1].label,"amount");
+ const lastColumn=state.dataPreviewColumns.value.at(-1);
+ assert.equal(lastColumn.prop,"operation");
+ assert.equal(lastColumn.label,"操作方法");
+ assert.equal(lastColumn.fixed,false);
  assert.equal(result.data.list.length,1);
  assert.equal(result.data.list[0].id,"1");
  assert.equal(result.data.list[0].amount,"20");
+ assert.equal(result.data.list[0].operation,"GET");
  assert.equal(result.data.list[0].__row_id,"public.orders:2:0");
  assert.equal(result.data.total,21);
  emptyResponse=true;

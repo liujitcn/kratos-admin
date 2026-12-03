@@ -21,14 +21,14 @@ test("登录策略列表的两个开关均先确认再保存", async () => {
   assert.ok(concurrentColumn, "缺少允许同时登录列配置");
   assert.match(concurrentColumn, /beforeChange: scope => handleSetConcurrentLogin/);
   assert.ok(concurrentBlock, "缺少允许同时登录切换方法");
-  assert.match(concurrentBlock, /ElMessageBox\.confirm/);
+  assert.match(concurrentBlock, /confirmAction\(/);
   assert.match(concurrentBlock, /GetBaseLoginPolicy/);
   assert.match(concurrentBlock, /UpdateBaseLoginPolicy/);
-  assert.ok(concurrentBlock.indexOf("ElMessageBox.confirm") < concurrentBlock.indexOf("UpdateBaseLoginPolicy"));
+  assert.ok(concurrentBlock.indexOf("confirmAction(") < concurrentBlock.indexOf("UpdateBaseLoginPolicy"));
   assert.ok(statusBlock, "缺少登录策略状态切换方法");
-  assert.match(statusBlock, /ElMessageBox\.confirm/);
+  assert.match(statusBlock, /confirmAction\(/);
   assert.match(statusBlock, /SetBaseLoginPolicyStatus/);
-  assert.ok(statusBlock.indexOf("ElMessageBox.confirm") < statusBlock.indexOf("SetBaseLoginPolicyStatus"));
+  assert.ok(statusBlock.indexOf("confirmAction(") < statusBlock.indexOf("SetBaseLoginPolicyStatus"));
 });
 
 test("登录策略单行和批量删除均提取有效ID", async () => {

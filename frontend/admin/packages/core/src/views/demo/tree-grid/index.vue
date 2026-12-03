@@ -36,8 +36,9 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@/utils";
 import { computed, ref } from "vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import { CirclePlus, Delete, EditPen, Plus, View } from "@element-plus/icons-vue";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@/components/ProTable/interface";
 import ProTable from "@/components/ProTable";
@@ -209,13 +210,11 @@ function handleDelete(row: DemoCatalog) {
     ElMessage.warning(t("core.demo.grid.message.has_children"));
     return;
   }
-  ElMessageBox.confirm(
+  confirmAction(
     `${t("common.dialog.delete_single", { resource: t("core.demo.resource.doc_catalog") })}\n${t("common.dialog.resource_field", {
       field: t("core.demo.grid.field.name"),
       value: row.name
-    })}`,
-    t("common.title.warning"),
-    { confirmButtonText: t("common.action.confirm"), cancelButtonText: t("common.action.cancel"), type: "warning" }
+    })}`
   ).then(
     () => {
       const remove = (nodes: DemoCatalog[]): DemoCatalog[] =>

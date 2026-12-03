@@ -5,6 +5,7 @@
 <script setup lang="ts" name="TableColumn">
 import { h, inject, isProxy, markRaw, onUnmounted, ref, toRaw, useSlots, withDirectives } from "vue";
 import type { ObjectDirective } from "vue";
+import { useMediaQuery } from "@vueuse/core";
 import {
   ElButton,
   ElDropdown,
@@ -20,7 +21,7 @@ import DictLabel from "@/components/Dict/DictLabel.vue";
 import { ColumnProps, HeaderRenderScope, RenderScope, TableActionProps } from "@/components/ProTable/interface";
 import type { TableAlign } from "@/utils/proTable";
 import { filterEnum, formatValue, handleProp, handleRowAccordingToProp } from "@/utils";
-import { formatPrice, formatSrc } from "@/utils/utils";
+import { formatDateTime, formatPrice, formatSrc } from "@/utils/utils";
 import { t } from "@/locales";
 
 const props = defineProps<{
@@ -29,6 +30,7 @@ const props = defineProps<{
 }>();
 
 const slots = useSlots();
+const narrowScreen = useMediaQuery("(max-width: 767px)");
 
 const enumMap = inject("enumMap", ref(new Map()));
 
@@ -312,6 +314,8 @@ const renderPresetCell = (item: ColumnProps, scope: RenderScope<any>) => {
       return renderActionsCell(item, scope);
     case "money":
       return renderMoneyCell(item, scope);
+    case "datetime":
+      return formatDateTime(handleRowAccordingToProp(scope.row, item.prop!));
     default:
       return null;
   }
@@ -333,7 +337,7 @@ const RenderTableColumn = (item: ColumnProps) => {
             ? (actionWidths.value.get(item.prop ?? item.label ?? "") ?? 80)
             : 160
           : undefined),
-      fixed: item.fixed ?? (isActionColumn ? "right" : undefined),
+      fixed: item.fixed ?? (isActionColumn && !narrowScreen.value ? "right" : undefined),
       align: item.align ?? props.resolveAlign?.(item) ?? "left",
       showOverflowTooltip: item.showOverflowTooltip ?? item.prop !== "operation"
     },

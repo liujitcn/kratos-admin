@@ -44,6 +44,7 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, h, onMounted, ref } from "vue";
 import { ElIcon, ElMessage, ElMessageBox } from "element-plus";
 import {
@@ -229,30 +230,14 @@ async function handleCommand(command: string | number | object, file: AiFile) {
       await defAiFileService.RenameAiFile({ id: file.id, file_name: result.value });
       ElMessage.success(t("system.ai.workspace.file_renamed"));
     } else if (command === "trash") {
-      await ElMessageBox.confirm(
-        t("system.ai.workspace.move_to_trash_confirm", { name: file.file_name }),
-        t("common.title.warning"),
-        {
-          type: "warning",
-          confirmButtonText: t("common.action.confirm"),
-          cancelButtonText: t("common.action.cancel")
-        }
-      );
+      await confirmAction(t("system.ai.workspace.move_to_trash_confirm", { name: file.file_name }));
       await defAiFileService.TrashAiFile({ id: file.id });
       ElMessage.success(t("system.ai.workspace.file_trashed"));
     } else if (command === "restore") {
       await defAiFileService.RestoreAiFile({ id: file.id });
       ElMessage.success(t("system.ai.workspace.file_restored"));
     } else if (command === "delete") {
-      await ElMessageBox.confirm(
-        t("system.ai.workspace.delete_file_confirm", { name: file.file_name }),
-        t("common.title.warning"),
-        {
-          type: "warning",
-          confirmButtonText: t("common.action.confirm"),
-          cancelButtonText: t("common.action.cancel")
-        }
-      );
+      await confirmAction(t("system.ai.workspace.delete_file_confirm", { name: file.file_name }));
       await defAiFileService.DeleteAiFile({ id: file.id });
       ElMessage.success(t("system.ai.workspace.file_deleted"));
     } else {

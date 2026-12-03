@@ -1,5 +1,5 @@
 <template>
-  <el-dialog
+  <ProDialog
     v-model="open"
     :title="source?.name || t('bi.source.model.title')"
     width="min(1680px, 98vw)"
@@ -9,7 +9,7 @@
   >
     <div v-loading="loading || saving" class="source-model">
       <el-steps :active="step" finish-status="success" simple>
-        <el-step :title="t('bi.source.model.step.tables')" />
+        <el-step :title="`${t('bi.source.model.step.tables')} (${selectedTables.length} / 8)`" />
         <el-step :title="t('bi.source.model.step.relations')" />
         <el-step :title="t('bi.source.model.step.fields')" />
       </el-steps>
@@ -48,7 +48,6 @@
           </div>
           <el-empty v-if="!filteredTables.length" :description="t('bi.source.model.tables_empty')" />
         </el-scrollbar>
-        <div class="source-model__selection-count">{{ selectedTables.length }} / 8</div>
       </section>
 
       <section v-else-if="step === 1" class="source-model__relations">
@@ -274,23 +273,35 @@
         </template>
       </div>
     </template>
-  </el-dialog>
+  </ProDialog>
 
-  <el-dialog v-model="tablePreviewOpen" :title="tablePreviewTitle" width="min(1200px, 92vw)" destroy-on-close @closed="closeTablePreview">
+  <ProDialog
+    v-model="tablePreviewOpen"
+    :title="tablePreviewTitle"
+    class="adaptive-dialog"
+    body-class="adaptive-dialog-column adaptive-dialog-table no-card"
+    width="min(1200px, 92vw)"
+    align-center
+    :show-footer="false"
+    destroy-on-close
+    @closed="closeTablePreview"
+  >
     <ProTable
       v-if="previewTable"
       :key="`${props.source?.id ?? 0}-${previewTable.key}`"
       row-key="__row_id"
+      height="100%"
       :columns="dataPreviewColumns"
       :init-param="previewInitParam"
       :request-api="requestTableData"
       :request-error="handlePreviewError"
       :tool-button="false"
     />
-  </el-dialog>
+  </ProDialog>
 </template>
 
 <script setup lang="ts">
+import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
 import { computed, h, nextTick, ref, useId, watch } from "vue";
 import { VueFlow, Handle, MarkerType, Panel, Position, useVueFlow } from "@vue-flow/core";
 import type { Connection, Edge, EdgeMouseEvent, Node, NodeDragEvent } from "@vue-flow/core";
@@ -371,6 +382,7 @@ const dataPreviewColumns = computed<ColumnProps[]>(() => (previewTable.value?.co
   prop: column.name,
   label: column.comment || column.name,
   minWidth: 140,
+  fixed: false, // 表字段 operation 也是普通数据列，不使用 ProTable 的操作列固定规则。
   showOverflowTooltip: true,
   headerRender: () => h("span", {title: column.name}, column.comment || column.name)
 })));
@@ -928,7 +940,7 @@ function isCurrentSession(currentSession: number, sourceID: number): boolean {
 
 .source-model__tables {
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto 1fr;
   flex: 1;
   min-height: 0;
   margin-top: 20px;
@@ -977,8 +989,7 @@ function isCurrentSession(currentSession: number, sourceID: number): boolean {
   min-width: 0;
 }
 
-.source-model__table-info small,
-.source-model__selection-count {
+.source-model__table-info small {
   flex-shrink: 0;
   color: var(--el-text-color-secondary);
 }
@@ -993,11 +1004,6 @@ function isCurrentSession(currentSession: number, sourceID: number): boolean {
 
 .source-model__tenant-select {
   width: 190px;
-}
-
-.source-model__selection-count {
-  padding-top: 8px;
-  text-align: right;
 }
 
 .source-model__relations {

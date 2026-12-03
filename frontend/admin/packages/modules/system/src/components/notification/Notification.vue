@@ -31,7 +31,7 @@
           </span>
           <span class="notification-status" :style="{ backgroundColor: item.category_color || undefined }" aria-hidden="true"></span>
           <span class="notification-title">{{ resolvePersistedMessage(item.title) }}</span>
-          <span class="notification-time">{{ item.received_at }}</span>
+          <span class="notification-time">{{ formatDateTime(item.received_at) }}</span>
         </el-button>
         <el-empty v-if="notifications.length === 0" :description="t('system.notification.empty')" :image-size="72" />
       </div>
@@ -52,7 +52,7 @@
           <component :is="resolveNotificationIcon(detail.category_icon)" />
           <span>{{ detail.category_name }}</span>
         </span>
-        <span>{{ detail.received_at }}</span>
+        <span>{{ formatDateTime(detail.received_at) }}</span>
       </div>
       <RichTextPreview
         v-if="detail.content_format === MessageContentFormat.MESSAGE_CONTENT_FORMAT_RICH_TEXT"
@@ -72,6 +72,7 @@
 </template>
 
 <script setup lang="ts">
+import { formatDateTime } from "@liujitcn/kratos-admin-core/format";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { t } from "@liujitcn/kratos-admin-core";

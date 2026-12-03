@@ -59,7 +59,7 @@ const columns = computed<ColumnProps[]>(() => [
     render: scope => logEnumLabel(resultOptions.value, (scope.row as BaseLoginLog).result)
   },
   { prop: "client_ip", label: t("system.base.log.field.client_ip"), minWidth: 140 },
-  { prop: "occurred_at", label: t("system.base.log.field.occurred_at"), minWidth: 190, align: "center", search: logDateSearch(t) },
+  { prop: "occurred_at", cellType: "datetime", label: t("system.base.log.field.occurred_at"), minWidth: 190, align: "center", search: logDateSearch(t) },
   logDetailColumn(t("common.action.view"), id => page.value?.handleOpenDialog(id))
 ]);
 

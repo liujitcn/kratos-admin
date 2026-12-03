@@ -54,7 +54,13 @@ function load(relativePath, mocks = {}, globals = {}, renderTemplate = false) {
       ElMessage: { error: () => undefined },
       ...globals,
       require: name => {
+        if (name === "@liujitcn/kratos-admin-core") {
+          return { useLocaleStore: () => ({ locale: vue.ref("zh-CN") }), ...mocks[name] };
+        }
         if (Object.hasOwn(mocks, name)) return mocks[name];
+        if (name === "@liujitcn/kratos-admin-core/utils") {
+          return { confirmAction: () => assert.fail("当前场景不应打开确认框") };
+        }
         if (name.endsWith(".vue")) return {};
         assert.fail(`未配置测试依赖: ${name}`);
       }

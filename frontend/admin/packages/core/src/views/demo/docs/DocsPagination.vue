@@ -1,7 +1,7 @@
 <template>
   <div v-if="total > 0" class="docs-pagination">
     <div class="docs-pagination__summary" role="status">
-      <span>共 {{ total }} 项 · 第 {{ page }} / {{ Math.max(1, Math.ceil(total / pageSize)) }} 页</span>
+      <span>{{ t("core.demo.docs.pagination", { total, page, pages: Math.max(1, Math.ceil(total / pageSize)) }) }}</span>
     </div>
     <el-pagination
       :current-page="page"
@@ -16,6 +16,8 @@
 </template>
 
 <script setup lang="ts">
+import { t } from "@/locales";
+
 /** 组件 API 文档分页参数。 */
 interface DocsPaginationProps {
   total: number;

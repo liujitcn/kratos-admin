@@ -23,8 +23,9 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, onMounted, reactive, ref } from "vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import { CirclePlus, Delete } from "@element-plus/icons-vue";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
@@ -104,7 +105,7 @@ const columns = computed<ColumnProps[]>(() => [
   { prop: "delegator_name", label: t("system.workflow.delegation.field.delegator"), minWidth: 140 },
   { prop: "delegate_name", label: t("system.workflow.delegation.field.delegate"), minWidth: 140 },
   { prop: "remark", label: t("common.field.remark"), minWidth: 180 },
-  { prop: "created_at", label: t("common.field.created_at"), minWidth: 180, align: "center" },
+  { prop: "created_at", cellType: "datetime", label: t("common.field.created_at"), minWidth: 180, align: "center" },
   {
     prop: "operation",
     label: t("common.field.operation"),
@@ -192,15 +193,13 @@ function handleDelete(selected?: number | string | Array<number | string> | Work
     ElMessage.warning(t("common.message.select_delete_item"));
     return;
   }
-  ElMessageBox.confirm(
+  confirmAction(
     list.length === 1
       ? `${t("common.dialog.delete_single", { resource: t("system.workflow.delegation.resource") })}\n${t("common.dialog.resource_field", {
           field: t("system.workflow.delegation.field.delegator"),
           value: list[0].delegator_name || `ID:${list[0].id}`
         })}`
-      : t("common.dialog.delete_batch", { count: list.length, unit: "", resource: t("system.workflow.delegation.resource") }),
-    t("common.title.warning"),
-    { confirmButtonText: t("common.action.confirm"), cancelButtonText: t("common.action.cancel"), type: "warning" }
+      : t("common.dialog.delete_batch", { count: list.length, unit: "", resource: t("system.workflow.delegation.resource") })
   ).then(
     () =>
       defWorkflowDelegationService.DeleteWorkflowDelegation({ id: ids }).then(() => {

@@ -122,6 +122,10 @@
       "types": "./dist/package/declarations/src/components/Dialog/ProDialog.vue.d.ts",
       "default": "./dist/package/src/components/Dialog/ProDialog.vue"
     },
+    "./components/Dialog/ProDrawer.vue": {
+      "types": "./dist/package/declarations/src/components/Dialog/ProDrawer.vue.d.ts",
+      "default": "./dist/package/src/components/Dialog/ProDrawer.vue"
+    },
     "./components/Dialog/PasswordVerifyDialog.vue": {
       "types": "./dist/package/declarations/src/components/Dialog/PasswordVerifyDialog.vue.d.ts",
       "default": "./dist/package/src/components/Dialog/PasswordVerifyDialog.vue"

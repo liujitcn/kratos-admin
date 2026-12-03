@@ -40,6 +40,7 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@/utils";
 import { computed, ref, watch } from "vue";
 import { LOGIN_URL } from "@/config";
 import { useRouter } from "vue-router";
@@ -91,11 +92,7 @@ watch(
 
 /** 退出登录并清理当前登录态。 */
 const logout = async () => {
-  const confirmed = await ElMessageBox.confirm(t("core.layout.logout_confirm"), t("common.title.warning"), {
-    confirmButtonText: t("common.action.confirm"),
-    cancelButtonText: t("common.action.cancel"),
-    type: "warning"
-  }).then(() => true).catch(() => false);
+  const confirmed = await confirmAction(t("core.layout.logout_confirm")).then(() => true).catch(() => false);
   if (!confirmed) return;
 
   // 1.执行退出登录接口并清理本地状态

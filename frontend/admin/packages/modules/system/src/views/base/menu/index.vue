@@ -18,10 +18,10 @@
     <FormDialog
       v-model="dialog.visible"
       ref="formDialogRef"
-      class="menu-form-dialog"
+      class="menu-form-dialog adaptive-dialog"
       :title="t(dialog.editing ? 'system.base.menu.action.edit' : 'system.base.menu.action.create')"
       width="min(1440px, calc(100vw - 32px))"
-      top="4vh"
+      align-center
       label-width="180px"
       :model="formData"
       :fields="formFields"
@@ -35,7 +35,7 @@
       </template>
 
       <template #i18ns>
-        <DynamicI18nEditor v-model="i18nValues" :source="formData.meta.title" :maxlength="100" />
+        <DynamicI18nEditor v-model="i18nValues" :source="formData.meta.title" :maxlength="100" show-when-unavailable />
       </template>
 
       <template #apiTransfer>
@@ -61,6 +61,7 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, h, reactive, ref, resolveComponent, resolveDynamicComponent, watch } from "vue";
 import { ElIcon, ElTag, type FormRules } from "element-plus";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
@@ -76,7 +77,7 @@ import SelectIcon from "@liujitcn/kratos-admin-core/components/SelectIcon/index.
 import ApiTransfer from "@liujitcn/kratos-admin-system/components/api/ApiTransfer.vue";
 import { loadApiTransferCatalog, type ApiTransferOption } from "@liujitcn/kratos-admin-system/components/api/apiTransfer";
 import { defBaseMenuService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_menu";
-import { loadEnabledBaseLanguages } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_language";
+import { loadDynamicI18nLanguages } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_language";
 import { useAuthButtons } from "@liujitcn/kratos-admin-core/auth";
 import type { BaseApi } from "@liujitcn/kratos-admin-system/rpc/system/admin/v1/base_api";
 import type {
@@ -89,11 +90,12 @@ import type {
 import { Status } from "@liujitcn/kratos-admin-system/rpc/common/v1/enum";
 import { BaseMenuType } from "@liujitcn/kratos-admin-system/rpc/system/admin/v1/common";
 import { normalizeSelectedIds } from "@liujitcn/kratos-admin-core/table";
-import { t } from "@liujitcn/kratos-admin-core";
+import { t, useLocaleStore } from "@liujitcn/kratos-admin-core";
 import DynamicI18nEditor from "@liujitcn/kratos-admin-system/components/i18n/DynamicI18nEditor.vue";
 import DynamicI18nCell from "@liujitcn/kratos-admin-system/components/i18n/DynamicI18nCell.vue";
 import {
   normalizeDynamicI18ns,
+  resolveDynamicI18nText,
   serializeDynamicI18ns,
   type DynamicI18nRecord,
   type DynamicI18nValue
@@ -104,6 +106,7 @@ defineOptions({
   inheritAttrs: false
 });
 
+const { locale } = useLocaleStore();
 const APP_MENU_ROOT_ID = 99000000;
 
 /**
@@ -307,6 +310,7 @@ function renderMenuTitleCell(scope: RenderScope<BaseMenu>) {
     source: row.meta?.title ?? "",
     targetKey: "base_menu.meta.title",
     targetId: row.id,
+    editable: Boolean(BUTTONS.value["base:menu:update"]),
     i18ns: row.i18ns
   });
 }
@@ -363,8 +367,8 @@ const columns = computed<ColumnProps[]>(() => [
     width: 100,
     render: scope => renderHiddenCell(scope as unknown as RenderScope<BaseMenu>)
   },
-  { prop: "created_at", align: "center", label: t("common.field.created_at"), minWidth: 180 },
-  { prop: "updated_at", label: t("common.field.updated_at"), minWidth: 180, align: "center" },
+  { prop: "created_at", cellType: "datetime", align: "center", label: t("common.field.created_at"), minWidth: 180 },
+  { prop: "updated_at", cellType: "datetime", label: t("common.field.updated_at"), minWidth: 180, align: "center" },
   {
     prop: "operation",
     label: t("common.field.action"),
@@ -971,7 +975,7 @@ function buildMenuOptions(menuList: BaseMenu[] = []) {
         typeMap.set(item.id, item.type);
         if (mobileIds.has(item.parent_id ?? 0)) mobileIds.add(item.id);
         return {
-          label: item.meta?.title || item.name || item.path,
+          label: resolveDynamicI18nText(item.meta?.title ?? "", item.i18ns, locale.value) || item.name || item.path,
           value: item.id,
           children: convert(item.children ?? [])
         };
@@ -988,8 +992,7 @@ function buildSubmitPayload(): BaseMenuForm {
   payload.i18ns = serializeDynamicI18ns(
     i18nValues.value,
     "base_menu.meta.title",
-    payload.id,
-    payload.meta?.title ?? ""
+    payload.id
   );
   // 一级菜单在表单中保持空白，提交时仍按接口约定传回根节点标识。
   if (payload.id > 0 && payload.parent_id === undefined) payload.parent_id = 0;
@@ -1064,7 +1067,7 @@ function filterMenuTree(menuList: BaseMenu[], keywordMap: Record<string, string>
 
   return menuList.reduce<BaseMenu[]>((result, item) => {
     const children = filterMenuTree(item.children ?? [], keywordMap);
-    const title = item.meta?.title?.toLowerCase() ?? "";
+    const title = resolveDynamicI18nText(item.meta?.title ?? "", item.i18ns, locale.value).toLowerCase();
     const name = item.name?.toLowerCase() ?? "";
     const path = item.path?.toLowerCase() ?? "";
     const matched =
@@ -1084,7 +1087,7 @@ function filterMenuTree(menuList: BaseMenu[], keywordMap: Record<string, string>
 
 /** 请求菜单表格数据，并按搜索条件过滤树形结构。 */
 async function requestMenuTable(params: Record<string, string>) {
-  await loadEnabledBaseLanguages();
+  void loadDynamicI18nLanguages();
   const keywordMap = {
     title: params.title ?? "",
     name: params.name ?? "",
@@ -1122,10 +1125,10 @@ function refreshTable() {
 async function handleOpenDialog(parentMenu?: BaseMenu, menuId?: number) {
   await formDialogRef.value?.open({
     load: async () => {
-      await loadEnabledBaseLanguages();
       const [resources, data] = await Promise.all([
         loadDialogResources(),
-        menuId ? defBaseMenuService.GetBaseMenu({ id: menuId }) : Promise.resolve(undefined)
+        menuId ? defBaseMenuService.GetBaseMenu({ id: menuId }) : Promise.resolve(undefined),
+        loadDynamicI18nLanguages()
       ]);
       return { resources, data };
     },
@@ -1181,16 +1184,11 @@ async function handleSubmit() {
 async function handleBeforeSetStatus(row: BaseMenu) {
   const nextStatus = row.status === Status.STATUS_ENABLE ? Status.STATUS_DISABLE : Status.STATUS_ENABLE;
   const action = t(nextStatus === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
-  const menuName = row.meta?.title || row.name || row.path || `ID:${row.id}`;
+  const menuName = resolveDynamicI18nText(row.meta?.title ?? "", row.i18ns, locale.value) || row.name || row.path || `ID:${row.id}`;
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("system.base.menu.message.confirm_status", { action, name: menuName }),
-      t("common.title.notice"),
-      {
-        confirmButtonText: t("common.action.confirm"),
-        cancelButtonText: t("common.action.cancel"),
-        type: "warning"
-      }
+      { title: t("common.title.notice") }
     );
     await defBaseMenuService.SetBaseMenuStatus({ id: row.id, status: nextStatus });
     ElMessage.success(t("common.message.status_success", { action }));
@@ -1222,18 +1220,14 @@ function handleDeleteMenu(selected?: number | string | Array<number | string> | 
     return;
   }
 
-  const singleMenuName = menuList[0]?.meta?.title || menuList[0]?.name || menuList[0]?.path || `ID:${menuList[0]?.id ?? ""}`;
+  const singleMenuName = resolveDynamicI18nText(menuList[0]?.meta?.title ?? "", menuList[0]?.i18ns, locale.value) || menuList[0]?.name || menuList[0]?.path || `ID:${menuList[0]?.id ?? ""}`;
   const confirmMessage = menuList.length
     ? menuList.length === 1
       ? t("system.base.menu.message.confirm_delete_single", { name: singleMenuName })
       : t("system.base.menu.message.confirm_delete_batch", { count: menuList.length })
     : t("system.base.menu.message.confirm_delete_selected");
 
-  ElMessageBox.confirm(confirmMessage, t("common.title.warning"), {
-    confirmButtonText: t("common.action.confirm"),
-    cancelButtonText: t("common.action.cancel"),
-    type: "warning"
-  }).then(
+  confirmAction(confirmMessage).then(
     () => {
       defBaseMenuService.DeleteBaseMenu({ id: menuIds }).then(() => {
         ElMessage.success(t("system.base.menu.message.delete_success"));
@@ -1260,6 +1254,10 @@ function handleDeleteMenu(selected?: number | string | Array<number | string> | 
 </style>
 
 <style lang="scss">
+.el-dialog.adaptive-dialog.menu-form-dialog {
+  height: min(960px, calc(100dvh - 32px));
+}
+
 @media (max-width: 767px) {
   .menu-form-dialog {
     .el-col {
@@ -1272,6 +1270,7 @@ function handleDeleteMenu(selected?: number | string | Array<number | string> | 
     .el-form-item__label {
       justify-content: flex-start;
       width: auto !important;
+      white-space: normal;
     }
   }
 }

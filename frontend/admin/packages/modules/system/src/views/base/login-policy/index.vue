@@ -63,9 +63,10 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, h, reactive, ref, watch } from "vue";
 import { CirclePlus, Delete, EditPen } from "@element-plus/icons-vue";
-import { ElButton, ElMessage, ElMessageBox, ElTag } from "element-plus";
+import { ElButton, ElMessage, ElTag } from "element-plus";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
 import FormDialog from "@liujitcn/kratos-admin-core/components/Dialog/FormDialog.vue";
 import PasswordStrength from "@liujitcn/kratos-admin-core/components/PasswordStrength/index.vue";
@@ -512,7 +513,7 @@ async function handleDelete(value: BaseLoginPolicy | BaseLoginPolicy[] | number 
     ElMessage.warning(t("common.message.select_delete_item"));
     return;
   }
-  await ElMessageBox.confirm(t("common.confirm.delete"), t("common.title.warning"), { type: "warning" });
+  await confirmAction(t("common.confirm.delete"));
   await defBaseLoginPolicyService.DeleteBaseLoginPolicy({ id: ids.join(",") });
   ElMessage.success(t("common.message.operation_success"));
   proTable.value?.getTableList();
@@ -523,19 +524,14 @@ async function handleSetConcurrentLogin(row: BaseLoginPolicy) {
   const allowConcurrentLogin = !row.allow_concurrent_login;
   const action = t(allowConcurrentLogin ? "common.status.enabled" : "common.status.disabled");
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("common.dialog.status_change", {
         action,
         resource: t("system.base.login_policy.field.allow_concurrent_login"),
         field: t("system.base.login_policy.field.target"),
         value: targetLabel(row)
       }),
-      t("common.title.notice"),
-      {
-        confirmButtonText: t("common.action.confirm"),
-        cancelButtonText: t("common.action.cancel"),
-        type: "warning"
-      }
+      { title: t("common.title.notice") }
     );
     const policy = await defBaseLoginPolicyService.GetBaseLoginPolicy({ id: row.id });
     policy.allow_concurrent_login = allowConcurrentLogin;
@@ -552,19 +548,14 @@ async function handleSetStatus(row: BaseLoginPolicy) {
   const status = row.status === Status.STATUS_ENABLE ? Status.STATUS_DISABLE : Status.STATUS_ENABLE;
   const action = t(status === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("common.dialog.status_change", {
         action,
         resource: t("system.base.login_policy.title"),
         field: t("system.base.login_policy.field.target"),
         value: targetLabel(row)
       }),
-      t("common.title.notice"),
-      {
-        confirmButtonText: t("common.action.confirm"),
-        cancelButtonText: t("common.action.cancel"),
-        type: "warning"
-      }
+      { title: t("common.title.notice") }
     );
     await defBaseLoginPolicyService.SetBaseLoginPolicyStatus({ id: row.id, status });
     ElMessage.success(t("common.message.status_success", { action }));

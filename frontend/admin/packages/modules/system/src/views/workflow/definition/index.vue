@@ -14,8 +14,9 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, h, ref } from "vue";
-import { ElMessage, ElMessageBox, ElSwitch } from "element-plus";
+import { ElMessage, ElSwitch } from "element-plus";
 import { CirclePlus, Delete, EditPen, View } from "@element-plus/icons-vue";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
@@ -85,7 +86,7 @@ const columns = computed<ColumnProps[]>(() => [
     }
   },
   { prop: "remark", label: t("common.field.remark"), minWidth: 160 },
-  { prop: "created_at", label: t("common.field.created_at"), minWidth: 180, align: "center" },
+  { prop: "created_at", cellType: "datetime", label: t("common.field.created_at"), minWidth: 180, align: "center" },
   {
     prop: "operation",
     label: t("common.field.operation"),
@@ -176,15 +177,14 @@ async function handleToggleStatus(row: WorkflowDefinition): Promise<boolean> {
       : "system.workflow.definition.status.disabled"
   );
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("common.dialog.status_change", {
         action: statusLabel,
         resource: t("system.workflow.definition.resource"),
         field: t("system.workflow.definition.field.name"),
         value: row.name || row.code || `ID:${row.id}`
       }),
-      t("common.title.notice"),
-      { confirmButtonText: t("common.action.confirm"), cancelButtonText: t("common.action.cancel"), type: "warning" }
+      { title: t("common.title.notice") }
     );
     await defWorkflowDefinitionService.SetWorkflowDefinitionStatus({ id: row.id, status: next });
     ElMessage.success(t("common.message.status_success", { action: statusLabel }));
@@ -209,12 +209,10 @@ function handleDelete(selected?: number | string | Array<number | string> | Work
     ElMessage.warning(t("common.message.select_delete_item"));
     return;
   }
-  ElMessageBox.confirm(
+  confirmAction(
     list.length === 1
       ? `${t("common.dialog.delete_single", { resource: t("system.workflow.definition.resource") })}\n${t("common.dialog.resource_field", { field: t("system.workflow.definition.field.name"), value: list[0].name || list[0].code || `ID:${list[0].id}` })}`
-      : t("common.dialog.delete_batch", { count: list.length, unit: "", resource: t("system.workflow.definition.resource") }),
-    t("common.title.warning"),
-    { confirmButtonText: t("common.action.confirm"), cancelButtonText: t("common.action.cancel"), type: "warning" }
+      : t("common.dialog.delete_batch", { count: list.length, unit: "", resource: t("system.workflow.definition.resource") })
   ).then(
     () =>
       defWorkflowDefinitionService.DeleteWorkflowDefinition({ id: ids }).then(() => {

@@ -289,11 +289,14 @@
       </div>
     </el-main>
 
-    <el-dialog
+    <ProDialog
       v-model="cardPicker.open"
-      class="bi-assistant-workbench__picker-dialog"
+      class="adaptive-dialog bi-assistant-workbench__picker-dialog"
+      body-class="adaptive-dialog-column"
       :title="t('bi.workbench.card.library_title')"
       width="min(1440px, calc(100vw - 48px))"
+      align-center
+      :show-footer="false"
       destroy-on-close
     >
       <div class="bi-assistant-workbench__picker-subrow">
@@ -335,20 +338,24 @@
         :total="pickerCards.length"
         layout="prev, pager, next"
       />
-    </el-dialog>
-    <el-dialog
+    </ProDialog>
+    <ProDialog
       v-model="cardPreview.open"
       class="bi-assistant-workbench__preview-dialog"
       :title="cardPreview.card?.name || t('bi.card.detail')"
       width="min(780px, calc(100vw - 64px))"
+      top="15vh"
+      :show-footer="false"
       destroy-on-close
     >
       <BiDataCard v-if="cardPreview.card" :card="cardPreview.card" :show-category="false" />
-    </el-dialog>
+    </ProDialog>
   </el-container>
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
+import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
@@ -750,14 +757,9 @@ async function handleSessionMenuCommand(command: string | number | object, sessi
       return;
     }
     if (String(command) !== "delete") return;
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("system.ai.chat.dialog.delete_description", { title: session.title }),
-      t("system.ai.chat.dialog.delete_title"),
-      {
-        confirmButtonText: t("common.action.delete"),
-        cancelButtonText: t("common.action.cancel"),
-        type: "warning"
-      }
+      { title: t("system.ai.chat.dialog.delete_title"), confirmButtonText: t("common.action.delete") }
     );
     await defAiSessionService.DeleteAiSession({ id: session.id });
     aiStream.cancelSession(session.id);
@@ -1695,11 +1697,6 @@ onBeforeUnmount(() => document.removeEventListener("click", closeTopbarPopovers)
   font-weight: 600;
   color: var(--admin-page-text-primary);
 }
-.bi-assistant-workbench__picker-dialog :deep(.el-dialog__body) {
-  max-height: 72vh;
-  padding: 0 20px 24px;
-  overflow-y: auto;
-}
 .bi-assistant-workbench__preview-dialog :deep(.el-dialog) {
   overflow: hidden;
   border-radius: var(--admin-page-radius);
@@ -1713,6 +1710,7 @@ onBeforeUnmount(() => document.removeEventListener("click", closeTopbarPopovers)
 }
 .bi-assistant-workbench__picker-subrow {
   display: flex;
+  flex-shrink: 0;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
@@ -1760,12 +1758,15 @@ onBeforeUnmount(() => document.removeEventListener("click", closeTopbarPopovers)
 }
 .bi-assistant-workbench__picker-list {
   display: grid;
+  flex: 1;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
-  max-height: 64vh;
+  align-content: start;
+  min-height: 0;
   overflow: auto;
 }
 .bi-assistant-workbench__picker-pagination {
+  flex-shrink: 0;
   justify-content: flex-end;
   margin-top: 16px;
 }

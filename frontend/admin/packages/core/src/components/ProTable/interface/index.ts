@@ -106,7 +106,7 @@ export type HeaderRenderScope<T extends DefaultRow = DefaultRow> = {
 };
 
 /** ProTable 预置单元格渲染类型。 */
-export type CellType = "image" | "status" | "actions" | "money";
+export type CellType = "image" | "status" | "actions" | "money" | "datetime";
 
 /** 行内操作附加参数，支持静态对象或按行动态生成。 */
 export type ColumnActionParams<T extends DefaultRow = DefaultRow> =

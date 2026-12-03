@@ -38,6 +38,8 @@
 
     <ProDialog
       v-model="docsDialog.visible"
+      class="adaptive-dialog"
+      align-center
       :title="t('rag.knowledge.doc.title')"
       width="920px"
       destroy-on-close
@@ -93,7 +95,7 @@
           }}</span>
         </div>
 
-        <el-table v-loading="loadingDocs" :data="docList" row-key="id" size="default">
+        <el-table v-loading="loadingDocs" :data="docList" row-key="id" class="rag-knowledge-docs__table" height="100%" size="default">
           <el-table-column prop="name" :label="t('rag.knowledge.doc.field.name')" min-width="180" show-overflow-tooltip />
           <el-table-column prop="chunk_count" :label="t('rag.knowledge.doc.field.chunk_count')" width="90" align="right" />
           <el-table-column :label="t('rag.knowledge.doc.field.status')" width="110" align="center">
@@ -112,7 +114,13 @@
             </template>
           </el-table-column>
           <el-table-column prop="error_message" :label="t('rag.knowledge.doc.field.error_message')" min-width="180" show-overflow-tooltip />
-          <el-table-column prop="created_at" :label="t('common.field.created_at')" width="170" align="center" />
+          <el-table-column
+            prop="created_at"
+            :label="t('common.field.created_at')"
+            :formatter="row => formatDateTime(row.created_at)"
+            width="170"
+            align="center"
+          />
           <el-table-column :label="t('common.field.operation')" width="130" align="center">
             <template #default="{ row }">
               <el-button
@@ -176,8 +184,10 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
+import { formatDateTime } from "@liujitcn/kratos-admin-core/format";
 import { computed, reactive, ref, watch } from "vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import type { FormRules, UploadFile, UploadFiles, UploadInstance } from "element-plus";
 import { CirclePlus, Delete, DocumentAdd, EditPen, Refresh, Search, Upload } from "@element-plus/icons-vue";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
@@ -314,7 +324,7 @@ const columns = computed<ColumnProps[]>(() => [
   { prop: "model_name", label: t("rag.knowledge.field.model"), minWidth: 180 },
   { prop: "embedding_dimensions", label: t("rag.knowledge.field.embedding_dimensions"), width: 90, align: "right" },
   { prop: "doc_count", label: t("rag.knowledge.field.doc_count"), width: 90, align: "right" },
-  { prop: "updated_at", label: t("common.field.updated_at"), minWidth: 170, align: "center" },
+  { prop: "updated_at", cellType: "datetime", label: t("common.field.updated_at"), minWidth: 170, align: "center" },
   {
     prop: "operation",
     label: t("common.field.operation"),
@@ -389,10 +399,9 @@ async function handleDelete(target: AiKnowledge | number | Array<number>) {
   const ids = (row ? [row.id] : normalizeSelectedIds(target as number | number[])).map(Number);
   if (!ids.length) return;
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("rag.knowledge.message.confirm_delete", { name: row?.name ?? ids.join(", ") }),
-      t("common.action.delete"),
-      { type: "warning" }
+      { title: t("common.action.delete") }
     );
   } catch {
     return;
@@ -561,10 +570,9 @@ function resetTextForm() {
 /** 删除单个文档。 */
 async function handleDeleteDoc(row: AiKnowledgeDoc) {
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("rag.knowledge.doc.message.confirm_delete", { name: row.name }),
-      t("common.action.delete"),
-      { type: "warning" }
+      { title: t("common.action.delete") }
     );
   } catch {
     return;
@@ -639,6 +647,11 @@ loadModelOptions();
   display: flex;
   flex-direction: column;
   gap: 16px;
+  height: 100%;
+}
+.rag-knowledge-docs__table {
+  flex: 1;
+  min-height: 160px;
 }
 
 .rag-knowledge-docs__head {
@@ -695,6 +708,7 @@ loadModelOptions();
 
 .rag-knowledge-search {
   display: flex;
+  flex-shrink: 0;
   flex-direction: column;
   gap: 10px;
   padding-top: 8px;
@@ -725,6 +739,8 @@ loadModelOptions();
   display: flex;
   flex-direction: column;
   gap: 10px;
+  max-height: min(220px, 30dvh);
+  overflow: auto;
 }
 
 .rag-knowledge-search__item {

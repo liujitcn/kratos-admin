@@ -29,6 +29,7 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, ref, watch } from "vue";
 import { Clock, Promotion } from "@element-plus/icons-vue";
 import { useRoute } from "vue-router";
@@ -150,14 +151,9 @@ async function handleGenerate() {
     );
   }
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("system.code.gen.table.dialog.generate_one", { name: table.value.name }),
-      t("common.title.notice"),
-      {
-        confirmButtonText: t("common.action.confirm"),
-        cancelButtonText: t("common.action.cancel"),
-        type: "warning"
-      }
+      { title: t("common.title.notice") }
     );
   } catch {
     return;

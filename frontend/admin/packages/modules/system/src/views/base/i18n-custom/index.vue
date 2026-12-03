@@ -25,8 +25,9 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, onMounted, reactive, ref } from "vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import { CirclePlus, Delete, EditPen } from "@element-plus/icons-vue";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
@@ -190,7 +191,7 @@ const columns = computed<ColumnProps[]>(() => [
       beforeChange: scope => handleBeforeSetStatus(scope.row as BaseI18nCustom)
     }
   },
-  { prop: "created_at", label: t("common.field.created_at"), minWidth: 180, align: "center" },
+  { prop: "created_at", cellType: "datetime", label: t("common.field.created_at"), minWidth: 180, align: "center" },
   {
     prop: "operation",
     label: t("common.field.operation"),
@@ -312,13 +313,11 @@ async function handleSubmit() {
 
 /** 设置国际化自定义翻译状态前确认。 */
 function handleBeforeSetStatus(row: BaseI18nCustom) {
-  return ElMessageBox.confirm(
+  return confirmAction(
     t("system.base.i18n_custom.message.confirm_status", {
       action: row.status === Status.STATUS_ENABLE ? t("common.status.disabled") : t("common.status.enabled"),
       name: row.key
-    }),
-    t("common.title.warning"),
-    { type: "warning", confirmButtonText: t("common.action.confirm"), cancelButtonText: t("common.action.cancel") }
+    })
   ).then(
     async () => {
       await defBaseI18nCustomService.SetBaseI18nCustomStatus({
@@ -340,11 +339,7 @@ function handleDelete(selected?: BaseI18nCustom | BaseI18nCustom[] | number | st
     ElMessage.warning(t("common.message.select_delete_item"));
     return;
   }
-  ElMessageBox.confirm(
-    t("system.base.i18n_custom.message.confirm_delete", { name: rows.length === 1 ? rows[0].key : ids }),
-    t("common.title.warning"),
-    { type: "warning", confirmButtonText: t("common.action.confirm"), cancelButtonText: t("common.action.cancel") }
-  ).then(async () => {
+  confirmAction(t("system.base.i18n_custom.message.confirm_delete", { name: rows.length === 1 ? rows[0].key : ids })).then(async () => {
     await defBaseI18nCustomService.DeleteBaseI18nCustom({ id: ids });
     await refreshAdminRuntimeConfig();
     ElMessage.success(t("common.message.delete_success", { resource: t("system.base.i18n_custom.resource") }));

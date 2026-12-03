@@ -61,7 +61,7 @@
                   <el-tag size="small" :type="activity.tagType">{{ activity.label }}</el-tag>
                   <span>{{ activity.operator || "-" }}</span>
                 </div>
-                <el-text tag="small">{{ activity.timestamp || "-" }}</el-text>
+                <el-text tag="small">{{ formatDateTime(activity.timestamp) }}</el-text>
                 <el-text tag="p" v-if="activity.comment">{{ activity.comment }}</el-text>
               </div>
             </div>
@@ -88,6 +88,7 @@
 </template>
 
 <script setup lang="ts">
+import { formatDateTime } from "@liujitcn/kratos-admin-core/format";
 import { computed, useId } from "vue";
 import { VueFlow, Handle, MarkerType, Position, useVueFlow } from "@vue-flow/core";
 import type { Connection, Edge, EdgeMouseEvent, Node, NodeDragEvent, NodeMouseEvent } from "@vue-flow/core";

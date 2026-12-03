@@ -28,8 +28,9 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, h, reactive, ref } from "vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import { CirclePlus, Delete, EditPen, List } from "@element-plus/icons-vue";
 import type {
   ColumnProps,
@@ -42,7 +43,7 @@ import FormDialog from "@liujitcn/kratos-admin-core/components/Dialog/FormDialog
 import type { ProFormField, ProFormOption } from "@liujitcn/kratos-admin-core/components/ProForm/interface";
 import { useAuthButtons } from "@liujitcn/kratos-admin-core/auth";
 import { defBaseDictService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_dict";
-import { loadEnabledBaseLanguages } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_language";
+import { loadDynamicI18nLanguages } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_language";
 import type { BaseDict, BaseDictForm, PageBaseDictRequest } from "@liujitcn/kratos-admin-system/rpc/system/admin/v1/base_dict";
 import router, { navigateTo } from "@liujitcn/kratos-admin-core/navigation";
 import { Status } from "@liujitcn/kratos-admin-system/rpc/common/v1/enum";
@@ -140,6 +141,7 @@ function renderDictNameCell(scope: RenderScope<BaseDict>) {
     source: row.name,
     targetKey: "base_dict.name",
     targetId: row.id,
+    editable: Boolean(BUTTONS.value["base:dict:update"]),
     i18ns: row.i18ns
   });
 }
@@ -171,8 +173,8 @@ const columns = computed<ColumnProps[]>(() => [
       beforeChange: scope => handleBeforeSetStatus(scope.row as BaseDict)
     }
   },
-  { prop: "created_at", align: "center", label: t("common.field.created_at"), minWidth: 180 },
-  { prop: "updated_at", label: t("common.field.updated_at"), minWidth: 180, align: "center" },
+  { prop: "created_at", cellType: "datetime", align: "center", label: t("common.field.created_at"), minWidth: 180 },
+  { prop: "updated_at", cellType: "datetime", label: t("common.field.updated_at"), minWidth: 180, align: "center" },
   {
     prop: "operation",
     label: t("common.field.action"),
@@ -230,7 +232,7 @@ const headerActions = computed<HeaderActionProps[]>(() => [
  * 请求字典列表，并由 ProTable 统一管理分页搜索。
  */
 async function requestBaseDictTable(params: PageBaseDictRequest) {
-  await loadEnabledBaseLanguages();
+  void loadDynamicI18nLanguages();
   const data = await defBaseDictService.PageBaseDict(buildPageRequest(params));
   return { data: { list: data.base_dicts ?? [], total: data.total } };
 }
@@ -251,7 +253,7 @@ async function handleOpenDialog(dictId?: number) {
   await formDialogRef.value?.open({
     load: async () => ({
       data: dictId ? await defBaseDictService.GetBaseDict({ id: dictId }) : undefined,
-      languages: await loadEnabledBaseLanguages()
+      languages: await loadDynamicI18nLanguages()
     }),
     commit: ({ data }) => {
       if (!data) return;
@@ -294,8 +296,7 @@ function handleSubmit() {
     submitData.i18ns = serializeDynamicI18ns(
       i18nValues.value,
       "base_dict.name",
-      submitData.id,
-      submitData.name
+      submitData.id
     );
     const request = submitData.id
       ? defBaseDictService.UpdateBaseDict({ base_dict: submitData })
@@ -316,14 +317,9 @@ async function handleBeforeSetStatus(row: BaseDict) {
   const action = t(nextStatus === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
   const dictName = row.name || row.code || String(row.id);
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("system.base.dict.message.confirm_status", { action, name: dictName }),
-      t("common.title.notice"),
-      {
-        confirmButtonText: t("common.action.confirm"),
-        cancelButtonText: t("common.action.cancel"),
-        type: "warning"
-      }
+      { title: t("common.title.notice") }
     );
     await defBaseDictService.SetBaseDictStatus({ id: row.id, status: nextStatus });
     ElMessage.success(t("common.message.status_success", { action }));
@@ -359,11 +355,7 @@ function handleDelete(selected?: number | string | Array<number | string> | Base
       : t("system.base.dict.message.confirm_delete_batch", { count: dictList.length })
     : t("system.base.dict.message.confirm_delete_selected");
 
-  ElMessageBox.confirm(confirmMessage, t("common.title.warning"), {
-    confirmButtonText: t("common.action.confirm"),
-    cancelButtonText: t("common.action.cancel"),
-    type: "warning"
-  }).then(
+  confirmAction(confirmMessage).then(
     () => {
       defBaseDictService.DeleteBaseDict({ id: dictIds }).then(() => {
         ElMessage.success(t("system.base.dict.message.delete_success"));

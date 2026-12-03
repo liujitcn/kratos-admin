@@ -646,8 +646,7 @@
         "name": "editable",
         "description": "",
         "type": "boolean",
-        "required": false,
-        "default": "true"
+        "required": false
       }
     ],
     "events": [],
@@ -696,6 +695,12 @@
         "type": "boolean",
         "required": false,
         "default": "false"
+      },
+      {
+        "name": "showWhenUnavailable",
+        "description": "没有可编辑语言时仍显示入口，并在弹窗说明原因。",
+        "type": "boolean",
+        "required": false
       }
     ],
     "events": [

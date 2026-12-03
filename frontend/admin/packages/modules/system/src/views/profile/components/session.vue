@@ -25,6 +25,7 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, ref } from "vue";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
@@ -100,8 +101,8 @@ async function loadSession() {
 
 /** 撤销当前用户全部会话并返回登录页。 */
 async function revokeAll() {
-  await ElMessageBox.confirm(t("system.profile.session.confirm.revoke_all"), t("system.profile.session.confirm.title"), {
-    type: "warning"
+  await confirmAction(t("system.profile.session.confirm.revoke_all"), {
+    title: t("system.profile.session.confirm.title")
   });
   await defBaseSessionService.RevokeAllBaseSessions({ confirm: true });
   userStore.clearAuthData();

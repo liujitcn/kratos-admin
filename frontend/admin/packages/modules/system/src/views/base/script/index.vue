@@ -51,8 +51,9 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, reactive, ref, watch } from "vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import { CirclePlus, Delete, EditPen, Promotion, Tickets } from "@element-plus/icons-vue";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import type { ProFormField, ProFormOption } from "@liujitcn/kratos-admin-core/components/ProForm/interface";
@@ -156,7 +157,7 @@ const columns = computed<ColumnProps[]>(() => [
   { prop: "priority", label: t("system.base.script.field.priority"), minWidth: 90, align: "right" },
   { prop: "version", label: t("system.base.script.field.version"), minWidth: 90, align: "right" },
   { prop: "status", label: t("common.field.status"), minWidth: 100, search: { el: "select" }, cellType: "status", statusProps: { activeValue: Status.STATUS_ENABLE, inactiveValue: Status.STATUS_DISABLE, activeText: t("common.status.enabled"), inactiveText: t("common.status.disabled"), beforeChange: scope => handleBeforeSetStatus(scope.row as BaseScript) } },
-  { prop: "updated_at", label: t("common.field.updated_at"), minWidth: 180, align: "center" },
+  { prop: "updated_at", cellType: "datetime", label: t("common.field.updated_at"), minWidth: 180, align: "center" },
   { prop: "operation", label: t("common.field.action"), cellType: "actions", actions: [
     { label: t("common.action.edit"), type: "primary", link: true, icon: EditPen, hidden: () => !BUTTONS.value["base:script:update"], onClick: scope => handleOpenDialog((scope.row as BaseScript).id) },
     { label: t("system.base.script.action.run"), type: "success", link: true, icon: Promotion, hidden: () => !BUTTONS.value["base:script:test-run"], onClick: scope => openTestRun(scope.row as BaseScript) },
@@ -212,7 +213,9 @@ function handleSubmit() {
 async function handleBeforeSetStatus(row: BaseScript) {
   const nextStatus = row.status === Status.STATUS_ENABLE ? Status.STATUS_DISABLE : Status.STATUS_ENABLE;
   try {
-    await ElMessageBox.confirm(t("system.base.script.message.confirm_status", { name: row.name }), t("common.title.notice"), { type: "warning" });
+    await confirmAction(t("system.base.script.message.confirm_status", { name: row.name }), {
+      title: t("common.title.notice")
+    });
     await defBaseScriptService.SetBaseScriptStatus({ id: row.id, status: nextStatus });
     proTable.value?.getTableList();
     return true;
@@ -223,7 +226,7 @@ async function handleBeforeSetStatus(row: BaseScript) {
 
 /** 确认后删除脚本并刷新列表。 */
 function handleDelete(row: BaseScript) {
-  ElMessageBox.confirm(t("system.base.script.message.confirm_delete", { name: row.name }), t("common.title.warning"), { type: "warning" }).then(async () => {
+  confirmAction(t("system.base.script.message.confirm_delete", { name: row.name })).then(async () => {
     await defBaseScriptService.DeleteBaseScript({ id: String(row.id) });
     ElMessage.success(t("common.message.delete_success", { resource: t("system.base.script.resource") }));
     proTable.value?.getTableList();

@@ -60,9 +60,10 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, onMounted, reactive, ref } from "vue";
 import { useDebounceFn } from "@vueuse/core";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import { CirclePlus, Delete, EditPen, RefreshLeft } from "@element-plus/icons-vue";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
@@ -492,8 +493,8 @@ const columns = computed<ColumnProps[]>(() => [
     }
   },
   { prop: "remark", label: t("common.field.remark"), minWidth: 160 },
-  { prop: "created_at", align: "center", label: t("common.field.created_at"), minWidth: 180 },
-  { prop: "updated_at", label: t("common.field.updated_at"), minWidth: 180, align: "center" },
+  { prop: "created_at", cellType: "datetime", align: "center", label: t("common.field.created_at"), minWidth: 180 },
+  { prop: "updated_at", cellType: "datetime", label: t("common.field.updated_at"), minWidth: 180, align: "center" },
   {
     prop: "operation",
     label: t("common.field.action"),
@@ -822,11 +823,10 @@ async function handleBeforeSetStatus(row: BaseUser) {
   const action = t(nextStatus === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
   const userName = row.nick_name || row.user_name || `ID:${row.id}`;
   try {
-    await ElMessageBox.confirm(t("system.base.user.message.confirm_status", { action, name: userName }), t("common.title.notice"), {
-      confirmButtonText: t("common.action.confirm"),
-      cancelButtonText: t("common.action.cancel"),
-      type: "warning"
-    });
+    await confirmAction(
+      t("system.base.user.message.confirm_status", { action, name: userName }),
+      { title: t("common.title.notice") }
+    );
     await defBaseUserService.SetBaseUserStatus({ id: row.id, status: nextStatus });
     ElMessage.success(t("common.message.status_success", { action }));
     refreshTable();
@@ -865,11 +865,7 @@ function handleDelete(selected?: number | string | Array<number | string> | Base
       : t("system.base.user.message.confirm_delete_batch", { count: userList.length })
     : t("system.base.user.message.confirm_delete_selected");
 
-  ElMessageBox.confirm(confirmMessage, t("common.title.warning"), {
-    confirmButtonText: t("common.action.confirm"),
-    cancelButtonText: t("common.action.cancel"),
-    type: "warning"
-  }).then(
+  confirmAction(confirmMessage).then(
     () => {
       defBaseUserService.DeleteBaseUser({ id: userIds }).then(() => {
         ElMessage.success(t("system.base.user.message.delete_success"));

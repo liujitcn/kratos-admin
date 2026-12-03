@@ -107,8 +107,9 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, reactive, ref, watch } from "vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import type { FormRules } from "element-plus";
 import { CirclePlus, Connection, Delete, EditPen } from "@element-plus/icons-vue";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
@@ -316,7 +317,7 @@ const columns = computed<ColumnProps[]>(() => [
       beforeChange: scope => handleSetStatus(scope.row as AiProvider)
     }
   },
-  { prop: "updated_at", label: t("common.field.updated_at"), minWidth: 180, align: "center" },
+  { prop: "updated_at", cellType: "datetime", label: t("common.field.updated_at"), minWidth: 180, align: "center" },
   {
     prop: "operation",
     label: t("common.field.operation"),
@@ -524,10 +525,9 @@ async function saveModel() {
 /** 删除模型表单项。 */
 async function removeModel(index: number) {
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("system.base.ai_provider.model.confirm_remove", { name: form.models[index].model_name }),
-      t("common.action.delete"),
-      { type: "warning" }
+      { title: t("common.action.delete") }
     );
     form.models.splice(index, 1);
   } catch {
@@ -576,7 +576,9 @@ async function handleDelete(target: AiProvider | number | Array<number>) {
   const ids = (row ? [row.id] : normalizeSelectedIds(target as number | number[])).map(Number);
   if (!ids.length) return;
   try {
-    await ElMessageBox.confirm(t("system.base.ai_provider.message.confirm_delete", { name: row?.name ?? ids.join(", ") }), t("common.action.delete"), { type: "warning" });
+    await confirmAction(t("system.base.ai_provider.message.confirm_delete", { name: row?.name ?? ids.join(", ") }), {
+      title: t("common.action.delete")
+    });
   } catch {
     return;
   }
@@ -589,15 +591,14 @@ async function handleDelete(target: AiProvider | number | Array<number>) {
 async function handleSetStatus(row: AiProvider) {
   const status = row.status === Status.STATUS_ENABLE ? Status.STATUS_DISABLE : Status.STATUS_ENABLE;
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("common.dialog.status_change", {
         action: t(status === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled"),
         resource: t("system.base.ai_provider.resource"),
         field: t("system.base.ai_provider.field.name"),
         value: row.name
       }),
-      t("common.title.notice"),
-      { type: "warning" }
+      { title: t("common.title.notice") }
     );
     await defAiProviderService.SetAiProviderStatus({ id: row.id, status });
     ElMessage.success(t("system.base.ai_provider.message.status_success"));

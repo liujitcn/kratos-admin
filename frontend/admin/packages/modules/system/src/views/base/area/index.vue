@@ -29,6 +29,7 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, reactive, ref } from "vue";
 
 import type { FormRules } from "element-plus";
@@ -327,11 +328,7 @@ function handleDelete(selected?: number | string | Array<number | string> | Base
   }
 
   const confirmMessage = t(rowList.length === 1 ? "system.base.area.message.delete_single" : "system.base.area.message.delete_batch");
-  ElMessageBox.confirm(confirmMessage, t("common.title.warning"), {
-    confirmButtonText: t("common.action.confirm"),
-    cancelButtonText: t("common.action.cancel"),
-    type: "warning"
-  }).then(
+  confirmAction(confirmMessage).then(
     () => {
       defBaseAreaService.DeleteBaseArea({ ids }).then(() => {
         ElMessage.success(t("common.message.delete_success", { resource: t("system.base.area.resource") }));

@@ -98,6 +98,7 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, defineComponent, h, onMounted, reactive, ref } from "vue";
 import type { FormRules } from "element-plus";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
@@ -353,7 +354,7 @@ function groupRuleNames(group: BaseRedactOutputPolicyGroup) { return [...new Set
 /** 格式化分组内字段处理模式。 */
 function outputModeText(group: BaseRedactOutputPolicyGroup) { const modes = [...new Set(group.policies.map(item => item.mode))]; if (modes.length > 1) return modes.map(mode => modeOptions.value.find(option => option.value === mode)?.label ?? String(mode)).join(" / "); return modeOptions.value.find(option => option.value === modes[0])?.label ?? ""; }
 /** 删除选中的出库策略。 */
-function deleteItems(selected?: BaseRedactOutputPolicyGroup | BaseRedactOutputPolicyGroup[] | number | string | Array<number | string>) { const items = Array.isArray(selected) ? selected.filter((item): item is BaseRedactOutputPolicyGroup => typeof item === "object") : selected && typeof selected === "object" ? [selected] : []; const ids = items.length ? items.flatMap(item => item.policies.map(policy => policy.id)) : normalizeSelectedIds(selected as number | string | Array<number | string>); if (!ids.length) { ElMessage.warning(t("common.message.select_delete_item")); return; } ElMessageBox.confirm(t("common.dialog.delete_selected", { resource: t("system.base.redact_output_policy.title") }), t("common.title.warning"), { type: "warning" }).then(async () => { await defBaseRedactOutputPolicyService.DeleteBaseRedactOutputPolicy({ id: ids.join(",") }); ElMessage.success(t("common.message.delete_success", { resource: t("system.base.redact_output_policy.title") })); table.value?.getTableList(); }); }
+function deleteItems(selected?: BaseRedactOutputPolicyGroup | BaseRedactOutputPolicyGroup[] | number | string | Array<number | string>) { const items = Array.isArray(selected) ? selected.filter((item): item is BaseRedactOutputPolicyGroup => typeof item === "object") : selected && typeof selected === "object" ? [selected] : []; const ids = items.length ? items.flatMap(item => item.policies.map(policy => policy.id)) : normalizeSelectedIds(selected as number | string | Array<number | string>); if (!ids.length) { ElMessage.warning(t("common.message.select_delete_item")); return; } confirmAction(t("common.dialog.delete_selected", { resource: t("system.base.redact_output_policy.title") })).then(async () => { await defBaseRedactOutputPolicyService.DeleteBaseRedactOutputPolicy({ id: ids.join(",") }); ElMessage.success(t("common.message.delete_success", { resource: t("system.base.redact_output_policy.title") })); table.value?.getTableList(); }); }
 
 void loadApis();
 </script>

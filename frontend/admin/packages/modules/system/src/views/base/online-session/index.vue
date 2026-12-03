@@ -18,7 +18,7 @@ import { requestTenantCodeOptions, useTenantScope } from "@liujitcn/kratos-admin
 import { useAuthButtons } from "@liujitcn/kratos-admin-core/auth";
 import { buildPageRequest } from "@liujitcn/kratos-admin-core/table";
 import { formatDateTime } from "@liujitcn/kratos-admin-core/format";
-import { filterEnum } from "@liujitcn/kratos-admin-core/utils";
+import { confirmAction, filterEnum } from "@liujitcn/kratos-admin-core/utils";
 import { t } from "@liujitcn/kratos-admin-core";
 import { defBaseSessionService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_session";
 import type { BaseSession, PageOnlineBaseSessionsRequest } from "@liujitcn/kratos-admin-system/rpc/system/admin/v1/base_session";
@@ -84,10 +84,8 @@ async function requestOnlineSessionTable(params: Record<string, unknown>) {
 
 /** 下线指定在线用户会话。 */
 async function revokeSession(row: BaseSession) {
-  await ElMessageBox.confirm(
-    t("system.base.online_session.confirm.revoke", { user_name: row.user_name }),
-    t("common.title.warning"),
-    { type: "warning" }
+  await confirmAction(
+    t("system.base.online_session.confirm.revoke", { user_name: row.user_name })
   );
   await defBaseSessionService.RevokeBaseSession({ session_id: row.session_id });
   ElMessage.success(t("system.base.online_session.message.revoked"));

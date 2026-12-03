@@ -3,7 +3,7 @@
   <div class="table-box">
     <ProTable ref="proTable" row-key="id" :columns="columns" :request-api="requestBaseApiTable" />
 
-    <el-drawer v-model="detailDrawer.visible" :title="t('system.base.api.title.detail')" size="70%" @close="handleCloseDetail">
+    <ProDrawer v-model="detailDrawer.visible" :title="t('system.base.api.title.detail')" size="70%" @close="handleCloseDetail">
       <el-descriptions v-if="detailData" :column="1" border>
         <el-descriptions-item :label="t('system.base.api.field.tool_name')">{{ detailData.tool_name }}</el-descriptions-item>
         <el-descriptions-item :label="t('system.base.api.field.tool_prompts')">
@@ -113,7 +113,7 @@
           <el-empty v-else :description="t('system.base.api.message.no_responses')" :image-size="72" />
         </section>
       </div>
-    </el-drawer>
+    </ProDrawer>
 
     <FormDialog
       v-model="editDialog.visible"
@@ -130,8 +130,10 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
+import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import { computed, reactive, ref } from "vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import { EditPen, View } from "@element-plus/icons-vue";
 import type { ColumnProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
@@ -386,11 +388,10 @@ async function handleBeforeSetMcpStatus(row: BaseApi) {
   const action = t(nextStatus === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
   const apiName = row.desc || row.operation || `ID:${row.id}`;
   try {
-    await ElMessageBox.confirm(t("system.base.api.message.confirm_mcp_status", { action, api: apiName }), t("common.title.notice"), {
-      confirmButtonText: t("common.action.confirm"),
-      cancelButtonText: t("common.action.cancel"),
-      type: "warning"
-    });
+    await confirmAction(
+      t("system.base.api.message.confirm_mcp_status", { action, api: apiName }),
+      { title: t("common.title.notice") }
+    );
     await defBaseApiService.SetBaseApiMcpStatus({ id: row.id, mcp_status: nextStatus });
     ElMessage.success(t("common.message.status_success", { action }));
     refreshTable();
@@ -408,11 +409,10 @@ async function handleBeforeSetAgentStatus(row: BaseApi) {
   const action = t(nextStatus === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
   const apiName = row.desc || row.operation || `ID:${row.id}`;
   try {
-    await ElMessageBox.confirm(t("system.base.api.message.confirm_agent_status", { action, api: apiName }), t("common.title.notice"), {
-      confirmButtonText: t("common.action.confirm"),
-      cancelButtonText: t("common.action.cancel"),
-      type: "warning"
-    });
+    await confirmAction(
+      t("system.base.api.message.confirm_agent_status", { action, api: apiName }),
+      { title: t("common.title.notice") }
+    );
     await defBaseApiService.SetBaseApiAgentStatus({ id: row.id, agent_status: nextStatus });
     ElMessage.success(t("common.message.status_success", { action }));
     refreshTable();

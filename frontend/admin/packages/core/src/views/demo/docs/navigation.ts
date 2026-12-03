@@ -40,10 +40,14 @@ export function returnComponentDoc(state: ComponentDocsState): void {
   Object.assign(state, location, { apiPage });
 }
 
-/** 按中文名称、组件标识及职责搜索已启用模块的文档。 */
-export function filterComponentDocs(entries: AdminComponentDoc[], query: string): AdminComponentDoc[] {
+/** 按本地化名称、源名称、组件标识及职责搜索已启用模块的文档。 */
+export function filterComponentDocs(
+  entries: AdminComponentDoc[],
+  query: string,
+  label: (entry: AdminComponentDoc) => string = entry => entry.label
+): AdminComponentDoc[] {
   const keyword = query.trim().toLowerCase();
-  return entries.filter(entry => `${entry.id} ${entry.label} ${entry.description}`.toLowerCase().includes(keyword));
+  return entries.filter(entry => `${entry.id} ${label(entry)} ${entry.label} ${entry.description}`.toLowerCase().includes(keyword));
 }
 
 /** 对 API 列表分页，结果减少时回到有效页码。 */

@@ -1,5 +1,5 @@
 <template>
-  <el-drawer v-model="drawerVisible" :title="t('core.theme.settings')" size="290px">
+  <ProDrawer v-model="drawerVisible" :title="t('core.theme.settings')" size="290px">
     <!-- 布局样式 -->
     <el-divider class="divider" content-position="center">
       <el-icon><Notification /></el-icon>
@@ -128,10 +128,11 @@
       <span>{{ t("core.theme.footer") }}</span>
       <el-switch v-model="footer" />
     </div>
-  </el-drawer>
+  </ProDrawer>
 </template>
 
 <script setup lang="ts">
+import ProDrawer from "@/components/Dialog/ProDrawer.vue";
 import { ref } from "vue";
 import { storeToRefs } from "pinia";
 import { useTheme } from "@/hooks/useTheme";

@@ -2,7 +2,7 @@
   <div class="table-box">
     <ProTable ref="table" row-key="id" :columns="columns" :request-api="requestTable" />
 
-    <el-drawer
+    <ProDrawer
       v-model="detail.visible"
       :title="t('system.ai.session.detail.title')"
       size="min(920px, calc(100vw - 32px))"
@@ -17,7 +17,7 @@
             <span>{{ t("system.ai.session.field.user") }}：{{ displayUser(detail.row) }}</span>
             <span>{{ t("system.ai.session.field.message_count") }}：{{ detail.row.message_count }}</span>
             <span>{{ t("system.ai.session.field.total_tokens") }}：{{ detail.row.total_tokens }}</span>
-            <span>{{ t("common.field.updated_at") }}：{{ detail.row.updated_at }}</span>
+            <span>{{ t("common.field.updated_at") }}：{{ formatDateTime(detail.row.updated_at) }}</span>
           </div>
         </div>
 
@@ -40,7 +40,7 @@
                   <span>{{ t("system.ai.session.field.input_tokens") }}：{{ item.input_tokens }}</span>
                   <span>{{ t("system.ai.session.field.output_tokens") }}：{{ item.output_tokens }}</span>
                   <span>{{ t("system.ai.session.field.total_tokens") }}：{{ item.total_tokens }}</span>
-                  <span>{{ t("common.field.created_at") }}：{{ item.created_at }}</span>
+                  <span>{{ t("common.field.created_at") }}：{{ formatDateTime(item.created_at) }}</span>
                 </div>
                 <div class="ai-session-detail__content">
                   <AiMarkdown :content="item.output_content || ''" />
@@ -66,16 +66,18 @@
           @current-change="loadDetailMessages"
         />
       </div>
-    </el-drawer>
+    </ProDrawer>
 
     <ProDialog
       v-model="usage.visible"
+      class="adaptive-dialog adaptive-dialog--compact"
+      align-center
       :title="usage.row ? t('system.ai.session.usage.title') + ' - ' + usage.row.title : t('system.ai.session.usage.title')"
       width="min(1320px, calc(100vw - 32px))"
       :show-footer="false"
     >
       <div v-loading="usage.loading" class="ai-session-usage">
-        <el-table :data="usage.list" row-key="id" border size="default">
+        <el-table :data="usage.list" row-key="id" height="100%" border size="default">
           <el-table-column prop="model" :label="t('system.ai.session.field.model')" min-width="160" />
           <el-table-column prop="input_tokens" :label="t('system.ai.session.field.input_tokens')" width="110" align="right" />
           <el-table-column prop="output_tokens" :label="t('system.ai.session.field.output_tokens')" width="110" align="right" />
@@ -88,7 +90,13 @@
               <el-tag :type="statusTagType(row.status)" size="small" effect="plain">{{ statusLabel(row.status) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="created_at" :label="t('common.field.created_at')" width="185" align="center" />
+          <el-table-column
+            prop="created_at"
+            :label="t('common.field.created_at')"
+            :formatter="row => formatDateTime(row.created_at)"
+            width="185"
+            align="center"
+          />
         </el-table>
       </div>
     </ProDialog>
@@ -96,6 +104,8 @@
 </template>
 
 <script setup lang="ts">
+import { formatDateTime } from "@liujitcn/kratos-admin-core/format";
+import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import { computed, reactive, ref } from "vue";
 import { DataAnalysis, View } from "@element-plus/icons-vue";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
@@ -167,7 +177,7 @@ const columns = computed<ColumnProps[]>(() => [
   { prop: "input_tokens", label: t("system.ai.session.field.input_tokens"), width: 110, align: "right" },
   { prop: "output_tokens", label: t("system.ai.session.field.output_tokens"), width: 110, align: "right" },
   { prop: "total_tokens", label: t("system.ai.session.field.total_tokens"), width: 110, align: "right" },
-  { prop: "updated_at", label: t("common.field.updated_at"), minWidth: 170, align: "center" },
+  { prop: "updated_at", cellType: "datetime", label: t("common.field.updated_at"), minWidth: 170, align: "center" },
   {
     prop: "operation",
     label: t("common.field.operation"),
@@ -396,9 +406,7 @@ async function loadUsageMessages() {
 }
 
 .ai-session-usage {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+  height: 100%;
 }
 
 /* 用量表格单元格统一不换行，避免时间等列折行。 */

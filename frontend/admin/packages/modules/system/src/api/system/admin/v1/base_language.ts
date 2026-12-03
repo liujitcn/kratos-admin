@@ -95,6 +95,7 @@ export class BaseLanguageServiceImpl implements BaseLanguageService {
 export const defBaseLanguageService = new BaseLanguageServiceImpl();
 
 const enabledBaseLanguages = shallowRef<BaseLanguage[]>([]);
+const enabledBaseLanguagesState = shallowRef<"idle" | "loading" | "ready" | "forbidden" | "failed">("idle");
 let enabledBaseLanguagesRequest: Promise<BaseLanguage[]> | undefined;
 
 /** 加载启用语言选项并在当前管理端会话内缓存。 */
@@ -103,24 +104,43 @@ export async function loadEnabledBaseLanguages(force = false): Promise<BaseLangu
     enabledBaseLanguagesRequest = undefined;
   }
   if (enabledBaseLanguagesRequest) return enabledBaseLanguagesRequest;
-  if (!force && enabledBaseLanguages.value.length) return enabledBaseLanguages.value;
+  if (!force && enabledBaseLanguagesState.value === "ready") return enabledBaseLanguages.value;
 
-  enabledBaseLanguagesRequest = defBaseLanguageService
+  enabledBaseLanguagesState.value = "loading";
+
+  const request = defBaseLanguageService
     .OptionBaseLanguage({ enabled_only: true })
     .then(response => {
       const languages = response.base_languages ?? [];
-      enabledBaseLanguages.value = languages;
+      if (enabledBaseLanguagesRequest === request) {
+        enabledBaseLanguages.value = languages;
+        enabledBaseLanguagesState.value = "ready";
+      }
       return languages;
     })
+    .catch((error: unknown) => {
+      if (enabledBaseLanguagesRequest === request) {
+        const response = (error as { response?: { status?: number } } | undefined)?.response;
+        enabledBaseLanguages.value = [];
+        enabledBaseLanguagesState.value = response?.status === 403 ? "forbidden" : "failed";
+      }
+      throw error;
+    })
     .finally(() => {
-      enabledBaseLanguagesRequest = undefined;
+      if (enabledBaseLanguagesRequest === request) enabledBaseLanguagesRequest = undefined;
     });
-  return enabledBaseLanguagesRequest;
+  enabledBaseLanguagesRequest = request;
+  return request;
+}
+
+/** 业务表单允许在语言选项加载失败时继续操作，失败原因由翻译入口呈现。 */
+export async function loadDynamicI18nLanguages(): Promise<void> {
+  await loadEnabledBaseLanguages().catch(() => undefined);
 }
 
 /** 返回响应式的启用语言选项。 */
 export function useEnabledBaseLanguages() {
-  return { languages: readonly(enabledBaseLanguages) };
+  return { languages: readonly(enabledBaseLanguages), state: readonly(enabledBaseLanguagesState) };
 }
 
 /** 返回当前缓存的启用语言选项快照。 */
@@ -131,5 +151,6 @@ export function getEnabledBaseLanguages(): BaseLanguage[] {
 /** 清除启用语言缓存，使下次使用时重新读取语言管理数据。 */
 export function invalidateEnabledBaseLanguages() {
   enabledBaseLanguages.value = [];
+  enabledBaseLanguagesState.value = "idle";
   enabledBaseLanguagesRequest = undefined;
 }

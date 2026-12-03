@@ -12,17 +12,18 @@
     <ProDialog
       ref="dialogRef"
       v-model="dialog.visible"
-      class="system-config-dialog"
+      class="system-config-dialog adaptive-dialog"
+      body-class="adaptive-dialog-column"
       :title="t(dialog.titleKey, { resource: t('system.base.config.resource') })"
       width="min(1280px, calc(100vw - 32px))"
-      top="4vh"
+      align-center
       :confirm-loading="saving"
       @confirm="handleSubmit"
       @close="handleCloseDialog"
     >
       <el-tabs
         v-model="activeTab"
-        class="config-editor-tabs"
+        class="config-editor-tabs adaptive-dialog-tabs"
         :class="{ 'config-editor-tabs--plain': formData.type !== BaseConfigType.BASE_CONFIG_TYPE_FORM }"
       >
         <el-tab-pane :label="t('system.base.config.tab.basic')" name="basic">
@@ -137,6 +138,7 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, h, nextTick, reactive, ref, watch } from "vue";
 import { useDebounceFn } from "@vueuse/core";
 import type { FormItemRule, UploadUserFile } from "element-plus";
@@ -155,13 +157,12 @@ import KvList from "@liujitcn/kratos-admin-core/components/ProForm/components/Kv
 import WangEditor from "@liujitcn/kratos-admin-core/components/WangEditor/index.vue";
 import { useAuthButtons } from "@liujitcn/kratos-admin-core/auth";
 import { defBaseConfigService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_config";
-import { loadEnabledBaseLanguages } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_language";
+import { loadDynamicI18nLanguages } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_language";
 import type {
   BaseConfig,
   BaseConfigForm,
   PageBaseConfigRequest
 } from "@liujitcn/kratos-admin-system/rpc/system/admin/v1/base_config";
-import type { BaseI18n } from "@liujitcn/kratos-admin-system/rpc/system/admin/v1/base_i18n";
 import { BaseConfigSite } from "@liujitcn/kratos-admin-system/rpc/base/v1/config";
 import { BaseFileAccessMode } from "@liujitcn/kratos-admin-core/rpc/base/v1/file";
 import { Status } from "@liujitcn/kratos-admin-system/rpc/common/v1/enum";
@@ -172,7 +173,7 @@ import { encryptSecret } from "@liujitcn/kratos-admin-core/security";
 import DynamicI18nEditor from "@liujitcn/kratos-admin-system/components/i18n/DynamicI18nEditor.vue";
 import DynamicI18nCell from "@liujitcn/kratos-admin-system/components/i18n/DynamicI18nCell.vue";
 import {
-  getEditableLanguageOptions,
+  normalizeDynamicI18ns,
   serializeDynamicI18ns,
   type DynamicI18nValue
 } from "@liujitcn/kratos-admin-system/components/i18n/dynamicI18n";
@@ -295,48 +296,8 @@ watch(
   { flush: "sync" }
 );
 
-/** 将配置值翻译记录转换为编辑器值，缺少记录时保留可编辑的空行。 */
-function normalizeConfigI18ns(targetKey: string): DynamicI18nValue[] {
-  const records = targetKey === "base_config.name" ? formData.name_i18ns : formData.value_i18ns;
-  return getEditableLanguageOptions()
-    .map(item => item.value)
-    .map(locale => {
-      const record = records?.find(item => item.locale === locale);
-      return {
-        id: record?.id ?? 0,
-        locale,
-        text: record?.name ?? ""
-      };
-    });
-}
-
-/** 保存指定目标类型的编辑器值，并保留其他字段的翻译。 */
-function updateConfigI18ns(targetKey: string, values: DynamicI18nValue[]) {
-  const next = values.map(
-    item =>
-      ({
-        ...item,
-        target_key: targetKey,
-        target_id: formData.id,
-        name: item.text
-      }) as BaseI18n
-  );
-  if (targetKey === "base_config.name") {
-    formData.name_i18ns = next;
-  } else {
-    formData.value_i18ns = next;
-  }
-}
-
-const nameI18nValues = computed<DynamicI18nValue[]>({
-  get: () => normalizeConfigI18ns("base_config.name"),
-  set: values => updateConfigI18ns("base_config.name", values)
-});
-
-const valueI18nValues = computed<DynamicI18nValue[]>({
-  get: () => normalizeConfigI18ns("base_config.value"),
-  set: values => updateConfigI18ns("base_config.value", values)
-});
+const nameI18nValues = ref<DynamicI18nValue[]>([]);
+const valueI18nValues = ref<DynamicI18nValue[]>([]);
 
 const rules = computed(() => ({
   site: [
@@ -570,8 +531,8 @@ const columns = computed<ColumnProps[]>(() => [
       beforeChange: scope => handleBeforeSetStatus(scope.row as BaseConfig)
     }
   },
-  { prop: "created_at", align: "center", label: t("common.field.created_at"), minWidth: 180 },
-  { prop: "updated_at", label: t("common.field.updated_at"), minWidth: 180, align: "center" },
+  { prop: "created_at", cellType: "datetime", align: "center", label: t("common.field.created_at"), minWidth: 180 },
+  { prop: "updated_at", cellType: "datetime", label: t("common.field.updated_at"), minWidth: 180, align: "center" },
   {
     prop: "operation",
     label: t("common.field.operation"),
@@ -719,7 +680,7 @@ const headerActions = computed<HeaderActionProps[]>(() => [
  * 请求系统配置列表，并由 ProTable 统一维护分页与搜索参数。
  */
 async function requestBaseConfigTable(params: PageBaseConfigRequest) {
-  await loadEnabledBaseLanguages();
+  void loadDynamicI18nLanguages();
   const data = await defBaseConfigService.PageBaseConfig(buildPageRequest(params));
   return { data: { list: data.base_configs ?? [], total: data.total } };
 }
@@ -740,11 +701,13 @@ async function handleOpenDialog(configId?: number) {
   await dialogRef.value?.open({
     load: async () => ({
       data: configId ? await defBaseConfigService.GetBaseConfig({ id: configId }) : undefined,
-      languages: await loadEnabledBaseLanguages()
+      languages: await loadDynamicI18nLanguages()
     }),
     commit: ({ data }) => {
       if (data) {
         Object.assign(formData, data);
+        nameI18nValues.value = normalizeDynamicI18ns(data.name_i18ns);
+        valueI18nValues.value = normalizeDynamicI18ns(data.value_i18ns);
         // 契约中 value 为 SecretCrypto，编辑缓冲取解密后的明文或脱敏文本。
         formData.value = data.value?.text ?? "";
         loadTypedValue(formData.value);
@@ -852,6 +815,8 @@ function handleCloseDialog() {
  * 重置系统配置表单，避免新增时保留旧值。
  */
 function resetForm() {
+  nameI18nValues.value = [];
+  valueI18nValues.value = [];
   basicFormRef.value?.resetFields();
   basicFormRef.value?.clearValidate();
   activeTab.value = "basic";
@@ -917,16 +882,14 @@ async function handleSubmit() {
     submitData.name_i18ns = serializeDynamicI18ns(
       nameI18nValues.value,
       "base_config.name",
-      submitData.id,
-      submitData.name
+      submitData.id
     );
     submitData.value_i18ns =
       submitData.type === BaseConfigType.BASE_CONFIG_TYPE_TEXT || submitData.type === BaseConfigType.BASE_CONFIG_TYPE_RICH_TEXT
         ? serializeDynamicI18ns(
             valueI18nValues.value,
             "base_config.value",
-            submitData.id,
-            formData.value
+            submitData.id
           )
         : [];
 
@@ -964,19 +927,14 @@ async function handleBeforeSetStatus(row: BaseConfig) {
   const text = t(nextStatus === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
   const configName = row.name || row.key || `ID:${row.id}`;
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("common.dialog.status_change", {
         action: text,
         resource: t("system.base.config.resource"),
         field: t("system.base.config.field.name"),
         value: configName
       }),
-      t("common.title.notice"),
-      {
-        confirmButtonText: t("common.action.confirm"),
-        cancelButtonText: t("common.action.cancel"),
-        type: "warning"
-      }
+      { title: t("common.title.notice") }
     );
     await defBaseConfigService.SetBaseConfigStatus({ id: row.id, status: nextStatus });
     ElMessage.success(t("common.message.status_success", { action: text }));
@@ -1012,11 +970,7 @@ function handleDelete(selected?: number | string | Array<number | string> | Base
       : t("common.dialog.delete_batch", { count: configList.length, unit: "", resource: t("system.base.config.resource") })
     : t("common.dialog.delete_selected", { resource: t("system.base.config.resource") });
 
-  ElMessageBox.confirm(confirmMessage, t("common.title.warning"), {
-    confirmButtonText: t("common.action.confirm"),
-    cancelButtonText: t("common.action.cancel"),
-    type: "warning"
-  }).then(
+  confirmAction(confirmMessage).then(
     () => {
       defBaseConfigService.DeleteBaseConfig({ id: configIds }).then(() => {
         ElMessage.success(t("common.message.delete_success", { resource: t("system.base.config.resource") }));
@@ -1105,15 +1059,12 @@ function handleDelete(selected?: number | string | Array<number | string> | Base
   }
 }
 .config-editor-tabs :deep(.el-tabs__content) {
-  max-height: calc(92dvh - 180px);
-  overflow: auto;
-  padding: 8px 12px 0 0;
+  // 容纳 ProForm 24px 栅格间距产生的负边距，字段仍与正文对齐。
+  padding: 8px 12px 0;
+  margin-inline: -12px;
 }
 .config-editor-tabs--plain :deep(.el-tabs__header) {
   display: none;
-}
-.config-editor-tabs--plain :deep(.el-tabs__content) {
-  max-height: calc(92dvh - 132px);
 }
 .config-editor-tabs :deep(.el-form-item) {
   margin-bottom: 24px;

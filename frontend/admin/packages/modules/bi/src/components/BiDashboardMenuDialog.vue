@@ -24,15 +24,16 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
-import { t } from "@liujitcn/kratos-admin-core";
+import { t, useLocaleStore } from "@liujitcn/kratos-admin-core";
 import FormDialog from "@liujitcn/kratos-admin-core/components/Dialog/FormDialog.vue";
 import SelectIcon from "@liujitcn/kratos-admin-core/components/SelectIcon/index.vue";
 import type { ProFormField, ProFormOption } from "@liujitcn/kratos-admin-core/components/ProForm/interface";
 import { defBaseMenuService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_menu";
-import { loadEnabledBaseLanguages } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_language";
+import { loadDynamicI18nLanguages } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_language";
 import DynamicI18nEditor from "@liujitcn/kratos-admin-system/components/i18n/DynamicI18nEditor.vue";
 import {
   normalizeDynamicI18ns,
+  resolveDynamicI18nText,
   serializeDynamicI18ns,
   type DynamicI18nRecord,
   type DynamicI18nValue
@@ -42,6 +43,7 @@ import { BaseMenuType } from "@liujitcn/kratos-admin-system/rpc/system/admin/v1/
 import { Status } from "@liujitcn/kratos-admin-system/rpc/common/v1/enum";
 import type { BiDashboard } from "../rpc/bi/admin/v1/bi_dashboard";
 
+const { locale } = useLocaleStore();
 const props = defineProps<{ modelValue: boolean; dashboard?: BiDashboard }>();
 const emit = defineEmits<{ "update:modelValue": [value: boolean] }>();
 const dialog = ref<InstanceType<typeof FormDialog>>();
@@ -83,10 +85,7 @@ async function load() {
   i18nValues.value = [];
   Object.assign(form, { title: props.dashboard?.name || "", icon: "DataAnalysis", parent_id: undefined });
   try {
-    await loadEnabledBaseLanguages();
-    if (current !== request) return;
-    i18nValues.value = normalizeDynamicI18ns(undefined);
-    const data = await defBaseMenuService.TreeBaseMenu({ lazy: false });
+    const [data] = await Promise.all([defBaseMenuService.TreeBaseMenu({ lazy: false }), loadDynamicI18nLanguages()]);
     if (current !== request) return;
     options.value = folderOptions(data.base_menus || []);
     const queue = [...(data.base_menus || [])];
@@ -115,7 +114,7 @@ async function load() {
 function folderOptions(items: BaseMenu[]): ProFormOption[] {
   return items
     .filter(item => item.type === BaseMenuType.BASE_MENU_TYPE_FOLDER && item.id !== 99000000)
-    .map(item => ({ label: item.meta?.title || item.name, value: item.id, children: folderOptions(item.children || []) }));
+    .map(item => ({ label: resolveDynamicI18nText(item.meta?.title ?? "", item.i18ns, locale.value) || item.name, value: item.id, children: folderOptions(item.children || []) }));
 }
 
 /** 固定仪表盘路由与权限，保存菜单标题、译文、图标和父目录。 */
@@ -143,7 +142,7 @@ async function submit() {
         app: undefined
       },
       api: ["/bi.admin.v1.BiDashboardService/GetBiDashboardData"],
-      i18ns: serializeDynamicI18ns(i18nValues.value, "base_menu.meta.title", existing.value?.id || 0, form.title),
+      i18ns: serializeDynamicI18ns(i18nValues.value, "base_menu.meta.title", existing.value?.id || 0),
       sort: existing.value?.sort || 1,
       status: Status.STATUS_ENABLE
     };

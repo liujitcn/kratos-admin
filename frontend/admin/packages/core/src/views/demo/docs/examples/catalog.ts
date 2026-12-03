@@ -106,6 +106,15 @@ const proDialogCode = vueCode(
   </ProDialog>`
 );
 
+const proDrawerCode = vueCode(
+  'import { ref } from "vue";\nimport ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";',
+  "\nconst visible = ref(false);",
+  `  <el-button @click="visible = true">查看项目</el-button>
+  <ProDrawer v-model="visible" title="项目详情" size="420px">
+    <p>智慧校园平台</p>
+  </ProDrawer>`
+);
+
 const dynamicCode = vueCode(
   'import { ref } from "vue";\nimport DynamicList from "@liujitcn/kratos-admin-core/components/ProForm/components/DynamicList.vue";',
   '\nconst contacts = ref(["admin@example.com"]);',
@@ -525,7 +534,18 @@ export const coreComponentDocs: AdminComponentDoc[] = [
     "默认插槽放置内容，v-model 控制显示，confirm 由页面处理；取消会关闭并通知调用方。showFooter 可隐藏默认底部，header 和 footer 插槽用于特殊布局。规则表单优先使用 FormDialog。",
     proDialogCode,
     dialogExample,
-    ["FormDialog"]
+    ["FormDialog", "ProDrawer"]
+  ),
+  componentDoc(
+    "ProDrawer",
+    "通用抽屉",
+    "弹窗",
+    "Dialog/ProDrawer.vue",
+    "用于详情和设置的侧滑抽屉，保留 Element Plus 抽屉的尺寸和打开方向。",
+    "v-model 控制显示，默认插槽放置内容，header 和 footer 可自定义。用 close 处理关闭动作，用 closed 在关闭动画结束后清理状态。",
+    proDrawerCode,
+    undefined,
+    ["ProDialog"]
   ),
   componentDoc(
     "PasswordVerifyDialog",

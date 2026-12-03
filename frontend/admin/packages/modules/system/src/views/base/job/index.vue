@@ -24,8 +24,9 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, h, reactive, ref } from "vue";
-import { ElMessage, ElMessageBox, ElTag } from "element-plus";
+import { ElMessage, ElTag } from "element-plus";
 import { CirclePlus, Delete, EditPen, Promotion, Tickets, VideoPause, VideoPlay } from "@element-plus/icons-vue";
 import type {
   ColumnProps,
@@ -38,7 +39,7 @@ import type { ProFormField, ProFormOption } from "@liujitcn/kratos-admin-core/co
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
 import { useAuthButtons } from "@liujitcn/kratos-admin-core/auth";
 import { defBaseJobService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_job";
-import { loadEnabledBaseLanguages } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_language";
+import { loadDynamicI18nLanguages } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_language";
 import type {
   BaseJob,
   BaseJobArgs,
@@ -169,6 +170,7 @@ function renderJobNameCell(scope: RenderScope<BaseJob>) {
     source: row.name,
     targetKey: "base_job.name",
     targetId: row.id,
+    editable: Boolean(BUTTONS.value["base:job:update"]),
     i18ns: row.i18ns
   });
 }
@@ -242,8 +244,8 @@ const columns = computed<ColumnProps[]>(() => [
       beforeChange: scope => handleBeforeSetStatus(scope.row as BaseJob)
     }
   },
-  { prop: "created_at", align: "center", label: t("common.field.created_at"), minWidth: 180 },
-  { prop: "updated_at", label: t("common.field.updated_at"), minWidth: 180, align: "center" },
+  { prop: "created_at", cellType: "datetime", align: "center", label: t("common.field.created_at"), minWidth: 180 },
+  { prop: "updated_at", cellType: "datetime", label: t("common.field.updated_at"), minWidth: 180, align: "center" },
   {
     prop: "operation",
     label: t("common.field.action"),
@@ -353,7 +355,7 @@ const headerActions = computed<HeaderActionProps[]>(() => [
  * 请求定时任务列表，并由 ProTable 统一维护分页与搜索参数。
  */
 async function requestBaseJobTable(params: PageBaseJobRequest) {
-  await loadEnabledBaseLanguages();
+  void loadDynamicI18nLanguages();
   const data = await defBaseJobService.PageBaseJob(buildPageRequest(params));
   return { data: { list: data.base_jobs ?? [], total: data.total } };
 }
@@ -374,7 +376,7 @@ async function handleOpenDialog(jobId?: number) {
   await formDialogRef.value?.open({
     load: async () => ({
       data: jobId ? await defBaseJobService.GetBaseJob({ id: jobId }) : undefined,
-      languages: await loadEnabledBaseLanguages()
+      languages: await loadDynamicI18nLanguages()
     }),
     commit: ({ data }) => {
       if (!data) return;
@@ -419,8 +421,7 @@ function handleSubmit() {
     submitData.i18ns = serializeDynamicI18ns(
       i18nValues.value,
       "base_job.name",
-      submitData.id,
-      submitData.name
+      submitData.id
     );
     const request = submitData.id
       ? defBaseJobService.UpdateBaseJob({ base_job: submitData })
@@ -441,11 +442,10 @@ async function handleBeforeSetStatus(row: BaseJob) {
   const action = t(nextStatus === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
   const jobName = row.name || row.invoke_target || `ID:${row.id}`;
   try {
-    await ElMessageBox.confirm(t("system.base.job.message.confirm_status", { action, name: jobName }), t("common.title.notice"), {
-      confirmButtonText: t("common.action.confirm"),
-      cancelButtonText: t("common.action.cancel"),
-      type: "warning"
-    });
+    await confirmAction(
+      t("system.base.job.message.confirm_status", { action, name: jobName }),
+      { title: t("common.title.notice") }
+    );
     await defBaseJobService.SetBaseJobStatus({ id: row.id, status: nextStatus });
     ElMessage.success(t("common.message.status_success", { action }));
     refreshTable();
@@ -479,11 +479,7 @@ function handleDelete(selected?: number | string | Array<number | string> | Base
       : t("system.base.job.message.confirm_delete_batch", { count: jobList.length })
     : t("system.base.job.message.confirm_delete_selected");
 
-  ElMessageBox.confirm(confirmMessage, t("common.title.warning"), {
-    confirmButtonText: t("common.action.confirm"),
-    cancelButtonText: t("common.action.cancel"),
-    type: "warning"
-  }).then(
+  confirmAction(confirmMessage).then(
     () => {
       defBaseJobService.DeleteBaseJob({ id: jobIds }).then(() => {
         ElMessage.success(t("system.base.job.message.delete_success"));
@@ -500,11 +496,7 @@ function handleDelete(selected?: number | string | Array<number | string> | Base
  * 启动定时任务。
  */
 function handleStart(id: number, name: string) {
-  ElMessageBox.confirm(t("system.base.job.message.confirm_start", { name }), t("common.title.warning"), {
-    confirmButtonText: t("common.action.confirm"),
-    cancelButtonText: t("common.action.cancel"),
-    type: "warning"
-  }).then(
+  confirmAction(t("system.base.job.message.confirm_start", { name })).then(
     () => {
       defBaseJobService.StartBaseJob({ id }).then(() => {
         ElMessage.success(t("system.base.job.message.start_success"));
@@ -521,11 +513,7 @@ function handleStart(id: number, name: string) {
  * 停止定时任务。
  */
 function handleStop(id: number, name: string) {
-  ElMessageBox.confirm(t("system.base.job.message.confirm_stop", { name }), t("common.title.warning"), {
-    confirmButtonText: t("common.action.confirm"),
-    cancelButtonText: t("common.action.cancel"),
-    type: "warning"
-  }).then(
+  confirmAction(t("system.base.job.message.confirm_stop", { name })).then(
     () => {
       defBaseJobService.StopBaseJob({ id }).then(() => {
         ElMessage.success(t("system.base.job.message.stop_success"));
@@ -542,11 +530,7 @@ function handleStop(id: number, name: string) {
  * 执行一次定时任务。
  */
 function handleExec(id: number, name: string) {
-  ElMessageBox.confirm(t("system.base.job.message.confirm_execute", { name }), t("common.title.warning"), {
-    confirmButtonText: t("common.action.confirm"),
-    cancelButtonText: t("common.action.cancel"),
-    type: "warning"
-  }).then(
+  confirmAction(t("system.base.job.message.confirm_execute", { name })).then(
     () => {
       defBaseJobService.ExecuteBaseJob({ id }).then(() => {
         ElMessage.success(t("system.base.job.message.execute_success"));

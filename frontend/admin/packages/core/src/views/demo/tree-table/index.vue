@@ -50,8 +50,9 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@/utils";
 import { computed, reactive, ref } from "vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import { CirclePlus, Delete, EditPen, View } from "@element-plus/icons-vue";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@/components/ProTable/interface";
 import ProTable from "@/components/ProTable";
@@ -230,15 +231,14 @@ async function handleBeforeSetStatus(row: DemoEmployee) {
   const nextStatus = row.status === STATUS_ENABLE ? STATUS_DISABLE : STATUS_ENABLE;
   const action = t(nextStatus === STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("common.dialog.status_change", {
         action,
         resource: t("core.demo.resource.employee"),
         field: t("core.demo.tree.field.name"),
         value: row.name
       }),
-      t("common.title.notice"),
-      { confirmButtonText: t("common.action.confirm"), cancelButtonText: t("common.action.cancel"), type: "warning" }
+      { title: t("common.title.notice") }
     );
     row.status = nextStatus;
     ElMessage.success(t("common.message.status_success", { action }));
@@ -308,13 +308,11 @@ function handleOpenDetail(row: DemoEmployee) {
 
 /** 删除员工：确认后从本地副本移除并刷新表格。 */
 function handleDelete(row: DemoEmployee) {
-  ElMessageBox.confirm(
+  confirmAction(
     `${t("common.dialog.delete_single", { resource: t("core.demo.resource.employee") })}\n${t("common.dialog.resource_field", {
       field: t("core.demo.tree.field.name"),
       value: row.name
-    })}`,
-    t("common.title.warning"),
-    { confirmButtonText: t("common.action.confirm"), cancelButtonText: t("common.action.cancel"), type: "warning" }
+    })}`
   ).then(
     () => {
       employeeList.value = employeeList.value.filter(item => item.id !== row.id);

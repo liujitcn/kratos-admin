@@ -1,6 +1,6 @@
 <template>
   <!-- 列设置 -->
-  <el-drawer v-model="drawerVisible" :title="t('core.table.column_setting')" size="450px">
+  <ProDrawer v-model="drawerVisible" :title="t('core.table.column_setting')" size="450px">
     <div class="table-main">
       <el-table :data="colSetting" :border="true" row-key="prop" default-expand-all :tree-props="{ children: '_children' }">
         <el-table-column prop="label" align="left" :label="t('core.table.column_name')" />
@@ -18,10 +18,11 @@
         </template>
       </el-table>
     </div>
-  </el-drawer>
+  </ProDrawer>
 </template>
 
 <script setup lang="ts" name="ColSetting">
+import ProDrawer from "@/components/Dialog/ProDrawer.vue";
 import { ref } from "vue";
 import notDataImg from "@/assets/images/notData.png";
 import { ColumnProps } from "@/components/ProTable/interface";

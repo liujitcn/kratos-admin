@@ -14,7 +14,12 @@ const { parse, compileScript } = require("vue/compiler-sfc");
 const sourceRoot = join(process.cwd(), "src");
 
 /** 执行真实源码，仅替换浏览器和接口依赖。 */
-function loadScript(source: string, filename: string, mocks: Record<string, any> = {}): any {
+function loadScript(
+  source: string,
+  filename: string,
+  mocks: Record<string, any> = {},
+  globals: Record<string, unknown> = {}
+): any {
   const module = { exports: {} };
   const loadDependency = (name: string): any => {
     if (Object.hasOwn(mocks, name)) return mocks[name];
@@ -30,10 +35,12 @@ function loadScript(source: string, filename: string, mocks: Record<string, any>
       .outputText,
     {
       ...vue,
+      ...globals,
       module,
       exports: module.exports,
       require: loadDependency,
       console,
+      cancelAnimationFrame: () => undefined,
       window: { localStorage: { setItem: () => undefined } },
       document: { documentElement: {} }
     }
@@ -283,4 +290,85 @@ test("语言切换刷新异步枚举，旧响应不能覆盖新文案，卸载�
   mounted.unmount();
   await locales.setCurrentLocale("zh-CN");
   assert.equal(responses.length, 2);
+});
+
+test("时间列调用本地时间格式化，普通列保留原值", context => {
+  const value = "2026-12-03T10:07:59+08:00";
+  const display = "2026-12-03 10:07:59";
+  const formatted = context.mock.fn((raw: unknown) => (raw === undefined ? "-" : display));
+  const column = { prop: "updated_at", isShow: true };
+  const mounted = mountComponent("components/ProTable/components/TableColumn.vue", { column }, {
+    "element-plus": { ElTableColumn: {} },
+    "@/utils": {
+      handleProp: (prop: string) => prop,
+      handleRowAccordingToProp: (row: Record<string, unknown>, prop: string) => row[prop],
+      formatValue: (raw: unknown) => raw
+    },
+    "@/utils/utils": { formatDateTime: formatted },
+    "@/locales": {}
+  }, () => undefined);
+  context.after(mounted.unmount);
+
+  const plainCell = mounted.state.RenderTableColumn(column).children.default;
+  const dateTimeCell = mounted.state.RenderTableColumn({ ...column, cellType: "datetime" }).children.default;
+  assert.equal(plainCell({ row: { updated_at: value } }), value);
+  assert.equal(dateTimeCell({ row: { updated_at: value } }), display);
+  assert.equal(dateTimeCell({ row: {} }), "-");
+  assert.deepEqual(formatted.mock.calls.map(call => call.arguments[0]), [value, undefined]);
+});
+
+
+test("操作确认使用当前语言、保留选项覆盖和原始 Promise", async () => {
+  const locales = createLocaleRuntime();
+  const filename = join(sourceRoot, "utils/confirmAction.ts");
+  const calls: unknown[][] = [];
+  let result: Promise<string> = Promise.resolve("confirm");
+  const { confirmAction } = loadScript(readFileSync(filename, "utf8"), filename, { "@/locales": locales }, {
+    ElMessageBox: {
+      confirm: (...args: unknown[]) => {
+        calls.push(args);
+        return result;
+      }
+    }
+  });
+
+  assert.equal(confirmAction("删除记录？"), result);
+  assert.equal(await result, "confirm");
+  assert.deepEqual([calls[0][0], calls[0][1], { ...(calls[0][2] as object) }], [
+    "删除记录？",
+    "温馨提示",
+    { type: "warning", confirmButtonText: "确定", cancelButtonText: "取消" }
+  ]);
+
+  await locales.setCurrentLocale("en-US");
+  const content = vue.h("strong", "Delete?");
+  for (const action of ["cancel", "close"]) {
+    result = Promise.reject(action);
+    const pending = confirmAction(content, {
+      title: "Delete record",
+      type: "error",
+      confirmButtonText: "Delete",
+      closeOnClickModal: false,
+      distinguishCancelAndClose: true
+    });
+    assert.equal(pending, result);
+    await assert.rejects(pending, (reason: unknown) => reason === action);
+  }
+  assert.equal(calls[1][0], content);
+  assert.equal(calls[1][1], "Delete record");
+  assert.deepEqual({ ...(calls[1][2] as object) }, {
+    type: "error",
+    confirmButtonText: "Delete",
+    cancelButtonText: "Cancel",
+    closeOnClickModal: false,
+    distinguishCancelAndClose: true
+  });
+
+  result = Promise.resolve("confirm");
+  assert.equal(confirmAction(content, { title: "Generate", type: "", cancelButtonText: "Go back" }), result);
+  assert.deepEqual([calls[3][0], calls[3][1], { ...(calls[3][2] as object) }], [
+    content,
+    "Generate",
+    { type: "", confirmButtonText: "Confirm", cancelButtonText: "Go back" }
+  ]);
 });

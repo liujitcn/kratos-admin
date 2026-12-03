@@ -56,6 +56,7 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, h, onBeforeUnmount, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import {
@@ -92,9 +93,10 @@ import type { OptionBaseDictResponse_BaseDictItem } from "@liujitcn/kratos-admin
 import { BaseMenuType } from "@liujitcn/kratos-admin-system/rpc/system/admin/v1/common";
 import { CodeGenTableStatus } from "@liujitcn/kratos-admin-system/rpc/system/admin/v1/code_gen_table";
 import { buildPageRequest, normalizeSelectedIds } from "@liujitcn/kratos-admin-core/table";
-import { t } from "@liujitcn/kratos-admin-core";
+import { t, useLocaleStore } from "@liujitcn/kratos-admin-core";
 import CodeGenProgressDialog from "../components/CodeGenProgressDialog.vue";
-import { loadEnabledBaseLanguages } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_language";
+import { resolveDynamicI18nText } from "@liujitcn/kratos-admin-system/components/i18n/dynamicI18n";
+import { loadDynamicI18nLanguages } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_language";
 import CodeGenLocaleEditor from "../components/CodeGenLocaleEditor.vue";
 import CodeGenGenerateConfirm from "../components/CodeGenGenerateConfirm.vue";
 import {
@@ -126,6 +128,7 @@ type CodeGenTableFormState = Omit<CodeGenTableForm, "parent_menu_id"> & {
   parent_menu_id?: number;
 };
 
+const { locale } = useLocaleStore();
 const codeGenTaskStorageKey = "code-gen-progress-task-id";
 const codeGenProgressDialogVisibleStorageKey = "code-gen-progress-dialog-visible";
 const codeGenProgressSelectedTableIdsStorageKey = "code-gen-progress-selected-table-ids";
@@ -460,7 +463,7 @@ const columns = computed<ColumnProps[]>(() => [
     search: { el: "select" }
   },
   { prop: "remark", label: t("system.code.gen.table.field.remark"), minWidth: 180, showOverflowTooltip: true },
-  { prop: "created_at", label: t("system.code.gen.table.field.created_at"), minWidth: 180, align: "center" },
+  { prop: "created_at", cellType: "datetime", label: t("system.code.gen.table.field.created_at"), minWidth: 180, align: "center" },
   {
     prop: "operation",
     label: t("common.field.operation"),
@@ -662,9 +665,10 @@ async function handleGenerate(selected: CodeGenGenerateTarget) {
       : t("system.code.gen.table.dialog.generate_batch", { count: tables.length });
   try {
     const content = h(CodeGenGenerateConfirm, { message, groups: missingI18ns });
-    await ElMessageBox.confirm(content, t("system.code.gen.table.dialog.generate_title"), {
+    await confirmAction(content, {
+      title: t("system.code.gen.table.dialog.generate_title"),
+      type: "",
       confirmButtonText: t("system.code.gen.action.generate"),
-      cancelButtonText: t("common.action.cancel"),
       customClass: "code-gen-generate-confirm",
       showClose: true,
       closeOnClickModal: false
@@ -704,11 +708,7 @@ async function handleRestore(selected: CodeGenRestoreTarget) {
       ? t("system.code.gen.table.dialog.restore_one", { name: restorableTables[0].name })
       : t("system.code.gen.table.dialog.restore_batch", { count: restorableTables.length });
   try {
-    await ElMessageBox.confirm(message, t("common.title.warning"), {
-      confirmButtonText: t("system.code.gen.action.confirm_restore"),
-      cancelButtonText: t("common.action.cancel"),
-      type: "warning"
-    });
+    await confirmAction(message, { confirmButtonText: t("system.code.gen.action.confirm_restore") });
   } catch {
     return;
   }
@@ -776,7 +776,7 @@ function removeProgressSelectedTableIds() {
 
 /** 请求代码生成表配置列表。 */
 async function requestCodeGenTable(params: PageCodeGenTableRequest) {
-  await loadEnabledBaseLanguages();
+  void loadDynamicI18nLanguages();
   const data = await defCodeGenTableService.PageCodeGenTable(buildPageRequest(params));
   return { data: { ...data, list: data.code_gen_tables ?? [] } };
 }
@@ -954,11 +954,7 @@ async function handleDelete(selected?: CodeGenDeleteTarget) {
       ? t("system.code.gen.table.dialog.delete_one", { name: tableList[0].name })
       : t("system.code.gen.table.dialog.delete_batch", { count: tableList.length });
   try {
-    await ElMessageBox.confirm(confirmMessage, t("common.title.warning"), {
-      confirmButtonText: t("common.action.confirm"),
-      cancelButtonText: t("common.action.cancel"),
-      type: "warning"
-    });
+    await confirmAction(confirmMessage);
   } catch {
     ElMessage.info(t("system.code.gen.table.message.delete_canceled"));
     return;
@@ -1033,7 +1029,7 @@ function convertMenuOptions(options: BaseMenu[]): ProFormOption[] {
   return options
     .filter(item => item.type === BaseMenuType.BASE_MENU_TYPE_FOLDER)
     .map(item => ({
-      label: item.meta?.title || item.name || item.path,
+      label: resolveDynamicI18nText(item.meta?.title ?? "", item.i18ns, locale.value) || item.name || item.path,
       value: item.id,
       disabled: item.id < 10000000 || item.id > 99999999 || item.id % 100 !== 0,
       children: convertMenuOptions(item.children ?? [])

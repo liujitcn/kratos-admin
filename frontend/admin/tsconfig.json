@@ -19,6 +19,7 @@
       ],
       "@liujitcn/kratos-admin-core/components/Dialog/FormDialog.vue": ["packages/core/src/components/Dialog/FormDialog.vue"],
       "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue": ["packages/core/src/components/Dialog/ProDialog.vue"],
+      "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue": ["packages/core/src/components/Dialog/ProDrawer.vue"],
       "@liujitcn/kratos-admin-core/components/Dialog/PasswordVerifyDialog.vue": [
         "packages/core/src/components/Dialog/PasswordVerifyDialog.vue"
       ],

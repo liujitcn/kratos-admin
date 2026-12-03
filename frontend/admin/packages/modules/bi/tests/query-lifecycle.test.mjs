@@ -23,6 +23,8 @@ for (const action of ["ask", "selectRecord"]) {
       vue: { ...vue, onMounted: () => undefined, onBeforeUnmount: () => undefined, onDeactivated: callback => { deactivate = callback; } },
       "vue-router": { useRoute: () => ({ query: {} }), useRouter: () => ({}) },
       "@liujitcn/kratos-admin-core": { t: key => key, useSpeechRecognition: () => ({ loading: vue.ref(false), stop: () => undefined }) },
+      "@liujitcn/kratos-admin-core/format": { formatDateTime: value => value },
+      "@liujitcn/kratos-admin-core/utils": { confirmAction: () => assert.fail("查询不应打开确认框") },
       "@liujitcn/kratos-admin-system/components/AiModelSelector/modelSelection": {},
       "@liujitcn/kratos-admin-system/api/base/v1/ai_provider": {},
       "../../bi-response": {},

@@ -981,8 +981,8 @@ async function handleCopyToolRequest(tool: AiToolCall) {
 
 <style scoped lang="scss">
 .agent-chat-panel {
-  --agent-reading-width: 760px;
   --agent-gutter: clamp(14px, 3cqw, 32px);
+  --agent-default-reading-width: min(760px, calc(100% - var(--agent-gutter) * 2));
   --el-main-padding: 0;
 
   position: relative;
@@ -999,7 +999,7 @@ async function handleCopyToolRequest(tool: AiToolCall) {
 }
 
 .agent-reading-column {
-  width: min(var(--agent-reading-width), calc(100% - var(--agent-gutter) * 2));
+  width: min(100%, var(--agent-reading-width, var(--agent-default-reading-width)));
   min-width: 0;
   margin-inline: auto;
 }

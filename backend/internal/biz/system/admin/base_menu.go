@@ -162,12 +162,7 @@ func (c *BaseMenuCase) TreeBaseMenu(ctx context.Context, req *adminv1.TreeBaseMe
 	if err != nil {
 		return nil, err
 	}
-	var localizedTitles map[int64]string
-	localizedTitles, err = c.localizedMenuTitles(ctx, list)
-	if err != nil {
-		return nil, err
-	}
-	return &adminv1.TreeBaseMenuResponse{BaseMenus: c.buildBaseMenuTree(list, parentID, req.GetLazy(), hasChildren, i18ns, localizedTitles)}, nil
+	return &adminv1.TreeBaseMenuResponse{BaseMenus: c.buildBaseMenuTree(list, parentID, req.GetLazy(), hasChildren, i18ns)}, nil
 }
 
 // GetBaseMenu 获取菜单
@@ -550,14 +545,13 @@ func (c *BaseMenuCase) buildRouteTree(menuList []*models.BaseMenu, parentID int6
 	return list
 }
 
-// buildBaseMenuTree 构建菜单树
+// buildBaseMenuTree 构建管理菜单树，保留主语言标题与独立译文。
 func (c *BaseMenuCase) buildBaseMenuTree(
 	menuList []*models.BaseMenu,
 	parentID int64,
 	lazy bool,
 	hasChildren map[int64]struct{},
 	i18ns map[int64][]*adminv1.BaseI18n,
-	localizedTitles map[int64]string,
 ) []*adminv1.BaseMenu {
 	res := make([]*adminv1.BaseMenu, 0)
 	for _, item := range menuList {
@@ -567,12 +561,9 @@ func (c *BaseMenuCase) buildBaseMenuTree(
 		}
 		menu := c.mapper.ToDTO(item)
 		menu.I18ns = i18ns[item.ID]
-		if localizedTitle := localizedTitles[item.ID]; localizedTitle != "" && menu.Meta != nil {
-			menu.Meta.Title = localizedTitle
-		}
 		_, menu.HasChildren = hasChildren[item.ID]
 		if !lazy {
-			menu.Children = c.buildBaseMenuTree(menuList, item.ID, false, hasChildren, i18ns, localizedTitles)
+			menu.Children = c.buildBaseMenuTree(menuList, item.ID, false, hasChildren, i18ns)
 		}
 		res = append(res, menu)
 	}

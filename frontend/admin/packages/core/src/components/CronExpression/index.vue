@@ -12,7 +12,14 @@
       </template>
     </el-input>
 
-    <ProDialog v-model="dialogVisible" :title="t('core.cron.title')" width="980px" top="2vh" destroy-on-close>
+    <ProDialog
+      v-model="dialogVisible"
+      :title="t('core.cron.title')"
+      class="adaptive-dialog adaptive-dialog--compact"
+      width="980px"
+      align-center
+      destroy-on-close
+    >
       <div class="cron-editor">
         <div class="cron-editor__preset">
           <div class="cron-editor__section-title">{{ t("core.cron.presets") }}</div>
@@ -29,7 +36,7 @@
           </div>
         </div>
 
-        <el-tabs v-model="activeTab">
+        <el-tabs v-model="activeTab" class="adaptive-dialog-tabs">
           <el-tab-pane :label="t('core.cron.segment.second')" name="second">
             <CronSegmentEditor
               unit-key="second"
@@ -662,10 +669,15 @@ const CronSegmentEditor = defineComponent({
   display: flex;
   flex-direction: column;
   gap: 10px;
+  height: 100%;
+}
+.cron-editor .adaptive-dialog-tabs {
+  min-height: 126px;
 }
 .cron-editor__preset,
 .cron-editor__preview {
   display: flex;
+  flex-shrink: 0;
   flex-direction: column;
   gap: 8px;
   padding: 12px;
@@ -705,8 +717,9 @@ const CronSegmentEditor = defineComponent({
 }
 .segment-editor__checkboxes {
   display: grid;
+  flex: 1 0 min(100%, 320px);
   grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
   gap: 4px 10px;
-  min-width: 320px;
+  min-width: 0;
 }
 </style>

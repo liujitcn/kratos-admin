@@ -46,7 +46,7 @@ const columns = computed<ColumnProps[]>(() => [
   { prop: "trigger_type", label: t("system.base.script.log.field.trigger"), minWidth: 120, dictCode: "base_script_trigger_type", dictValueType: "string", search: { el: "select" } },
   { prop: "success", label: t("common.field.status"), minWidth: 100, cellType: "status", statusProps: { activeValue: true, inactiveValue: false, activeText: t("system.base.script.test.success"), inactiveText: t("system.base.script.test.failed") } },
   { prop: "duration_ms", label: t("system.base.script.log.field.duration"), minWidth: 100, align: "right" },
-  { prop: "created_at", label: t("system.base.script.log.field.created_at"), minWidth: 180, align: "center" },
+  { prop: "created_at", cellType: "datetime", label: t("system.base.script.log.field.created_at"), minWidth: 180, align: "center" },
   { prop: "action", label: t("common.field.action"), cellType: "actions", actions: [{ label: t("common.action.view"), type: "primary", link: true, icon: InfoFilled, onClick: scope => handleOpenDialog((scope.row as BaseScriptLog).id) }] }
 ]);
 

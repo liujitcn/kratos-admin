@@ -155,6 +155,8 @@
   </el-main>
 </template>
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
+import { formatDateTime } from "@liujitcn/kratos-admin-core/format";
 import { computed, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { t, useSpeechRecognition } from "@liujitcn/kratos-admin-core";
@@ -212,7 +214,7 @@ const sessions = computed(() => records.value.map(item => {
       // 旧记录无法解析时仍保留原问题和来源。
     }
   }
-  return { id: String(item.id), title: item.question, summary: [summary, item.created_at].filter(Boolean).join(" · ") };
+  return { id: String(item.id), title: item.question, summary: [summary, item.created_at && formatDateTime(item.created_at)].filter(Boolean).join(" · ") };
 }));
 const {
   loading: recording,
@@ -379,7 +381,7 @@ function handleRecordAction(payload: { action: string; item: { id: string; title
 /** 删除问数记录并刷新历史；已保存为卡片的记录由后端拒绝，删除当前记录时清空预览。 */
 async function deleteRecord(item: { id: string; title: string }) {
   try {
-    await ElMessageBox.confirm(t("bi.query.delete_confirm", { question: item.title }), t("common.action.delete"), { type: "warning" });
+    await confirmAction(t("bi.query.delete_confirm", { question: item.title }), { title: t("common.action.delete") });
   } catch {
     return;
   }

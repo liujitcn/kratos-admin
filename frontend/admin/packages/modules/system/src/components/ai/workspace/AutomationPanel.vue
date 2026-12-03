@@ -57,11 +57,19 @@
         </div></template
       >
     </FormDialog>
-    <ProDialog v-model="runsOpen" :title="t('system.ai.workspace.runs')" :show-footer="false" width="min(1100px, 96vw)">
-      <el-button :loading="runsLoading" @click="loadRuns">{{ t("common.action.refresh") }}</el-button>
+    <ProDialog
+      v-model="runsOpen"
+      :title="t('system.ai.workspace.runs')"
+      class="adaptive-dialog adaptive-dialog--compact"
+      body-class="adaptive-dialog-column automation-runs-body"
+      width="min(1100px, 96vw)"
+      align-center
+      :show-footer="false"
+    >
+      <el-button class="automation-runs-refresh" :loading="runsLoading" @click="loadRuns">{{ t("common.action.refresh") }}</el-button>
       <el-alert v-if="runsError" :title="runsError" type="error" :closable="false" />
-      <div v-loading="runsLoading">
-        <ProTable row-key="id" :columns="runColumns" :data="runs" :pagination="false" :tool-button="false" />
+      <div v-loading="runsLoading" class="adaptive-dialog-table no-card">
+        <ProTable row-key="id" :columns="runColumns" :data="runs" height="100%" :pagination="false" :tool-button="false" />
       </div>
     </ProDialog>
     <ProDialog v-model="runOpen" :title="t('system.ai.workspace.run_details')" :show-footer="false" width="min(680px, 96vw)">
@@ -86,6 +94,7 @@
   </section>
 </template>
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { getCurrentLocale, t } from "@liujitcn/kratos-admin-core";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
@@ -373,10 +382,9 @@ function resetForm() {
 /** 暂停恢复与归档均提交当前版本，旧审批由服务端撤销。 */
 async function changeStatus(item: AiAutomation, value: string) {
   if (props.mobile) return;
-  await ElMessageBox.confirm(
+  await confirmAction(
     t("system.ai.workspace.status_confirm", { name: item.configuration?.name || item.id }),
-    t(`system.ai.workspace.${value}`),
-    { type: "warning" }
+    { title: t(`system.ai.workspace.${value}`) }
   );
   await api.SetAiAutomationStatus({ id: item.id, revision: item.revision, status: value });
   await loadAutomations();
@@ -386,9 +394,12 @@ async function runOnce(item: AiAutomation) {
   if (busyIDs.value.includes(item.id)) return;
   busyIDs.value.push(item.id);
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("system.ai.workspace.run_confirm", { name: item.configuration?.name || item.id }),
-      t("system.ai.workspace.run_once")
+      {
+        title: t("system.ai.workspace.run_once"),
+        type: ""
+      }
     );
     await api.RunAiAutomation({ id: item.id, revision: item.revision, request_key: crypto.randomUUID() });
     await loadAutomations();
@@ -495,6 +506,12 @@ onBeforeUnmount(() => {
 defineExpose({ refresh: loadAutomations });
 </script>
 <style scoped lang="scss">
+:global(.automation-runs-body) {
+  gap: 12px;
+}
+.automation-runs-refresh {
+  align-self: flex-start;
+}
 .automation-workspace {
   min-width: 0;
   min-height: 0;

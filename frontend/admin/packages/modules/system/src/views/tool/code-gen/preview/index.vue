@@ -78,8 +78,9 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import { CirclePlus, Delete, EditPen } from "@element-plus/icons-vue";
 import { useRoute } from "vue-router";
 import { setAdminDocumentTitle, t } from "@liujitcn/kratos-admin-core";
@@ -524,14 +525,9 @@ async function handleDelete(rows: CodeGenPreviewRow[]) {
     return;
   }
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("system.code.gen.preview.dialog.confirm_delete", { count: rows.length }),
-      t("system.code.gen.preview.title.delete_confirm"),
-      {
-        confirmButtonText: t("common.action.confirm"),
-        cancelButtonText: t("common.action.cancel"),
-        type: "warning"
-      }
+      { title: t("system.code.gen.preview.title.delete_confirm") }
     );
   } catch {
     return;

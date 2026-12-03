@@ -87,6 +87,7 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, defineComponent, h, onMounted, reactive, ref } from "vue";
 import type { FormRules } from "element-plus";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
@@ -308,7 +309,7 @@ function groupColumnNames(group: BaseRedactStoragePolicyGroup) { return group.po
 /** 格式化分组规则名称。 */
 function groupRuleNames(group: BaseRedactStoragePolicyGroup) { return [...new Set(group.policies.map(item => item.rule_name).filter(Boolean))].join("、"); }
 /** 删除选中的入库策略。 */
-function deleteItems(selected?: BaseRedactStoragePolicyGroup | BaseRedactStoragePolicyGroup[] | number | string | Array<number | string>) { const items = Array.isArray(selected) ? selected.filter((item): item is BaseRedactStoragePolicyGroup => typeof item === "object") : selected && typeof selected === "object" ? [selected] : []; const ids = items.length ? items.flatMap(item => item.policies.map(policy => policy.id)) : normalizeSelectedIds(selected as number | string | Array<number | string>); if (!ids.length) { ElMessage.warning(t("common.message.select_delete_item")); return; } ElMessageBox.confirm(t("common.dialog.delete_selected", { resource: t("system.base.redact_storage_policy.title") }), t("common.title.warning"), { type: "warning" }).then(async () => { await defBaseRedactStoragePolicyService.DeleteBaseRedactStoragePolicy({ id: ids.join(",") }); ElMessage.success(t("common.message.delete_success", { resource: t("system.base.redact_storage_policy.title") })); table.value?.getTableList(); }); }
+function deleteItems(selected?: BaseRedactStoragePolicyGroup | BaseRedactStoragePolicyGroup[] | number | string | Array<number | string>) { const items = Array.isArray(selected) ? selected.filter((item): item is BaseRedactStoragePolicyGroup => typeof item === "object") : selected && typeof selected === "object" ? [selected] : []; const ids = items.length ? items.flatMap(item => item.policies.map(policy => policy.id)) : normalizeSelectedIds(selected as number | string | Array<number | string>); if (!ids.length) { ElMessage.warning(t("common.message.select_delete_item")); return; } confirmAction(t("common.dialog.delete_selected", { resource: t("system.base.redact_storage_policy.title") })).then(async () => { await defBaseRedactStoragePolicyService.DeleteBaseRedactStoragePolicy({ id: ids.join(",") }); ElMessage.success(t("common.message.delete_success", { resource: t("system.base.redact_storage_policy.title") })); table.value?.getTableList(); }); }
 /** 创建默认入库表单。 */
 function defaultForm(): StorageFormState { return { id: 0, tenant_id: undefined, source_name: "", table_name: "", column_name: "", column_rows: [], rule_id: 0, rule_params: "{}", status: Status.STATUS_ENABLE, remark: "" }; }
 

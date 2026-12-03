@@ -77,6 +77,7 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, onMounted, ref } from "vue";
 import { Download, Delete, View } from "@element-plus/icons-vue";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
@@ -119,7 +120,7 @@ const columns = computed<ColumnProps[]>(() => [
   { prop: "mime_type", label: t("system.base.file.field.mime"), minWidth: 180 },
   { prop: "size", label: t("system.base.file.field.size"), width: 120, align: "right", render: scope => formatFileSize((scope.row as BaseFile).size) },
   { prop: "content_hash", label: t("system.base.file.field.hash"), minWidth: 220 },
-  { prop: "created_at", align: "center", label: t("common.field.created_at"), minWidth: 180 },
+  { prop: "created_at", cellType: "datetime", align: "center", label: t("common.field.created_at"), minWidth: 180 },
   {
     prop: "operation",
     label: t("common.field.operation"),
@@ -235,11 +236,7 @@ function isViewActive(file: BaseFile, requestId: number) {
 /** 删除文件资产。 */
 async function handleDelete(row: BaseFile) {
   try {
-    await ElMessageBox.confirm(
-      t("system.base.file.confirm_delete", { name: row.file_name }),
-      t("common.title.warning"),
-      { type: "warning", confirmButtonText: t("common.action.confirm"), cancelButtonText: t("common.action.cancel") }
-    );
+    await confirmAction(t("system.base.file.confirm_delete", { name: row.file_name }));
     await defBaseFileService.DeleteBaseFile({ id: row.id });
     ElMessage.success(t("common.message.delete_success", { resource: t("system.base.file.resource") }));
     proTable.value?.getTableList();

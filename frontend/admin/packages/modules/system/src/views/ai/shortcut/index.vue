@@ -6,6 +6,7 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, ref } from "vue";
 import { t } from "@liujitcn/kratos-admin-core";
 import { useAuthButtons } from "@liujitcn/kratos-admin-core/auth";
@@ -56,7 +57,7 @@ const columns = computed<ColumnProps[]>(() => [
       onChange: refreshTable
     }
   },
-  { prop: "updated_at", label: t("common.field.updated_at"), minWidth: 170, align: "center" },
+  { prop: "updated_at", cellType: "datetime", label: t("common.field.updated_at"), minWidth: 170, align: "center" },
   {
     prop: "operation",
     label: t("common.field.action"),
@@ -125,15 +126,14 @@ async function toggleStatus(row: AiShortcutForm) {
   const status = row.status === Status.STATUS_ENABLE ? Status.STATUS_DISABLE : Status.STATUS_ENABLE;
   const action = t(status === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("common.dialog.status_change", {
         resource: t("system.ai.shortcut.resource"),
         action,
         field: t("system.ai.shortcut.field.title"),
         value: row.title
       }),
-      t("common.title.notice"),
-      { type: "warning" }
+      { title: t("common.title.notice") }
     );
     await defAiShortcutService.SetAiShortcutStatus({ id: row.id, status, revision: row.revision });
     return true;
@@ -147,7 +147,7 @@ async function handleDelete(rows: AiShortcutForm[]) {
   if (!rows.length) return;
   const name = rows.map(row => row.title).join("、");
   try {
-    await ElMessageBox.confirm(t("system.ai.shortcut.confirm.delete", { name }), t("common.title.notice"), { type: "warning" });
+    await confirmAction(t("system.ai.shortcut.confirm.delete", { name }), { title: t("common.title.notice") });
   } catch {
     return;
   }

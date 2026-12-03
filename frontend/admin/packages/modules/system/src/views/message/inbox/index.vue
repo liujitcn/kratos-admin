@@ -15,7 +15,7 @@
             <component :is="resolveNotificationIcon(detail.category_icon)" />
             <span class="message-category__name">{{ detail.category_name }}</span>
           </span>
-          <span>{{ detail.received_at }}</span>
+          <span>{{ formatDateTime(detail.received_at) }}</span>
         </div>
         <RichTextPreview
           v-if="detail.content_format === MessageContentFormat.MESSAGE_CONTENT_FORMAT_RICH_TEXT"
@@ -37,6 +37,8 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
+import { formatDateTime } from "@liujitcn/kratos-admin-core/format";
 import { computed, h, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
@@ -128,7 +130,7 @@ const columns = computed<ColumnProps[]>(() => [
     render: scope =>
       (scope.row as Notification).read_at ? t("system.notification.status.read") : t("system.notification.status.unread")
   },
-  { prop: "received_at", label: t("system.notification.field.received_at"), minWidth: 180 },
+  { prop: "received_at", cellType: "datetime", label: t("system.notification.field.received_at"), minWidth: 180 },
   {
     prop: "operation",
     label: t("common.field.operation"),
@@ -251,7 +253,7 @@ async function restore(row: Notification) {
 
 /** 从个人收件箱删除消息。 */
 async function remove(row: Notification) {
-  await ElMessageBox.confirm(t("common.confirm.delete"), t("common.title.warning"), { type: "warning" });
+  await confirmAction(t("common.confirm.delete"));
   await defNotificationService.DeleteNotification({ id: row.id });
   proTable.value?.getTableList();
 }

@@ -10,9 +10,7 @@
           <BiDataCard :card="card" :show-category="false" compact />
           <div class="bi-designer__library-meta">
             <span>{{
-              ["metric", "metric_grid"].includes(card.chart_type)
-                ? t(`bi.card.chart.${card.chart_type}`)
-                : messages(`types.${card.chart_type}`)
+              chartTypeLabel(card.chart_type)
             }}</span>
             <span v-if="addedCardIDs.has(card.id)" class="bi-designer__added">
               <el-icon><component :is="checkIcon" /></el-icon>{{ t("bi.card.added") }}
@@ -107,25 +105,27 @@
         </div>
       </div>
     </el-main>
-    <el-dialog
+    <ProDialog
       :model-value="Boolean(previewCard)"
       :title="t('bi.card.preview')"
       width="min(760px,94vw)"
+      top="15vh"
+      :show-footer="false"
       destroy-on-close
       @close="previewCard = undefined"
     >
       <BiDataCard v-if="previewCard" :card="previewCard" />
-    </el-dialog>
+    </ProDialog>
   </div>
 </template>
 <script setup lang="ts">
+import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
 import { computed, ref } from "vue";
 import { t } from "@liujitcn/kratos-admin-core";
 import type { BiCard } from "../rpc/bi/admin/v1/bi_card";
 import type { DashboardLayout, DashboardCardLayout } from "../bi-dashboard-schema";
 import { reflowDashboardCards } from "../bi-dashboard-schema";
 import BiDataCard from "./BiDataCard.vue";
-import { useBiI18n } from "../env";
 const props = defineProps<{ modelValue: DashboardLayout; cards: BiCard[] }>();
 const emit = defineEmits<{ "update:modelValue": [value: DashboardLayout]; "edit-card": [value: BiCard]; "create-card": [] }>();
 const selected = ref("");
@@ -136,7 +136,12 @@ const checkIcon = Check;
 const layoutIcon = Setting;
 const editIcon = EditPen;
 const removeIcon = Delete;
-const { t: messages } = useBiI18n();
+/** 使用管理端四语图形类型词条，扩展图形无词条时显示其类型名。 */
+const chartTypeLabel = (type: string) => {
+  const key = `bi.card.chart.${type}`;
+  const label = t(key);
+  return label === key ? type : label;
+};
 const cardByID = computed(() => new Map(props.cards.map(card => [card.id, card])));
 const addedCardIDs = computed(() => new Set(props.modelValue.cards.map(item => item.card_id)));
 /** 加入已保存卡片，复用栅格算法安排位置。 */

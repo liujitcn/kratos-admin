@@ -3,6 +3,7 @@ import type { RouteItem, RouteMeta } from "@/rpc/system/admin/v1/auth";
 import { BaseMenuType } from "@/rpc/system/admin/v1/common";
 import { t } from "@/locales";
 
+export { confirmAction } from "./confirmAction";
 export { getRouteMenuKey } from "./menuKey";
 export { resolveRequestErrorMessage } from "./request-response";
 

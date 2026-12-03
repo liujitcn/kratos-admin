@@ -27,8 +27,9 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, reactive, ref } from "vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import { CirclePlus, Connection, Delete, EditPen, SetUp } from "@element-plus/icons-vue";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
 import FormDialog from "@liujitcn/kratos-admin-core/components/Dialog/FormDialog.vue";
@@ -111,7 +112,7 @@ const columns = computed<ColumnProps[]>(() => [
   {prop: "table_count", label: t("bi.source.model.field.tables"), width: 120, render: ({row}) => row.model_configured ? String(row.table_count) : t("bi.source.value.not_configured")},
   {prop: "password_configured", label: t("bi.source.field.password"), width: 120, render: ({row}) => row.password_configured ? t("bi.source.value.configured") : t("bi.source.value.not_configured")},
   {prop: "status", label: t("common.field.status"), width: 100, cellType: "status", statusProps: {activeValue: 1, inactiveValue: 2, activeText: t("common.status.enabled"), inactiveText: t("common.status.disabled"), disabled: scope => !BUTTONS.value["bi:source:status"] || !(scope.row as BiSource).model_configured, beforeChange: async scope => { await setStatus(scope.row as BiSource); return true; }}},
-  {prop: "updated_at", label: t("common.field.updated_at"), minWidth: 175},
+  { prop: "updated_at", cellType: "datetime", label: t("common.field.updated_at"), minWidth: 175 },
   {prop: "operation", label: t("common.field.operation"), cellType: "actions", fixed: "right", width: 250, actions: [
     {label: t("bi.source.model.action.configure"), link: true, icon: SetUp, hidden: () => !BUTTONS.value["bi:source:update"], onClick: scope => openModel((scope.row as BiSource).id)},
     {label: t("common.action.edit"), link: true, icon: EditPen, hidden: () => !BUTTONS.value["bi:source:update"], onClick: scope => openDialog((scope.row as BiSource).id)},
@@ -202,7 +203,7 @@ async function setStatus(row: BiSource) {
 
 /** 删除数据源连接。 */
 async function remove(row: BiSource) {
-  await ElMessageBox.confirm(t("bi.source.dialog.delete_confirm", {name: row.name}), t("common.title.warning"));
+  await confirmAction(t("bi.source.dialog.delete_confirm", {name: row.name}), { type: "" });
   await defBiSourceService.DeleteBiSource({id: row.id});
   ElMessage.success(t("bi.source.message.delete_success"));
   table.value?.getTableList();

@@ -2,7 +2,16 @@
   <div class="table-box">
     <ProTable ref="proTable" row-key="id" :columns="resolvedColumns" :request-api="requestTable" />
 
-    <ProDialog ref="dialogRef" v-model="dialog.visible" :title="config.detailTitle" width="1280px" @close="handleCloseDialog">
+    <ProDialog
+      ref="dialogRef"
+      v-model="dialog.visible"
+      :title="config.detailTitle"
+      class="adaptive-dialog"
+      body-class="adaptive-dialog-column"
+      width="1280px"
+      align-center
+      @close="handleCloseDialog"
+    >
       <el-descriptions border :column="2" class="detail-container">
         <el-descriptions-item
           v-for="field in config.detailFields"
@@ -18,7 +27,7 @@
 
       <section v-if="config.trace && (traceLoading || traceItems.length > 0)" class="trace-section">
         <el-text tag="h3">{{ t("system.base.log.trace.title") }}</el-text>
-        <el-table v-loading="traceLoading" :data="traceItems" max-height="300" border>
+        <el-table v-loading="traceLoading" :data="traceItems" height="100%" border>
           <el-table-column :label="t('system.base.log.trace.log_type')" width="130">
             <template #default="scope">{{ formatLogType(scope.row.log_type) }}</template>
           </el-table-column>
@@ -185,7 +194,9 @@ defineExpose({ handleOpenDialog, proTable });
 
 <style scoped>
 .detail-container {
+  flex-shrink: 0;
   width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .code-block {
@@ -197,9 +208,16 @@ defineExpose({ handleOpenDialog, proTable });
 }
 
 .trace-section {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 180px;
   margin-top: 20px;
 }
-
+.trace-section :deep(.el-table) {
+  flex: 1;
+  min-height: 0;
+}
 .trace-section h3 {
   margin: 0 0 12px;
   font-size: 15px;

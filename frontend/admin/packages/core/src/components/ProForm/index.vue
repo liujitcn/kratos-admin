@@ -13,7 +13,13 @@
       <template v-for="field in visibleFields" :key="field.prop">
         <span v-if="field.rowBreakBefore" class="pro-form__row-break" aria-hidden="true" />
         <el-col :span="field.colSpan ?? colSpan" :xs="24">
-          <el-form-item :label="field.label" :prop="field.prop" :rules="field.rules" v-bind="resolveFieldItemProps(field)">
+          <el-form-item
+            :label="field.label"
+            :prop="field.prop"
+            :rules="field.rules"
+            :for="field.component === 'switch' || field.component === 'radio-group' ? '' : undefined"
+            v-bind="resolveFieldItemProps(field)"
+          >
             <template v-if="field.labelTooltip" #label>
               <div class="pro-form__label">
                 <span>{{ field.label }}</span>

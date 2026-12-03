@@ -16,6 +16,7 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, h, onMounted, reactive, ref, type Component } from "vue";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
 import FormDialog from "@liujitcn/kratos-admin-core/components/Dialog/FormDialog.vue";
@@ -253,7 +254,7 @@ const columns = computed<ColumnProps[]>(() => [
       beforeChange: scope => handleSetStatus(scope.row as BaseMessageCategory)
     }
   },
-  { prop: "created_at", align: "center", label: t("common.field.created_at"), minWidth: 180 },
+  { prop: "created_at", cellType: "datetime", align: "center", label: t("common.field.created_at"), minWidth: 180 },
   {
     prop: "operation",
     label: t("common.field.operation"),
@@ -367,7 +368,7 @@ async function handleDelete(value: BaseMessageCategory | BaseMessageCategory[] |
     ElMessage.warning(t("common.message.select_delete_item"));
     return;
   }
-  await ElMessageBox.confirm(t("common.confirm.delete"), t("common.title.warning"), { type: "warning" });
+  await confirmAction(t("common.confirm.delete"));
   await defBaseMessageCategoryService.DeleteBaseMessageCategory({ id: ids });
   await proTable.value?.getTableList();
   ElMessage.success(t("common.message.operation_success"));
@@ -379,19 +380,14 @@ async function handleSetStatus(row: BaseMessageCategory) {
   const action = t(status === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
   const name = row.name || row.code || `ID:${row.id}`;
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("common.dialog.status_change", {
         action,
         resource: t("system.base.message_category.resource"),
         field: t("system.base.message_category.field.name"),
         value: name
       }),
-      t("common.title.notice"),
-      {
-        confirmButtonText: t("common.action.confirm"),
-        cancelButtonText: t("common.action.cancel"),
-        type: "warning"
-      }
+      { title: t("common.title.notice") }
     );
     await defBaseMessageCategoryService.SetBaseMessageCategoryStatus({ id: row.id, status });
     ElMessage.success(t("common.message.status_success", { action }));

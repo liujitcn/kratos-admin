@@ -10,6 +10,8 @@
 
     <ProDialog
       v-model="detailVisible"
+      class="workflow-detail-dialog"
+      body-class="workflow-detail-dialog__body"
       :title="t('system.workflow.approval.title.detail')"
       width="min(960px, calc(100vw - 32px))"
       align-center
@@ -18,7 +20,7 @@
     >
       <el-tabs v-model="detailTab" class="workflow-detail-tabs">
         <el-tab-pane :label="t('system.workflow.approval.section.form_data')" name="form">
-          <el-descriptions v-if="detail" :column="2" size="small" border>
+          <el-descriptions v-if="detail" :column="detailColumns" size="small" border>
             <el-descriptions-item :label="t('system.workflow.definition.field.code')">{{
               detail.instance?.definition_code || "-"
             }}</el-descriptions-item>
@@ -33,12 +35,12 @@
                 instanceStatusLabel(detail.instance?.status)
               }}</el-tag>
             </el-descriptions-item>
-            <el-descriptions-item :label="t('system.workflow.approval.field.submit_at')" :span="2">
-              {{ detail.instance?.submit_at || detail.instance?.created_at || "-" }}
+            <el-descriptions-item :label="t('system.workflow.approval.field.submit_at')" :span="detailColumns">
+              {{ formatDateTime(detail.instance?.submit_at || detail.instance?.created_at) }}
             </el-descriptions-item>
           </el-descriptions>
 
-          <el-descriptions v-if="formDataItems.length" class="workflow-detail-form" :column="2" size="small" border>
+          <el-descriptions v-if="formDataItems.length" class="workflow-detail-form" :column="detailColumns" size="small" border>
             <el-descriptions-item v-for="item in formDataItems" :key="item.key" :label="item.label">{{
               item.value
             }}</el-descriptions-item>
@@ -48,13 +50,13 @@
             class="workflow-detail-form"
             :model-value="detail?.instance?.form_data ?? '-'"
             type="textarea"
-            :rows="4"
+            :autosize="{ minRows: 4 }"
             readonly
           />
 
           <template v-if="isPendingDetail">
             <el-divider content-position="left">{{ t("system.workflow.approval.section.audit") }}</el-divider>
-            <ProForm :model="auditForm" :fields="auditFields" :disabled="auditing" />
+            <ProForm :model="auditForm" :fields="auditFields" :disabled="auditing" :gutter="0" />
             <div class="audit-actions">
               <el-button
                 type="success"
@@ -75,7 +77,13 @@
             </div>
           </template>
         </el-tab-pane>
-        <el-tab-pane v-if="progressNodes.length" :label="t('system.workflow.approval.section.progress')" name="progress" lazy>
+        <el-tab-pane
+          v-if="progressNodes.length"
+          class="workflow-progress-pane"
+          :label="t('system.workflow.approval.section.progress')"
+          name="progress"
+          lazy
+        >
           <WorkflowGraph
             :draft="{ version: 2, nodes: progressNodes, edges: progressEdges }"
             selected-node-id=""
@@ -93,17 +101,41 @@
           </div>
         </el-tab-pane>
         <el-tab-pane :label="t('system.workflow.script.variables')" name="variables" lazy>
-          <el-input :model-value="detail?.instance?.variables || '{}'" type="textarea" :rows="4" readonly />
+          <el-input
+            class="workflow-variables-input"
+            :model-value="detail?.instance?.variables || '{}'"
+            type="textarea"
+            readonly
+          />
         </el-tab-pane>
         <el-tab-pane :label="t('system.workflow.script.runs')" name="scripts" lazy>
-          <el-table :data="detail?.script_runs ?? []" row-key="id" size="small" border>
+          <el-table class="script-runs-table" :data="detail?.script_runs ?? []" row-key="id" size="small" height="100%" border>
             <el-table-column type="expand" width="42">
               <template #default="{ row }">
-                <el-text tag="p">{{ t("system.workflow.script.error") }}: {{ row.last_error || "-" }}</el-text>
-                <el-text tag="p">{{ t("system.workflow.script.input") }}</el-text>
-                <el-input :model-value="row.input_json" type="textarea" readonly />
-                <el-text tag="p">{{ t("system.workflow.script.output") }}</el-text>
-                <el-input :model-value="row.output_json" type="textarea" readonly />
+                <div class="script-run-detail">
+                  <el-alert
+                    v-if="row.last_error"
+                    :title="t('system.workflow.script.error')"
+                    type="error"
+                    :closable="false"
+                    show-icon
+                  >
+                    <p class="script-run-error">{{ row.last_error }}</p>
+                  </el-alert>
+                  <div class="script-run-payloads">
+                    <div v-for="field in scriptPayloadFields" :key="field.prop" class="script-run-payload">
+                      <p class="script-run-payload__title">{{ t(field.label) }}</p>
+                      <pre
+                        v-if="row[field.prop]"
+                        class="script-run-payload__code"
+                        role="region"
+                        :aria-label="t(field.label)"
+                        tabindex="0"
+                      ><code>{{ formatJson(row[field.prop]) }}</code></pre>
+                      <p v-else class="script-run-payload__empty">{{ t("common.message.no_data") }}</p>
+                    </div>
+                  </div>
+                </div>
               </template>
             </el-table-column>
             <el-table-column :label="t('system.workflow.script.script')" min-width="128">
@@ -121,7 +153,12 @@
             >
             <el-table-column prop="attempts" :label="t('system.workflow.script.attempts')" width="84" />
             <el-table-column prop="duration_ms" :label="t('system.workflow.script.duration')" width="84" />
-            <el-table-column prop="next_retry_at" :label="t('system.workflow.script.next_retry')" width="154" />
+            <el-table-column
+              prop="next_retry_at"
+              :label="t('system.workflow.script.next_retry')"
+              :formatter="row => formatDateTime(row.next_retry_at)"
+              width="154"
+            />
             <el-table-column :label="t('common.field.operation')" width="84" fixed="right"
               ><template #default="{ row }">
                 <el-button
@@ -155,16 +192,19 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, h, onMounted, reactive, ref, watch } from "vue";
-import { ElMessage, ElMessageBox, ElTag } from "element-plus";
+import { ElMessage, ElTag } from "element-plus";
 import { useRoute } from "vue-router";
 import { CirclePlus } from "@element-plus/icons-vue";
+import { useMediaQuery } from "@vueuse/core";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
 import FormDialog from "@liujitcn/kratos-admin-core/components/Dialog/FormDialog.vue";
 import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
 import ProForm from "@liujitcn/kratos-admin-core/components/ProForm/index.vue";
 import { useAuthButtons } from "@liujitcn/kratos-admin-core/auth";
+import { formatDateTime, formatJson } from "@liujitcn/kratos-admin-core/format";
 import { useTenantScope } from "@liujitcn/kratos-admin-core/tenant";
 import { buildPageRequest } from "@liujitcn/kratos-admin-core/table";
 import { t } from "@liujitcn/kratos-admin-core";
@@ -200,6 +240,11 @@ defineOptions({
   inheritAttrs: false
 });
 
+const scriptPayloadFields = [
+  { prop: "input_json", label: "system.workflow.script.input" },
+  { prop: "output_json", label: "system.workflow.script.output" }
+] as const;
+
 const { BUTTONS } = useAuthButtons();
 const { currentTenantId } = useTenantScope();
 const route = useRoute();
@@ -208,6 +253,8 @@ const submitDialogRef = ref<InstanceType<typeof WorkflowSubmitDialog>>();
 
 const detailVisible = ref(false);
 const detailTab = ref("form");
+const compactDetail = useMediaQuery("(max-width: 640px)");
+const detailColumns = computed(() => (compactDetail.value ? 1 : 2));
 const detail = ref<GetWorkflowTaskResponse | GetWorkflowInstanceResponse>();
 const detailTaskId = ref(0);
 const auditForm = reactive({ comment: "" });
@@ -344,8 +391,8 @@ const columns = computed<ColumnProps[]>(() => [
         }
       )
   },
-  { prop: "submit_at", label: t("system.workflow.approval.field.submit_at"), minWidth: 170, align: "center" },
-  { prop: "task_created_at", label: t("system.workflow.approval.field.task_created_at"), minWidth: 170, align: "center" },
+  { prop: "submit_at", cellType: "datetime", label: t("system.workflow.approval.field.submit_at"), minWidth: 170, align: "center" },
+  { prop: "task_created_at", cellType: "datetime", label: t("system.workflow.approval.field.task_created_at"), minWidth: 170, align: "center" },
   {
     prop: "operation",
     label: t("common.field.operation"),
@@ -656,11 +703,7 @@ function nodeProgressClass(node: GraphNodeDraft): WorkflowProgressNodeState {
 async function handleAudit(action: WorkflowAuditAction) {
   if (action === WorkflowAuditAction.WORKFLOW_AUDIT_ACTION_REJECT) {
     try {
-      await ElMessageBox.confirm(t("system.workflow.approval.dialog.reject_confirm"), t("common.title.warning"), {
-        confirmButtonText: t("common.action.confirm"),
-        cancelButtonText: t("common.action.cancel"),
-        type: "warning"
-      });
+      await confirmAction(t("system.workflow.approval.dialog.reject_confirm"));
     } catch {
       return;
     }
@@ -730,13 +773,11 @@ async function handleForwardSubmit() {
 /** 撤回申请。 */
 async function handleWithdraw(row: { instance_id: number; definition_name?: string }) {
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       `${t("system.workflow.approval.dialog.withdraw_confirm")}\n${t("common.dialog.resource_field", {
         field: t("system.workflow.definition.field.name"),
         value: row.definition_name || `ID:${row.instance_id}`
-      })}`,
-      t("common.title.warning"),
-      { confirmButtonText: t("common.action.confirm"), cancelButtonText: t("common.action.cancel"), type: "warning" }
+      })}`
     );
     await defWorkflowInstanceService.WithdrawWorkflowInstance({ id: row.instance_id });
     ElMessage.success(t("system.workflow.approval.message.withdrawn"));
@@ -748,26 +789,131 @@ async function handleWithdraw(row: { instance_id: number; definition_name?: stri
 </script>
 
 <style scoped lang="scss">
-.workflow-detail-tabs :deep(.el-tabs__content) {
-  max-height: min(560px, calc(100dvh - 144px));
-  overflow-y: auto;
+:global(.workflow-detail-dialog.el-dialog) {
+  display: flex;
+  flex-direction: column;
+  height: min(688px, calc(100dvh - 32px));
 }
-
+:global(.workflow-detail-dialog__body) {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.workflow-detail-tabs {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.workflow-detail-tabs :deep(.el-tabs__content) {
+  flex: 1;
+  min-height: 0;
+}
+.workflow-detail-tabs :deep(.el-tab-pane) {
+  height: 100%;
+  overflow: hidden auto;
+}
+.workflow-detail-tabs :deep(.el-descriptions__cell) {
+  overflow-wrap: anywhere;
+}
 .workflow-detail-form {
   margin-top: 12px;
 }
-
 .audit-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 8px;
 }
-
+.workflow-progress-pane {
+  display: grid;
+  grid-template-rows: minmax(160px, 1fr) auto;
+  gap: 8px;
+}
+.workflow-progress-pane :deep(.workflow-graph) {
+  box-sizing: border-box;
+  height: 100%;
+}
 .progress-legend {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 8px;
+}
+.workflow-variables-input,
+.workflow-variables-input :deep(.el-textarea__inner) {
+  height: 100%;
+}
+.workflow-variables-input :deep(.el-textarea__inner) {
+  resize: none;
+}
+.script-runs-table {
+  container-type: size;
+}
+.script-runs-table :deep(.el-table__expanded-cell) {
+  padding: 0;
+  background: var(--el-fill-color-light);
+}
+.script-run-detail {
+  position: sticky;
+  left: 0;
+  box-sizing: border-box;
+  display: grid;
+  gap: 12px;
+  width: min(100%, 100cqi);
+  padding: 10px;
+}
+.script-run-error {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.script-run-payloads {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 12px;
+}
+.script-run-payload {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: var(--el-border-radius-base);
+}
+.script-run-payload__title {
+  padding: 8px 12px;
+  margin: 0;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+.script-run-payload__code,
+.script-run-payload__empty {
+  box-sizing: border-box;
+  flex: 1;
+  min-height: 84px;
+  padding: 10px 12px;
+  margin: 0;
+  background: var(--el-fill-color-extra-light);
+}
+.script-run-payload__code {
+  max-height: max(84px, 60cqh);
+  overflow: hidden auto;
+  font-family: var(--el-font-family-monospace, monospace);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-primary);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.script-run-payload__code:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: -2px;
+}
+.script-run-payload__empty {
+  display: grid;
+  place-items: center;
+  color: var(--el-text-color-secondary);
 }
 </style>

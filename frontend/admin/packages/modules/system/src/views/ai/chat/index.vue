@@ -89,6 +89,7 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
@@ -719,14 +720,9 @@ async function handleRenameSession(item: AiSession) {
 
 /** 删除当前会话，并自动切换到剩余会话。 */
 async function handleDeleteSession(item: AiSession) {
-  await ElMessageBox.confirm(
+  await confirmAction(
     t("system.ai.chat.dialog.delete_description", { title: item.title }),
-    t("system.ai.chat.dialog.delete_title"),
-    {
-      confirmButtonText: t("system.ai.chat.action.confirm_delete_conversation"),
-      cancelButtonText: t("common.action.cancel"),
-      type: "warning"
-    }
+    { title: t("system.ai.chat.dialog.delete_title"), confirmButtonText: t("system.ai.chat.action.confirm_delete_conversation") }
   );
 
   await defAiSessionService.DeleteAiSession({ id: item.id });
@@ -949,6 +945,9 @@ onBeforeUnmount(() => {
 
 <style scoped lang="scss">
 .ai-page {
+  // 以对话面板为基准，让标题、消息和输入框在消息区滚动时仍对齐。
+  --agent-reading-width: calc(100cqw - 2 * 20px);
+
   box-sizing: border-box;
   display: grid;
   grid-template-columns: 320px minmax(0, 1fr);

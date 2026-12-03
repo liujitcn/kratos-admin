@@ -388,9 +388,9 @@ test("状态切换先确认再调用接口", async () => {
   for (const source of sources) {
     const statusBlock = source.match(/(?:async function handleSetStatus|async function setStatus)\([\s\S]*?\n\}/)?.[0];
     assert.ok(statusBlock, "缺少状态切换方法");
-    assert.match(statusBlock, /ElMessageBox\.confirm/);
+    assert.match(statusBlock, /confirmAction\(/);
     assert.match(statusBlock, /await defBase.*Status\(/);
-    assert.ok(statusBlock.indexOf("ElMessageBox.confirm") < statusBlock.indexOf("await defBase"));
+    assert.ok(statusBlock.indexOf("confirmAction(") < statusBlock.indexOf("await defBase"));
     if (source.includes("BaseMessageCategory")) assert.doesNotMatch(statusBlock, /getTableList\(/);
   }
 });
@@ -524,7 +524,7 @@ test("用户默认性别为保密且凭据轮换需要确认", async () => {
     readSource("src/views/base/oauth-client/index.vue")
   ]);
   assert.match(userSource, /gender: 1/);
-  assert.match(oauthSource, /await ElMessageBox\.confirm\(/);
+  assert.match(oauthSource, /await confirmAction\(/);
   assert.match(oauthSource, /system\.base\.oauth_client\.confirm\.rotate_credentials/);
 });
 

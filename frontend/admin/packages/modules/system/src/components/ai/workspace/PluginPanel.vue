@@ -92,7 +92,7 @@
         :tool-button="false"
       />
     </div>
-    <el-drawer
+    <ProDrawer
       v-model="detailOpen"
       class="plugin-detail-drawer"
       :title="detail?.name"
@@ -171,7 +171,7 @@
           <el-empty v-else-if="!detailLoading" :description="t('system.ai.workspace.no_matches')" />
         </div>
       </div>
-    </el-drawer>
+    </ProDrawer>
     <FormDialog
       ref="formRef"
       v-model="formOpen"
@@ -192,6 +192,8 @@
   </section>
 </template>
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
+import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { ChatDotRound, Key, Refresh, Share, SwitchButton, View } from "@element-plus/icons-vue";
 import { t } from "@liujitcn/kratos-admin-core";
@@ -664,10 +666,9 @@ function openCredential(connection: AiPluginConnection) {
 /** 共享仅允许有管理权限的账号拥有者显式确认。 */
 async function setSharing(connection: AiPluginConnection, sharing: string) {
   if (props.mobile || !props.canManageTools || !connection.can_manage) return;
-  await ElMessageBox.confirm(
+  await confirmAction(
     t("system.ai.workspace.sharing_confirm", { name: connection.label }),
-    t("system.ai.workspace.scope"),
-    { type: "warning" }
+    { title: t("system.ai.workspace.scope") }
   );
   await api.SetAiPluginConnectionSharing({ id: connection.id, revision: connection.revision, sharing });
   emit("refresh");
@@ -733,18 +734,17 @@ function stopAuthorization() {
 }
 /** 断开连接前说明历史消息仍然保留。 */
 async function disconnect(connection: AiPluginConnection) {
-  await ElMessageBox.confirm(
+  await confirmAction(
     t("system.ai.workspace.disconnect_confirm", { name: connection.label }),
-    t("system.ai.workspace.disconnect"),
-    { type: "warning" }
+    { title: t("system.ai.workspace.disconnect") }
   );
   await api.DisconnectAiPluginConnection({ id: connection.id, revision: connection.revision });
   emit("refresh");
 }
 /** 删除定义保留服务端引用保护。 */
 async function removePlugin(plugin: AiPlugin) {
-  await ElMessageBox.confirm(t("system.ai.workspace.delete_confirm", { name: plugin.name }), t("common.action.delete"), {
-    type: "warning"
+  await confirmAction(t("system.ai.workspace.delete_confirm", { name: plugin.name }), {
+    title: t("common.action.delete")
   });
   await api.DeleteAiPlugin({ id: plugin.id, revision: plugin.revision });
   emit("refresh");

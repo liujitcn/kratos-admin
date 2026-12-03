@@ -44,3 +44,21 @@ func TestBaseMenuFormMapperUsesValidJSON(t *testing.T) {
 		}
 	}
 }
+
+// TestBaseMenuTreePreservesSourceTitle 验证管理菜单树保留源文且导航树仍按请求语言展示。
+func TestBaseMenuTreePreservesSourceTitle(t *testing.T) {
+	menuCase := NewBaseMenuCase(nil, nil, nil, nil, nil, nil)
+	menus := []*models.BaseMenu{{ID: 1, Meta: `{"title":"主语言"}`}}
+	i18ns := map[int64][]*adminv1.BaseI18n{1: {{Locale: "en-US", Name: "Translated"}}}
+	tree := menuCase.buildBaseMenuTree(menus, 0, false, nil, i18ns)
+	if title := tree[0].GetMeta().GetTitle(); title != "主语言" {
+		t.Fatalf("管理菜单标题 = %q，期望主语言源文", title)
+	}
+	if title := tree[0].GetI18ns()[0].GetName(); title != "Translated" {
+		t.Fatalf("管理菜单译文 = %q，期望 Translated", title)
+	}
+	routes := menuCase.buildRouteTree(menus, 0, map[int64]string{1: "Translated"})
+	if title := routes[0].GetMeta().GetTitle(); title != "Translated" {
+		t.Fatalf("导航菜单标题 = %q，期望 Translated", title)
+	}
+}

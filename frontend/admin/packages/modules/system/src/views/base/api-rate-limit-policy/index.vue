@@ -88,8 +88,9 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, h, reactive, ref } from "vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import type { FormRules } from "element-plus";
 import { CirclePlus, Delete, EditPen, QuestionFilled } from "@element-plus/icons-vue";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
@@ -298,15 +299,13 @@ async function submit() {
 async function changeStatus(row: BaseApiRateLimitPolicy) {
   const next = row.status === Status.STATUS_ENABLE ? Status.STATUS_DISABLE : Status.STATUS_ENABLE;
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("common.dialog.status_change", {
         action: t(next === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled"),
         resource: t("system.base.api_rate_limit_policy.title"),
         field: t("system.base.api_rate_limit_policy.field.api"),
         value: row.apis.map(api => api.operation).join(", ")
-      }),
-      t("common.title.warning"),
-      { type: "warning" }
+      })
     );
     await defBaseApiRateLimitPolicyService.SetBaseApiRateLimitPolicyStatus({ id: row.id, status: next });
     table.value?.getTableList();
@@ -325,7 +324,7 @@ async function deleteItems(selected?: BaseApiRateLimitPolicy | BaseApiRateLimitP
     return;
   }
   try {
-    await ElMessageBox.confirm(t("common.dialog.delete_selected", { resource: t("system.base.api_rate_limit_policy.title") }), t("common.title.warning"), { type: "warning" });
+    await confirmAction(t("common.dialog.delete_selected", { resource: t("system.base.api_rate_limit_policy.title") }));
     await defBaseApiRateLimitPolicyService.DeleteBaseApiRateLimitPolicy({ id: ids.join(",") });
     ElMessage.success(t("common.message.delete_success", { resource: t("system.base.api_rate_limit_policy.title") }));
     table.value?.getTableList();

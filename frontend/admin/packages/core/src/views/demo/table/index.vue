@@ -36,8 +36,9 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@/utils";
 import { computed, h, ref } from "vue";
-import { ElMessage, ElMessageBox, ElProgress, ElTooltip } from "element-plus";
+import { ElMessage, ElProgress, ElTooltip } from "element-plus";
 import { CirclePlus, Delete, EditPen, QuestionFilled, View } from "@element-plus/icons-vue";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@/components/ProTable/interface";
 import ProTable from "@/components/ProTable";
@@ -375,11 +376,7 @@ function handleDelete(selected: DemoProject | DemoProject[]) {
           value: rows[0].name
         })}`
       : t("common.dialog.delete_batch", { count: rows.length, unit: "", resource: t("core.demo.resource.project") });
-  ElMessageBox.confirm(confirmMessage, t("common.title.warning"), {
-    confirmButtonText: t("common.action.confirm"),
-    cancelButtonText: t("common.action.cancel"),
-    type: "warning"
-  }).then(
+  confirmAction(confirmMessage).then(
     () => {
       const ids = new Set(rows.map(row => row.id));
       projectList.value = projectList.value.filter(item => !ids.has(item.id));

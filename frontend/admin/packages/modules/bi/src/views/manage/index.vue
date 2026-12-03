@@ -20,9 +20,10 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, reactive, ref } from "vue";
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
+import { computed, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
-import { t } from "@liujitcn/kratos-admin-core";
+import { t, useLocaleStore } from "@liujitcn/kratos-admin-core";
 import { buildPageRequest } from "@liujitcn/kratos-admin-core/table";
 import { useAuthStore } from "@liujitcn/kratos-admin-core/stores/runtime";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
@@ -51,10 +52,12 @@ const fields = computed<ProFormField[]>(() => [
   { prop: "code", label: t("bi.dashboard.code"), component: "input", props: { maxlength: 128, disabled: Boolean(editing.value) } },
   { prop: "description", label: t("bi.dashboard.description"), component: "input", props: { type: "textarea", maxlength: 500 } }
 ]);
-const rules = {
+const rules = computed(() => ({
   name: [{ required: true, message: t("bi.card.validation.name"), trigger: "blur" }],
   code: [{ required: true, message: t("bi.dashboard.code_required"), trigger: "blur" }]
-};
+}));
+const { locale } = useLocaleStore();
+watch(locale, () => dialog.value?.clearValidate());
 const headerActions = computed<HeaderActionProps[]>(() => [
   {
     label: t("bi.dashboard.create"),
@@ -100,7 +103,7 @@ const columns = computed<ColumnProps[]>(() => [
   { prop: "requires_republish", label: t("bi.sql.definition_status"), minWidth: 140, formatter: row => t(row.requires_republish ? "bi.sql.requires_republish" : "bi.sql.current") },
   { prop: "draft_version", label: t("bi.dashboard.version"), width: 90 },
   { prop: "published_version", label: t("bi.dashboard.published_version"), width: 110 },
-  { prop: "updated_at", label: t("common.field.updated_at"), minWidth: 175 },
+  { prop: "updated_at", cellType: "datetime", label: t("common.field.updated_at"), minWidth: 175 },
   {
     prop: "operation",
     label: t("common.field.operation"),
@@ -264,7 +267,7 @@ function configureMenu(item: BiDashboard) {
 /** 删除前按名称确认，失败时保留表格内容。 */
 async function remove(item: BiDashboard) {
   try {
-    await ElMessageBox.confirm(`${t("bi.query.save_name")}：${item.name}`, t("common.action.delete"), { type: "warning" });
+    await confirmAction(`${t("bi.query.save_name")}：${item.name}`, { title: t("common.action.delete") });
   } catch {
     return;
   }

@@ -58,7 +58,7 @@
       <template v-else-if="content.data">
         <div class="message-content-meta">
           <span>{{ content.data.base_message?.category_name || "-" }}</span>
-          <span>{{ content.data.base_message?.created_at || "-" }}</span>
+          <span>{{ formatDateTime(content.data.base_message?.created_at) }}</span>
         </div>
         <RichTextPreview
           v-if="content.data.form?.content_format === MessageContentFormat.MESSAGE_CONTENT_FORMAT_RICH_TEXT"
@@ -71,12 +71,15 @@
     <ProDialog
       ref="detailDialogRef"
       v-model="detail.visible"
+      class="adaptive-dialog"
+      body-class="adaptive-dialog-column"
+      align-center
       :title="t('system.base.message.send_detail.title')"
       width="min(1200px, calc(100vw - 32px))"
       :show-footer="false"
     >
       <template v-if="detail.data">
-        <el-descriptions :column="2" border>
+        <el-descriptions :column="2" border class="message-delivery-summary">
           <el-descriptions-item :label="t('system.base.message.field.title')">{{
             resolvePersistedMessage(detail.data.base_message?.title)
           }}</el-descriptions-item>
@@ -101,13 +104,13 @@
             detail.data.base_message?.failed_total
           }}</el-descriptions-item>
           <el-descriptions-item :label="t('system.base.message.field.published_at')">{{
-            detail.data.base_message?.published_at || "-"
+            formatDateTime(detail.data.base_message?.published_at)
           }}</el-descriptions-item>
           <el-descriptions-item :label="t('system.base.message.field.scheduled_at')">{{
-            detail.data.base_message?.scheduled_at || "-"
+            formatDateTime(detail.data.base_message?.scheduled_at)
           }}</el-descriptions-item>
         </el-descriptions>
-        <el-table :data="detail.data.dispatches" style="margin-top: 16px" size="small">
+        <el-table :data="detail.data.dispatches" class="message-delivery-table" height="100%" size="small">
           <el-table-column prop="id" label="ID" width="90" align="right" />
           <el-table-column prop="audience_type" :label="t('system.base.message.field.audience_type')" width="120">
             <template #default="scope">{{ optionLabel(audienceOptions, scope.row.audience_type) }}</template>
@@ -149,6 +152,8 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
+import { formatDateTime } from "@liujitcn/kratos-admin-core/format";
 import { computed, h, onMounted, reactive, ref, watch } from "vue";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
 import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
@@ -436,7 +441,7 @@ const columns = computed<ColumnProps[]>(() => [
     render: scope => optionLabel(statusOptions.value, (scope.row as BaseMessage).status)
   },
   { prop: "delivered_total", label: t("system.base.message.field.delivered_total"), width: 100, align: "right" },
-  { prop: "created_at", align: "center", label: t("common.field.created_at"), minWidth: 180 },
+  { prop: "created_at", cellType: "datetime", align: "center", label: t("common.field.created_at"), minWidth: 180 },
   {
     prop: "operation",
     label: t("common.field.operation"),
@@ -671,7 +676,7 @@ async function handleDelete(value: BaseMessage | BaseMessage[] | number | number
     ElMessage.warning(t("common.message.select_delete_item"));
     return;
   }
-  await ElMessageBox.confirm(t("common.confirm.delete"), t("common.title.warning"), { type: "warning" });
+  await confirmAction(t("common.confirm.delete"));
   await defBaseMessageService.DeleteBaseMessage({ id: ids.join(",") });
   ElMessage.success(t("common.message.operation_success"));
   proTable.value?.getTableList();
@@ -679,7 +684,7 @@ async function handleDelete(value: BaseMessage | BaseMessage[] | number | number
 
 /** 发布消息。 */
 async function publishMessage(row: BaseMessage) {
-  await ElMessageBox.confirm(t("system.base.message.confirm.publish"), t("common.title.warning"), { type: "warning" });
+  await confirmAction(t("system.base.message.confirm.publish"));
   await defBaseMessageService.PublishBaseMessage({ id: row.id });
   proTable.value?.getTableList();
 }
@@ -692,7 +697,7 @@ async function cancelSchedule(row: BaseMessage) {
 
 /** 撤回消息。 */
 async function revokeMessage(row: BaseMessage) {
-  await ElMessageBox.confirm(t("system.base.message.confirm.revoke"), t("common.title.warning"), { type: "warning" });
+  await confirmAction(t("system.base.message.confirm.revoke"));
   await defBaseMessageService.RevokeBaseMessage({ id: row.id });
   proTable.value?.getTableList();
 }
@@ -710,6 +715,15 @@ function optionLabel(options: ProFormOption[], value: unknown) {
 </script>
 
 <style scoped>
+.message-delivery-summary {
+  flex-shrink: 0;
+  overflow-wrap: anywhere;
+}
+.message-delivery-table {
+  flex: 1;
+  min-height: 160px;
+  margin-top: 16px;
+}
 .audiences-editor {
   width: 100%;
 }

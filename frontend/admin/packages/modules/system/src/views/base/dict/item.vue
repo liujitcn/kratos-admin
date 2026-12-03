@@ -26,11 +26,11 @@
             {{ formData.label || t("system.base.dict.item.value.tag_preview") }}
           </el-tag>
           <el-radio-group v-model="formData.tag_type">
-            <el-radio value="success" border size="small">success</el-radio>
-            <el-radio value="warning" border size="small">warning</el-radio>
-            <el-radio value="info" border size="small">info</el-radio>
-            <el-radio value="primary" border size="small">primary</el-radio>
-            <el-radio value="danger" border size="small">danger</el-radio>
+            <el-radio value="success" border size="small">{{ t("system.base.dict.item.tag.success") }}</el-radio>
+            <el-radio value="warning" border size="small">{{ t("system.base.dict.item.tag.warning") }}</el-radio>
+            <el-radio value="info" border size="small">{{ t("system.base.dict.item.tag.info") }}</el-radio>
+            <el-radio value="primary" border size="small">{{ t("system.base.dict.item.tag.primary") }}</el-radio>
+            <el-radio value="danger" border size="small">{{ t("system.base.dict.item.tag.danger") }}</el-radio>
             <el-radio value="" border size="small">{{ t("system.base.dict.item.action.clear_tag") }}</el-radio>
           </el-radio-group>
         </div>
@@ -43,9 +43,10 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, h, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { ElMessage, ElMessageBox, ElTag } from "element-plus";
+import { ElMessage, ElTag } from "element-plus";
 import { CirclePlus, Delete, EditPen } from "@element-plus/icons-vue";
 import type {
   ColumnProps,
@@ -58,7 +59,7 @@ import FormDialog from "@liujitcn/kratos-admin-core/components/Dialog/FormDialog
 import type { ProFormField, ProFormOption } from "@liujitcn/kratos-admin-core/components/ProForm/interface";
 import { useAuthButtons } from "@liujitcn/kratos-admin-core/auth";
 import { defBaseDictItemService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_dict_item";
-import { loadEnabledBaseLanguages } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_language";
+import { loadDynamicI18nLanguages } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_language";
 import type {
   BaseDictItem,
   BaseDictItemForm,
@@ -195,6 +196,7 @@ function renderDictItemLabelCell(scope: RenderScope<BaseDictItem>) {
     source: row.label,
     targetKey: "base_dict_item.label",
     targetId: row.id,
+    editable: Boolean(BUTTONS.value["base:dict-item:update"]),
     i18ns: row.i18ns
   });
 }
@@ -233,8 +235,8 @@ const columns = computed<ColumnProps[]>(() => [
       beforeChange: scope => handleBeforeSetStatus(scope.row as BaseDictItem)
     }
   },
-  { prop: "created_at", align: "center", label: t("common.field.created_at"), minWidth: 180 },
-  { prop: "updated_at", label: t("common.field.updated_at"), minWidth: 180, align: "center" },
+  { prop: "created_at", cellType: "datetime", align: "center", label: t("common.field.created_at"), minWidth: 180 },
+  { prop: "updated_at", cellType: "datetime", label: t("common.field.updated_at"), minWidth: 180, align: "center" },
   {
     prop: "operation",
     label: t("common.field.action"),
@@ -293,7 +295,7 @@ watch(
  * 请求字典项分页列表，并补充当前路由上的字典 ID。
  */
 async function requestBaseDictItemTable(params: PageBaseDictItemRequest) {
-  await loadEnabledBaseLanguages();
+  void loadDynamicI18nLanguages();
   const data = await defBaseDictItemService.PageBaseDictItem({ ...buildPageRequest(params), dict_id: dictId.value });
   return { data: { list: data.base_dict_items ?? [], total: data.total } };
 }
@@ -314,7 +316,7 @@ async function handleOpenDialog(dictItemId?: number) {
   await formDialogRef.value?.open({
     load: async () => ({
       data: dictItemId ? await defBaseDictItemService.GetBaseDictItem({ id: dictItemId }) : undefined,
-      languages: await loadEnabledBaseLanguages()
+      languages: await loadDynamicI18nLanguages()
     }),
     commit: ({ data }) => {
       if (!data) return;
@@ -361,8 +363,7 @@ function handleSubmit() {
     submitData.i18ns = serializeDynamicI18ns(
       i18nValues.value,
       "base_dict_item.label",
-      submitData.id,
-      submitData.label
+      submitData.id
     );
     const request = submitData.id
       ? defBaseDictItemService.UpdateBaseDictItem({ base_dict_item: submitData })
@@ -385,14 +386,9 @@ async function handleBeforeSetStatus(row: BaseDictItem) {
   const action = t(nextStatus === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
   const itemName = row.label || row.value || `ID:${row.id}`;
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("system.base.dict.item.message.confirm_status", { action, name: itemName }),
-      t("common.title.notice"),
-      {
-        confirmButtonText: t("common.action.confirm"),
-        cancelButtonText: t("common.action.cancel"),
-        type: "warning"
-      }
+      { title: t("common.title.notice") }
     );
     await defBaseDictItemService.SetBaseDictItemStatus({ id: row.id, status: nextStatus });
     ElMessage.success(t("common.message.status_success", { action }));
@@ -429,11 +425,7 @@ function handleDelete(selected?: number | string | Array<number | string> | Base
       : t("system.base.dict.item.message.confirm_delete_batch", { count: dictItemList.length })
     : t("system.base.dict.item.message.confirm_delete_selected");
 
-  ElMessageBox.confirm(confirmMessage, t("common.title.warning"), {
-    confirmButtonText: t("common.action.confirm"),
-    cancelButtonText: t("common.action.cancel"),
-    type: "warning"
-  }).then(
+  confirmAction(confirmMessage).then(
     () => {
       defBaseDictItemService.DeleteBaseDictItem({ id: dictItemIds }).then(() => {
         ElMessage.success(t("system.base.dict.item.message.delete_success"));

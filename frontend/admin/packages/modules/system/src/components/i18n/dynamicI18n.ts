@@ -5,11 +5,13 @@ export interface DynamicI18nValue {
   /** 语言代码。 */
   locale: string;
   text: string;
+  /** 保存前用于区分未编辑和主动清空。 */
+  originalText?: string;
   id: number;
 }
 
 /** DynamicI18nRecord 描述三类动态资源翻译共有字段。 */
-export interface DynamicI18nRecord extends Omit<DynamicI18nValue, "text"> {
+export interface DynamicI18nRecord extends Omit<DynamicI18nValue, "text" | "originalText"> {
   target_key: string;
   target_id: number;
   name: string;
@@ -41,25 +43,31 @@ export function normalizeDynamicI18ns(
   records: DynamicI18nRecord[] | undefined,
   locales: string[] = getEditableLanguageOptions().map(item => item.value)
 ): DynamicI18nValue[] {
-  return locales.map(locale => {
+  const available = new Set([...locales, ...(records?.map(item => item.locale) ?? [])]);
+  return Array.from(available, locale => {
     const record = records?.find(item => item.locale === locale);
     return {
       id: record?.id ?? 0,
       locale,
-      text: String(record?.name ?? "")
+      text: record?.name ?? "",
+      originalText: record?.name ?? ""
     };
   });
 }
 
-/** serializeDynamicI18ns 按启用语言序列化译文，未填写时保存原值。 */
+/** 仅提交改动的启用语言，保留显式清空的译文。 */
 export function serializeDynamicI18ns(
   values: DynamicI18nValue[],
   targetKey: string,
-  targetId: number,
-  source: string
-): Array<{ id: number; target_key: string; target_id: number; locale: string; name: string }> {
-  return getEditableLanguageOptions().map(({ value: locale }) => {
-    const item = values.find(value => value.locale === locale);
-    return { id: item?.id ?? 0, target_key: targetKey, target_id: targetId, locale, name: item?.text || source };
-  });
+  targetId: number
+): DynamicI18nRecord[] {
+  const enabled = new Set(getEditableLanguageOptions().map(item => item.value));
+  return values
+    .filter(item => enabled.has(item.locale) && item.text !== (item.originalText ?? ""))
+    .map(item => ({ id: item.id, target_key: targetKey, target_id: targetId, locale: item.locale, name: item.text }));
+}
+
+/** 按当前界面语言显示译文，未翻译时始终使用主语言源文。 */
+export function resolveDynamicI18nText(source: string, records: DynamicI18nRecord[] | undefined, locale: string): string {
+  return records?.find(item => item.locale === locale)?.name || source;
 }

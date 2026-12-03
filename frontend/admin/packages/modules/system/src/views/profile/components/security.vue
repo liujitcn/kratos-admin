@@ -175,6 +175,7 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { t } from "@liujitcn/kratos-admin-core";
@@ -643,14 +644,9 @@ async function handleBindOauth(binding: SecurityOauthBinding) {
 
 /** 解绑三方账号并刷新绑定状态。 */
 async function handleUnbindOauth(binding: SecurityOauthBinding) {
-  await ElMessageBox.confirm(
+  await confirmAction(
     t("system.profile.security.dialog.confirm_unbind", { provider: oauthName(binding) }),
-    t("common.title.warning"),
-    {
-      type: "warning",
-      confirmButtonText: t("system.profile.security.action.unbind"),
-      cancelButtonText: t("common.action.cancel")
-    }
+    { confirmButtonText: t("system.profile.security.action.unbind") }
   );
   oauthLoadingProvider.value = binding.provider;
   try {

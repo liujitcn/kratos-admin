@@ -79,8 +79,9 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, reactive, ref } from "vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import type { FormRules } from "element-plus";
 import { CirclePlus, Delete, EditPen, QuestionFilled } from "@element-plus/icons-vue";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
@@ -232,15 +233,13 @@ async function submit() {
 async function changeStatus(row: BaseRateLimitRule) {
   const next = row.status === Status.STATUS_ENABLE ? Status.STATUS_DISABLE : Status.STATUS_ENABLE;
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("common.dialog.status_change", {
         action: t(next === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled"),
         resource: t("system.base.rate_limit_rule.title"),
         field: t("system.base.rate_limit_rule.field.code"),
         value: row.code
-      }),
-      t("common.title.warning"),
-      { type: "warning" }
+      })
     );
     await defBaseRateLimitRuleService.SetBaseRateLimitRuleStatus({ id: row.id, status: next });
     table.value?.getTableList();
@@ -259,7 +258,7 @@ async function deleteItems(selected?: BaseRateLimitRule | BaseRateLimitRule[] | 
     return;
   }
   try {
-    await ElMessageBox.confirm(t("common.dialog.delete_selected", { resource: t("system.base.rate_limit_rule.title") }), t("common.title.warning"), { type: "warning" });
+    await confirmAction(t("common.dialog.delete_selected", { resource: t("system.base.rate_limit_rule.title") }));
     await defBaseRateLimitRuleService.DeleteBaseRateLimitRule({ id: ids.join(",") });
     ElMessage.success(t("common.message.delete_success", { resource: t("system.base.rate_limit_rule.title") }));
     table.value?.getTableList();

@@ -24,8 +24,9 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, onMounted, reactive, ref } from "vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import { CirclePlus, Delete, EditPen } from "@element-plus/icons-vue";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
@@ -185,8 +186,8 @@ const columns = computed<ColumnProps[]>(() => [
     }
   },
   { prop: "remark", label: t("common.field.remark"), minWidth: 160 },
-  { prop: "created_at", align: "center", label: t("common.field.created_at"), minWidth: 180 },
-  { prop: "updated_at", label: t("common.field.updated_at"), minWidth: 180, align: "center" },
+  { prop: "created_at", cellType: "datetime", align: "center", label: t("common.field.created_at"), minWidth: 180 },
+  { prop: "updated_at", cellType: "datetime", label: t("common.field.updated_at"), minWidth: 180, align: "center" },
   {
     prop: "operation",
     label: t("common.field.operation"),
@@ -305,19 +306,14 @@ async function handleBeforeSetStatus(row: BasePost) {
   const nextStatus = row.status === Status.STATUS_ENABLE ? Status.STATUS_DISABLE : Status.STATUS_ENABLE;
   const text = t(nextStatus === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("common.dialog.status_change", {
         action: text,
         resource: t("common.field.post"),
         field: t("system.base.post.field.name"),
         value: row.name || row.code || `ID:${row.id}`
       }),
-      t("common.title.notice"),
-      {
-        confirmButtonText: t("common.action.confirm"),
-        cancelButtonText: t("common.action.cancel"),
-        type: "warning"
-      }
+      { title: t("common.title.notice") }
     );
     await defBasePostService.SetBasePostStatus({ id: row.id, status: nextStatus });
     ElMessage.success(t("common.message.status_success", { action: text }));
@@ -348,11 +344,7 @@ function handleDelete(selected?: number | string | Array<number | string> | Base
       : postList.length > 1
         ? t("common.dialog.delete_batch", { count: postList.length, unit: "", resource: t("common.field.post") })
         : t("common.dialog.delete_selected", { resource: t("common.field.post") });
-  ElMessageBox.confirm(confirmMessage, t("common.title.warning"), {
-    confirmButtonText: t("common.action.confirm"),
-    cancelButtonText: t("common.action.cancel"),
-    type: "warning"
-  }).then(
+  confirmAction(confirmMessage).then(
     () =>
       defBasePostService.DeleteBasePost({ id: postIds }).then(() => {
         ElMessage.success(t("common.message.delete_success", { resource: t("common.field.post") }));

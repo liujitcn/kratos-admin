@@ -29,8 +29,9 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, onMounted, reactive, ref, useSlots } from "vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import { CirclePlus, Delete, EditPen } from "@element-plus/icons-vue";
 import type {
   ColumnProps,
@@ -253,8 +254,8 @@ const columns = computed<ColumnProps[]>(() => {
       }
     },
     { prop: "remark", label: t("common.field.remark"), minWidth: 160 },
-    { prop: "created_at", align: "center", label: t("common.field.created_at"), minWidth: 180 },
-    { prop: "updated_at", label: t("common.field.updated_at"), minWidth: 180, align: "center" },
+    { prop: "created_at", cellType: "datetime", align: "center", label: t("common.field.created_at"), minWidth: 180 },
+    { prop: "updated_at", cellType: "datetime", label: t("common.field.updated_at"), minWidth: 180, align: "center" },
     {
       prop: "operation",
       label: t("common.field.operation"),
@@ -411,19 +412,14 @@ async function handleBeforeSetStatus(row: BaseTenantProject) {
   const nextStatus = row.status === Status.STATUS_ENABLE ? Status.STATUS_DISABLE : Status.STATUS_ENABLE;
   const text = t(nextStatus === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("common.dialog.status_change", {
         action: text,
         resource: t("common.field.project"),
         field: t("system.base.tenant_project.field.name"),
         value: row.name || row.code || `ID:${row.id}`
       }),
-      t("common.title.notice"),
-      {
-        confirmButtonText: t("common.action.confirm"),
-        cancelButtonText: t("common.action.cancel"),
-        type: "warning"
-      }
+      { title: t("common.title.notice") }
     );
     await defBaseTenantProjectService.SetBaseTenantProjectStatus({ id: row.id, status: nextStatus });
     ElMessage.success(t("common.message.status_success", { action: text }));
@@ -453,11 +449,7 @@ function handleDelete(selected?: number | string | Array<number | string> | Base
       : projectList.length > 1
         ? t("common.dialog.delete_batch", { count: projectList.length, unit: "", resource: t("common.field.project") })
         : t("common.dialog.delete_selected", { resource: t("common.field.project") });
-  ElMessageBox.confirm(confirmMessage, t("common.title.warning"), {
-    confirmButtonText: t("common.action.confirm"),
-    cancelButtonText: t("common.action.cancel"),
-    type: "warning"
-  }).then(
+  confirmAction(confirmMessage).then(
     () =>
       defBaseTenantProjectService.DeleteBaseTenantProject({ id: projectIds }).then(() => {
         ElMessage.success(t("common.message.delete_success", { resource: t("common.field.project") }));

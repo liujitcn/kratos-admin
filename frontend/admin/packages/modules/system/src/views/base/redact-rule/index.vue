@@ -120,8 +120,9 @@
 </template>
 
 <script setup lang="ts">
+import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, reactive, ref } from "vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import type { FormRules } from "element-plus";
 import { CirclePlus, Delete, EditPen } from "@element-plus/icons-vue";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
@@ -267,15 +268,13 @@ async function submit() {
 async function changeStatus(row: BaseRedactRule) {
   const next = row.status === Status.STATUS_ENABLE ? Status.STATUS_DISABLE : Status.STATUS_ENABLE;
   try {
-    await ElMessageBox.confirm(
+    await confirmAction(
       t("common.dialog.status_change", {
         action: t(next === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled"),
         resource: t("system.base.redact_rule.title"),
         field: t("system.base.redact_rule.field.code"),
         value: row.code
-      }),
-      t("common.title.warning"),
-      { type: "warning" }
+      })
     );
     await defBaseRedactRuleService.SetBaseRedactRuleStatus({ id: row.id, status: next });
     table.value?.getTableList();
@@ -293,7 +292,7 @@ function deleteItems(selected?: BaseRedactRule | BaseRedactRule[] | number | str
     ElMessage.warning(t("common.message.select_delete_item"));
     return;
   }
-  ElMessageBox.confirm(t("common.dialog.delete_selected", { resource: t("system.base.redact_rule.title") }), t("common.title.warning"), { type: "warning" }).then(async () => {
+  confirmAction(t("common.dialog.delete_selected", { resource: t("system.base.redact_rule.title") })).then(async () => {
     await defBaseRedactRuleService.DeleteBaseRedactRule({ id: ids.join(",") });
     ElMessage.success(t("common.message.delete_success", { resource: t("system.base.redact_rule.title") }));
     table.value?.getTableList();

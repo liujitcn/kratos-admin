@@ -3,7 +3,8 @@
     v-model="visible"
     :title="t('system.workflow.definition.title.view')"
     width="min(1400px, calc(100vw - 48px))"
-    top="4vh"
+    class="adaptive-dialog"
+    align-center
     destroy-on-close
     :close-on-click-modal="false"
     @opened="handleOpened"
@@ -38,11 +39,12 @@
         </el-descriptions>
       </section>
 
-      <section class="definition-view-section">
+      <section class="definition-view-section definition-view-section--graph">
         <el-text tag="h3">{{ t("system.workflow.definition.section.graph") }}</el-text>
         <div class="definition-view-graph">
           <WorkflowGraph
             ref="graphRef"
+            class="definition-view-canvas"
             :draft="draft"
             :selected-node-id="selectedNodeId"
             :selected-edge-index="selectedEdgeIndex"
@@ -50,7 +52,7 @@
             @select="selectNode"
             @select-edge="selectEdge"
           />
-          <el-aside class="definition-view-properties" style="--el-aside-width: auto; overflow: visible">
+          <aside class="definition-view-properties">
             <el-text tag="h4">{{ t("system.workflow.definition.section.properties") }}</el-text>
             <el-empty
               v-if="!selectedNode && !selectedEdge"
@@ -83,7 +85,7 @@
                 </el-descriptions-item>
               </el-descriptions>
             </template>
-          </el-aside>
+          </aside>
         </div>
       </section>
     </div>
@@ -181,12 +183,19 @@ function resetState() {
 
 <style scoped lang="scss">
 .definition-view-content {
-  height: min(700px, calc(100dvh - 220px));
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
 }
 
 .definition-view-section {
-  padding: 0 8px 24px;
+  padding-bottom: 24px;
+}
+.definition-view-section--graph {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding-bottom: 0;
 }
 
 .definition-view-section h3,
@@ -209,13 +218,18 @@ function resetState() {
 
 .definition-view-graph {
   display: grid;
+  flex: 1;
   grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
   gap: 16px;
 }
-
+.definition-view-graph .definition-view-canvas {
+  height: auto;
+  min-height: clamp(220px, 40dvh, 360px);
+}
 .definition-view-properties {
-  min-height: 360px;
+  min-width: 0;
   padding: 16px;
+  overflow-wrap: anywhere;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: var(--admin-page-radius, 6px);
 }

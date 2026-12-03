@@ -10,12 +10,20 @@
       @click="openDialog"
     >
       <template #append>
-        <el-button :icon="customIcons[iconValue]" />
+        <el-button :icon="customIcons[iconValue] ?? Icons.Search" :aria-label="placeholder" @click.stop="openDialog" />
       </template>
     </el-input>
-    <ProDialog v-model="dialogVisible" :title="placeholder" top="50px" width="760px" :show-footer="false">
+    <ProDialog
+      v-model="dialogVisible"
+      :title="placeholder"
+      class="adaptive-dialog adaptive-dialog--compact"
+      body-class="adaptive-dialog-column"
+      width="760px"
+      align-center
+      :show-footer="false"
+    >
       <el-input v-model="inputValue" :placeholder="t('core.icon.search')" size="large" :prefix-icon="Icons.Search" />
-      <el-scrollbar v-if="Object.keys(iconsList).length">
+      <el-scrollbar v-if="Object.keys(iconsList).length" class="icon-results">
         <div class="icon-list">
           <div v-for="item in iconsList" :key="item" class="icon-item" @click="selectIcon(item)">
             <component :is="item"></component>

@@ -34,7 +34,12 @@
     {{ field.checkboxLabel ?? field.label }}
   </el-checkbox>
 
-  <el-switch v-else-if="field.component === 'switch'" v-model="fieldValue" v-bind="fieldProps" />
+  <el-switch
+    v-else-if="field.component === 'switch'"
+    v-model="fieldValue"
+    :aria-label="field.label"
+    v-bind="fieldProps"
+  />
 
   <el-select v-else-if="field.component === 'select'" v-model="fieldValue" v-bind="fieldProps">
     <el-option
