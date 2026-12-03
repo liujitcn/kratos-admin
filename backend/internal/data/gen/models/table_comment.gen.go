@@ -68,6 +68,11 @@ func (*AiSession) TableComment() string {
 }
 
 // TableComment 返回表注释。
+func (*AiShortcut) TableComment() string {
+	return "AI助手快捷入口"
+}
+
+// TableComment 返回表注释。
 func (*AiToolApproval) TableComment() string {
 	return "AI工具人工确认"
 }

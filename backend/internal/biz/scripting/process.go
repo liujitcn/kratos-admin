@@ -76,63 +76,67 @@ func (r *Runtime) executeIsolated(ctx context.Context, workflow bool, language, 
 		return nil, err
 	}
 	options := sandbox.Options{Directory: directory, MaxOutputBytes: 1024 * 1024}
-	securityRuntimeConfig := securityconfig.Current()
-	for _, item := range []struct {
-		paths  []string
-		target *[]string
-	}{
-		{paths: securityRuntimeConfig.ScriptReadPaths, target: &options.ReadOnlyPaths},
-		{paths: securityRuntimeConfig.ScriptWritePaths, target: &options.WritablePaths},
-		{paths: securityRuntimeConfig.ScriptCommands, target: &options.Commands},
-	} {
-		for _, path := range item.paths {
-			// 路径来自部署配置，允许列表分隔符后的排版空白。
-			path = strings.TrimSpace(path)
-			if path == "" {
-				continue
-			}
-			if strings.Contains(path, "{tenant_id}") || strings.Contains(path, "{user_id}") {
-				var identity *authdata.UserTokenPayload
-				identity, err = auth.FromContext(ctx)
-				if err != nil || identity.UserId <= 0 || identity.TenantId <= 0 {
-					return nil, fmt.Errorf("脚本资源路径需要有效的租户和用户身份")
+	request := processRequest{Language: language, Source: source, Input: input, Workflow: workflow}
+	// 流程脚本只有 JSON 上下文，无需挂载普通脚本的资源或创建出站代理。
+	if !workflow {
+		securityRuntimeConfig := securityconfig.Current()
+		for _, item := range []struct {
+			paths  []string
+			target *[]string
+		}{
+			{paths: securityRuntimeConfig.ScriptReadPaths, target: &options.ReadOnlyPaths},
+			{paths: securityRuntimeConfig.ScriptWritePaths, target: &options.WritablePaths},
+			{paths: securityRuntimeConfig.ScriptCommands, target: &options.Commands},
+		} {
+			for _, path := range item.paths {
+				// 路径来自部署配置，允许列表分隔符后的排版空白。
+				path = strings.TrimSpace(path)
+				if path == "" {
+					continue
 				}
-				path = strings.ReplaceAll(path, "{tenant_id}", strconv.FormatInt(identity.TenantId, 10))
-				path = strings.ReplaceAll(path, "{user_id}", strconv.FormatInt(identity.UserId, 10))
+				if strings.Contains(path, "{tenant_id}") || strings.Contains(path, "{user_id}") {
+					var identity *authdata.UserTokenPayload
+					identity, err = auth.FromContext(ctx)
+					if err != nil || identity.UserId <= 0 || identity.TenantId <= 0 {
+						return nil, fmt.Errorf("脚本资源路径需要有效的租户和用户身份")
+					}
+					path = strings.ReplaceAll(path, "{tenant_id}", strconv.FormatInt(identity.TenantId, 10))
+					path = strings.ReplaceAll(path, "{user_id}", strconv.FormatInt(identity.UserId, 10))
+				}
+				*item.target = append(*item.target, path)
 			}
-			*item.target = append(*item.target, path)
 		}
-	}
-	var policy *safehttp.Policy
-	policy, err = securityRuntimeConfig.ScriptPolicy()
-	if err != nil {
-		return nil, err
-	}
-	var listener net.Listener
-	socket := filepath.Join(directory, ".proxy")
-	listener, err = net.Listen("unix", socket)
-	options.ReadOnlyPaths = append(options.ReadOnlyPaths, socket)
-	if err != nil {
-		return nil, err
-	}
-	proxy := &scriptProxy{policy: policy, ctx: ctx, transport: policy.Transport(http.DefaultTransport.(*http.Transport))}
-	proxyClient := &http.Client{Transport: proxy.transport}
-	defer proxyClient.CloseIdleConnections()
-	server := &http.Server{Handler: proxy, BaseContext: func(net.Listener) context.Context { return ctx }}
-	defer server.Close()
-	go func() {
-		serveErr := server.Serve(listener)
-		if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
-			log.Error("脚本出站代理失败", "error", serveErr)
+		var policy *safehttp.Policy
+		policy, err = securityRuntimeConfig.ScriptPolicy()
+		if err != nil {
+			return nil, err
 		}
-	}()
-	var request []byte
-	request, err = json.Marshal(processRequest{Language: language, Source: source, Input: input, Workflow: workflow, Proxy: socket})
+		var listener net.Listener
+		request.Proxy = filepath.Join(directory, ".proxy")
+		listener, err = net.Listen("unix", request.Proxy)
+		if err != nil {
+			return nil, err
+		}
+		options.ReadOnlyPaths = append(options.ReadOnlyPaths, request.Proxy)
+		proxy := &scriptProxy{policy: policy, ctx: ctx, transport: policy.Transport(http.DefaultTransport.(*http.Transport))}
+		proxyClient := &http.Client{Transport: proxy.transport}
+		defer proxyClient.CloseIdleConnections()
+		server := &http.Server{Handler: proxy, BaseContext: func(net.Listener) context.Context { return ctx }}
+		defer server.Close()
+		go func() {
+			serveErr := server.Serve(listener)
+			if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
+				log.Error("脚本出站代理失败", "error", serveErr)
+			}
+		}()
+	}
+	var rawRequest []byte
+	rawRequest, err = json.Marshal(request)
 	if err != nil {
 		return nil, err
 	}
 	var response []byte
-	response, err = sandbox.Run(ctx, request, options)
+	response, err = sandbox.Run(ctx, rawRequest, options)
 	if err != nil {
 		return nil, err
 	}
@@ -191,16 +195,16 @@ func runScriptWorker() (exitCode int) {
 		response.Error = "脚本工作进程输入无效"
 		return 0
 	}
-	// 系统沙箱阻断直接网络访问，只开放通过 Unix 套接字连接的受控 HTTP 代理。
-	proxyURL := &url.URL{Scheme: "http", Host: "script.proxy"}
-	http.DefaultTransport = &http.Transport{Proxy: http.ProxyURL(proxyURL), DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, "unix", request.Proxy)
-	}}
 	runtime := NewRuntime()
 	var output any
 	if request.Workflow {
 		output, err = runtime.ExecuteWorkflow(context.Background(), request.Language, request.Source, request.Input)
 	} else {
+		// 系统沙箱阻断直接网络访问，只开放通过 Unix 套接字连接的受控 HTTP 代理。
+		proxyURL := &url.URL{Scheme: "http", Host: "script.proxy"}
+		http.DefaultTransport = &http.Transport{Proxy: http.ProxyURL(proxyURL), DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "unix", request.Proxy)
+		}}
 		output, err = runtime.Execute(context.Background(), request.Language, request.Source, request.Input)
 	}
 	if err == nil {

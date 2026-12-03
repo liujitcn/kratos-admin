@@ -101,9 +101,17 @@ const editorTheme = EditorView.theme({
   "&": { color: "var(--el-text-color-primary)", backgroundColor: "var(--el-fill-color-blank)", fontSize: "13px" },
   ".cm-content": { minHeight: props.minHeight, padding: "12px 0", caretColor: "var(--el-color-primary)" },
   ".cm-gutters": { color: "var(--el-text-color-placeholder)", backgroundColor: "var(--el-fill-color-light)", border: "none", borderRight: "1px solid var(--el-border-color-lighter)" },
-  ".cm-activeLineGutter, .cm-activeLine": { backgroundColor: "var(--el-fill-color-lighter)" },
+  ".cm-activeLineGutter, .cm-activeLine": { backgroundColor: "transparent" },
+  // 活动行位于选区层上方，使用半透明底色让同行的文字选区仍然可见。
+  "&.cm-focused .cm-activeLineGutter, &.cm-focused .cm-activeLine": {
+    backgroundColor: "color-mix(in srgb, var(--el-color-primary) 8%, transparent)"
+  },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--el-color-primary)" },
-  ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": { backgroundColor: "var(--el-color-primary-light-8)" },
+  ".cm-selectionBackground": { backgroundColor: "var(--el-color-primary-light-8)" },
+  "&.cm-focused .cm-line::selection, &.cm-focused .cm-line ::selection": { color: "var(--el-text-color-primary)" },
+  "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground": {
+    backgroundColor: "var(--el-color-primary-light-5)"
+  },
   ".cm-scroller": { overflow: "auto", fontFamily: "'SFMono-Regular', Consolas, 'Liberation Mono', monospace" },
   ".cm-placeholder": { color: "var(--el-text-color-placeholder)" }
 }, { dark: document.documentElement.classList.contains("dark") });
@@ -192,8 +200,12 @@ onBeforeUnmount(() => {
 <style scoped>
 .yaml-editor { display: flex; flex-direction: column; width: 100%; overflow: hidden; background: var(--el-fill-color-blank); border: 1px solid var(--el-border-color); border-radius: var(--admin-page-radius); }
 .yaml-editor.is-bounded { max-height: v-bind(maxHeight); }
-.yaml-editor:focus-within { border-color: var(--el-color-primary); }
+.yaml-editor:focus-within {
+  border-color: var(--el-color-primary);
+  outline: 2px solid var(--el-color-primary);
+}
 .yaml-editor.is-invalid { border-color: var(--el-color-danger); }
+.yaml-editor.is-invalid:focus-within { outline-color: var(--el-color-danger); }
 .yaml-editor__toolbar { display: flex; align-items: center; justify-content: space-between; min-height: 32px; padding: 2px 8px; background: var(--el-fill-color-light); border-bottom: 1px solid var(--el-border-color-lighter); }
 .yaml-editor__lang { display: inline-flex; gap: 5px; align-items: center; color: var(--el-text-color-secondary); font-size: 12px; font-weight: 600; letter-spacing: 0.5px; }
 .yaml-editor__actions { display: inline-flex; gap: 2px; }

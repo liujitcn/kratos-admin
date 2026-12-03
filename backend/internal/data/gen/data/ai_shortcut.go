@@ -12,7 +12,7 @@ import (
 	"gorm.io/gen/field"
 )
 
-// AiShortcutRepository 定义 AiShortcut 的基础仓储能力。
+// AiShortcutRepository 定义 AI助手快捷入口 的基础仓储能力。
 type AiShortcutRepository struct {
 	repository.BaseRepository[models.AiShortcut]
 	queryProvider QueryProvider

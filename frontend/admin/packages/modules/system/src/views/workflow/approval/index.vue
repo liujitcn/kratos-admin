@@ -11,112 +11,132 @@
     <ProDialog
       v-model="detailVisible"
       :title="t('system.workflow.approval.title.detail')"
-      width="960px"
+      width="min(960px, calc(100vw - 32px))"
+      align-center
       destroy-on-close
       :show-footer="false"
     >
-      <el-descriptions v-if="detail" :column="2" size="small" border>
-        <el-descriptions-item :label="t('system.workflow.definition.field.code')">{{
-          detail.instance?.definition_code || "-"
-        }}</el-descriptions-item>
-        <el-descriptions-item :label="t('system.workflow.definition.field.name')">{{
-          detail.instance?.definition_name || "-"
-        }}</el-descriptions-item>
-        <el-descriptions-item :label="t('system.workflow.approval.field.applicant')">
-          {{ detail.instance?.applicant_name || detail.instance?.applicant_user_id }}
-        </el-descriptions-item>
-        <el-descriptions-item :label="t('system.workflow.approval.field.instance_status')">
-          <el-tag :type="instanceStatusTag(detail.instance?.status)">{{ instanceStatusLabel(detail.instance?.status) }}</el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item :label="t('system.workflow.approval.field.submit_at')" :span="2">
-          {{ detail.instance?.submit_at || detail.instance?.created_at || "-" }}
-        </el-descriptions-item>
-      </el-descriptions>
+      <el-tabs v-model="detailTab" class="workflow-detail-tabs">
+        <el-tab-pane :label="t('system.workflow.approval.section.form_data')" name="form">
+          <el-descriptions v-if="detail" :column="2" size="small" border>
+            <el-descriptions-item :label="t('system.workflow.definition.field.code')">{{
+              detail.instance?.definition_code || "-"
+            }}</el-descriptions-item>
+            <el-descriptions-item :label="t('system.workflow.definition.field.name')">{{
+              detail.instance?.definition_name || "-"
+            }}</el-descriptions-item>
+            <el-descriptions-item :label="t('system.workflow.approval.field.applicant')">
+              {{ detail.instance?.applicant_name || detail.instance?.applicant_user_id }}
+            </el-descriptions-item>
+            <el-descriptions-item :label="t('system.workflow.approval.field.instance_status')">
+              <el-tag :type="instanceStatusTag(detail.instance?.status)">{{
+                instanceStatusLabel(detail.instance?.status)
+              }}</el-tag>
+            </el-descriptions-item>
+            <el-descriptions-item :label="t('system.workflow.approval.field.submit_at')" :span="2">
+              {{ detail.instance?.submit_at || detail.instance?.created_at || "-" }}
+            </el-descriptions-item>
+          </el-descriptions>
 
-      <el-divider content-position="left">{{ t("system.workflow.approval.section.form_data") }}</el-divider>
-      <el-descriptions v-if="formDataItems.length" :column="2" size="small" border>
-        <el-descriptions-item v-for="item in formDataItems" :key="item.key" :label="item.label">{{
-          item.value
-        }}</el-descriptions-item>
-      </el-descriptions>
-      <el-input v-else :model-value="detail?.instance?.form_data ?? '-'" type="textarea" :rows="4" readonly />
+          <el-descriptions v-if="formDataItems.length" class="workflow-detail-form" :column="2" size="small" border>
+            <el-descriptions-item v-for="item in formDataItems" :key="item.key" :label="item.label">{{
+              item.value
+            }}</el-descriptions-item>
+          </el-descriptions>
+          <el-input
+            v-else
+            class="workflow-detail-form"
+            :model-value="detail?.instance?.form_data ?? '-'"
+            type="textarea"
+            :rows="4"
+            readonly
+          />
 
-      <template v-if="progressNodes.length">
-        <el-divider content-position="left">{{ t("system.workflow.approval.section.progress") }}</el-divider>
-        <WorkflowGraph
-          :draft="{ version: 2, nodes: progressNodes, edges: progressEdges }"
-          selected-node-id=""
-          readonly
-          :node-states="progressNodeStates"
-          :edge-states="progressEdgeStates"
-          :node-details="progressNodeDetails"
-        />
-        <div class="progress-legend">
-          <el-tag size="small" type="success">{{ t("system.workflow.approval.progress.done") }}</el-tag>
-          <el-tag size="small" type="warning">{{ t("system.workflow.approval.progress.active") }}</el-tag>
-          <el-tag size="small" type="primary">{{ t("system.workflow.approval.progress.selected") }}</el-tag>
-          <el-tag size="small" type="info">{{ t("system.workflow.approval.progress.skipped") }}</el-tag>
-          <el-tag size="small" type="danger">{{ t("system.workflow.approval.progress.rejected") }}</el-tag>
-        </div>
-      </template>
-
-      <el-divider content-position="left">{{ t("system.workflow.script.variables") }}</el-divider>
-      <el-input :model-value="detail?.instance?.variables || '{}'" type="textarea" :rows="4" readonly />
-      <el-divider content-position="left">{{ t("system.workflow.script.runs") }}</el-divider>
-      <el-table :data="detail?.script_runs ?? []" size="small" border>
-        <el-table-column :label="t('system.workflow.script.script')" min-width="120">
-          <template #default="{ row }">{{
-            row.stage === "START" ? t("system.workflow.script.stage.START") : row.script_name
-          }}</template>
-        </el-table-column>
-        <el-table-column prop="version" :label="t('system.workflow.definition.field.version')" width="80" />
-        <el-table-column :label="t('system.workflow.script.stage')" width="140"
-          ><template #default="{ row }">{{ t(`system.workflow.script.stage.${row.stage}`) }}</template></el-table-column
-        >
-        <el-table-column prop="node_id" :label="t('system.workflow.definition.field.node_id')" width="110" />
-        <el-table-column :label="t('common.field.status')" width="110"
-          ><template #default="{ row }">{{ t(`system.workflow.script.status.${row.status}`) }}</template></el-table-column
-        >
-        <el-table-column prop="attempts" :label="t('system.workflow.script.attempts')" width="90" />
-        <el-table-column prop="duration_ms" :label="t('system.workflow.script.duration')" width="90" />
-        <el-table-column prop="next_retry_at" :label="t('system.workflow.script.next_retry')" width="170" />
-        <el-table-column type="expand"
-          ><template #default="{ row }">
-            <el-text tag="p">{{ t("system.workflow.script.error") }}: {{ row.last_error || "-" }}</el-text>
-            <el-text tag="p">{{ t("system.workflow.script.input") }}</el-text>
-            <el-input :model-value="row.input_json" type="textarea" readonly />
-            <el-text tag="p">{{ t("system.workflow.script.output") }}</el-text>
-            <el-input :model-value="row.output_json" type="textarea" readonly /> </template
-        ></el-table-column>
-        <el-table-column :label="t('common.field.operation')" width="100"
-          ><template #default="{ row }">
-            <el-button
-              v-if="row.status === 'FAILED'"
-              link
-              type="primary"
-              :loading="retrying === row.id"
-              @click="retryScript(row.id)"
-              >{{ t("system.workflow.script.retry") }}</el-button
+          <template v-if="isPendingDetail">
+            <el-divider content-position="left">{{ t("system.workflow.approval.section.audit") }}</el-divider>
+            <ProForm :model="auditForm" :fields="auditFields" :disabled="auditing" />
+            <div class="audit-actions">
+              <el-button
+                type="success"
+                :loading="auditing"
+                @click="handleAudit(WorkflowAuditAction.WORKFLOW_AUDIT_ACTION_APPROVE)"
+              >
+                {{ t("system.workflow.approval.action.approve") }}
+              </el-button>
+              <el-button type="danger" :loading="auditing" @click="handleAudit(WorkflowAuditAction.WORKFLOW_AUDIT_ACTION_REJECT)">
+                {{ t("system.workflow.approval.action.reject") }}
+              </el-button>
+              <el-button :loading="auditing" @click="openForwardDialog">{{
+                t("system.workflow.approval.action.forward")
+              }}</el-button>
+              <el-button :loading="auditing" @click="openAddApproverDialog">{{
+                t("system.workflow.approval.action.add_approver")
+              }}</el-button>
+            </div>
+          </template>
+        </el-tab-pane>
+        <el-tab-pane v-if="progressNodes.length" :label="t('system.workflow.approval.section.progress')" name="progress" lazy>
+          <WorkflowGraph
+            :draft="{ version: 2, nodes: progressNodes, edges: progressEdges }"
+            selected-node-id=""
+            readonly
+            :node-states="progressNodeStates"
+            :edge-states="progressEdgeStates"
+            :node-details="progressNodeDetails"
+          />
+          <div class="progress-legend">
+            <el-tag size="small" type="success">{{ t("system.workflow.approval.progress.done") }}</el-tag>
+            <el-tag size="small" type="warning">{{ t("system.workflow.approval.progress.active") }}</el-tag>
+            <el-tag size="small" type="primary">{{ t("system.workflow.approval.progress.selected") }}</el-tag>
+            <el-tag size="small" type="info">{{ t("system.workflow.approval.progress.skipped") }}</el-tag>
+            <el-tag size="small" type="danger">{{ t("system.workflow.approval.progress.rejected") }}</el-tag>
+          </div>
+        </el-tab-pane>
+        <el-tab-pane :label="t('system.workflow.script.variables')" name="variables" lazy>
+          <el-input :model-value="detail?.instance?.variables || '{}'" type="textarea" :rows="4" readonly />
+        </el-tab-pane>
+        <el-tab-pane :label="t('system.workflow.script.runs')" name="scripts" lazy>
+          <el-table :data="detail?.script_runs ?? []" row-key="id" size="small" border>
+            <el-table-column type="expand" width="42">
+              <template #default="{ row }">
+                <el-text tag="p">{{ t("system.workflow.script.error") }}: {{ row.last_error || "-" }}</el-text>
+                <el-text tag="p">{{ t("system.workflow.script.input") }}</el-text>
+                <el-input :model-value="row.input_json" type="textarea" readonly />
+                <el-text tag="p">{{ t("system.workflow.script.output") }}</el-text>
+                <el-input :model-value="row.output_json" type="textarea" readonly />
+              </template>
+            </el-table-column>
+            <el-table-column :label="t('system.workflow.script.script')" min-width="128">
+              <template #default="{ row }">{{
+                row.stage === "START" ? t("system.workflow.script.stage.START") : row.script_name
+              }}</template>
+            </el-table-column>
+            <el-table-column prop="version" :label="t('system.workflow.definition.field.version')" width="76" />
+            <el-table-column :label="t('system.workflow.script.stage')" width="92"
+              ><template #default="{ row }">{{ t(`system.workflow.script.stage.${row.stage}`) }}</template></el-table-column
             >
-          </template></el-table-column
-        >
-      </el-table>
-      <template v-if="isPendingDetail">
-        <el-divider content-position="left">{{ t("system.workflow.approval.section.audit") }}</el-divider>
-        <ProForm :model="auditForm" :fields="auditFields" :disabled="auditing" />
-        <div class="audit-actions">
-          <el-button type="success" :loading="auditing" @click="handleAudit(WorkflowAuditAction.WORKFLOW_AUDIT_ACTION_APPROVE)">
-            {{ t("system.workflow.approval.action.approve") }}
-          </el-button>
-          <el-button type="danger" :loading="auditing" @click="handleAudit(WorkflowAuditAction.WORKFLOW_AUDIT_ACTION_REJECT)">
-            {{ t("system.workflow.approval.action.reject") }}
-          </el-button>
-          <el-button :loading="auditing" @click="openForwardDialog">{{ t("system.workflow.approval.action.forward") }}</el-button>
-          <el-button :loading="auditing" @click="openAddApproverDialog">{{
-            t("system.workflow.approval.action.add_approver")
-          }}</el-button>
-        </div>
-      </template>
+            <el-table-column prop="node_id" :label="t('system.workflow.definition.field.node_id')" min-width="90" />
+            <el-table-column :label="t('common.field.status')" width="84"
+              ><template #default="{ row }">{{ t(`system.workflow.script.status.${row.status}`) }}</template></el-table-column
+            >
+            <el-table-column prop="attempts" :label="t('system.workflow.script.attempts')" width="84" />
+            <el-table-column prop="duration_ms" :label="t('system.workflow.script.duration')" width="84" />
+            <el-table-column prop="next_retry_at" :label="t('system.workflow.script.next_retry')" width="154" />
+            <el-table-column :label="t('common.field.operation')" width="84" fixed="right"
+              ><template #default="{ row }">
+                <el-button
+                  v-if="row.status === 'FAILED'"
+                  link
+                  type="primary"
+                  :loading="retrying === row.id"
+                  @click="retryScript(row.id)"
+                  >{{ t("system.workflow.script.retry") }}</el-button
+                >
+              </template></el-table-column
+            >
+          </el-table>
+        </el-tab-pane>
+      </el-tabs>
     </ProDialog>
 
     <FormDialog
@@ -187,6 +207,7 @@ const proTable = ref<ProTableInstance>();
 const submitDialogRef = ref<InstanceType<typeof WorkflowSubmitDialog>>();
 
 const detailVisible = ref(false);
+const detailTab = ref("form");
 const detail = ref<GetWorkflowTaskResponse | GetWorkflowInstanceResponse>();
 const detailTaskId = ref(0);
 const auditForm = reactive({ comment: "" });
@@ -541,7 +562,7 @@ function logActionTag(action?: WorkflowLogAction): "success" | "danger" | "warni
 
 /** 打开详情：待办/已办走任务详情，我发起的走实例详情。 */
 async function handleOpenDetail(row: { task_id: number; instance_id: number; list_type?: WorkflowListType }) {
-  if (row.list_type === WorkflowListType.WORKFLOW_LIST_TYPE_SUBMITTED) {
+  if (!row.task_id || row.list_type === WorkflowListType.WORKFLOW_LIST_TYPE_SUBMITTED) {
     detail.value = await defWorkflowInstanceService.GetWorkflowInstance({ id: row.instance_id });
     detailTaskId.value = 0;
   } else {
@@ -551,8 +572,9 @@ async function handleOpenDetail(row: { task_id: number; instance_id: number; lis
   formFields.value = [];
   await loadFormSchema();
   auditForm.comment = "";
-  detailVisible.value = true;
+  if (!detailVisible.value) detailTab.value = "form";
   loadProgressGraph();
+  detailVisible.value = true;
 }
 
 /** 读取流程定义字段标签，详情接口失败时保留字段键名回退。 */
@@ -689,7 +711,9 @@ async function handleForwardSubmit() {
   try {
     await defWorkflowTaskService.AuditWorkflowTask({
       task_id: detailTaskId.value,
-      action: forwarding ? WorkflowAuditAction.WORKFLOW_AUDIT_ACTION_FORWARD : WorkflowAuditAction.WORKFLOW_AUDIT_ACTION_ADD_APPROVER,
+      action: forwarding
+        ? WorkflowAuditAction.WORKFLOW_AUDIT_ACTION_FORWARD
+        : WorkflowAuditAction.WORKFLOW_AUDIT_ACTION_ADD_APPROVER,
       comment: "",
       forward_to: forwarding ? target : 0,
       additional_approver: forwarding ? 0 : target
@@ -724,6 +748,15 @@ async function handleWithdraw(row: { instance_id: number; definition_name?: stri
 </script>
 
 <style scoped lang="scss">
+.workflow-detail-tabs :deep(.el-tabs__content) {
+  max-height: min(560px, calc(100dvh - 144px));
+  overflow-y: auto;
+}
+
+.workflow-detail-form {
+  margin-top: 12px;
+}
+
 .audit-actions {
   display: flex;
   flex-wrap: wrap;

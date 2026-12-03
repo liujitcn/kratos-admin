@@ -12,26 +12,26 @@ import (
 
 const TableNameAiShortcut = "ai_shortcut"
 
-// AiShortcut mapped from table <ai_shortcut>
+// AiShortcut AI助手快捷入口
 type AiShortcut struct {
-	ID          int64                 `gorm:"column:id;type:bigint;primaryKey" json:"id"`
-	TenantID    int64                 `gorm:"column:tenant_id;type:bigint;not null;uniqueIndex:unique_ai_shortcut,priority:1;index:idx_ai_shortcut_tenant_id_terminal_status_sort,priority:1" json:"tenant_id"`
-	ShortcutKey string                `gorm:"column:shortcut_key;type:varchar(100);not null;uniqueIndex:unique_ai_shortcut,priority:3" json:"shortcut_key"`
-	Title       string                `gorm:"column:title;type:varchar(200);not null" json:"title"`
-	SourceType  int32                 `gorm:"column:source_type;type:smallint;not null" json:"source_type"`
-	Terminal    int32                 `gorm:"column:terminal;type:smallint;not null;uniqueIndex:unique_ai_shortcut,priority:2;index:idx_ai_shortcut_tenant_id_terminal_status_sort,priority:2" json:"terminal"`
-	ToolName    string                `gorm:"column:tool_name;type:varchar(150);not null" json:"tool_name"`
-	Prompt      string                `gorm:"column:prompt;type:text;not null" json:"prompt"`
-	GroupName   string                `gorm:"column:group_name;type:varchar(100);not null" json:"group_name"`
-	Sort        int32                 `gorm:"column:sort;type:int;not null;index:idx_ai_shortcut_tenant_id_terminal_status_sort,priority:4" json:"sort"`
-	Status      int32                 `gorm:"column:status;type:smallint;not null;index:idx_ai_shortcut_tenant_id_terminal_status_sort,priority:3" json:"status"`
-	NodeConfig  string                `gorm:"column:node_config;type:text;not null" json:"node_config"`
-	Revision    int64                 `gorm:"column:revision;type:bigint;not null" json:"revision"`
-	CreatedBy   int64                 `gorm:"column:created_by;type:bigint;not null" json:"created_by"`
-	UpdatedBy   int64                 `gorm:"column:updated_by;type:bigint;not null" json:"updated_by"`
-	CreatedAt   time.Time             `gorm:"column:created_at;not null" json:"created_at"`
-	UpdatedAt   time.Time             `gorm:"column:updated_at;not null" json:"updated_at"`
-	DeletedAt   soft_delete.DeletedAt `gorm:"column:deleted_at;type:bigint;not null;uniqueIndex:unique_ai_shortcut,priority:4;softDelete:milli" json:"deleted_at"`
+	ID          int64                 `gorm:"column:id;type:bigint;primaryKey;autoIncrement:true;comment:入口ID" json:"id"`                                                                                                    // 入口ID
+	TenantID    int64                 `gorm:"column:tenant_id;type:bigint;not null;uniqueIndex:unique_ai_shortcut,priority:1;index:idx_ai_shortcut_tenant_id_terminal_status_sort,priority:1;comment:租户ID" json:"tenant_id"` // 租户ID
+	ShortcutKey string                `gorm:"column:shortcut_key;type:varchar(100);not null;uniqueIndex:unique_ai_shortcut,priority:3;comment:入口标识" json:"shortcut_key"`                                                     // 入口标识
+	Title       string                `gorm:"column:title;type:varchar(200);not null;comment:入口名称" json:"title"`                                                                                                             // 入口名称
+	SourceType  int32                 `gorm:"column:source_type;type:smallint;not null;comment:入口来源：1 API工具，2 自定义" json:"source_type"`                                                                                       // 入口来源：1 API工具，2 自定义
+	Terminal    int32                 `gorm:"column:terminal;type:smallint;not null;uniqueIndex:unique_ai_shortcut,priority:2;index:idx_ai_shortcut_tenant_id_terminal_status_sort,priority:2;comment:适用终端" json:"terminal"` // 适用终端
+	ToolName    string                `gorm:"column:tool_name;type:varchar(150);not null;comment:API工具名" json:"tool_name"`                                                                                                   // API工具名
+	Prompt      string                `gorm:"column:prompt;type:text;not null;comment:提问内容" json:"prompt"`                                                                                                                   // 提问内容
+	GroupName   string                `gorm:"column:group_name;type:varchar(100);not null;comment:分组名称" json:"group_name"`                                                                                                   // 分组名称
+	Sort        int32                 `gorm:"column:sort;type:int;not null;index:idx_ai_shortcut_tenant_id_terminal_status_sort,priority:4;comment:排序" json:"sort"`                                                          // 排序
+	Status      int32                 `gorm:"column:status;type:smallint;not null;index:idx_ai_shortcut_tenant_id_terminal_status_sort,priority:3;comment:启用状态" json:"status"`                                               // 启用状态
+	NodeConfig  string                `gorm:"column:node_config;type:text;not null;comment:流程图JSON配置" json:"node_config"`                                                                                                    // 流程图JSON配置
+	Revision    int64                 `gorm:"column:revision;type:bigint;not null;comment:配置修订号" json:"revision"`                                                                                                            // 配置修订号
+	CreatedBy   int64                 `gorm:"column:created_by;type:bigint;not null;comment:创建人ID" json:"created_by"`                                                                                                        // 创建人ID
+	UpdatedBy   int64                 `gorm:"column:updated_by;type:bigint;not null;comment:更新人ID" json:"updated_by"`                                                                                                        // 更新人ID
+	CreatedAt   time.Time             `gorm:"column:created_at;not null;comment:创建时间" json:"created_at"`                                                                                                                     // 创建时间
+	UpdatedAt   time.Time             `gorm:"column:updated_at;not null;comment:更新时间" json:"updated_at"`                                                                                                                     // 更新时间
+	DeletedAt   soft_delete.DeletedAt `gorm:"column:deleted_at;type:bigint;not null;uniqueIndex:unique_ai_shortcut,priority:4;comment:软删除时间戳（毫秒）;softDelete:milli" json:"deleted_at"`                                        // 软删除时间戳（毫秒）
 }
 
 // TableName AiShortcut's table name

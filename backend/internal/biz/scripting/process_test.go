@@ -35,6 +35,31 @@ func TestIsolatedLanguages(t *testing.T) {
 	}
 }
 
+// TestWorkflowApprovalIgnoresScriptResources 验证审批通过脚本不受普通脚本资源配置影响。
+func TestWorkflowApprovalIgnoresScriptResources(t *testing.T) {
+	previous := securityconfig.Current()
+	t.Cleanup(func() { securityconfig.Set(previous) })
+	config := previous
+	config.ScriptReadPaths = []string{"relative/resource"}
+	securityconfig.Set(config)
+
+	const source = "({actions:[{type:`base.tenant.create.complete`,payload:{form:ctx.form,applicant_user_id:ctx.workflow.applicant_user_id}}]})"
+	input := map[string]any{"form": map[string]any{"status": 1}, "workflow": map[string]any{"applicant_user_id": 1}}
+	runtime := NewRuntime()
+	result, err := runtime.ExecuteWorkflow(t.Context(), JavaScriptLanguage, source, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var output string
+	output, err = MarshalOutput(result)
+	if err != nil || output != `{"actions":[{"payload":{"applicant_user_id":1,"form":{"status":1}},"type":"base.tenant.create.complete"}]}` {
+		t.Fatalf("审批通过动作未正确生成: %s, %v", output, err)
+	}
+	if _, err = runtime.Execute(t.Context(), JavaScriptLanguage, source, input); err == nil || err.Error() != "脚本授权资源必须使用绝对路径" {
+		t.Fatalf("普通脚本应拒绝相对授权路径，实际错误: %v", err)
+	}
+}
+
 // TestIsolatedFileAccess 验证 Lua 和 Tcl 文件能力保留，但只能读取部署明确授权的文件。
 func TestIsolatedFileAccess(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "resource.txt")

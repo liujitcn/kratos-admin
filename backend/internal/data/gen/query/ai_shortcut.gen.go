@@ -51,28 +51,29 @@ func newAiShortcut(db *gorm.DB, opts ...gen.DOOption) aiShortcut {
 	return _aiShortcut
 }
 
+// aiShortcut AI助手快捷入口
 type aiShortcut struct {
 	aiShortcutDo aiShortcutDo
 
 	ALL         field.Asterisk
-	ID          field.Int64
-	TenantID    field.Int64
-	ShortcutKey field.String
-	Title       field.String
-	SourceType  field.Int32
-	Terminal    field.Int32
-	ToolName    field.String
-	Prompt      field.String
-	GroupName   field.String
-	Sort        field.Int32
-	Status      field.Int32
-	NodeConfig  field.String
-	Revision    field.Int64
-	CreatedBy   field.Int64
-	UpdatedBy   field.Int64
-	CreatedAt   field.Time
-	UpdatedAt   field.Time
-	DeletedAt   field.Field
+	ID          field.Int64  // 入口ID
+	TenantID    field.Int64  // 租户ID
+	ShortcutKey field.String // 入口标识
+	Title       field.String // 入口名称
+	SourceType  field.Int32  // 入口来源：1 API工具，2 自定义
+	Terminal    field.Int32  // 适用终端
+	ToolName    field.String // API工具名
+	Prompt      field.String // 提问内容
+	GroupName   field.String // 分组名称
+	Sort        field.Int32  // 排序
+	Status      field.Int32  // 启用状态
+	NodeConfig  field.String // 流程图JSON配置
+	Revision    field.Int64  // 配置修订号
+	CreatedBy   field.Int64  // 创建人ID
+	UpdatedBy   field.Int64  // 更新人ID
+	CreatedAt   field.Time   // 创建时间
+	UpdatedAt   field.Time   // 更新时间
+	DeletedAt   field.Field  // 软删除时间戳（毫秒）
 
 	fieldMap map[string]field.Expr
 }
