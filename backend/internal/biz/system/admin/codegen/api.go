@@ -1,10 +1,19 @@
 package codegen
 
-import adminv1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/system/admin/v1"
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"slices"
+
+	"github.com/liujitcn/go-utils/stringcase"
+	adminv1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/system/admin/v1"
+)
 
 // Generation 汇总一次预览或写入使用的完整生成结果。
 type Generation struct {
 	Table            *Table                        // 应用本次输出路径后的生成对象
+	GormTableNames   []string                      // 本次需要生成的 GORM 数据表
 	GeneratedMethods []*Proto                      // 本次实际参与生成的方法
 	OutputPaths      *adminv1.CodeGenOutputPaths   // 校验后的输出路径
 	Files            []*adminv1.CodeGenPreviewFile // 已完成增量合并的预览文件
@@ -65,10 +74,52 @@ func prepareGenerationWithRenderer(
 	}
 	return &Generation{
 		Table:            generationTable,
+		GormTableNames:   renderer.gormTableNames(generationTable, generatedMethods),
 		GeneratedMethods: generatedMethods,
 		OutputPaths:      outputPaths,
 		Files:            files,
 	}, nil
+}
+
+// gormTableNames 收集主表及补齐选项接口所需的关联表，并支持模型生成失败后的重试。
+func (c *renderer) gormTableNames(table *Table, methods []*Proto) []string {
+	if table.GenBackend != 1 {
+		return nil
+	}
+	tableNames := []string{table.TableName_}
+	leftTreeConfig := LeftTreeConfigFromTable(table)
+	for _, method := range methods {
+		entity := method.TargetEntityName
+		if entity == "" || entity == table.EntityName || !IsOptionProtoMethod(method) {
+			continue
+		}
+		tableName := stringcase.ToSnakeCase(entity)
+		if method.TriggerType == TriggerLeftTree && leftTreeConfig.SourceValue != "" {
+			tableName = leftTreeConfig.SourceValue
+		}
+		if slices.Contains(tableNames, tableName) {
+			continue
+		}
+		if method.GenerateWhenMissing != 1 {
+			// 上次生成可能已写入 Proto 和 Biz，但 GORM 步骤失败。只补齐本地 Biz 实际依赖的缺失 Repository。
+			_, err := c.readRepoFile(filepath.ToSlash(filepath.Join("backend/internal/data/gen/data", stringcase.ToSnakeCase(entity)+".go")))
+			if !os.IsNotExist(err) {
+				continue
+			}
+			protoTarget, ok := ProtoTargetForProtoPath(method.ProtoFilePath)
+			if !ok {
+				continue
+			}
+			var content []byte
+			content, err = c.readRepoFile(protoTarget.BackendBizFilePath(entity))
+			if err != nil || !bytes.Contains(content, []byte("*data."+entity+"Repository")) {
+				continue
+			}
+		}
+		tableNames = append(tableNames, tableName)
+	}
+	slices.Sort(tableNames[1:])
+	return tableNames
 }
 
 // applySavedProtoMethod 使用已保存的 Proto 配置覆盖模板推导值。

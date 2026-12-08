@@ -45,7 +45,7 @@ type codeGenProgressReporter struct {
 // codeGenCommandTarget 描述批量生成命令关联的业务表和进度上报器。
 type codeGenCommandTarget struct {
 	tableID    int64
-	tableName  string
+	tableNames []string
 	sourceName string
 	progress   *codeGenProgressReporter
 }
@@ -477,7 +477,7 @@ func (c *CodeGenCase) runCodeGenTask(
 		generation := batch.plan.GenerationForTable(tableID)
 		reporter := reporters[tableID]
 		if generation.Table.GenBackend == 1 {
-			commandTargets = append(commandTargets, codeGenCommandTarget{tableID: tableID, tableName: generation.Table.TableName_, sourceName: generation.Table.SourceName, progress: reporter})
+			commandTargets = append(commandTargets, codeGenCommandTarget{tableID: tableID, tableNames: generation.GormTableNames, sourceName: generation.Table.SourceName, progress: reporter})
 			continue
 		}
 		// 仅在该表全部生成步骤成功后更新持久化状态，失败任务保留原状态便于再次执行。
@@ -742,7 +742,7 @@ func (c *CodeGenCase) markCodeGenTableGenerated(ctx context.Context, tableID int
 	return c.codeGenTableCase.UpdateByID(ctx, &models.CodeGenTable{ID: tableID, Status: codegen.StatusGenerated})
 }
 
-// runCodeGenCommands 对选中业务表执行单表模型生成，并整批执行一次共享生成链。
+// runCodeGenCommands 对选中业务表及其关联表执行模型生成，并整批执行一次共享生成链。
 func (c *CodeGenCase) runCodeGenCommands(ctx context.Context, targets []codeGenCommandTarget, localeState codegen.LocaleState, before map[string]codeGenRestoreWorkspaceFile) map[int64]codeGenCommandResult {
 	type commandState struct {
 		failureMessages []string
@@ -773,7 +773,7 @@ func (c *CodeGenCase) runCodeGenCommands(ctx context.Context, targets []codeGenC
 			continue
 		}
 		var output string
-		output, err = codegen.RunCommand(ctx, backendDir, "gorm-gen", "GORM_TABLE="+target.tableName, "GORM_GEN_CONFIG="+configPath, "GORM_GEN_DATABASE=default")
+		output, err = codegen.RunCommand(ctx, backendDir, "gorm-gen", "GORM_TABLE="+strings.Join(target.tableNames, ","), "GORM_GEN_CONFIG="+configPath, "GORM_GEN_DATABASE=default")
 		cleanupConfig()
 		if err != nil {
 			failureMessage := codegen.CommandFailureMessage(localeState, "gorm-gen", err)
