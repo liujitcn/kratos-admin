@@ -1597,6 +1597,8 @@ onBeforeUnmount(() => document.removeEventListener("click", closeTopbarPopovers)
   background: var(--admin-page-card-bg);
 }
 .bi-assistant-workbench__chat :deep(.agent-chat-panel) {
+  --agent-reading-width: calc(100cqw - var(--agent-gutter) * 2);
+
   height: 100%;
 }
 .bi-assistant-workbench__tool-view {
