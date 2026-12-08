@@ -2547,7 +2547,7 @@
         "description": "编辑器最大高度；内容超出后编辑器不再撑高页面，改为内部滚动。",
         "type": "string",
         "required": false,
-        "default": "undefined"
+        "default": "\"min(640px, 60dvh)\""
       },
       {
         "name": "wrap",

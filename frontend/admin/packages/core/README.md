@@ -99,11 +99,11 @@ packages/core
 | `src/components/SvgIcon/`              | SVG 图标渲染。                                                                 |
 | `src/components/SwitchDark/`           | 明暗主题切换。                                                                 |
 | `src/components/TreeFilter/`           | 树形筛选器。                                                                   |
-| `src/components/YamlEditor/`           | YAML 语法高亮编辑器，支持行号、缩进、折叠及自定义状态栏文案。                 |
+| `src/components/YamlEditor/`           | YAML 语法高亮编辑器，支持行号、缩进、折叠及自定义状态栏文案，默认最大高度为 `min(640px, 60dvh)`，超出部分在编辑器内滚动。                 |
 | `src/components/TenantSelect/`         | 默认租户租户选择器，普通租户自动隐藏。                                         |
 | `src/components/TenantText/`           | 租户名称展示组件，支持名称选项和租户 ID 兜底。                                  |
 | `src/components/Upload/`               | 单/多文件和单/多图片上传组件。                                                 |
-| `src/components/WangEditor/`           | 富文本编辑器封装。                                                             |
+| `src/components/WangEditor/`           | 富文本编辑器封装，支持固定工具栏和内容区内部滚动。                             |
 | `src/config/index.ts`                  | 默认应用配置。                                                                 |
 | `src/config/nprogress.ts`              | 页面切换进度条配置。                                                           |
 | `src/directives/index.ts`              | 全局指令安装入口。                                                             |
@@ -144,6 +144,8 @@ packages/core
 | `src/views/error/`                     | 403、404、500 和动态菜单 Pending 的默认路由页面。                              |
 | `types/generated/auto-imports.d.ts`    | 自动导入 API 的工具生成声明。                                                  |
 | `types/generated/components.d.ts`      | 自动导入 Vue 组件的工具生成声明。                                              |
+
+富文本、Markdown、代码和 YAML 编辑器统一限制普通编辑状态的最大高度为 `min(640px, 60dvh)`，长内容在内部滚动。代码编辑器支持更小的自定义高度，富文本与 Markdown 支持全屏编辑。
 
 ## 模块边界
 

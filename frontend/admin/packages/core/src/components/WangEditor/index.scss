@@ -17,12 +17,20 @@
 .editor-box {
   /* 防止富文本编辑器全屏时 tabs组件 在其层级之上 */
   z-index: 2;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   border: 1px solid var(--el-border-color-darker);
+  &:not(.w-e-full-screen-container) {
+    max-height: min(640px, 60dvh);
+  }
   .editor-toolbar {
+    flex: none;
     border-bottom: 1px solid var(--el-border-color-darker);
   }
   .editor-content {
-    overflow-y: hidden;
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow: hidden;
   }
 }

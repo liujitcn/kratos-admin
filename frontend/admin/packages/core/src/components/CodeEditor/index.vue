@@ -96,7 +96,8 @@ watch(
 <style scoped>
 .code-editor {
   width: 100%;
-  min-height: 240px;
+  min-height: 0;
+  max-height: min(640px, 60dvh);
   overflow: hidden;
   border: 1px solid var(--el-border-color);
   border-radius: var(--admin-page-radius);

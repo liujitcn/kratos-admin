@@ -58,5 +58,9 @@ const { locale } = useLocaleStore();
   overflow: hidden;
   border: 1px solid var(--el-border-color);
   border-radius: var(--admin-page-radius);
+
+  &:not(.md-editor-fullscreen) {
+    max-height: min(640px, 60dvh);
+  }
 }
 </style>

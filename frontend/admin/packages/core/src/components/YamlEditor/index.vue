@@ -69,7 +69,7 @@ interface YamlEditorProps {
 const props = withDefaults(defineProps<YamlEditorProps>(), {
   placeholderText: "",
   minHeight: "280px",
-  maxHeight: undefined,
+  maxHeight: "min(640px, 60dvh)",
   wrap: true,
   invalid: false,
   lineLabel: "lines",
@@ -212,8 +212,8 @@ onBeforeUnmount(() => {
 .yaml-editor__action { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; color: var(--el-text-color-secondary); cursor: pointer; background: transparent; border: none; border-radius: var(--admin-page-radius); transition: color 0.15s ease, background-color 0.15s ease; }
 .yaml-editor__action:hover, .yaml-editor__action:focus-visible { color: var(--el-color-primary); background: var(--el-fill-color); outline: none; }
 .yaml-editor__action.is-active { color: var(--el-color-primary); }
-.yaml-editor__host { flex: 1 1 auto; min-height: 0; }
-.yaml-editor__host :deep(.cm-editor) { display: flex; flex-direction: column; min-height: v-bind(minHeight); height: 100%; }
+.yaml-editor__host { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.yaml-editor__host :deep(.cm-editor) { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
 .yaml-editor__host :deep(.cm-editor.cm-focused) { outline: none; }
 .yaml-editor__host :deep(.cm-scroller) { flex: 1 1 auto; min-height: 0; }
 .yaml-editor__footer { display: flex; justify-content: space-between; min-height: 24px; padding: 3px 10px; color: var(--el-text-color-secondary); background: var(--el-fill-color-lighter); border-top: 1px solid var(--el-border-color-lighter); font-size: 12px; }
