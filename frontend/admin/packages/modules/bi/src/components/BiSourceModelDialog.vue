@@ -172,7 +172,11 @@
                 </el-form-item>
                 <div v-for="(row, index) in model.dimensions" :key="row.code" class="source-model__dimension">
                 <div class="source-model__field-row">
-                  <span class="source-model__column-type" :data-type="row.type">{{ typeLabel(row.type) }}</span>
+                  <el-select v-if="row.type === 'unix_millis' || isUnixMillisColumn(row.table, row.column)" v-model="row.type" size="small" class="source-model__dimension-type" :aria-label="t('bi.source.model.type.unix_millis')">
+                    <el-option value="number" :label="typeLabel('number')" />
+                    <el-option value="unix_millis" :label="typeLabel('unix_millis')" />
+                  </el-select>
+                  <span v-else class="source-model__column-type" :data-type="row.type">{{ typeLabel(row.type) }}</span>
                   <el-input v-model="row.name" size="small" :placeholder="t('bi.source.model.field.display_name')" class="source-model__name-input" />
                   <span class="source-model__field-ref" :title="fieldRef(row.table, row.column)">{{ fieldRef(row.table, row.column) }}</span>
                   <div class="source-model__filter-cell">
@@ -670,8 +674,15 @@ function fieldType(table: string, column: string): string {
   return "string";
 }
 
+/** BIGINT 物理列可显式配置为毫秒时间戳维度。 */
+function isUnixMillisColumn(table: string, column: string): boolean {
+  const value = tableFor(table)?.columns.find(item => item.name === column)?.data_type.toLowerCase() ?? "";
+  return value.startsWith("bigint") || value === "int8";
+}
+
 /** 显示字段的 BI 类型标签。 */
 function typeLabel(type: string): string {
+  if (type === "unix_millis") return t("bi.source.model.type.unix_millis");
   return type === "number" ? t("bi.source.model.type.number") : type === "date" ? t("bi.source.model.type.date") : t("bi.source.model.type.string");
 }
 
@@ -1299,6 +1310,11 @@ function isCurrentSession(currentSession: number, sourceID: number): boolean {
 
 .source-model__field-row:hover {
   background: var(--el-fill-color-lighter);
+}
+
+.source-model__dimension-type {
+  width: 124px;
+  flex-shrink: 0;
 }
 
 .source-model__name-input {

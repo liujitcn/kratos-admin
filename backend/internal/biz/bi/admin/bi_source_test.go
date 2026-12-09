@@ -234,3 +234,24 @@ type biCredentialTestKey struct{}
 func (biCredentialTestKey) Derive(context.Context, string) ([]byte, error) {
 	return make([]byte, 32), nil
 }
+
+// TestConfiguredSourceUnixMillis 验证仅允许 BIGINT 显式作为毫秒日期维度。
+func TestConfiguredSourceUnixMillis(t *testing.T) {
+	const table = "orders"
+	input := &adminv1.BiSourceModel{BaseTable: table, Tables: []*adminv1.BiSourceModelTable{{Key: table}},
+		Dimensions: []*adminv1.BiSourceDimension{{Code: "acc_time", Name: "记账时间", Type: "unix_millis", Table: table, Column: "acc_time", Filterable: true}},
+		Measures:   []*adminv1.BiSourceMeasure{{Code: "count", Name: "记录数", Type: "number", Expression: "COUNT(*)"}}}
+	column := &adminv1.BiSourceSchemaColumn{Name: "acc_time", DataType: "bigint"}
+	discovered := []*adminv1.BiSourceSchemaTable{{Key: table, Name: table, Columns: []*adminv1.BiSourceSchemaColumn{column}}}
+	model, err := configuredSourceModel(input, discovered)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if model.Tables[0].Fields["acc_time"] != bi.FieldTypeNumber || model.Dimensions[0].Type != bi.FieldTypeUnixMillis || model.Descriptor("orders", "", "", 1, 100, "doris").Dimensions[0].Type != bi.FieldTypeDate {
+		t.Fatalf("物理类型与语义类型不匹配: %+v", model)
+	}
+	column.DataType = "decimal(18,2)"
+	if _, err = configuredSourceModel(input, discovered); err == nil {
+		t.Fatal("非 BIGINT 列不应作为毫秒时间戳")
+	}
+}

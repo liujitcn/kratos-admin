@@ -38,7 +38,7 @@ MCP 服务端和生成的工具注册代码统一使用 `github.com/mark3labs/mc
 - AI 会话、流式消息、附件、工具调用、重试、再生成和分支会话。
 - 管理端 AI 工作区提供插件和账号、定时自动化及文件管理。可配置 Gotenberg MCP 作为文档转换工具，符合转存条件的产物登记到文件工作区。
 - AI 供应商与模型管理：供应商弹窗内维护模型子列表、`chat` 到 `audio` 分类枚举、模型连通性测试；AI 知识库可使用独立 PostgreSQL 数据源，支持文档上传、切片、embedding 入库与检索增强对话。
-- BI 分析与智能问数：先保存数据库连接，再发现并勾选表结构，通过关系画布配置多表语义模型；查询使用受控维度、指标和服务端租户范围。一个模型支持按日历粒度和部门层级组合统计。AI 对话与 BI 页面统一使用语义问数，可从结果调整分组和时间、保存卡片、发布仪表盘。问数、调整、预览、卡片和仪表盘执行统一记录到 `bi_query`。BI 前端依赖 System 的共享模型选择与历史记录组件，问数使用当前选择的模型；通过 System 的 AI 扩展注册建卡弹窗，System 无需依赖 BI。详见 [BI 与智能问数设计](docs/BI与智能问数设计.md)。
+- BI 分析与智能问数：先保存数据库连接，再发现并勾选表结构，通过关系画布配置多表语义模型；查询使用受控维度、指标和服务端租户范围。一个模型支持按日历粒度和部门层级组合统计，BIGINT 毫秒时间戳可配置为日期维度。AI 对话与 BI 页面统一使用语义问数，可从结果调整分组和时间、保存卡片、发布仪表盘。问数、调整、预览、卡片和仪表盘执行统一记录到 `bi_query`。BI 前端依赖 System 的共享模型选择与历史记录组件，问数使用当前选择的模型；通过 System 的 AI 扩展注册建卡弹窗，System 无需依赖 BI。详见 [BI 与智能问数设计](docs/BI与智能问数设计.md)。
 - 敏感字段全链路加密：前端以 SecretCrypto 临时公钥加密提交，服务端解密后对 API Key、OAuth/消息 Provider 凭据等列信封加密落库，管理端通过“眼睛”按需查看明文。
 - 审批工作流支持可视化流程、申请表单、会签或签、转办加签、审批委托及脚本节点。默认初始化提供新增租户和新增租户项目的审批流程。详见 [工作流接入指南](docs/工作流接入指南.md)。
 - 管理端代码生成配置、预览、生成进度和还原。
@@ -201,6 +201,58 @@ MarkItDown MCP 使用 `bash docker-compose/markitdown/init.sh` 启动，脚本�
 Gotenberg 文档转换服务与 MCP 适配器使用 `docker compose --env-file docker-compose/gotenberg/.env -f docker-compose/gotenberg/docker-compose.yaml up -d --build` 启动，Gotenberg 地址为 `http://192.168.60.83:13000`，MCP 地址为 `http://192.168.60.83:18002/mcp`。适配器源码固定在 `avhulst/coolify-gotenberg-mcp` 的提交 `f0c1264`。令牌模板见 `docker-compose/gotenberg/.env.example`。
 
 需要同时启动三套 MCP 时，可使用聚合文件：`docker compose --env-file docker-compose/gotenberg/.env -f docker-compose/docker-compose.yaml up -d --build`。
+
+使用 Harbor 中已发布的四个镜像时，首次部署先登录私有镜像仓库，并从令牌模板创建 `docker-compose/gotenberg/.env`（已有配置直接复用）：
+
+```bash
+docker login harbor.newcapec.cn
+cp -n docker-compose/gotenberg/.env.example docker-compose/gotenberg/.env
+```
+
+Harbor 部署服务器默认使用 `192.168.106.113`。在 `.env` 中填写实际的 `MCP_AUTH_TOKEN`，并将地址配置更新为：
+
+```dotenv
+LAN_IP=192.168.106.113
+PUBLIC_BASE_URL=http://192.168.106.113:18002
+ALLOWED_HOSTS=192.168.106.113:18002,192.168.106.113
+```
+
+随后在仓库根目录一键拉取并启动四个服务：
+
+```bash
+docker compose --env-file docker-compose/gotenberg/.env -f docker-compose/docker-compose.harbor.yaml up -d --pull always
+```
+
+Harbor Compose 与本地聚合 Compose 复用同一项目名称、容器名称、端口与数据目录，可以切换使用。
+
+### 阿里云 ACK 部署 MCP 服务
+
+使用 [ACK 部署清单](docker-compose/k8s-ack.yaml)，从华为云 SWR 拉取四个镜像。其中 Xberg 使用 `1.3.9`。以下以 `mcp` 命名空间为例，也可以使用已有的业务命名空间。
+
+```bash
+kubectl create namespace mcp
+# 私有 SWR 镜像的拉取凭据
+kubectl -n mcp create secret docker-registry swr-registry \
+  --docker-server=swr.cn-north-4.myhuaweicloud.com \
+  --docker-username='<SWR 用户名>' \
+  --docker-password='<SWR 镜像仓库密码>'
+# Gotenberg MCP 认证令牌
+kubectl -n mcp create secret generic gotenberg-mcp-auth \
+  --from-literal=MCP_AUTH_TOKEN='<实际认证令牌>'
+kubectl -n mcp apply -f docker-compose/k8s-ack.yaml
+kubectl -n mcp get pods,svc,pvc
+```
+
+若 SWR 镜像为公开镜像，可删除清单中 `mcp-services` ServiceAccount 的 `imagePullSecrets` 配置并跳过对应 Secret。若需独立文件签名密钥，可在 `gotenberg-mcp-auth` 中增加 `FILE_SIGNING_KEY`。三个 PVC 使用 ACK 集群的默认 StorageClass，部署前通过 `kubectl get storageclass` 确认有默认项，或在 PVC 中指定业务使用的 `storageClassName`，容量可按需调整。四个服务均使用 ClusterIP，仅供集群内访问，跨命名空间时使用完整 Service DNS（假定集群域名为 `cluster.local`）。
+
+| 服务 | 集群内访问地址 |
+| --- | --- |
+| Xberg MCP | `http://xberg-mcp.mcp.svc.cluster.local:8001/mcp` |
+| Gotenberg | `http://gotenberg.mcp.svc.cluster.local:3000` |
+| Gotenberg MCP | `http://gotenberg-mcp.mcp.svc.cluster.local:8000/mcp` |
+| MarkItDown MCP | `http://markitdown-mcp.mcp.svc.cluster.local:8000/mcp` |
+
+Gotenberg MCP 通过 `http://gotenberg:3000` 调用同命名空间中的转换服务。清单使用单副本部署，并持久化 Xberg 数据、Gotenberg MCP 文件和 MarkItDown 工作目录。
 
 这批镜像可用 `make -C docker-compose docker-build` 构建 amd64/arm64 双架构版本（上游镜像经 FROM 换壳转为 Docker manifest list，自建镜像按上述提交 pin 源码构建），再经 `make -C docker-compose docker-push` 推送华为云 SWR 与 Harbor（与主镜像同 namespace/项目，tag 与 Compose 引用一致）；支持按仓库 `docker-push-harbor` / `docker-push-hw` 或按镜像单独推送，速览见 `make -C docker-compose help`。
 

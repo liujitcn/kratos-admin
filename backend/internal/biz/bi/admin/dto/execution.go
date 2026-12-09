@@ -30,8 +30,10 @@ type CardExecution struct {
 	QueryHash      string               `json:"query_hash"`
 	ReportTimezone string               `json:"report_timezone,omitempty"`
 	// TimeRangeInstant 表示该时间轴按实际时刻绑定区间。
-	TimeRangeInstant bool   `json:"time_range_instant,omitempty"`
-	Hash             string `json:"hash"`
+	TimeRangeInstant bool `json:"time_range_instant,omitempty"`
+	// TimeRangeUnixMillis 表示时间轴以 BIGINT 毫秒时间戳绑定。
+	TimeRangeUnixMillis bool   `json:"time_range_unix_millis,omitempty"`
+	Hash                string `json:"hash"`
 }
 
 // ExecutionParameter 记录参数的受控来源及顺序，执行时才解析实际值。

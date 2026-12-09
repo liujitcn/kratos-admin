@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -14,6 +15,7 @@ import (
 	adminv1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/system/admin/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/agent/model"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/ai"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/securityconfig"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/system/admin/dto"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
@@ -448,7 +450,13 @@ func testEmbeddingModel(ctx context.Context, provider *models.AiProvider, item *
 		Provider: modelconfig.Provider(provider.Provider), ModelName: item.ModelName,
 		APIKey: provider.APIKey, BaseURL: provider.BaseURL,
 	}
-	client, err := modelconfig.NewClient(modelConfig)
+	var httpClient *http.Client
+	httpClient, err = securityconfig.Current().AIHTTPClient(time.Duration(timeoutSeconds) * time.Second)
+	if err != nil {
+		result.Message = aiTestError(err, provider.APIKey)
+		return result
+	}
+	client, err := modelconfig.NewClient(modelConfig, modelconfig.WithHTTPClient(httpClient))
 	if err != nil {
 		result.Message = aiTestError(err, provider.APIKey)
 		return result

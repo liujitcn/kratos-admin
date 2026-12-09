@@ -133,6 +133,7 @@
   "bi.source.model.aggregation.custom": "カスタム SQL",
   "bi.source.model.type.number": "数値",
   "bi.source.model.type.date": "日付",
+  "bi.source.model.type.unix_millis": "Unixミリ秒",
   "bi.source.model.type.string": "テキスト",
   "bi.source.model.action.previous": "前へ",
   "bi.source.model.action.next": "次へ",

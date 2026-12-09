@@ -140,3 +140,42 @@ func TestCompileBusinessGrouping(t *testing.T) {
 		t.Fatal("同一维度的重复分组配置没有被拒绝")
 	}
 }
+
+// TestCompileUnixMillis 验证毫秒日期字段使用原始整数范围、报表时区转换和日历分组。
+func TestCompileUnixMillis(t *testing.T) {
+	model := dto.ConfiguredSourceSchema{BaseTable: "orders", ReportTimezone: "Asia/Shanghai",
+		Tables:     []dto.ConfiguredSourceTable{{Key: "orders", Name: "orders", TenantColumn: "tenant_id", Fields: map[string]bi.FieldType{"acc_time": bi.FieldTypeNumber}}},
+		Dimensions: []dto.ConfiguredSourceDimension{{Code: "acc_time", Table: "orders", Column: "acc_time", Type: bi.FieldTypeUnixMillis, Filterable: true}},
+		Measures:   []dto.ConfiguredSourceMeasure{{Code: "count", Type: bi.FieldTypeNumber, Expression: "COUNT(*)", Revision: 1}},
+	}
+	spec := bi.QuerySpec{SourceCode: "orders", Measures: []bi.MeasureSpec{{Code: "count"}}, Dimensions: []string{"acc_time"},
+		TimeRange:       &bi.TimeRangeSpec{Field: "acc_time", Start: "2026-12-01", End: "2026-12-09", EndExclusive: true},
+		GroupingOptions: []bi.GroupingOption{{Field: "acc_time", TimeGrain: "month"}},
+		Filters:         []bi.FilterSpec{{Field: "acc_time", Operator: "eq", Values: []string{"1796140800000"}}},
+	}
+	for _, item := range []struct{ driver, lower, upper, conversion string }{
+		{"mysql", "`t0`.`acc_time` >= ?", "`t0`.`acc_time` < ?", "TIMESTAMPADD(MICROSECOND"},
+		{"tidb", "`t0`.`acc_time` >= ?", "`t0`.`acc_time` < ?", "TIMESTAMPADD(MICROSECOND"},
+		{"postgres", `"t0"."acc_time" >= $3`, `"t0"."acc_time" < $4`, "TO_TIMESTAMP("},
+		{"doris", "`t0`.`acc_time` >= ?", "`t0`.`acc_time` < ?", "MILLISECONDS_ADD("},
+	} {
+		t.Run(item.driver, func(t *testing.T) {
+			execution, err := Compile(item.driver, 100, model, spec)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !execution.TimeRangeUnixMillis || !execution.TimeRangeInstant || execution.Columns[0].Type != bi.FieldTypeDate {
+				t.Fatalf("毫秒时间轴元数据错误: %+v", execution)
+			}
+			rawFilter := "`t0`.`acc_time` = ?"
+			if item.driver == "postgres" {
+				rawFilter = `"t0"."acc_time" = $6`
+			}
+			for _, part := range []string{item.lower, item.upper, item.conversion, "Asia/Shanghai", rawFilter} {
+				if !strings.Contains(execution.SQL, part) {
+					t.Fatalf("SQL 缺少 %s: %s", part, execution.SQL)
+				}
+			}
+		})
+	}
+}

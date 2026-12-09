@@ -29,10 +29,16 @@ func Compile(driver string, maxRows int32, model dto.ConfiguredSourceSchema, spe
 	case "mysql", "tidb":
 		instantType = "timestamp"
 	}
-	instant := timeField != "" && instantType != "" && slices.ContainsFunc(model.Dimensions, func(dimension dto.ConfiguredSourceDimension) bool {
+	unixMillis := timeField != "" && slices.ContainsFunc(model.Dimensions, func(dimension dto.ConfiguredSourceDimension) bool {
+		return dimension.Code == timeField && dimension.Type == bi.FieldTypeUnixMillis
+	})
+	instant := unixMillis || timeField != "" && instantType != "" && slices.ContainsFunc(model.Dimensions, func(dimension dto.ConfiguredSourceDimension) bool {
 		return dimension.Code == timeField && dimension.DatabaseType == instantType
 	})
-	if model.ReportTimezone == "" && (instant || validated.TimeRange != nil && validated.TimeRange.EndExclusive || slices.ContainsFunc(validated.GroupingOptions, func(option bi.GroupingOption) bool { return option.TimeGrain != "" })) {
+	hasUnixMillis := slices.ContainsFunc(model.Dimensions, func(dimension dto.ConfiguredSourceDimension) bool {
+		return dimension.Type == bi.FieldTypeUnixMillis && slices.Contains(validated.Dimensions, dimension.Code)
+	})
+	if model.ReportTimezone == "" && (hasUnixMillis || instant || validated.TimeRange != nil && validated.TimeRange.EndExclusive || slices.ContainsFunc(validated.GroupingOptions, func(option bi.GroupingOption) bool { return option.TimeGrain != "" })) {
 		model.ReportTimezone = "UTC"
 	}
 	var sql string
@@ -42,7 +48,7 @@ func Compile(driver string, maxRows int32, model dto.ConfiguredSourceSchema, spe
 	if err != nil {
 		return nil, err
 	}
-	execution := &dto.CardExecution{Version: 1, Limit: configuredSourceLimit(maxRows, spec.Limit), Kind: "configured_sql", Driver: driver, ModelRevision: model.ModelRevision, ReportTimezone: model.ReportTimezone, TimeRangeInstant: instant, SQL: sql, Parameters: parameters, Columns: columns, QueryHash: SpecHash(spec)}
+	execution := &dto.CardExecution{Version: 1, Limit: configuredSourceLimit(maxRows, spec.Limit), Kind: "configured_sql", Driver: driver, ModelRevision: model.ModelRevision, ReportTimezone: model.ReportTimezone, TimeRangeInstant: instant, TimeRangeUnixMillis: unixMillis, SQL: sql, Parameters: parameters, Columns: columns, QueryHash: SpecHash(spec)}
 	for _, column := range columns {
 		if column.Role == "measure" {
 			execution.Metrics = append(execution.Metrics, dto.MetricRevision{Code: column.Code, Revision: column.Revision})
@@ -156,11 +162,26 @@ func TimeField(descriptor bi.SourceDescriptor, spec bi.QuerySpec) string {
 // compileSQL 根据受控模型生成 SQL 与参数来源，不解析执行身份。
 func compileSQL(driver string, maxRows int32, schema dto.ConfiguredSourceSchema, spec bi.QuerySpec, timeField string, instant bool) (string, []dto.ExecutionParameter, []bi.ResultColumn, error) {
 	convertTimezone := instant && (driver == "mysql" || driver == "tidb") && schema.ReportTimezone != "UTC"
-	if convertTimezone && strings.ContainsAny(schema.ReportTimezone, "'\\\x00") {
+	if strings.ContainsAny(schema.ReportTimezone, "'\\\x00") {
 		return "", nil, nil, errorsx.InvalidArgument("请选择有效的 IANA 报表时区")
 	}
 	// MySQL/TiDB 在 UTC 会话中筛选实际时刻，展示和分桶仍使用业务日历。
 	reportColumn := func(column string, dimension dto.ConfiguredSourceDimension) string {
+		if dimension.Type == bi.FieldTypeUnixMillis {
+			timezone := schema.ReportTimezone
+			if timezone == "UTC" && driver != "postgres" {
+				timezone = "+00:00"
+			}
+			switch driver {
+			case "postgres":
+				return "(TO_TIMESTAMP(" + column + " / 1000.0) AT TIME ZONE '" + timezone + "')"
+			case "doris":
+				// 拆分整日和日内毫秒，避免 Doris 日期加法的整数偏移溢出。
+				return "CONVERT_TZ(MILLISECONDS_ADD(DAYS_ADD(CAST('1970-01-01 00:00:00' AS DATETIME(3)), CAST(FLOOR(" + column + " / 86400000) AS INT)), CAST(" + column + " - FLOOR(" + column + " / 86400000) * 86400000 AS INT)), '+00:00', '" + timezone + "')"
+			default:
+				return "CONVERT_TZ(TIMESTAMPADD(MICROSECOND, " + column + " * 1000, CAST('1970-01-01 00:00:00' AS DATETIME(6))), '+00:00', '" + timezone + "')"
+			}
+		}
 		if convertTimezone && dimension.DatabaseType == "timestamp" {
 			return "CONVERT_TZ(" + column + ", '+00:00', '" + schema.ReportTimezone + "')"
 		}
@@ -253,7 +274,11 @@ func compileSQL(driver string, maxRows int32, schema dto.ConfiguredSourceSchema,
 			groupParts = append(groupParts, column)
 			selectedDimensions[code] = column
 		}
-		resultColumns = append(resultColumns, bi.ResultColumn{Code: dimension.Code, Name: dimension.Name, Type: dimension.Type, Role: "dimension"})
+		resultType := dimension.Type
+		if resultType == bi.FieldTypeUnixMillis {
+			resultType = bi.FieldTypeDate
+		}
+		resultColumns = append(resultColumns, bi.ResultColumn{Code: dimension.Code, Name: dimension.Name, Type: resultType, Role: "dimension"})
 	}
 	baseFields := baseTable.Fields
 	for _, measureSpec := range spec.Measures {
@@ -298,6 +323,10 @@ func compileSQL(driver string, maxRows int32, schema dto.ConfiguredSourceSchema,
 		}
 		start := "CAST(" + Placeholder(driver, len(args)+2) + " AS " + castType + ")"
 		end := "CAST(" + Placeholder(driver, len(args)+3) + " AS " + castType + ")"
+		if dimension.Type == bi.FieldTypeUnixMillis {
+			start = Placeholder(driver, len(args)+2)
+			end = Placeholder(driver, len(args)+3)
+		}
 		predicate := column + " BETWEEN " + start + " AND " + end
 		if spec.TimeRange != nil && spec.TimeRange.EndExclusive {
 			predicate = "(" + column + " >= " + start + " AND " + column + " < " + end + ")"
@@ -316,7 +345,10 @@ func compileSQL(driver string, maxRows int32, schema dto.ConfiguredSourceSchema,
 		if alias == "" {
 			return "", nil, nil, errorsx.InvalidArgument("BI 过滤字段所属表无效")
 		}
-		column := reportColumn(quoteSourceIdentifier(driver, alias)+"."+quoteSourceIdentifier(driver, dimension.Column), dimension)
+		column := quoteSourceIdentifier(driver, alias) + "." + quoteSourceIdentifier(driver, dimension.Column)
+		if dimension.Type != bi.FieldTypeUnixMillis {
+			column = reportColumn(column, dimension)
+		}
 		previousWhere := len(whereParts)
 		overridePlaceholder := ""
 		if filter.Field == timeField {

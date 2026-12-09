@@ -133,6 +133,7 @@
   "bi.source.model.aggregation.custom": "Custom SQL",
   "bi.source.model.type.number": "Number",
   "bi.source.model.type.date": "Date",
+  "bi.source.model.type.unix_millis": "Unix milliseconds",
   "bi.source.model.type.string": "Text",
   "bi.source.model.action.previous": "Previous",
   "bi.source.model.action.next": "Next",

@@ -110,3 +110,30 @@ func TestRequireRequestedGrouping(t *testing.T) {
 		}
 	}
 }
+
+// TestBindUnixMillis 验证毫秒时间轴按报表时区解析绝对和滚动边界。
+func TestBindUnixMillis(t *testing.T) {
+	execution := &dto.CardExecution{Driver: "doris", ReportTimezone: "Asia/Shanghai", TimeRangeInstant: true, TimeRangeUnixMillis: true,
+		Parameters: []dto.ExecutionParameter{{Position: 1, Kind: "time_enabled"}, {Position: 2, Kind: "time_start"}, {Position: 3, Kind: "time_end"}}}
+	now := time.Date(2026, 12, 8, 16, 0, 0, 123456000, time.UTC)
+	start := time.Date(2026, 11, 30, 16, 0, 0, 0, time.UTC)
+	end := time.Date(2026, 12, 8, 16, 0, 0, 0, time.UTC)
+	for _, item := range []struct {
+		name      string
+		timeRange *bi.TimeRangeSpec
+		days      int32
+		want      []any
+	}{
+		{"固定日期", &bi.TimeRangeSpec{Field: "acc_time", Start: "2026-12-01", End: "2026-12-09", EndExclusive: true}, 0, []any{1, start.UnixMilli(), end.UnixMilli()}},
+		{"滚动时间", &bi.TimeRangeSpec{Field: "acc_time", Start: "now-1h", End: "now", EndExclusive: true}, 0, []any{1, now.Add(-time.Hour).UnixMilli() + 1, now.UnixMilli() + 1}},
+		{"近7日", &bi.TimeRangeSpec{Field: "acc_time", EndExclusive: true}, 7, []any{1, end.AddDate(0, 0, -6).UnixMilli(), end.AddDate(0, 0, 1).UnixMilli()}},
+		{"不筛选", nil, 0, []any{0, nil, nil}},
+	} {
+		t.Run(item.name, func(t *testing.T) {
+			got, err := bindExecutionParameters(execution, bi.QuerySpec{TimeRange: item.timeRange}, bi.Scope{}, item.days, now)
+			if err != nil || !slices.Equal(got, item.want) {
+				t.Fatalf("毫秒时间参数得到 %v, %v，预期 %v", got, err, item.want)
+			}
+		})
+	}
+}

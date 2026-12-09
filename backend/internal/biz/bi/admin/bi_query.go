@@ -57,7 +57,7 @@ func retryableValidateError(err error) bool {
 	}
 	switch structuredErr.Metadata[errorsx.METADATA_KEY_MESSAGE_KEY] {
 	case "bi.query.error.dimension_missing", "bi.query.error.measure_unavailable",
-		"bi.query.error.filter_field_unavailable", "bi.query.error.time_range_invalid":
+		"bi.query.error.filter_field_unavailable", "bi.query.error.time_range_invalid", "legacy.error.19e303eaf75621aa":
 		return true
 	}
 	return false
@@ -168,12 +168,12 @@ func (c *BiQueryCase) AskBiQuery(ctx context.Context, req *adminv1.AskBiQueryReq
 JSON 格式为 {"query":{"source_code":"数据源编码","dimensions":[],"measures":[{"code":"指标编码"}],"filters":[],"time_range":null,"orders":[],"limit":100,"grouping_options":[]},"chart_type":"bar","title":"统计标题"}。
 chart_type 只支持 bar、line、area、pie、donut、scatter、radar、gauge、funnel、treemap、sunburst、sankey、heatmap、metric、metric_grid。无分组的总数使用 metric；metric_grid 是不分组的多指标卡，每个单元可用一个当前数值列和一个比较数值列；桑基、热力和旭日需要两个分类维度；散点需要两个数值字段。
 所有编码必须使用目录中的 code；limit 必须为整数。每次最多 2 个分组维度、5 个指标、10 个过滤条件、2 个排序条件。
-过滤格式为 {"field":"维度编码","operator":"eq","values":["0"]}，操作符只支持 eq、in、between、contains；values 必须为字符串数组，数字条件也写成字符串。
+过滤格式为 {"field":"维度编码","operator":"eq","values":["0"]}，操作符只支持 eq、in、between、contains；values 必须为字符串数组，数字条件也写成字符串。日期区间使用 time_range。
 排序格式为 {"field":"已选字段编码","direction":"desc"}，direction 只支持 asc、desc。
 按日、周、月、季度、年统计，必须将目录中支持该粒度的日期维度放入 dimensions，并在 grouping_options 中加 {"field":"同一维度编码","time_grain":"month"}（其他粒度选 day、week、quarter、year）。请求按一级或二级部门时选择支持 hierarchyLevels 的部门维度，加 {"field":"同一维度编码","hierarchy_level":2}，按用户所问选择 1 或 2。两类分组可以组合。不得用原始时间或直属部门冒充。时间趋势默认按日期升序；组合统计默认按最大允许结果数请求，避免提前截断。
 有日期粒度的配置数据源按整日或自然周期筛选时，time_range 使用左闭右开区间，明确写 "end_exclusive":true；例如第一季度从 2026-01-01 到 2026-04-01。近30天这类滚动范围可使用 now-30d 至 now。使用当前时间和数据源报表时区解释相对日期。
 要求今年截至当前这样的滚动统计时，使用 "start":"start_of_year","end":"now","end_exclusive":true，卡片刷新时会按报表时区重新计算。用户指定具体年份或固定日期时使用实际日期。
-指标只能选择目录中的固定编码，不得输出 aggregation 或 SQL；统计总数时 dimensions 为空，选择目录中表示数量的固定指标。无过滤或排序需求时使用空数组；无时间范围需求时 time_range 为 null，否则使用 {"field":"时间维度编码","start":"开始时间","end":"结束时间"}。` + clarificationPrompt),
+指标只能选择目录中的固定编码，不得输出 aggregation 或 SQL；统计总数时 dimensions 为空，选择目录中表示数量的固定指标。无过滤或排序需求时使用空数组；无时间范围需求时 time_range 为 null，否则仅使用目录中 type 为 date 且 filterable 为 true 的维度，输出 {"field":"时间维度编码","start":"开始时间","end":"结束时间"}。缺少日期维度时提示配置时间维度。` + clarificationPrompt),
 			message.UserText("可用数据源目录:" + string(dictionary) + "\n当前时间:" + time.Now().Format(time.RFC3339) + "\n用户问题:" + question),
 		}
 		if attemptCorrective != "" {
@@ -233,7 +233,7 @@ chart_type 只支持 bar、line、area、pie、donut、scatter、radar、gauge�
 		if attempt+1 >= biAskMaxAttempts || !retryableValidateError(err) {
 			return nil, err
 		}
-		attemptCorrective = "上一次输出的查询计划校验失败：" + err.Error() + "\ndimensions、measures、filters、orders 只能使用数据源目录中的 code，不得为空字符串或编造编码；分组维度必须存在于所选数据源。请修正后重新输出完整 JSON 对象。原始输出：" + lastOutput
+		attemptCorrective = "上一次输出的查询计划校验失败：" + err.Error() + "\ndimensions、measures、filters、orders 只能使用数据源目录中的 code，不得为空字符串或编造编码；分组维度必须存在于所选数据源；time_range.field 必须为可过滤的日期维度，start 和 end 不得为空。请修正后重新输出完整 JSON 对象。原始输出：" + lastOutput
 	}
 	if err = requireRequestedGrouping(question, validated); err != nil {
 		return nil, err

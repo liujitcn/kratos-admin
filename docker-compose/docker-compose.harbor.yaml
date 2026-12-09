@@ -1,0 +1,107 @@
+# 使用 Harbor 中已构建的镜像启动全部 MCP 服务。
+name: kratos-admin
+
+services:
+  xberg-mcp:
+    image: harbor.newcapec.cn/zhihuinengyuan/xberg:latest
+    container_name: xberg-mcp
+    command:
+      - mcp
+      - --transport
+      - http
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8001"
+      - --allowed-host
+      - ${LAN_IP:-192.168.106.113}
+      - --allowed-host
+      - ${LAN_IP:-192.168.106.113}:18001
+    ports:
+      - "${LAN_IP:-192.168.106.113}:18001:8001"
+    volumes:
+      - ./xberg/data/xberg:/app/.xberg
+    restart: unless-stopped
+
+  gotenberg:
+    image: harbor.newcapec.cn/zhihuinengyuan/gotenberg:9
+    container_name: gotenberg
+    environment:
+      LOG_LEVEL: "${GOTENBERG_LOG_LEVEL:-info}"
+    command:
+      - gotenberg
+      - --api-timeout=120s
+      - --chromium-deny-private-ips
+      - --libreoffice-deny-private-ips
+    ports:
+      - "${LAN_IP:-192.168.106.113}:13000:3000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    tmpfs:
+      - /tmp:size=2g
+    restart: unless-stopped
+
+  mcp:
+    image: harbor.newcapec.cn/zhihuinengyuan/gotenberg-mcp:avhulst-f0c1264
+    container_name: gotenberg-mcp
+    environment:
+      MCP_TRANSPORT: streamable-http
+      PUBLIC_BASE_URL: "${PUBLIC_BASE_URL:-http://192.168.106.113:18002}"
+      MCP_AUTH_TOKEN: "${MCP_AUTH_TOKEN:?MCP_AUTH_TOKEN must be set; use --env-file docker-compose/gotenberg/.env}"
+      FILE_SIGNING_KEY: "${FILE_SIGNING_KEY:-}"
+      ALLOWED_HOSTS: "${ALLOWED_HOSTS:-192.168.106.113:18002,192.168.106.113}"
+      GOTENBERG_URL: http://gotenberg:3000
+      GOTENBERG_TIMEOUT: "${GOTENBERG_TIMEOUT:-120}"
+      FILE_TTL_HOURS: "${FILE_TTL_HOURS:-24}"
+      MAX_INPUT_MB: "${MAX_INPUT_MB:-50}"
+      ALLOW_PRIVATE_URLS: "${ALLOW_PRIVATE_URLS:-false}"
+      MCP_LOG_LEVEL: "${MCP_LOG_LEVEL:-INFO}"
+      OAUTH_ENABLED: "${OAUTH_ENABLED:-false}"
+      HOST_DATA_DIR: "${HOST_DATA_DIR:-}"
+    ports:
+      - "${LAN_IP:-192.168.106.113}:18002:8000"
+    volumes:
+      - ./gotenberg/data/mcp:/data
+    depends_on:
+      gotenberg:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=4)"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  markitdown-mcp:
+    image: harbor.newcapec.cn/zhihuinengyuan/markitdown-mcp:microsoft-ed17895
+    container_name: markitdown-mcp
+    command:
+      - --http
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+    ports:
+      - "${LAN_IP:-192.168.106.113}:18003:8000"
+    volumes:
+      - ./markitdown/data:/workdir
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import markitdown, markitdown_mcp
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped

@@ -251,10 +251,24 @@ func bindExecutionParameters(execution *dto.CardExecution, spec bi.QuerySpec, sc
 				if parameter.Kind == "time_end" {
 					bound = end
 				}
-				if execution.TimeRangeInstant && execution.Driver == "postgres" {
-					bound += "+00:00"
+				if execution.TimeRangeUnixMillis {
+					var point time.Time
+					point, err = time.Parse(time.DateTime+".999999", bound)
+					if err != nil {
+						return nil, err
+					}
+					millis := point.UnixMilli()
+					// 左闭右开区间将非整毫秒的边界向上取整，闭区间结束向下取整。
+					if (parameter.Kind == "time_start" || spec.TimeRange != nil && spec.TimeRange.EndExclusive) && point.Nanosecond()%int(time.Millisecond) != 0 {
+						millis++
+					}
+					value = millis
+				} else {
+					if execution.TimeRangeInstant && execution.Driver == "postgres" {
+						bound += "+00:00"
+					}
+					value = bound
 				}
-				value = bound
 			}
 			args = append(args, value)
 		case "time_override":

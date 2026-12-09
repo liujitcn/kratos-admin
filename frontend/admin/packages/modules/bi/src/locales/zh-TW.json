@@ -133,6 +133,7 @@
   "bi.source.model.aggregation.custom": "自訂 SQL",
   "bi.source.model.type.number": "數值",
   "bi.source.model.type.date": "日期",
+  "bi.source.model.type.unix_millis": "毫秒時間戳",
   "bi.source.model.type.string": "文字",
   "bi.source.model.action.previous": "上一步",
   "bi.source.model.action.next": "下一步",

@@ -105,6 +105,9 @@ func dateBucket(driver, column, grain string) string {
 	if driver == "postgres" {
 		return "CAST(DATE_TRUNC('" + grain + "', " + column + ") AS DATE)"
 	}
+	if driver == "doris" {
+		return "CAST(DATE_TRUNC(" + column + ", '" + grain + "') AS DATE)"
+	}
 	var format string
 	switch grain {
 	case "day":

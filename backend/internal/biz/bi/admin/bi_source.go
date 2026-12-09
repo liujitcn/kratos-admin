@@ -667,7 +667,11 @@ func configuredSourceModel(input *adminv1.BiSourceModel, discovered []*adminv1.B
 		if fieldType == bi.FieldTypeDate && isSourceClockType(databaseType) {
 			fieldType = bi.FieldTypeString
 		}
-		if selected[dimension.GetTable()] == nil || field == nil || validateSourceField(dimension.GetCode(), dimension.GetName(), dimension.GetColumn(), fieldType) != nil || sourceFieldType(databaseType) != fieldType {
+		physicalType := sourceFieldType(databaseType)
+		if fieldType == bi.FieldTypeUnixMillis && (strings.HasPrefix(databaseType, "bigint") || databaseType == "int8") {
+			physicalType = bi.FieldTypeUnixMillis
+		}
+		if selected[dimension.GetTable()] == nil || field == nil || validateSourceField(dimension.GetCode(), dimension.GetName(), dimension.GetColumn(), fieldType) != nil || physicalType != fieldType {
 			return dto.ConfiguredSourceSchema{}, errorsx.InvalidArgument("语义维度必须映射到已选表中的同类型字段")
 		}
 		if _, exists := fieldCodes[dimension.GetCode()]; exists {
@@ -814,7 +818,7 @@ func validateSourceField(code, name, column string, fieldType bi.FieldType) erro
 	if !biSourceIdentifierPattern.MatchString(code) || !biSourceIdentifierPattern.MatchString(column) {
 		return errorsx.InvalidArgument("字段编码或物理列名不合法")
 	}
-	if fieldType != bi.FieldTypeString && fieldType != bi.FieldTypeNumber && fieldType != bi.FieldTypeDate {
+	if fieldType != bi.FieldTypeString && fieldType != bi.FieldTypeNumber && fieldType != bi.FieldTypeDate && fieldType != bi.FieldTypeUnixMillis {
 		return errorsx.InvalidArgument("字段类型不支持")
 	}
 	return nil

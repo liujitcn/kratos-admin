@@ -30,6 +30,8 @@ const (
 	FieldTypeNumber FieldType = "number"
 	// FieldTypeDate 表示日期时间字段。
 	FieldTypeDate FieldType = "date"
+	// FieldTypeUnixMillis 表示以 BIGINT 毫秒时间戳存储的日期维度。
+	FieldTypeUnixMillis FieldType = "unix_millis"
 )
 
 // FieldDescriptor 描述可供 BI 使用的维度或过滤字段。
