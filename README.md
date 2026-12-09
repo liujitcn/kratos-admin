@@ -227,32 +227,26 @@ Harbor Compose 与本地聚合 Compose 复用同一项目名称、容器名称�
 
 ### 阿里云 ACK 部署 MCP 服务
 
-使用 [ACK 部署清单](docker-compose/k8s-ack.yaml)，从华为云 SWR 拉取四个镜像。其中 Xberg 使用 `1.3.9`。以下以 `mcp` 命名空间为例，也可以使用已有的业务命名空间。
+使用 [ACK 部署清单](docker-compose/k8s-ack.yaml)，从华为云 SWR 拉取四个镜像，由 `mcp-services` Deployment 在同一个 Pod 内运行四个容器。其中 Xberg 使用 `1.3.9`。部署到 `zhny` 命名空间，直接复用该命名空间已有的 `liujitcn-hw` 镜像拉取 Secret。
 
-```bash
-kubectl create namespace mcp
-# 私有 SWR 镜像的拉取凭据
-kubectl -n mcp create secret docker-registry swr-registry \
-  --docker-server=swr.cn-north-4.myhuaweicloud.com \
-  --docker-username='<SWR 用户名>' \
-  --docker-password='<SWR 镜像仓库密码>'
-# Gotenberg MCP 认证令牌
-kubectl -n mcp create secret generic gotenberg-mcp-auth \
-  --from-literal=MCP_AUTH_TOKEN='<实际认证令牌>'
-kubectl -n mcp apply -f docker-compose/k8s-ack.yaml
-kubectl -n mcp get pods,svc,pvc
-```
+如果之前已部署四个独立 Deployment，在 ACK 控制台选择 `zhny` 命名空间，进入「工作负载 > 无状态」和「服务与路由 > 服务」，删除旧的 `xberg-mcp`、`gotenberg`、`gotenberg-mcp`、`markitdown-mcp` 工作负载和 Service。彻底清空旧部署时，还可删除专用的 `xberg-data`、`gotenberg-mcp-data`、`markitdown-data` PVC、`gotenberg-mcp-auth` Secret 和旧的 `mcp-services` ServiceAccount。删除 PVC 可能永久丢失数据，需确认后操作。保留镜像拉取 Secret `liujitcn-hw`。
 
-若 SWR 镜像为公开镜像，可删除清单中 `mcp-services` ServiceAccount 的 `imagePullSecrets` 配置并跳过对应 Secret。若需独立文件签名密钥，可在 `gotenberg-mcp-auth` 中增加 `FILE_SIGNING_KEY`。三个 PVC 使用 ACK 集群的默认 StorageClass，部署前通过 `kubectl get storageclass` 确认有默认项，或在 PVC 中指定业务使用的 `storageClassName`，容量可按需调整。四个服务均使用 ClusterIP，仅供集群内访问，跨命名空间时使用完整 Service DNS（假定集群域名为 `cluster.local`）。
+通过控制台部署步骤：
+
+1. 进入 ACK 集群的「工作负载 > 无状态」，选择 `zhny` 命名空间，点击「使用 YAML 创建资源」，选择自定义模板。
+2. 复制 `docker-compose/k8s-ack.yaml` 的完整内容。文件已配置认证令牌和签名密钥，请妥善保管。如果 `gotenberg-mcp-auth` 已存在，可省略第一个 Secret 文档，继续使用已有令牌。
+3. 点击创建，等待 `mcp-services` 的 Pod 显示 `4/4` 就绪，并在「服务与路由 > 服务」查看 Service。若原 `mcp-services` 已创建，可编辑工作负载 YAML，删除 `spec.template.spec.volumes` 和各容器的 `volumeMounts`，保存后等待新 Pod 就绪。
+
+工作目录直接使用容器可写文件系统，无需挂载卷、PVC 和 StorageClass。旧的未绑定 PVC 可在确认无需保留后删除。容器被替换或 Pod 被重建时，容器内运行时生成的数据可能丢失。四个服务均使用 ClusterIP，仅供集群内访问，跨命名空间时使用完整 Service DNS（假定集群域名为 `cluster.local`）。
 
 | 服务 | 集群内访问地址 |
 | --- | --- |
-| Xberg MCP | `http://xberg-mcp.mcp.svc.cluster.local:8001/mcp` |
-| Gotenberg | `http://gotenberg.mcp.svc.cluster.local:3000` |
-| Gotenberg MCP | `http://gotenberg-mcp.mcp.svc.cluster.local:8000/mcp` |
-| MarkItDown MCP | `http://markitdown-mcp.mcp.svc.cluster.local:8000/mcp` |
+| Xberg MCP | `http://xberg-mcp.zhny.svc.cluster.local:8001/mcp` |
+| Gotenberg | `http://gotenberg.zhny.svc.cluster.local:3000` |
+| Gotenberg MCP | `http://gotenberg-mcp.zhny.svc.cluster.local:8000/mcp` |
+| MarkItDown MCP | `http://markitdown-mcp.zhny.svc.cluster.local:8000/mcp` |
 
-Gotenberg MCP 通过 `http://gotenberg:3000` 调用同命名空间中的转换服务。清单使用单副本部署，并持久化 Xberg 数据、Gotenberg MCP 文件和 MarkItDown 工作目录。
+四个容器共享 Pod 网络，Gotenberg MCP 通过 `http://127.0.0.1:3000` 调用 Gotenberg。MarkItDown MCP 的容器端口调整为 `8002`，Service 端口仍为 `8000`，避免和 Gotenberg MCP 冲突。清单使用单副本部署，各容器使用镜像内的工作目录。四个容器共享 Pod 生命周期和就绪状态。
 
 这批镜像可用 `make -C docker-compose docker-build` 构建 amd64/arm64 双架构版本（上游镜像经 FROM 换壳转为 Docker manifest list，自建镜像按上述提交 pin 源码构建），再经 `make -C docker-compose docker-push` 推送华为云 SWR 与 Harbor（与主镜像同 namespace/项目，tag 与 Compose 引用一致）；支持按仓库 `docker-push-harbor` / `docker-push-hw` 或按镜像单独推送，速览见 `make -C docker-compose help`。
 
