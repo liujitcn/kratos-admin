@@ -151,6 +151,39 @@ func (c *AiPluginCase) ResolveAutomaticAppToolPool(ctx context.Context) (agent.T
 	return c.ResolveToolPool(ctx, "app", selections)
 }
 
+// ResolveAutomaticAdminDocumentToolPool 自动补齐管理端普通会话可使用的系统文档插件。
+func (c *AiPluginCase) ResolveAutomaticAdminDocumentToolPool(ctx context.Context, selections []*basev1.AiPluginSelection) (agent.ToolPool, error) {
+	if len(selections) == 0 {
+		selections = []*basev1.AiPluginSelection{{PluginId: "1"}}
+	}
+	catalog, err := c.ListAiPlugin(ctx, &basev1.ListAiPluginRequest{Terminal: basev1.Terminal_TERMINAL_ADMIN})
+	if err != nil {
+		return agent.ToolPool{}, err
+	}
+	var accounts *basev1.ListAiPluginConnectionResponse
+	accounts, err = c.ListAiPluginConnection(ctx, &basev1.ListAiPluginConnectionRequest{})
+	if err != nil {
+		return agent.ToolPool{}, err
+	}
+	tools := make(map[string][]*basev1.AiPluginTool)
+	for _, definition := range catalog.Plugins {
+		if !automaticAdminDocumentPlugin(definition, selections) {
+			continue
+		}
+		var response *basev1.ListAiPluginToolResponse
+		response, err = c.ListAiPluginTool(ctx, &basev1.ListAiPluginToolRequest{PluginId: definition.Id, Terminal: basev1.Terminal_TERMINAL_ADMIN})
+		if err != nil {
+			return agent.ToolPool{}, err
+		}
+		tools[definition.Id] = response.Tools
+	}
+	selections, err = automaticAdminDocumentPluginSelections(selections, catalog.Plugins, tools, accounts.Connections, time.Now().Unix())
+	if err != nil {
+		return agent.ToolPool{}, err
+	}
+	return c.ResolveToolPool(ctx, "admin", selections)
+}
+
 // ResolveToolPool 对当前身份、安装、终端、账号和审核策略取交集；空选择产生空工具池。
 func (c *AiPluginCase) ResolveToolPool(ctx context.Context, terminal string, selections []*basev1.AiPluginSelection) (agent.ToolPool, error) {
 	var err error
@@ -637,4 +670,46 @@ func automaticAppPluginSelections(definitions []*basev1.AiPlugin, tools map[stri
 		return nil, errorsx.InvalidArgument("可自动使用的插件账号超过64个，请在管理端调整可用范围")
 	}
 	return selections, nil
+}
+
+// automaticAdminDocumentPluginSelections 自动选用已审核的系统文档插件账号，保留显式选择并优先使用本人账号。
+func automaticAdminDocumentPluginSelections(selections []*basev1.AiPluginSelection, definitions []*basev1.AiPlugin, tools map[string][]*basev1.AiPluginTool, accounts []*basev1.AiPluginConnection, now int64) ([]*basev1.AiPluginSelection, error) {
+	result := slices.Clone(selections)
+	for _, definition := range definitions {
+		if !automaticAdminDocumentPlugin(definition, result) {
+			continue
+		}
+		var preferred *basev1.AiPluginConnection
+		for _, account := range accounts {
+			if account.PluginId != definition.Id || account.State != "connected" || (account.ExpiresAt != 0 && account.ExpiresAt <= now) {
+				continue
+			}
+			if !slices.ContainsFunc(tools[definition.Id], func(tool *basev1.AiPluginTool) bool {
+				return tool.PluginId == definition.Id && tool.ConnectionId == account.Id && tool.EffectiveEnabled && tool.State == "discovered"
+			}) {
+				continue
+			}
+			if preferred == nil || account.CanManage && !preferred.CanManage {
+				preferred = account
+			}
+		}
+		if preferred != nil {
+			result = append(result, &basev1.AiPluginSelection{PluginId: definition.Id, ConnectionId: preferred.Id})
+		}
+	}
+	if len(result) > 64 {
+		return nil, errorsx.InvalidArgument("本轮最多选用64个插件账号")
+	}
+	return result, nil
+}
+
+// automaticAdminDocumentPlugin 判断系统文档插件是否可作为普通管理端会话的自动补齐项。
+func automaticAdminDocumentPlugin(definition *basev1.AiPlugin, selections []*basev1.AiPluginSelection) bool {
+	return definition.Source == "MCP" && definition.Visibility == "system" &&
+		slices.Contains([]string{"xberg", "gotenberg", "markitdown"}, definition.Code) &&
+		definition.UnavailableReason == "" && definition.Enabled && definition.Assembled &&
+		definition.GetInstallation().GetEnabled() && slices.Contains(definition.GetInstallation().GetTerminals(), "admin") &&
+		!slices.ContainsFunc(selections, func(selection *basev1.AiPluginSelection) bool {
+			return selection.PluginId == definition.Id
+		})
 }

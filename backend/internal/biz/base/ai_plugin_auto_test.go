@@ -66,3 +66,59 @@ func TestAutomaticAppPluginSelectionsLimit(t *testing.T) {
 		t.Fatal("超过64个插件引用必须拒绝")
 	}
 }
+
+// TestAutomaticAdminDocumentPluginSelections 验证普通管理端会话自动补齐已审核的文档插件，并优先使用本人账号。
+func TestAutomaticAdminDocumentPluginSelections(t *testing.T) {
+	for _, scenario := range []string{"allowed", "xberg", "markitdown", "disabled", "unassembled", "app_only", "unavailable", "unreviewed", "wrong_plugin", "expired", "disconnected", "private", "unrelated", "explicit"} {
+		t.Run(scenario, func(t *testing.T) {
+			definition := &basev1.AiPlugin{Id: "3", Code: "gotenberg", Source: "MCP", Visibility: "system", Enabled: true, Assembled: true, Installation: &basev1.AiPluginInstallation{Enabled: true, Terminals: []string{"admin"}}}
+			account := &basev1.AiPluginConnection{Id: "11", PluginId: "3", State: "connected", ExpiresAt: 200, CanManage: true}
+			tool := &basev1.AiPluginTool{PluginId: "3", ConnectionId: "11", State: "discovered", Effect: "write", EffectiveEnabled: true}
+			selections := []*basev1.AiPluginSelection{{PluginId: "1"}}
+			switch scenario {
+			case "xberg", "markitdown":
+				definition.Code = scenario
+				tool.Effect = "read"
+			case "disabled":
+				definition.Installation.Enabled = false
+			case "unassembled":
+				definition.Assembled = false
+			case "app_only":
+				definition.Installation.Terminals = []string{"app"}
+			case "unavailable":
+				definition.UnavailableReason = "撤销授权"
+			case "unreviewed":
+				tool.EffectiveEnabled = false
+			case "wrong_plugin":
+				account.PluginId = "8"
+			case "expired":
+				account.ExpiresAt = 100
+			case "disconnected":
+				account.State = "disconnected"
+			case "private":
+				definition.Visibility = "private"
+			case "unrelated":
+				definition.Code = "other"
+			case "explicit":
+				selections = append(selections, &basev1.AiPluginSelection{PluginId: "3", ConnectionId: "99"})
+			}
+			accounts := []*basev1.AiPluginConnection{account}
+			tools := []*basev1.AiPluginTool{tool}
+			if scenario == "allowed" {
+				accounts = append([]*basev1.AiPluginConnection{{Id: "12", PluginId: "3", State: "connected"}}, accounts...)
+				tools = append(tools, &basev1.AiPluginTool{PluginId: "3", ConnectionId: "12", State: "discovered", Effect: "write", EffectiveEnabled: true})
+			}
+			result, err := automaticAdminDocumentPluginSelections(selections, []*basev1.AiPlugin{definition}, map[string][]*basev1.AiPluginTool{"3": tools}, accounts, 100)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if scenario == "allowed" || scenario == "xberg" || scenario == "markitdown" {
+				if len(result) != 2 || result[1].PluginId != "3" || result[1].ConnectionId != "11" {
+					t.Fatalf("应使用已审核的本人文档转换账号：%v", result)
+				}
+			} else if len(result) != len(selections) || result[len(result)-1].ConnectionId != selections[len(selections)-1].ConnectionId {
+				t.Fatalf("无效或已显式选择的能力不应自动补齐：%v", result)
+			}
+		})
+	}
+}

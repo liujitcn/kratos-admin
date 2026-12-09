@@ -1572,7 +1572,7 @@ func (c *AiMessageCase) expireAiMessageRuns(ctx context.Context, session *models
 	})
 }
 
-// bindAiSessionTools 应用端普通空配置会话自动匹配只读能力，其余会话沿用已冻结的引用。
+// bindAiSessionTools 按会话类型匹配当前身份获准使用的工具。
 func (c *AiMessageCase) bindAiSessionTools(ctx context.Context, session *models.AiSession) (context.Context, error) {
 	if c.aiPluginCase == nil {
 		return ctx, nil
@@ -1595,10 +1595,8 @@ func (c *AiMessageCase) resolveAiSessionToolPool(ctx context.Context, session *m
 	if terminal == "app" && session.AutomationRunID == 0 && len(selections) == 0 {
 		return c.aiPluginCase.ResolveAutomaticAppToolPool(ctx)
 	}
-	if len(selections) == 0 && session.AutomationRunID == 0 {
-		// 旧数据把管理端"留空默认系统工具"存成了空数组，这里归一到内置插件让存量会话自愈；
-		// 自动化结果会话保持冻结语义，不注入默认工具。
-		return c.aiPluginCase.ResolveToolPool(ctx, terminal, nil)
+	if terminal == "admin" && session.AutomationRunID == 0 {
+		return c.aiPluginCase.ResolveAutomaticAdminDocumentToolPool(ctx, selections)
 	}
 	return c.aiPluginCase.ResolveToolPool(ctx, terminal, selections)
 }
