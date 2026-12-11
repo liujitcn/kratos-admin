@@ -99,7 +99,7 @@ router.beforeEach(async to => {
       // 无菜单权限账号保留登录态并引导到 403 页，避免踢回登录页后因会话有效被弹回。
       return { path: "/403", replace: true };
     }
-    if (isUnmatchedRoute(router, to.path)) return getFirstAccessibleRoutePath();
+    if (isUnmatchedRoute(router, to.path)) return to.path === HOME_URL ? getFirstAccessibleRoutePath() : { path: "/404", replace: true };
     return { ...to, replace: true };
   }
 
@@ -110,7 +110,7 @@ router.beforeEach(async to => {
     } catch {
       return { path: "/403", replace: true };
     }
-    if (isUnmatchedRoute(router, to.path)) return getFirstAccessibleRoutePath();
+    if (isUnmatchedRoute(router, to.path)) return to.path === HOME_URL ? getFirstAccessibleRoutePath() : { path: "/404", replace: true };
     return { ...to, replace: true };
   }
 
