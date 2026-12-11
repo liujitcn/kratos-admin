@@ -4,7 +4,7 @@
 - `backend`：Go + Kratos 后端；后端业务、接口契约、数据库访问、服务启动改动统一在此完成。
 - `frontend/admin`：管理后台；页面、组件、样式、构建配置改动统一在此完成。
 - `frontend/uni-app`：uni-app 应用端；页面、分包、应用端接口调用与多端兼容改动统一在此完成。
-- `backend/migration`：数据库初始化迁移与初始化数据；当前统一维护在 `v0.0.1`。
+- `backend/migration`：版本化数据库迁移与初始化数据；新增或修改脚本所在目录必须与 `backend/internal/const/project.go` 的 `Version` 一致，默认同时维护 MySQL 和 PostgreSQL 方言，具体规则见 `backend/AGENTS.md`。
 - 模块业务代码不要散落到其他模块目录，避免跨目录职责漂移。
 
 ## 重构原则

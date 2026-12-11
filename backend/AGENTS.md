@@ -2,7 +2,7 @@
 
 ## 交付顺序
 - 完整流程见 [服务接入指南](../docs/服务接入指南.md)，新增业务前必须先读。
-- 需要新表时，先按 `configs/data.yaml` 确认连接并把表结构建到开发库，再执行 `make gorm-gen`；随后按“Proto 契约 → `make gen` → service/biz → 前端 → `v0.0.1` 初始化脚本”的顺序完成。
+- 需要新表时，先按 `configs/data.yaml` 确认连接并把表结构建到开发库，再执行 `make gorm-gen`；随后按“Proto 契约 → `make gen` → service/biz → 前端 → 当前项目版本的迁移脚本”的顺序完成。
 - 本次任务全部改动完成后统一执行生成与测试：至少运行 `go test ./...`；检查 `README.md` 后再按仓库流程提交。不要在中间反复执行全量生成和测试。
 - 关键业务规则和安全边界允许编写小而稳定的 `_test.go` 回归测试；临时测试用完即删。
 
@@ -15,11 +15,12 @@
 - 同一 Proto Service 内需要拆分的内部能力，优先使用普通领域类型或放入该业务子包；对外注册和 Wire 只暴露 Proto 对应的主 Service/Case。
 
 ## Migration
-- 本仓库新增或调整内容统一归入唯一目标初始化版本：`backend/migration/assets/v0.0.1/mysql`。表结构依赖的初始化数据、菜单、按钮、`base_api` 权限、默认数据和多语言数据，直接修改该目录下的现有脚本和说明。
-- 按完整初始化状态维护迁移：一次新增功能应把其所需的全部初始化内容补齐到 `v0.0.1`，保持脚本可重复执行；不要只提交面向某个已发布版本的增量补丁。
-- 不新增 `v0.0.2`、`v0.0.3` 或其他 `vX.Y.Z` 迁移目录，也不为功能新增独立增量 `.up.sql`/`.down.sql`。新增语言生成迁移时显式使用 `I18N_MIGRATION_VERSION=v0.0.1`。
+- 新增或修改迁移脚本前，必须读取 `backend/internal/const/project.go` 中的 `Version` 常量。迁移脚本所在版本目录必须为 `backend/migration/assets/v<Version>`，在对应数据库类型子目录中维护表结构、初始化数据、菜单、按钮、`base_api` 权限、默认数据、多语言数据和说明。
+- 新增或修改通用数据库迁移脚本时，默认必须同时维护 MySQL 和 PostgreSQL 两种方言，分别放在 `backend/migration/assets/v<Version>/mysql` 和 `backend/migration/assets/v<Version>/postgres`；文件名、业务语义、表结构、初始化数据、菜单权限及国际化内容必须一致，SQL 按各自数据库方言编写。
+- 同一版本内统一维护该功能的全部表结构和初始化数据，优先修改当前版本中对应功能的现有脚本，保持脚本可重复执行。
+- 当 `Version = "0.0.1"` 时，只允许在 `v0.0.1` 下新增或修改迁移脚本；只有项目 `Version` 更新为 `"0.0.2"` 后才允许创建 `v0.0.2` 并维护其迁移脚本，后续版本依此类推，保留已有历史版本。新增语言生成迁移时显式指定与当前版本一致的 `I18N_MIGRATION_VERSION`。
 - 初始化脚本中的记录按表分组，并在各组内按 `id` 升序排列。`base_config` 的 ID 统一使用 `1000-1999`：site 1 使用 `1000-1099`、site 2 使用 `1100-1199`、site 3 使用 `1200-1299`，配置项之间按十位预留空间；`base_dict` 的 ID 统一使用 `1000-1999`，按配置 `code` 字典序排列，每个配置按十位预留空间；`base_dict_item` 使用 `dict_id * 10 + 序号`。`base_menu` 使用固定 8 位 `AA BB CC DD` 编码，每级两位，同一父级子节点使用 `01-99`；根节点固定为首页 `10000000`、租户管理 `20000000`、用户管理 `30000000`、AI助手 `90000000`、BI分析 `91000000`、系统管理 `97000000`、Demo演示 `98000000`、移动端 `99000000`，并按 ID 顺序维护菜单。调整菜单 ID 时必须同步 `parent_id`、角色 `menus` 以及多语言数据的 `target_id`。
-- SQL 使用 `<feature>.up.sql`；目录说明维护在 `v0.0.1/mysql/README.md`，已有译文维护在对应 `README.<locale>.md`，与代码同一次改动完成。已执行过 `v0.0.1` 的存量数据库不会因修改初始化脚本自动重放，验证应使用全新数据库或按开发环境流程重建。
+- SQL 使用 `<feature>.up.sql`；目录说明维护在当前版本的 `mysql/README.md` 和 `postgres/README.md`，已有译文维护在对应 `README.<locale>.md`，与代码同一次改动完成。已执行过该迁移版本的存量数据库不会因修改初始化脚本自动重放，验证应使用全新数据库或按开发环境流程重建。
 
 ## 生成与注释
 - `api/gen`、`internal/data/gen`、OpenAPI、前端 `src/rpc` 和 Wire 文件均为生成产物，禁止手改或手工添加；统一使用 `make gen`、`make gorm-gen`、`make wire` 及对应模块命令生成。
@@ -49,5 +50,5 @@
 - HTTP 路径遵循 RESTful，格式 `/api/v1/{terminal}/{module}/{resource}`；路径修改时同步更新 Proto、权限脚本和前端请求。
 - service、message、field、enum 和 HTTP 路径按当前契约直接修改，不保留旧接口兼容路径；每次契约修改都同步所有调用方、数据库初始化数据、权限脚本和生成产物。`additional_bindings`、`allow_alias` 等兼容手段需有明确协议语义，未经确认不使用。
 - 字段与命名细则见 [接口参数校验设计](../docs/接口参数校验设计.md)，新增或修改 Proto 字段前必须先读。
-- Proto 的 `google.api.http`、`v0.0.1/mysql` 中 `base_api.path`、前端请求地址三处必须一致。
+- Proto 的 `google.api.http`、当前版本迁移脚本中的 `base_api.path`、前端请求地址三处必须一致。
 - 枚举归属按实际调用方决定：单文件使用的 enum 放在该文件；同 package 跨文件且不属于单一业务核心的共享类型放 `common.proto`；同时被 `system.admin.v1` 和 `system.app.v1` 使用的 enum 才放更上层 shared enum 文件。Proto 不支持在 service 体内声明 enum，不得改成非法嵌套结构。
