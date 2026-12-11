@@ -44,6 +44,8 @@ type BiQueryRecordMetadata struct {
 	ChartType string `json:"chart_type,omitempty"`
 	// ParentRecordID 标识派生问数的直接来源。
 	ParentRecordID int64 `json:"parent_record_id,omitempty"`
+	// ProjectScope 保存有限多项目授权的稳定范围标识。
+	ProjectScope string `json:"project_scope,omitempty"`
 }
 
 // BiAskFilterValues 表示模型返回的过滤值，统一为查询协议使用的字符串。

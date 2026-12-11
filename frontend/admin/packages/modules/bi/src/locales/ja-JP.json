@@ -97,6 +97,7 @@
   "bi.source.model.relation_empty": "関連を選択してください",
   "bi.source.model.field.base_table": "ファクトテーブル",
   "bi.source.model.field.shared_table": "接続分離または共有テーブル",
+  "bi.source.model.field.project_column": "プロジェクト分離列",
   "bi.source.model.field.relation": "テーブル関連",
   "bi.source.model.field.left_column": "結合フィールド",
   "bi.source.model.field.right_unique_column": "一意フィールド",

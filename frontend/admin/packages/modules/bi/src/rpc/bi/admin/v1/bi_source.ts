@@ -199,6 +199,8 @@ export interface BiSourceModelTable {
   x: number;
   /** 画布纵坐标 */
   y: number;
+  /** 项目隔离字段，未配置时不支持项目范围查询 */
+  project_column: string;
 }
 
 /** 两张表之间经过确认的多对一关系。 */

@@ -46,7 +46,7 @@ func NewBiCardCase(baseCase *biz.BaseCase, cardRepo *data.BiCardRepository, work
 
 // PageBiCard 仅分页返回系统内置、自己创建或当前项目共享的卡片。
 func (c *BiCardCase) PageBiCard(ctx context.Context, req *adminv1.PageBiCardRequest) (*adminv1.PageBiCardResponse, error) {
-	authInfo, err := c.GetAuthInfo(ctx)
+	authInfo, err := c.biQueryCase.currentAuth(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -167,7 +167,7 @@ func (c *BiCardCase) loadWorkbench(ctx context.Context, authInfo *authData.UserT
 
 // SaveBiCard 原子保存当前执行定义、公共公式和预览消费状态，原始问数来源保持不变。
 func (c *BiCardCase) SaveBiCard(ctx context.Context, req *adminv1.SaveBiCardRequest) (*adminv1.BiCard, error) {
-	authInfo, err := c.GetAuthInfo(ctx)
+	authInfo, err := c.biQueryCase.currentAuth(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -290,7 +290,7 @@ func (c *BiCardCase) SaveBiCard(ctx context.Context, req *adminv1.SaveBiCardRequ
 				if err != nil {
 					return err
 				}
-				execution, err = queryCompiler.Compile(driver, source.MaxRows, candidate, spec)
+				execution, err = queryCompiler.CompileScoped(driver, source.MaxRows, candidate, spec, scope.ProjectCount())
 				if err != nil {
 					return err
 				}
@@ -412,7 +412,7 @@ func (c *BiCardCase) findCard(ctx context.Context, authInfo *authData.UserTokenP
 
 // DeleteBiCard 删除自己创建的卡片，不影响其他卡片与用户工作台配置。
 func (c *BiCardCase) DeleteBiCard(ctx context.Context, req *adminv1.DeleteBiCardRequest) (*adminv1.DeleteBiCardResponse, error) {
-	authInfo, err := c.GetAuthInfo(ctx)
+	authInfo, err := c.biQueryCase.currentAuth(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -431,7 +431,7 @@ func (c *BiCardCase) DeleteBiCard(ctx context.Context, req *adminv1.DeleteBiCard
 
 // GetBiCardData 按访问者的可信身份执行保存的语义查询，不复用分享者的数据结果。
 func (c *BiCardCase) GetBiCardData(ctx context.Context, req *adminv1.GetBiCardDataRequest) (*adminv1.BiQueryResult, error) {
-	authInfo, err := c.GetAuthInfo(ctx)
+	authInfo, err := c.biQueryCase.currentAuth(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -472,7 +472,7 @@ func (c *BiCardCase) GetBiCardData(ctx context.Context, req *adminv1.GetBiCardDa
 
 // GetBiWorkbench 返回当前用户收藏的仪表盘入口与卡片，未配置时保持为空。
 func (c *BiCardCase) GetBiWorkbench(ctx context.Context, _ *adminv1.GetBiWorkbenchRequest) (*adminv1.BiWorkbench, error) {
-	authInfo, err := c.GetAuthInfo(ctx)
+	authInfo, err := c.biQueryCase.currentAuth(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -542,7 +542,7 @@ func (c *BiCardCase) buildWorkbench(ctx context.Context, authInfo *authData.User
 
 // SaveBiWorkbench 原子保存当前用户的仪表盘入口顺序与卡片收藏。
 func (c *BiCardCase) SaveBiWorkbench(ctx context.Context, req *adminv1.SaveBiWorkbenchRequest) (*adminv1.BiWorkbench, error) {
-	authInfo, err := c.GetAuthInfo(ctx)
+	authInfo, err := c.biQueryCase.currentAuth(ctx)
 	if err != nil {
 		return nil, err
 	}

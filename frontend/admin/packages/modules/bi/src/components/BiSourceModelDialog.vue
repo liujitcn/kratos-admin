@@ -40,6 +40,17 @@
               >
                 <el-option v-for="column in table.columns" :key="column.name" :label="schemaLabel(column)" :value="column.name" />
               </el-select>
+              <el-select
+                v-if="isSelected(table.key)"
+                :model-value="modelTable(table.key)?.project_column ?? ''"
+                clearable
+                size="small"
+                class="source-model__tenant-select"
+                :placeholder="t('bi.source.model.field.project_column')"
+                @update:model-value="setProjectColumn(table.key, String($event ?? ''))"
+              >
+                <el-option v-for="column in table.columns" :key="column.name" :label="schemaLabel(column)" :value="column.name" />
+              </el-select>
               <el-tag size="small" effect="plain">{{ table.table_type }}</el-tag>
               <el-tooltip :content="t('bi.source.model.action.preview_table')" placement="top">
                 <el-button text :icon="View" :aria-label="t('bi.source.model.action.preview_table')" @click="openTableData(table)" />
@@ -345,7 +356,7 @@ interface StoredSourceModel {
   /** 报表时区。 */
   reportTimezone?: string;
   /** 已选数据表。 */
-  tables?: Array<BiSourceModelTable & {tenantColumn?: string}>;
+  tables?: Array<BiSourceModelTable & {tenantColumn?: string; projectColumn?: string}>;
   /** 表关系。 */
   relations?: Array<BiSourceRelation & {leftTable?: string; leftColumn?: string; rightTable?: string; rightColumn?: string; joinType?: string}>;
   /** 语义维度。 */
@@ -514,7 +525,7 @@ function readStoredModel(value: string): BiSourceModel {
     return {
       base_table: stored.baseTable ?? "",
       report_timezone: stored.reportTimezone ?? "",
-      tables: (stored.tables ?? []).map(table => ({key: table.key, tenant_column: table.tenantColumn ?? table.tenant_column ?? "", x: table.x ?? 0, y: table.y ?? 0})),
+      tables: (stored.tables ?? []).map(table => ({key: table.key, tenant_column: table.tenantColumn ?? table.tenant_column ?? "", project_column: table.projectColumn ?? table.project_column ?? "", x: table.x ?? 0, y: table.y ?? 0})),
       relations: (stored.relations ?? []).map(relation => ({
         left_table: relation.leftTable ?? relation.left_table ?? "",
         left_column: relation.leftColumn ?? relation.left_column ?? "",
@@ -576,12 +587,18 @@ function setTenantColumn(key: string, column: string) {
   if (table) table.tenant_column = column;
 }
 
+/** 更新经过管理员确认的项目隔离字段。 */
+function setProjectColumn(key: string, column: string) {
+  const table = modelTable(key);
+  if (table) table.project_column = column;
+}
+
 /** 加入或移除建模表并清理失效的关系和字段。 */
 function toggleTable(table: BiSourceSchemaTable, selected: boolean) {
   if (selected) {
     if (model.value.tables.length >= 8) return;
     const tenantColumn = table.columns.find(column => column.name === "tenant_id")?.name ?? "";
-    model.value.tables.push({key: table.key, tenant_column: tenantColumn, x: 80 + (model.value.tables.length % 3) * 330, y: 60 + Math.floor(model.value.tables.length / 3) * 290});
+    model.value.tables.push({key: table.key, tenant_column: tenantColumn, project_column: "", x: 80 + (model.value.tables.length % 3) * 330, y: 60 + Math.floor(model.value.tables.length / 3) * 290});
     if (!model.value.base_table) model.value.base_table = table.key;
     return;
   }

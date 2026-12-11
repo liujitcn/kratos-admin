@@ -11,7 +11,7 @@ import type { CreateAiSessionResponse } from "./ai_session";
 
 /** 结构化本地时间计划。 */
 export interface AiAutomationSchedule {
-  /** daily weekdays weekly once */
+  /** daily weekdays weekly monthly once */
   frequency: string;
   /** 每周指定星期；1周一至7周日 */
   weekdays: number[];
@@ -21,6 +21,8 @@ export interface AiAutomationSchedule {
   once_at: string;
   /** IANA 时区 */
   timezone: string;
+  /** 每月指定日期（1至31，短月取最后一天） */
+  month_day: number;
 }
 
 /** 由用户确认保存的自动化配置。 */

@@ -10,7 +10,7 @@ import (
 
 // Preview 使用统一日历算法计算严格晚于指定时间的未来三次以内触发时间。
 func Preview(schedule *basev1.AiAutomationSchedule, after time.Time, count int) ([]time.Time, error) {
-	if count < 1 || count > 3 || !slices.Contains([]string{"daily", "weekdays", "weekly", "once"}, schedule.GetFrequency()) {
+	if count < 1 || count > 3 || !slices.Contains([]string{"daily", "weekdays", "weekly", "monthly", "once"}, schedule.GetFrequency()) {
 		return nil, errorsx.InvalidArgument("自动化频率不合法")
 	}
 	if schedule.GetTimezone() == "" || schedule.GetTimezone() == "Local" {
@@ -50,11 +50,21 @@ func Preview(schedule *basev1.AiAutomationSchedule, after time.Time, count int) 
 			return nil, errorsx.InvalidArgument("至少选择一个星期")
 		}
 	}
+	if schedule.GetFrequency() == "monthly" && (schedule.GetMonthDay() < 1 || schedule.GetMonthDay() > 31) {
+		return nil, errorsx.InvalidArgument("每月日期必须为1至31")
+	}
 	local := after.In(location)
 	calendar := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
 	result := make([]time.Time, 0, count)
-	for day := 0; len(result) < count && day < 32; day++ {
+	maxDays := 32
+	if schedule.GetFrequency() == "monthly" {
+		maxDays = 186
+	}
+	for day := 0; len(result) < count && day < maxDays; day++ {
 		date := calendar.AddDate(0, 0, day)
+		if schedule.GetFrequency() == "monthly" && date.Day() != min(int(schedule.GetMonthDay()), time.Date(date.Year(), date.Month()+1, 0, 0, 0, 0, 0, time.UTC).Day()) {
+			continue
+		}
 		weekday := int32(date.Weekday())
 		if weekday == 0 {
 			weekday = 7

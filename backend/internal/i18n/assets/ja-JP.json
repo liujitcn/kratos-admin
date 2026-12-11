@@ -8593,5 +8593,26 @@
   },
   "openapi.admin.base_session.confirm_revoke": {
     "other": "失効を確定するには明示的に true を指定します"
+  },
+  "legacy.error.980907d784ebef1e": {
+    "other": "BIデータソースのプロジェクト範囲が未設定です"
+  },
+  "legacy.error.d34beaf5125963cb": {
+    "other": "BIの実行プロジェクト範囲が一致しません"
+  },
+  "legacy.error.cb98f2266fd6dde7": {
+    "other": "BIの実行プロジェクト範囲が無効です"
+  },
+  "legacy.error.686fcf55893221a7": {
+    "other": "プロジェクト分離には異なる数値型のテナント列とプロジェクト列が必要です"
+  },
+  "legacy.error.16adea4054433277": {
+    "other": "日付は1から31まで指定してください"
+  },
+  "openapi.admin.ai_automation.month_day": {
+    "other": "毎月の日付（1〜31、短い月は月末）"
+  },
+  "openapi.admin.bi_source.project_column": {
+    "other": "プロジェクト分離列。プロジェクト範囲のクエリには必須"
   }
 }

@@ -44,7 +44,7 @@ func TestCardSQLPublicMetricWorkflow(t *testing.T) {
 	c, dashboards := newBiWorkflowTestCases(t)
 	sourceCase := c.biQueryCase.biSourceCase
 	sourceCase.authorizer = modelTestAuthorizer{}
-	identity := &data.UserTokenPayload{TenantId: 1, TenantCode: databaseGorm.DefaultTenantCode, UserId: 10, DataScope: databaseGorm.DataScopeAll}
+	identity := &data.UserTokenPayload{TenantId: 1, TenantCode: databaseGorm.DefaultTenantCode, UserId: 10, DataScope: databaseGorm.DataScopeAll, TenantProjects: []data.TenantProjectScope{{TenantId: 1, ProjectId: []int64{0}}}}
 	ctx := authnEngine.ContextWithAuthClaims(t.Context(), identity.MakeAuthClaims())
 	db := c.GormClients[databaseGorm.DefaultClientName].DB
 	err := db.AutoMigrate(&modelTestOrder{})
@@ -210,7 +210,7 @@ func TestSourceConnectionChangeInvalidatesModel(t *testing.T) {
 	c, _ := newBiWorkflowTestCases(t)
 	sourceCase := c.biQueryCase.biSourceCase
 	sourceCase.authorizer = modelTestAuthorizer{}
-	identity := &data.UserTokenPayload{TenantId: 1, TenantCode: databaseGorm.DefaultTenantCode, UserId: 10, DataScope: databaseGorm.DataScopeAll}
+	identity := &data.UserTokenPayload{TenantId: 1, TenantCode: databaseGorm.DefaultTenantCode, UserId: 10, DataScope: databaseGorm.DataScopeAll, TenantProjects: []data.TenantProjectScope{{TenantId: 1, ProjectId: []int64{0}}}}
 	ctx := authnEngine.ContextWithAuthClaims(t.Context(), identity.MakeAuthClaims())
 	source := &models.BiSource{TenantID: 1, Code: "connection", Name: "连接", SourceName: databaseGorm.DefaultClientName, Version: 2, MaxRows: 100, SchemaJSON: `{"model_revision":8,"baseTable":"orders","tables":[{"key":"orders","name":"orders"}],"measures":[{"code":"sales","expression":"COUNT(*)"}]}`}
 	err := sourceCase.sourceRepo.Create(ctx, source)

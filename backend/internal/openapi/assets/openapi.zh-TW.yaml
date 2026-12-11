@@ -11280,7 +11280,7 @@ components:
             properties:
                 frequency:
                     type: string
-                    description: daily weekdays weekly once
+                    description: daily weekdays weekly monthly once
                 weekdays:
                     type: array
                     items:
@@ -11296,6 +11296,10 @@ components:
                 timezone:
                     type: string
                     description: IANA 時區
+                month_day:
+                    type: integer
+                    description: 每月指定日期（1至31，短月取最後一天）
+                    format: int32
             description: 結構化本地時間計劃。
         base.v1.AiFile:
             type: object
@@ -14277,6 +14281,9 @@ components:
                     type: integer
                     description: 画布縱坐標
                     format: int32
+                project_column:
+                    type: string
+                    description: 專案隔離欄位，未設定時不支援專案範圍查詢
             description: 語義模型中的表節點。
         bi.admin.v1.BiSourceRelation:
             type: object

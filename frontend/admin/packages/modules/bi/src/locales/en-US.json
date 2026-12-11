@@ -97,6 +97,7 @@
   "bi.source.model.relation_empty": "Select a relationship",
   "bi.source.model.field.base_table": "Fact table",
   "bi.source.model.field.shared_table": "Connection-scoped or shared",
+  "bi.source.model.field.project_column": "Project scope column",
   "bi.source.model.field.relation": "Table relationship",
   "bi.source.model.field.left_column": "Joining field",
   "bi.source.model.field.right_unique_column": "Unique field",

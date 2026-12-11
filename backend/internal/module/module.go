@@ -30,6 +30,7 @@ import (
 	basemfa "github.com/liujitcn/kratos-admin/backend/internal/biz/base"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/ai"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/runtimeconfig"
+	bibiz "github.com/liujitcn/kratos-admin/backend/internal/biz/bi/admin"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/securityconfig"
 	biz "github.com/liujitcn/kratos-admin/backend/internal/biz/system/admin"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/system/admin/logstream"
@@ -85,6 +86,9 @@ func NewModules(
 	ragServices *rag.Services,
 	biServices *bi.Services,
 	biRegistry *pkgbi.Registry,
+	biQueryCase *bibiz.BiQueryCase,
+	biQueryRecordCase *bibiz.BiQueryRecordCase,
+	biSourceCase *bibiz.BiSourceCase,
 	aiRuntime *ai.Runtime,
 	catalog *i18n.I18n,
 	baseConfigCase *biz.BaseConfigCase,
@@ -107,6 +111,7 @@ func NewModules(
 	if err != nil {
 		return nil, err
 	}
+	bibiz.ConfigureProjectAccess(biQueryCase, biQueryRecordCase, biSourceCase, projectGrantCase.EffectiveProjects)
 	redactResolver.SetProjectScopeLoader(func(ctx context.Context) (gorm.ProjectScope, error) {
 		tenants, err := projectGrantCase.EffectiveProjects(ctx)
 		return gorm.ProjectScope{Tenants: tenants}, err

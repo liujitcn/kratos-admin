@@ -63,11 +63,12 @@ service AiAutomationService {
 
 // 结构化本地时间计划。
 message AiAutomationSchedule {
-  string frequency = 1 [(gnostic.openapi.v3.property) = {description: "daily weekdays weekly once"}, (buf.validate.field).string = {in: ["daily", "weekdays", "weekly", "once"]}]; // daily weekdays weekly once
+  string frequency = 1 [(gnostic.openapi.v3.property) = {description: "daily weekdays weekly monthly once"}, (buf.validate.field).string = {in: ["daily", "weekdays", "weekly", "monthly", "once"]}]; // daily weekdays weekly monthly once
   repeated int32 weekdays = 2 [(gnostic.openapi.v3.property) = {description: "每周指定星期；1周一至7周日"}]; // 每周指定星期；1周一至7周日
   string time = 3 [(gnostic.openapi.v3.property) = {description: "本地时间 HH:mm"}]; // 本地时间 HH:mm
   string once_at = 4 [(gnostic.openapi.v3.property) = {description: "单次本地日期时间 YYYY-MM-DDTHH:mm"}]; // 单次本地日期时间 YYYY-MM-DDTHH:mm
   string timezone = 5 [(gnostic.openapi.v3.property) = {description: "IANA 时区"}, (buf.validate.field).string = {min_len: 1, max_len: 100}]; // IANA 时区
+  int32 month_day = 6 [(gnostic.openapi.v3.property) = {description: "每月指定日期（1至31，短月取最后一天）"}, (buf.validate.field).int32 = {gte: 0, lte: 31}]; // 每月指定日期（1至31，短月取最后一天）
 }
 
 // 由用户确认保存的自动化配置。

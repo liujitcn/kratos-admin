@@ -454,7 +454,7 @@ func newCloudSCPTestCases(t *testing.T, key string) (*BiCardCase, *BiDashboardCa
 	cards.GormClients[key] = client
 	sourceCase := cards.biQueryCase.biSourceCase
 	sourceCase.authorizer = modelTestAuthorizer{}
-	identity := &data.UserTokenPayload{TenantId: 1, TenantCode: gorm.DefaultTenantCode, UserId: 10, DataScope: gorm.DataScopeAll}
+	identity := &data.UserTokenPayload{TenantId: 1, TenantCode: gorm.DefaultTenantCode, UserId: 10, DataScope: gorm.DataScopeAll, TenantProjects: []data.TenantProjectScope{{TenantId: 1, ProjectId: []int64{0}}}}
 	ctx, cancel := context.WithTimeout(engine.ContextWithAuthClaims(t.Context(), identity.MakeAuthClaims()), 90*time.Second)
 	t.Cleanup(cancel)
 	source := &models.BiSource{TenantID: 1, Code: "cloud_scp_test", Name: "cloud-scp 临时测试源", Driver: entry.Driver, DatabaseName: entry.Database, SourceName: key, SchemaJSON: "{}", Version: 1, MaxRows: 100, Status: 1}

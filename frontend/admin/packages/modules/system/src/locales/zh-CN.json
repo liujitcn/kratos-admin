@@ -2242,6 +2242,8 @@
   "system.ai.workspace.daily": "每天",
   "system.ai.workspace.weekdays": "工作日（周一至周五）",
   "system.ai.workspace.weekly": "每周",
+  "system.ai.workspace.monthly": "每月",
+  "system.ai.workspace.month_day": "每月日期（短月取月底）",
   "system.ai.workspace.once": "仅一次",
   "system.ai.workspace.week_days": "星期",
   "system.ai.workspace.weekday_1": "周一",

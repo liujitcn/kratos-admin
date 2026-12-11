@@ -9,10 +9,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	adminv1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/bi/admin/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/agent/model"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/bi/admin/dto"
+	queryCompiler "github.com/liujitcn/kratos-admin/backend/internal/biz/bi/admin/query"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/securityconfig"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
@@ -20,6 +22,8 @@ import (
 	"github.com/liujitcn/kratos-core/biz"
 	modelconfig "github.com/liujitcn/kratos-kit/ai/model"
 	configv1 "github.com/liujitcn/kratos-kit/api/gen/go/config/v1"
+	"github.com/liujitcn/kratos-kit/auth/authn/engine"
+	authData "github.com/liujitcn/kratos-kit/auth/data"
 	databaseGorm "github.com/liujitcn/kratos-kit/database/gorm"
 	"github.com/liujitcn/kratos-kit/database/gorm/driver"
 	"gorm.io/driver/sqlite"
@@ -265,6 +269,119 @@ func TestBiQueryRecordsRespectScope(t *testing.T) {
 		if _, err = c.DeleteBiQuery(ctx, &adminv1.DeleteBiQueryRequest{Id: id}); err == nil {
 			t.Fatalf("允许删除其他租户或项目的记录: %d", id)
 		}
+	}
+}
+
+// TestMultiProjectQueryRecords 验证历史快照绑定授权集合，并在授权变化后重新校验。
+func TestMultiProjectQueryRecords(t *testing.T) {
+	store := newBiQueryRecordTestStore(t)
+	repo := data.NewBiQueryRepository(store)
+	sources := &BiSourceCase{BaseCase: &biz.BaseCase{}, sourceRepo: data.NewBiSourceRepository(store), registry: bi.NewRegistry()}
+	queries := &BiQueryCase{BaseCase: &biz.BaseCase{}, biQueryRepo: repo, biSourceCase: sources}
+	records := NewBiQueryRecordCase(&biz.BaseCase{}, repo, data.NewBiCardRepository(store), data.NewBaseUserRepository(store))
+	contextFor := func(tenantID, userID int64, projects ...int64) context.Context {
+		identity := &authData.UserTokenPayload{TenantId: tenantID, TenantCode: "TEST", UserId: userID, DataScope: databaseGorm.DataScopeAll, TenantProjects: []authData.TenantProjectScope{{TenantId: tenantID, ProjectId: projects}}}
+		return engine.ContextWithAuthClaims(t.Context(), identity.MakeAuthClaims())
+	}
+	ctx := contextFor(1, 10, 43, 42)
+	scope, err := queries.scope(ctx)
+	if err != nil || projectScopeKey(scope) != "[42 43]" {
+		t.Fatalf("多项目授权范围解析失败: %v, %v", scope, err)
+	}
+	model := dto.ConfiguredSourceSchema{BaseTable: "users", Tables: []dto.ConfiguredSourceTable{{Key: "users", Name: "users", TenantColumn: "tenant_id", ProjectColumn: "project_id", Fields: map[string]bi.FieldType{"tenant_id": bi.FieldTypeNumber, "project_id": bi.FieldTypeNumber}}}, Measures: []dto.ConfiguredSourceMeasure{{Code: "count", Name: "人数", Type: bi.FieldTypeNumber, Expression: "COUNT(*)", Revision: 1}}}
+	var encoded []byte
+	encoded, err = json.Marshal(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = sources.sourceRepo.Create(ctx, &models.BiSource{ID: 1, TenantID: 1, Code: "users", Driver: "mysql", Host: "fixture", SchemaJSON: string(encoded), Status: 1, MaxRows: 100}); err != nil {
+		t.Fatal(err)
+	}
+	spec := bi.QuerySpec{SourceCode: "users", Measures: []bi.MeasureSpec{{Code: "count"}}}
+	var execution *dto.CardExecution
+	execution, err = sources.compile(ctx, scope, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := bi.QueryResult{Columns: []bi.ResultColumn{{Code: "count", Type: bi.FieldTypeNumber}}, Rows: [][]string{{"12"}}}
+	id := queries.recordQuery(ctx, scope, spec, result, nil, &dto.BiQueryRecordContext{Question: "查可见项目用户数", StartedAt: time.Now(), Execution: execution})
+	if id <= 0 {
+		t.Fatal("多项目查询记录未保存")
+	}
+	if err = queries.updateQueryChartType(ctx, scope, id, "metric"); err != nil {
+		t.Fatal(err)
+	}
+	for _, other := range []struct {
+		scope    bi.Scope
+		question string
+	}{
+		{bi.Scope{TenantID: 1, UserID: 10}, "租户级记录"},
+		{bi.Scope{TenantID: 1, UserID: 10, ProjectID: 42}, "单项目记录"},
+		{bi.Scope{TenantID: 1, UserID: 10, ProjectIDs: []int64{42, 44}}, "其他项目集合"},
+		{bi.Scope{TenantID: 2, UserID: 10, ProjectIDs: []int64{42, 43}}, "其他租户"},
+		{bi.Scope{TenantID: 1, UserID: 20, ProjectIDs: []int64{42, 43}}, "其他用户"},
+	} {
+		execution, err = queryCompiler.CompileScoped("mysql", 100, model, spec, other.scope.ProjectCount())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if queries.recordQuery(contextFor(other.scope.TenantID, other.scope.UserID, 0), other.scope, spec, result, nil, &dto.BiQueryRecordContext{Question: other.question, StartedAt: time.Now(), Execution: execution}) <= 0 {
+			t.Fatal("测试记录未保存")
+		}
+	}
+	var reused *models.BiQuery
+	reused, err = queries.findReusableQueryRecord(ctx, scope, spec)
+	if err != nil || reused == nil || reused.ID != id {
+		t.Fatalf("相同数量的其他授权集合混入重复问数: %v, %v", reused, err)
+	}
+	var page *adminv1.PageBiQueryResponse
+	page, err = records.PageBiQuery(contextFor(1, 10, 42, 43), &adminv1.PageBiQueryRequest{PageNum: 1, PageSize: 10})
+	if err != nil || page.Total != 1 || len(page.Queries) != 1 || page.Queries[0].Id != id {
+		t.Fatalf("项目集合分页过滤失败: %v, %v", page, err)
+	}
+	if _, err = queries.findOwnedAskRecord(ctx, scope, id); err != nil {
+		t.Fatal(err)
+	}
+	for _, changed := range []context.Context{contextFor(1, 10, 42, 44), contextFor(1, 10, 42), contextFor(2, 10, 42, 43), contextFor(1, 20, 42, 43)} {
+		if _, err = records.GetBiQuery(changed, &adminv1.GetBiQueryRequest{Id: id}); err == nil {
+			t.Fatal("变更后的授权范围读到了旧查询快照")
+		}
+		if _, err = records.DeleteBiQuery(changed, &adminv1.DeleteBiQueryRequest{Id: id}); err == nil {
+			t.Fatal("变更后的授权范围删除了旧查询快照")
+		}
+		var changedScope bi.Scope
+		changedScope, err = queries.scope(changed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = queries.findOwnedAskRecord(changed, changedScope, id); err == nil {
+			t.Fatal("变更后的授权范围复用了旧查询")
+		}
+	}
+	if _, err = queries.findOwnedAskRecord(contextFor(1, 10, 0), bi.Scope{TenantID: 1, UserID: 10}, id); err == nil {
+		t.Fatal("多项目历史查询不可直接保存为整租户卡片")
+	}
+	if _, err = records.GetBiQuery(ctx, &adminv1.GetBiQueryRequest{Id: id}); err != nil {
+		t.Fatal(err)
+	}
+	// 保持原登录令牌，模拟平台项目授权在请求间实时变更。
+	liveProjects := []int64{42, 43}
+	ConfigureProjectAccess(queries, records, sources, func(context.Context) (map[int64][]int64, error) {
+		return map[int64][]int64{1: liveProjects}, nil
+	})
+	if err = sources.requireLiveScope(ctx, scope); err != nil {
+		t.Fatal(err)
+	}
+	liveProjects = []int64{42, 44}
+	if _, err = records.GetBiQuery(ctx, &adminv1.GetBiQueryRequest{Id: id}); err == nil {
+		t.Fatal("未刷新令牌时读取到撤销项目授权前的快照")
+	}
+	if err = sources.requireLiveScope(ctx, scope); err == nil {
+		t.Fatal("撤销项目授权后仍可执行旧范围")
+	}
+	liveProjects = nil
+	if _, err = queries.scope(ctx); err == nil {
+		t.Fatal("实时授权全部撤销后仍可问数")
 	}
 }
 

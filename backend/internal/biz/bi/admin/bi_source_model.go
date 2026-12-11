@@ -121,7 +121,7 @@ func (c *BiSourceCase) synchronizeModel(ctx context.Context, source *models.BiSo
 			return nil, errorsx.Conflict("关联卡片查询配置无效，不能保存公共模型")
 		}
 		var execution *dto.CardExecution
-		execution, err = queryCompiler.Compile(driver, source.MaxRows, candidate, spec)
+		execution, err = queryCompiler.CompileScoped(driver, source.MaxRows, candidate, spec, (bi.Scope{ProjectID: card.ProjectID}).ProjectCount())
 		if err != nil {
 			return nil, errorsx.Conflict("公共模型无法满足关联卡片，请先解除引用").WithCause(err)
 		}

@@ -203,6 +203,8 @@ func (x *AiAutomationSchedule) Redact() {
 	// Safe field: OnceAt
 
 	// Safe field: Timezone
+
+	// Safe field: MonthDay
 }
 
 // Ensure AiAutomationForm implements the Redactor interface at compile time.

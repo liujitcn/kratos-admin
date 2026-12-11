@@ -40,14 +40,15 @@ var biSourceIdentifierPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 // BiSourceCase 管理租户可配置的数据源，并将其接入 BI 查询注册表。
 type BiSourceCase struct {
 	*biz.BaseCase
-	tx             data.Transaction
-	sourceRepo     *data.BiSourceRepository
-	registry       *bi.Registry
-	redactResolver *kit.RedactPolicyResolver
-	cardRepo       *data.BiCardRepository
-	dashboardRepo  *data.BiDashboardRepository
-	versionRepo    *data.BiDashboardVersionRepository
-	authorizer     engine.Engine
+	tx                 data.Transaction
+	sourceRepo         *data.BiSourceRepository
+	registry           *bi.Registry
+	redactResolver     *kit.RedactPolicyResolver
+	cardRepo           *data.BiCardRepository
+	dashboardRepo      *data.BiDashboardRepository
+	versionRepo        *data.BiDashboardVersionRepository
+	authorizer         engine.Engine
+	projectScopeLoader func(context.Context) (map[int64][]int64, error)
 }
 
 // NewBiSourceCase 创建 BI 数据源配置业务实例。
@@ -57,9 +58,13 @@ func NewBiSourceCase(baseCase *biz.BaseCase, tx data.Transaction, sourceRepo *da
 
 // List 返回当前访问范围内的静态和可配置数据源目录。
 func (c *BiSourceCase) List(ctx context.Context, scope bi.Scope) ([]bi.SourceDescriptor, error) {
-	result, err := c.registry.List(ctx, scope)
-	if err != nil || scope.ProjectID != 0 {
-		return result, err
+	var err error
+	var result []bi.SourceDescriptor
+	if len(scope.ProjectIDs) == 0 {
+		result, err = c.registry.List(ctx, scope)
+		if err != nil {
+			return result, err
+		}
 	}
 	query := c.sourceRepo.Query(ctx).BiSource
 	var items []*models.BiSource
@@ -76,6 +81,9 @@ func (c *BiSourceCase) List(ctx context.Context, scope bi.Scope) ([]bi.SourceDes
 		err = json.Unmarshal([]byte(item.SchemaJSON), &schema)
 		if err != nil {
 			return nil, fmt.Errorf("解析 BI 数据源 %s 语义配置失败: %w", item.Code, err)
+		}
+		if scope.ProjectCount() > 0 && !schema.SupportsProjectScope() {
+			continue
 		}
 		var driver string
 		driver, err = c.driverForSource(item)
@@ -608,7 +616,10 @@ func configuredSourceModel(input *adminv1.BiSourceModel, discovered []*adminv1.B
 		for _, column := range metadata.GetColumns() {
 			fields[column.GetName()] = sourceFieldType(column.GetDataType())
 		}
-		model.Tables = append(model.Tables, dto.ConfiguredSourceTable{Fields: fields, Key: table.GetKey(), SchemaName: metadata.GetSchemaName(), Name: metadata.GetName(), TenantColumn: table.GetTenantColumn(), X: table.GetX(), Y: table.GetY()})
+		if table.GetProjectColumn() != "" && (table.GetProjectColumn() == table.GetTenantColumn() || fields[table.GetTenantColumn()] != bi.FieldTypeNumber || fields[table.GetProjectColumn()] != bi.FieldTypeNumber) {
+			return dto.ConfiguredSourceSchema{}, errorsx.InvalidArgument("项目隔离需要不同的数字型租户和项目字段")
+		}
+		model.Tables = append(model.Tables, dto.ConfiguredSourceTable{Fields: fields, Key: table.GetKey(), SchemaName: metadata.GetSchemaName(), Name: metadata.GetName(), TenantColumn: table.GetTenantColumn(), ProjectColumn: table.GetProjectColumn(), X: table.GetX(), Y: table.GetY()})
 	}
 	if selected[model.BaseTable] == nil {
 		return dto.ConfiguredSourceSchema{}, errorsx.InvalidArgument("事实表必须包含在选中的数据表中")

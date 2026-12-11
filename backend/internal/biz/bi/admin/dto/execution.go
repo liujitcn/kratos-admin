@@ -17,10 +17,12 @@ const (
 
 // CardExecution 是服务端生成的唯一当前执行定义，不包含解析后的身份和相对时间。
 type CardExecution struct {
-	Limit          int32                `json:"limit"`
-	Version        int                  `json:"version"`
-	Kind           string               `json:"kind"`
-	Driver         string               `json:"driver,omitempty"`
+	Limit   int32  `json:"limit"`
+	Version int    `json:"version"`
+	Kind    string `json:"kind"`
+	Driver  string `json:"driver,omitempty"`
+	// ProjectCount 标识执行定义中的项目身份参数数量。
+	ProjectCount   int                  `json:"project_count,omitempty"`
 	ModelRevision  int64                `json:"model_revision"`
 	AdapterVersion int32                `json:"adapter_version,omitempty"`
 	SQL            string               `json:"sql,omitempty"`

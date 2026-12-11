@@ -20,7 +20,6 @@ import (
 	"github.com/liujitcn/kratos-core/biz"
 	"github.com/liujitcn/kratos-core/errorsx"
 	authData "github.com/liujitcn/kratos-kit/auth/data"
-	databaseGorm "github.com/liujitcn/kratos-kit/database/gorm"
 	"gorm.io/gen/field"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -53,7 +52,7 @@ func NewBiDashboardCase(baseCase *biz.BaseCase, tx data.Transaction, dashboardRe
 
 // PageBiDashboard 返回自己的草稿和当前租户、项目内已发布的业务仪表盘。
 func (c *BiDashboardCase) PageBiDashboard(ctx context.Context, req *adminv1.PageBiDashboardRequest) (*adminv1.PageBiDashboardResponse, error) {
-	authInfo, err := c.GetAuthInfo(ctx)
+	authInfo, err := c.biQueryCase.currentAuth(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +85,7 @@ func (c *BiDashboardCase) PageBiDashboard(ctx context.Context, req *adminv1.Page
 
 // GetBiDashboard 仅向所有者返回编辑草稿，其他访问者读取当前发布快照。
 func (c *BiDashboardCase) GetBiDashboard(ctx context.Context, req *adminv1.GetBiDashboardRequest) (*adminv1.BiDashboard, error) {
-	authInfo, err := c.GetAuthInfo(ctx)
+	authInfo, err := c.biQueryCase.currentAuth(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -115,7 +114,7 @@ func (c *BiDashboardCase) GetBiDashboard(ctx context.Context, req *adminv1.GetBi
 
 // SaveBiDashboard 保存卡片引用与布局，允许空草稿并通过版本号拒绝覆盖其他编辑。
 func (c *BiDashboardCase) SaveBiDashboard(ctx context.Context, req *adminv1.SaveBiDashboardRequest) (*adminv1.BiDashboard, error) {
-	authInfo, err := c.GetAuthInfo(ctx)
+	authInfo, err := c.biQueryCase.currentAuth(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -189,7 +188,7 @@ func (c *BiDashboardCase) SaveBiDashboard(ctx context.Context, req *adminv1.Save
 
 // PublishBiDashboard 固定本次卡片配置与查询定义，后续卡片编辑不影响已发布页面。
 func (c *BiDashboardCase) PublishBiDashboard(ctx context.Context, req *adminv1.PublishBiDashboardRequest) (*adminv1.BiDashboard, error) {
-	authInfo, err := c.GetAuthInfo(ctx)
+	authInfo, err := c.biQueryCase.currentAuth(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -277,7 +276,7 @@ func (c *BiDashboardCase) PublishBiDashboard(ctx context.Context, req *adminv1.P
 
 // DeleteBiDashboard 删除自己的仪表盘，入口配置在读取时过滤失效引用。
 func (c *BiDashboardCase) DeleteBiDashboard(ctx context.Context, req *adminv1.DeleteBiDashboardRequest) (*adminv1.DeleteBiDashboardResponse, error) {
-	authInfo, err := c.GetAuthInfo(ctx)
+	authInfo, err := c.biQueryCase.currentAuth(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -295,7 +294,7 @@ func (c *BiDashboardCase) DeleteBiDashboard(ctx context.Context, req *adminv1.De
 
 // GetBiDashboardData 按访问者当前权限执行发布快照内的卡片查询。
 func (c *BiDashboardCase) GetBiDashboardData(ctx context.Context, req *adminv1.GetBiDashboardDataRequest) (*adminv1.BiDashboardDataResponse, error) {
-	authInfo, err := c.GetAuthInfo(ctx)
+	authInfo, err := c.biQueryCase.currentAuth(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -532,9 +531,6 @@ func projectAllowed(authInfo *authData.UserTokenPayload, projectID int64) bool {
 
 // hasAllProjectsScope 判断认证范围是否明确包含当前租户的全部项目。
 func hasAllProjectsScope(authInfo *authData.UserTokenPayload) bool {
-	if authInfo.TenantCode == databaseGorm.DefaultTenantCode {
-		return true
-	}
 	for _, scope := range authInfo.TenantProjects {
 		if scope.TenantId == authInfo.TenantId && slices.Contains(scope.ProjectId, int64(0)) {
 			return true

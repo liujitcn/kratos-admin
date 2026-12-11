@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,6 +19,9 @@ import (
 func (c *BiSourceCase) compile(ctx context.Context, scope bi.Scope, spec bi.QuerySpec) (*dto.CardExecution, error) {
 	var err error
 	if c.registry.Has(spec.SourceCode) {
+		if len(scope.ProjectIDs) > 0 {
+			return nil, errorsx.PermissionDenied("BI 数据源未配置完整项目范围")
+		}
 		var descriptors []bi.SourceDescriptor
 		descriptors, err = c.registry.List(ctx, scope)
 		if err != nil {
@@ -29,9 +33,6 @@ func (c *BiSourceCase) compile(ctx context.Context, scope bi.Scope, spec bi.Quer
 			}
 		}
 		return nil, errorsx.ResourceNotFound("BI 数据源不存在")
-	}
-	if scope.ProjectID != 0 {
-		return nil, errorsx.PermissionDenied("可配置数据源暂不支持项目范围查询")
 	}
 	var item *models.BiSource
 	var model dto.ConfiguredSourceSchema
@@ -47,7 +48,7 @@ func (c *BiSourceCase) compile(ctx context.Context, scope bi.Scope, spec bi.Quer
 	if err != nil {
 		return nil, err
 	}
-	return query.Compile(driver, item.MaxRows, model, spec)
+	return query.CompileScoped(driver, item.MaxRows, model, spec, scope.ProjectCount())
 }
 
 // driverForSource 使用当前连接的实际方言，宿主客户端不能由表单伪造驱动。
@@ -86,7 +87,7 @@ func (c *BiSourceCase) checkExecution(ctx context.Context, scope bi.Scope, spec 
 		}
 		return nil
 	}
-	if execution.Kind != "configured_sql" || scope.ProjectID != 0 || c.registry.Has(spec.SourceCode) {
+	if execution.Kind != "configured_sql" || execution.ProjectCount != scope.ProjectCount() || c.registry.Has(spec.SourceCode) {
 		return errorsx.PermissionDenied("卡片执行范围无效")
 	}
 	var item *models.BiSource
@@ -102,6 +103,9 @@ func (c *BiSourceCase) checkExecution(ctx context.Context, scope bi.Scope, spec 
 	driver, err = c.driverForSource(item)
 	if err != nil {
 		return err
+	}
+	if execution.ProjectCount > 0 && !model.SupportsProjectScope() {
+		return errorsx.PermissionDenied("BI 数据源未配置完整项目范围")
 	}
 	if driver != execution.Driver || model.ModelRevision != execution.ModelRevision || len(execution.Metrics) != len(spec.Measures) {
 		return errorsx.Conflict("公共指标或模型已更新，请重新发布或刷新")
@@ -123,8 +127,14 @@ func (c *BiSourceCase) checkExecution(ctx context.Context, scope bi.Scope, spec 
 
 // executeDefinition 使用保存的 SQL 和执行时绑定参数，候选模型预览不走当前版本校验。
 func (c *BiSourceCase) executeDefinition(ctx context.Context, scope bi.Scope, spec bi.QuerySpec, execution *dto.CardExecution, days int32, now time.Time) (bi.QueryResult, error) {
-	var err error
+	err := c.requireLiveScope(ctx, scope)
+	if err != nil {
+		return bi.QueryResult{}, err
+	}
 	if execution.Kind == "adapter" {
+		if len(scope.ProjectIDs) > 0 {
+			return bi.QueryResult{}, errorsx.PermissionDenied("BI 数据源未配置完整项目范围")
+		}
 		executionSpec := spec
 		var descriptors []bi.SourceDescriptor
 		descriptors, err = c.registry.List(ctx, scope)
@@ -147,7 +157,15 @@ func (c *BiSourceCase) executeDefinition(ctx context.Context, scope bi.Scope, sp
 			executionSpec.Filters = append(append([]bi.FilterSpec{}, executionSpec.Filters...), bi.FilterSpec{Field: executionSpec.TimeRange.Field, Operator: "between", Values: []string{start, end}})
 			executionSpec.TimeRange = nil
 		}
-		return c.registry.Execute(ctx, scope, executionSpec)
+		var result bi.QueryResult
+		result, err = c.registry.Execute(ctx, scope, executionSpec)
+		if err != nil {
+			return bi.QueryResult{}, err
+		}
+		if err = c.requireLiveScope(ctx, scope); err != nil {
+			return bi.QueryResult{}, err
+		}
+		return result, nil
 	}
 	var item *models.BiSource
 	item, _, err = c.findEnabledSource(ctx, scope.TenantID, spec.SourceCode)
@@ -165,16 +183,54 @@ func (c *BiSourceCase) executeDefinition(ctx context.Context, scope bi.Scope, sp
 	if err != nil {
 		return bi.QueryResult{}, err
 	}
-	return executeConfiguredDefinition(ctx, database, execution, args, execution.Limit)
+	var result bi.QueryResult
+	result, err = executeConfiguredDefinition(ctx, database, execution, args, execution.Limit)
+	if err != nil {
+		return bi.QueryResult{}, err
+	}
+	if err = c.requireLiveScope(ctx, scope); err != nil {
+		return bi.QueryResult{}, err
+	}
+	return result, nil
+}
+
+// requireLiveScope 在执行前后按实际调用者的当前授权校验请求的数据范围。
+func (c *BiSourceCase) requireLiveScope(ctx context.Context, scope bi.Scope) error {
+	if c.projectScopeLoader == nil {
+		return nil
+	}
+	authInfo, err := currentProjectAuth(ctx, c.BaseCase, c.projectScopeLoader)
+	if err != nil {
+		return err
+	}
+	if scope.TenantID != authInfo.TenantId {
+		return errorsx.PermissionDenied("BI 执行项目范围不匹配")
+	}
+	if hasAllProjectsScope(authInfo) {
+		return nil
+	}
+	if scope.ProjectID > 0 && len(scope.ProjectIDs) == 0 && projectAllowed(authInfo, scope.ProjectID) {
+		return nil
+	}
+	if len(scope.ProjectIDs) > 0 && scope.ProjectID == 0 {
+		allowed := allowedProjectIDs(authInfo)
+		for _, id := range scope.ProjectIDs {
+			if !slices.Contains(allowed, id) {
+				return errorsx.PermissionDenied("BI 执行项目范围不匹配")
+			}
+		}
+		return nil
+	}
+	return errorsx.PermissionDenied("BI 执行项目范围不匹配")
 }
 
 // requireModelPermission 在业务层检查公共模型管理权，覆盖所有传输及进程内调用。
 func (c *BiSourceCase) requireModelPermission(ctx context.Context) error {
-	authInfo, err := c.GetAuthInfo(ctx)
+	authInfo, err := currentProjectAuth(ctx, c.BaseCase, c.projectScopeLoader)
 	if err != nil {
 		return err
 	}
-	if c.authorizer == nil {
+	if !hasAllProjectsScope(authInfo) || c.authorizer == nil {
 		return errorsx.PermissionDenied("无权修改数据源公共指标")
 	}
 	tenant := engine.Tenant(authInfo.TenantCode)
@@ -202,6 +258,9 @@ func decodeExecution(value string) (*dto.CardExecution, error) {
 
 // bindExecutionParameters 只从受信身份、保存的过滤配置和当前时间取得参数。
 func bindExecutionParameters(execution *dto.CardExecution, spec bi.QuerySpec, scope bi.Scope, days int32, now time.Time) ([]any, error) {
+	if execution.Kind == "configured_sql" && (execution.ProjectCount != scope.ProjectCount() || scope.ProjectID < 0 || scope.ProjectID > 0 && len(scope.ProjectIDs) > 0) {
+		return nil, errorsx.PermissionDenied("BI 执行项目范围不匹配")
+	}
 	var err error
 	if execution.ReportTimezone != "" {
 		var location *time.Location
@@ -223,10 +282,21 @@ func bindExecutionParameters(execution *dto.CardExecution, spec bi.QuerySpec, sc
 		}
 		switch parameter.Kind {
 		case "scope":
-			if parameter.Field != "tenant_id" {
+			switch parameter.Field {
+			case "tenant_id":
+				args = append(args, scope.TenantID)
+			case "project_id":
+				projectID := scope.ProjectID
+				if len(scope.ProjectIDs) > 0 && parameter.ValueIndex >= 0 && parameter.ValueIndex < len(scope.ProjectIDs) {
+					projectID = scope.ProjectIDs[parameter.ValueIndex]
+				}
+				if execution.ProjectCount <= 0 || parameter.ValueIndex < 0 || parameter.ValueIndex >= execution.ProjectCount || projectID <= 0 {
+					return nil, errorsx.PermissionDenied("BI 执行项目范围无效")
+				}
+				args = append(args, projectID)
+			default:
 				return nil, errorsx.Internal("执行身份参数无效")
 			}
-			args = append(args, scope.TenantID)
 		case "hierarchy_root":
 			args = append(args, parameter.RootID)
 		case "filter":

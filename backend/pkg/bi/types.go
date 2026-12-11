@@ -12,12 +12,22 @@ import (
 type Scope struct {
 	// TenantID 表示当前租户。
 	TenantID int64
-	// ProjectID 表示当前项目，0 表示租户级查询。
+	// ProjectID 表示单项目授权范围，0 且 ProjectIDs 为空时表示租户级查询。
 	ProjectID int64
+	// ProjectIDs 表示有限多项目授权，仅配置型数据源支持联合查询。
+	ProjectIDs []int64
 	// UserID 表示当前用户。
 	UserID int64
 	// Terminal 表示调用终端，例如 admin 或 app。
 	Terminal string
+}
+
+// ProjectCount 返回可信项目范围的项目数，0 表示租户范围。
+func (s Scope) ProjectCount() int {
+	if s.ProjectID != 0 {
+		return 1
+	}
+	return len(s.ProjectIDs)
 }
 
 // FieldType 表示 BI 字段类型。

@@ -66,7 +66,7 @@ func TestBiGroupingWorkflow(t *testing.T) {
 			queries := cards.biQueryCase
 			sources := queries.biSourceCase
 			sources.authorizer = modelTestAuthorizer{}
-			identity := &authData.UserTokenPayload{TenantId: 1, TenantCode: gorm.DefaultTenantCode, UserId: 10, DataScope: gorm.DataScopeAll}
+			identity := &authData.UserTokenPayload{TenantId: 1, TenantCode: gorm.DefaultTenantCode, UserId: 10, DataScope: gorm.DataScopeAll, TenantProjects: []authData.TenantProjectScope{{TenantId: 1, ProjectId: []int64{0}}}}
 			ctx := engine.ContextWithAuthClaims(t.Context(), identity.MakeAuthClaims())
 			source := &models.BiSource{TenantID: 1, Code: "grouping_test", Name: "测试用户", SourceName: "grouping_test", Driver: dialect, SchemaName: schema, Status: 1, Version: 1, MaxRows: 100, SchemaJSON: "{}"}
 			if err = sources.sourceRepo.Create(ctx, source); err != nil {

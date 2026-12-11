@@ -97,6 +97,7 @@
   "bi.source.model.relation_empty": "选择一条关系",
   "bi.source.model.field.base_table": "事实表",
   "bi.source.model.field.shared_table": "连接隔离或共享表",
+  "bi.source.model.field.project_column": "项目隔离字段",
   "bi.source.model.field.relation": "表关系",
   "bi.source.model.field.left_column": "关联字段",
   "bi.source.model.field.right_unique_column": "唯一字段",

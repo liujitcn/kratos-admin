@@ -97,6 +97,7 @@
   "bi.source.model.relation_empty": "請選擇一條關聯",
   "bi.source.model.field.base_table": "事實表",
   "bi.source.model.field.shared_table": "連線隔離或共用資料表",
+  "bi.source.model.field.project_column": "專案隔離欄位",
   "bi.source.model.field.relation": "資料表關聯",
   "bi.source.model.field.left_column": "關聯欄位",
   "bi.source.model.field.right_unique_column": "唯一欄位",

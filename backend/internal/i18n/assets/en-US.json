@@ -8593,5 +8593,26 @@
   },
   "openapi.admin.base_session.confirm_revoke": {
     "other": "Confirm revocation by explicitly passing true"
+  },
+  "legacy.error.980907d784ebef1e": {
+    "other": "The BI source has no complete project scope configuration"
+  },
+  "legacy.error.d34beaf5125963cb": {
+    "other": "BI execution project scope does not match"
+  },
+  "legacy.error.cb98f2266fd6dde7": {
+    "other": "Invalid BI execution project scope"
+  },
+  "legacy.error.686fcf55893221a7": {
+    "other": "Project isolation requires distinct numeric tenant and project columns"
+  },
+  "legacy.error.16adea4054433277": {
+    "other": "Day of month must be between 1 and 31"
+  },
+  "openapi.admin.ai_automation.month_day": {
+    "other": "Day of month (1 to 31, the last day for shorter months)"
+  },
+  "openapi.admin.bi_source.project_column": {
+    "other": "Project isolation column, required for project-scoped queries"
   }
 }

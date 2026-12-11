@@ -488,6 +488,8 @@ func (x *BiSourceModelTable) Redact() {
 	// Safe field: X
 
 	// Safe field: Y
+
+	// Safe field: ProjectColumn
 }
 
 // Ensure BiSourceRelation implements the Redactor interface at compile time.

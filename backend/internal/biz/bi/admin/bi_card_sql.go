@@ -20,7 +20,7 @@ import (
 
 // GetBiCard 返回可见卡片，只有卡片所有者且有模型管理权限才得到公式和 SQL。
 func (c *BiCardCase) GetBiCard(ctx context.Context, req *adminv1.GetBiCardRequest) (*adminv1.BiCard, error) {
-	authInfo, err := c.GetAuthInfo(ctx)
+	authInfo, err := c.biQueryCase.currentAuth(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +68,7 @@ func (c *BiCardCase) GetBiCard(ctx context.Context, req *adminv1.GetBiCardReques
 
 // PreviewBiCardSql 将公式候选仅覆盖到内存模型，以当前访问者执行并冻结预览来源。
 func (c *BiCardCase) PreviewBiCardSql(ctx context.Context, req *adminv1.PreviewBiCardSqlRequest) (*adminv1.PreviewBiCardSqlResponse, error) {
-	authInfo, err := c.GetAuthInfo(ctx)
+	authInfo, err := c.biQueryCase.currentAuth(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -165,7 +165,7 @@ func (c *BiCardCase) PreviewBiCardSql(ctx context.Context, req *adminv1.PreviewB
 			if err != nil {
 				return nil, err
 			}
-			execution, err = queryCompiler.Compile(driver, source.MaxRows, candidate, spec)
+			execution, err = queryCompiler.CompileScoped(driver, source.MaxRows, candidate, spec, scope.ProjectCount())
 			if err != nil {
 				return nil, err
 			}

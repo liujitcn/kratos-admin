@@ -625,7 +625,7 @@ func BuildModules(dispatcher *aiautomation.Dispatcher, migrations *migration.Mig
 		BiQueryRecord: biQueryRecordService,
 		BiDashboard:   biDashboardService,
 	}
-	modules, err := NewModules(dispatcher, aiAutomationCase, baseServices, adminServices, aiShortcutService, services2, ragServices, biServices, biRegistry, aiRuntime, catalog, baseConfigCase, aiProviderCase, aiModelCase, baseLoginPolicyCase, baseUserCase, baseTenantProjectGrantCase, baseOauthProviderCase, aiFileRepository, redactResolver, rateLimitResolver, secretFieldRuntime, mfaCase, aiPluginCase)
+	modules, err := NewModules(dispatcher, aiAutomationCase, baseServices, adminServices, aiShortcutService, services2, ragServices, biServices, biRegistry, biQueryCase, biQueryRecordCase, biSourceCase, aiRuntime, catalog, baseConfigCase, aiProviderCase, aiModelCase, baseLoginPolicyCase, baseUserCase, baseTenantProjectGrantCase, baseOauthProviderCase, aiFileRepository, redactResolver, rateLimitResolver, secretFieldRuntime, mfaCase, aiPluginCase)
 	if err != nil {
 		cleanup2()
 		cleanup()

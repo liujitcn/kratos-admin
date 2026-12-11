@@ -8593,5 +8593,26 @@
   },
   "openapi.admin.base_session.confirm_revoke": {
     "other": "確認撤銷，必須明確傳入 true"
+  },
+  "legacy.error.980907d784ebef1e": {
+    "other": "BI 資料來源未設定完整專案範圍"
+  },
+  "legacy.error.d34beaf5125963cb": {
+    "other": "BI 執行專案範圍不相符"
+  },
+  "legacy.error.cb98f2266fd6dde7": {
+    "other": "BI 執行專案範圍無效"
+  },
+  "legacy.error.686fcf55893221a7": {
+    "other": "專案隔離需要不同的數字型租戶和專案欄位"
+  },
+  "legacy.error.16adea4054433277": {
+    "other": "每月日期必須為1至31"
+  },
+  "openapi.admin.ai_automation.month_day": {
+    "other": "每月指定日期（1至31，短月取最後一天）"
+  },
+  "openapi.admin.bi_source.project_column": {
+    "other": "專案隔離欄位，未設定時不支援專案範圍查詢"
   }
 }

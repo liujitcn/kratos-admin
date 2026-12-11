@@ -243,7 +243,7 @@ const fields = computed<ProFormField[]>(() => [
     prop: "schedule.frequency",
     label: t("system.ai.workspace.frequency"),
     component: "select",
-    options: ["daily", "weekdays", "weekly", "once"].map(value => ({ label: t(`system.ai.workspace.${value}`), value }))
+    options: ["daily", "weekdays", "weekly", "monthly", "once"].map(value => ({ label: t(`system.ai.workspace.${value}`), value }))
   },
   {
     prop: "schedule.weekdays",
@@ -254,6 +254,13 @@ const fields = computed<ProFormField[]>(() => [
       label: t(`system.ai.workspace.weekday_${index + 1}`)
     })),
     visible: model => model.schedule.frequency === "weekly"
+  },
+  {
+    prop: "schedule.month_day",
+    label: t("system.ai.workspace.month_day"),
+    component: "select",
+    options: Array.from({ length: 31 }, (_, index) => ({ value: index + 1, label: String(index + 1) })),
+    visible: model => model.schedule.frequency === "monthly"
   },
   {
     prop: "schedule.time",
@@ -295,6 +302,7 @@ function defaultForm(): AiAutomationForm {
     schedule: {
       frequency: "daily",
       weekdays: [],
+      month_day: 1,
       time: "09:00",
       once_at: "",
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Shanghai"
@@ -312,6 +320,7 @@ async function openForm(item?: AiAutomation) {
   editing.value = latest;
   form.value = latest?.configuration ? structuredClone(latest.configuration) : defaultForm();
   // protojson 会省略空数组，编辑回填兜底，避免 PluginPicker 对 undefined 调 map 崩溃。
+  if (form.value.schedule) form.value.schedule.month_day ||= 1;
   form.value.plugins ??= [];
   form.value.knowledge_base_ids ??= [];
   formOpen.value = true;

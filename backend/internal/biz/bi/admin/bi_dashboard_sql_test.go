@@ -39,7 +39,7 @@ func TestSourceLimitChangePreservesSavedQuery(t *testing.T) {
 	cards, dashboards := newBiWorkflowTestCases(t)
 	sourceCase := cards.biQueryCase.biSourceCase
 	sourceCase.authorizer = modelTestAuthorizer{}
-	identity := &data.UserTokenPayload{TenantId: 1, TenantCode: gorm.DefaultTenantCode, UserId: 10, DataScope: gorm.DataScopeAll}
+	identity := &data.UserTokenPayload{TenantId: 1, TenantCode: gorm.DefaultTenantCode, UserId: 10, DataScope: gorm.DataScopeAll, TenantProjects: []data.TenantProjectScope{{TenantId: 1, ProjectId: []int64{0}}}}
 	ctx := engine.ContextWithAuthClaims(t.Context(), identity.MakeAuthClaims())
 	db := cards.GormClients[gorm.DefaultClientName].DB
 	err := db.AutoMigrate(&modelTestOrder{})

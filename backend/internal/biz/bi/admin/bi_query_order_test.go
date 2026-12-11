@@ -29,7 +29,7 @@ func TestConfiguredSQLPreservesDatabaseOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	identity := &data.UserTokenPayload{TenantId: 1, TenantCode: gorm.DefaultTenantCode, UserId: 10, DataScope: gorm.DataScopeAll}
+	identity := &data.UserTokenPayload{TenantId: 1, TenantCode: gorm.DefaultTenantCode, UserId: 10, DataScope: gorm.DataScopeAll, TenantProjects: []data.TenantProjectScope{{TenantId: 1, ProjectId: []int64{0}}}}
 	ctx := engine.ContextWithAuthClaims(t.Context(), identity.MakeAuthClaims())
 	if err = cards.biQueryCase.biSourceCase.sourceRepo.Create(ctx, &models.BiSource{TenantID: 1, Code: "ordered", Name: "排序", SourceName: gorm.DefaultClientName, Status: 1, Version: 1, MaxRows: 100, SchemaJSON: string(payload)}); err != nil {
 		t.Fatal(err)

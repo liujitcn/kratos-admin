@@ -1161,10 +1161,11 @@ func (x *BiSourceModel) GetReportTimezone() string {
 // 语义模型中的表节点。
 type BiSourceModelTable struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`                                       // 表结构标识
-	TenantColumn  string                 `protobuf:"bytes,2,opt,name=tenant_column,json=tenantColumn,proto3" json:"tenant_column,omitempty"` // 租户隔离字段，为空表示连接级隔离或共享表
-	X             int32                  `protobuf:"varint,3,opt,name=x,proto3" json:"x,omitempty"`                                          // 画布横坐标
-	Y             int32                  `protobuf:"varint,4,opt,name=y,proto3" json:"y,omitempty"`                                          // 画布纵坐标
+	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`                                          // 表结构标识
+	TenantColumn  string                 `protobuf:"bytes,2,opt,name=tenant_column,json=tenantColumn,proto3" json:"tenant_column,omitempty"`    // 租户隔离字段，为空表示连接级隔离或共享表
+	X             int32                  `protobuf:"varint,3,opt,name=x,proto3" json:"x,omitempty"`                                             // 画布横坐标
+	Y             int32                  `protobuf:"varint,4,opt,name=y,proto3" json:"y,omitempty"`                                             // 画布纵坐标
+	ProjectColumn string                 `protobuf:"bytes,5,opt,name=project_column,json=projectColumn,proto3" json:"project_column,omitempty"` // 项目隔离字段，未配置时不支持项目范围查询
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1225,6 +1226,13 @@ func (x *BiSourceModelTable) GetY() int32 {
 		return x.Y
 	}
 	return 0
+}
+
+func (x *BiSourceModelTable) GetProjectColumn() string {
+	if x != nil {
+		return x.ProjectColumn
+	}
+	return ""
 }
 
 // 两张表之间经过确认的多对一关系。
@@ -2209,12 +2217,13 @@ const file_bi_admin_v1_bi_source_proto_rawDesc = "" +
 	"dimensions\x18\x04 \x03(\v2\x1e.bi.admin.v1.BiSourceDimensionB\x12\xbaG\x0f\x92\x02\f语义维度R\n" +
 	"dimensions\x12L\n" +
 	"\bmeasures\x18\x05 \x03(\v2\x1c.bi.admin.v1.BiSourceMeasureB\x12\xbaG\x0f\x92\x02\f语义指标R\bmeasures\x12]\n" +
-	"\x0freport_timezone\x18\x06 \x01(\tB4\xbaG*\x92\x02'报表时区，使用 IANA 时区名称\xbaH\x04r\x02\x18@R\x0ereportTimezone\"\xf0\x01\n" +
+	"\x0freport_timezone\x18\x06 \x01(\tB4\xbaG*\x92\x02'报表时区，使用 IANA 时区名称\xbaH\x04r\x02\x18@R\x0ereportTimezone\"\xdb\x02\n" +
 	"\x12BiSourceModelTable\x12'\n" +
 	"\x03key\x18\x01 \x01(\tB\x15\xbaG\x12\x92\x02\x0f表结构标识R\x03key\x12g\n" +
 	"\rtenant_column\x18\x02 \x01(\tBB\xbaG?\x92\x02<租户隔离字段，为空表示连接级隔离或共享表R\ftenantColumn\x12#\n" +
 	"\x01x\x18\x03 \x01(\x05B\x15\xbaG\x12\x92\x02\x0f画布横坐标R\x01x\x12#\n" +
-	"\x01y\x18\x04 \x01(\x05B\x15\xbaG\x12\x92\x02\x0f画布纵坐标R\x01y\"\xd0\x02\n" +
+	"\x01y\x18\x04 \x01(\x05B\x15\xbaG\x12\x92\x02\x0f画布纵坐标R\x01y\x12i\n" +
+	"\x0eproject_column\x18\x05 \x01(\tBB\xbaG?\x92\x02<项目隔离字段，未配置时不支持项目范围查询R\rprojectColumn\"\xd0\x02\n" +
 	"\x10BiSourceRelation\x127\n" +
 	"\n" +
 	"left_table\x18\x01 \x01(\tB\x18\xbaG\x15\x92\x02\x12已连接表标识R\tleftTable\x129\n" +

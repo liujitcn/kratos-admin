@@ -32,6 +32,8 @@ type ConfiguredSourceTable struct {
 	Name string `json:"name"`
 	// TenantColumn 是该表用于租户隔离的字段，为空表示连接级隔离或共享表。
 	TenantColumn string `json:"tenantColumn"`
+	// ProjectColumn 是该表经管理员确认的项目权限字段。
+	ProjectColumn string `json:"projectColumn,omitempty"`
 	// X 是画布横坐标。
 	X int32 `json:"x"`
 	// Y 是画布纵坐标。
@@ -92,6 +94,19 @@ type ConfiguredSourceMeasure struct {
 	Unit string `json:"unit"`
 	// Revision 取最近一次定义变更后的数据源版本。
 	Revision int64 `json:"revision"`
+}
+
+// SupportsProjectScope 校验事实表和全部关联表是否配置可信的租户及项目字段。
+func (s ConfiguredSourceSchema) SupportsProjectScope() bool {
+	if len(s.Tables) == 0 {
+		return false
+	}
+	for _, table := range s.Tables {
+		if table.TenantColumn == "" || table.ProjectColumn == "" || table.TenantColumn == table.ProjectColumn || table.Fields[table.TenantColumn] != bi.FieldTypeNumber || table.Fields[table.ProjectColumn] != bi.FieldTypeNumber {
+			return false
+		}
+	}
+	return true
 }
 
 // Descriptor 将配置语义转换为统一 BI 数据源描述。

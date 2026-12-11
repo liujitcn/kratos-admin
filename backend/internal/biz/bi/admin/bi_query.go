@@ -30,7 +30,8 @@ import (
 	"github.com/liujitcn/kratos-core/biz"
 	"github.com/liujitcn/kratos-core/errorsx"
 	authData "github.com/liujitcn/kratos-kit/auth/data"
-	"github.com/liujitcn/kratos-kit/database/gorm"
+	"gorm.io/datatypes"
+	"gorm.io/gen"
 	gormio "gorm.io/gorm"
 )
 
@@ -66,14 +67,27 @@ func retryableValidateError(err error) bool {
 // BiQueryCase 提供 BI 数据源目录、语义查询预览和自然语言问数。
 type BiQueryCase struct {
 	*biz.BaseCase
-	biSourceCase *BiSourceCase
-	modelStore   *model.Registry
-	biQueryRepo  *data.BiQueryRepository
+	biSourceCase       *BiSourceCase
+	modelStore         *model.Registry
+	biQueryRepo        *data.BiQueryRepository
+	projectScopeLoader func(context.Context) (map[int64][]int64, error)
 }
 
 // NewBiQueryCase 创建 BI 语义查询业务实例。
 func NewBiQueryCase(baseCase *biz.BaseCase, biSourceCase *BiSourceCase, modelStore *model.Registry, biQueryRepo *data.BiQueryRepository) *BiQueryCase {
 	return &BiQueryCase{BaseCase: baseCase, biSourceCase: biSourceCase, modelStore: modelStore, biQueryRepo: biQueryRepo}
+}
+
+// ConfigureProjectAccess 在模块装配时接入平台统一的实时项目授权计算。
+func ConfigureProjectAccess(query *BiQueryCase, records *BiQueryRecordCase, sources *BiSourceCase, loader func(context.Context) (map[int64][]int64, error)) {
+	query.projectScopeLoader = loader
+	records.projectScopeLoader = loader
+	sources.projectScopeLoader = loader
+}
+
+// currentAuth 获取查询和 BI 资产访问使用的实时项目范围。
+func (c *BiQueryCase) currentAuth(ctx context.Context) (*authData.UserTokenPayload, error) {
+	return currentProjectAuth(ctx, c.BaseCase, c.projectScopeLoader)
 }
 
 // ListBiSources 查询当前访问范围内可用的数据源目录。
@@ -246,6 +260,9 @@ chart_type 只支持 bar、line、area、pie、donut、scatter、radar、gauge�
 	executed = true
 	var result bi.QueryResult
 	if reusable != nil {
+		if err = c.biSourceCase.requireLiveScope(ctx, scope); err != nil {
+			return nil, err
+		}
 		// 审批恢复后模型常会重复发起同参问数，直接复用窗口内的成功结果，避免重复执行。
 		if err = json.Unmarshal([]byte(reusable.ResultSnapshot), &result); err != nil {
 			return nil, errorsx.Internal("读取重复问数结果失败").WithCause(err)
@@ -330,6 +347,9 @@ func (c *BiQueryCase) findReusableQueryRecord(ctx context.Context, scope bi.Scop
 			query.QueryHash.Eq(hash), query.Status.Eq(int32(adminv1.BiQueryStatus_BI_QUERY_STATUS_SUCCESS)), query.Question.Neq(""), query.Kind.Eq(dto.QueryKindAsk), query.CreatedAt.Gt(since)),
 		repository.Order(query.ID.Desc()),
 	}
+	if key := projectScopeKey(scope); key != "" {
+		opts = append(opts, queryProjectScopeOption(key))
+	}
 	var record *models.BiQuery
 	record, err = c.biQueryRepo.Find(ctx, opts...)
 	if errors.Is(err, gormio.ErrRecordNotFound) {
@@ -413,11 +433,25 @@ func (c *BiQueryCase) cardSourceRecord(ctx context.Context, scope bi.Scope, id i
 // findOwnedAskRecord 只读取本人当前租户和项目下成功的问数及其派生记录。
 func (c *BiQueryCase) findOwnedAskRecord(ctx context.Context, scope bi.Scope, id int64) (*models.BiQuery, error) {
 	query := c.biQueryRepo.Query(ctx).BiQuery
-	record, err := c.biQueryRepo.Find(ctx, repository.Where(query.ID.Eq(id), query.TenantID.Eq(scope.TenantID), query.UserID.Eq(scope.UserID), query.ProjectID.Eq(scope.ProjectID), query.Status.Eq(int32(adminv1.BiQueryStatus_BI_QUERY_STATUS_SUCCESS)), query.Question.Neq(""), query.Kind.Eq(dto.QueryKindAsk)))
+	opts := []repository.QueryOption{repository.Where(query.ID.Eq(id), query.TenantID.Eq(scope.TenantID), query.UserID.Eq(scope.UserID), query.ProjectID.Eq(scope.ProjectID), query.Status.Eq(int32(adminv1.BiQueryStatus_BI_QUERY_STATUS_SUCCESS)), query.Question.Neq(""), query.Kind.Eq(dto.QueryKindAsk))}
+	if key := projectScopeKey(scope); key != "" {
+		opts = append(opts, queryProjectScopeOption(key))
+	}
+	record, err := c.biQueryRepo.Find(ctx, opts...)
 	if errors.Is(err, gormio.ErrRecordNotFound) {
 		return nil, errorsx.InvalidArgument("请选择当前账号和项目下成功的智能问数记录")
 	}
-	return record, err
+	if err != nil {
+		return nil, err
+	}
+	var metadata dto.BiQueryRecordMetadata
+	if record.ContextJSON != "" {
+		err = json.Unmarshal([]byte(record.ContextJSON), &metadata)
+	}
+	if err != nil || metadata.ProjectScope != projectScopeKey(scope) {
+		return nil, errorsx.PermissionDenied("BI 执行项目范围不匹配")
+	}
+	return record, nil
 }
 
 // recordQuery 保存完整类型化结果，成功记录返回可供卡片引用的编号。
@@ -466,15 +500,16 @@ func (c *BiQueryCase) recordQuery(ctx context.Context, scope bi.Scope, spec bi.Q
 				return 0
 			}
 			record.ContextJSON = string(encoded)
-		} else if recordContext.ChartType != "" || recordContext.ParentRecordID != 0 {
-			var encoded []byte
-			encoded, err = json.Marshal(dto.BiQueryRecordMetadata{ChartType: recordContext.ChartType, ParentRecordID: recordContext.ParentRecordID})
-			if err != nil {
-				log.Error("保存问数图表类型失败", "error", err)
-				return 0
-			}
-			record.ContextJSON = string(encoded)
 		}
+	}
+	if recordContext.Preview == nil && (recordContext.ChartType != "" || recordContext.ParentRecordID != 0 || len(scope.ProjectIDs) > 0) {
+		var encoded []byte
+		encoded, err = json.Marshal(dto.BiQueryRecordMetadata{ChartType: recordContext.ChartType, ParentRecordID: recordContext.ParentRecordID, ProjectScope: projectScopeKey(scope)})
+		if err != nil {
+			log.Error("保存问数图表类型失败", "error", err)
+			return 0
+		}
+		record.ContextJSON = string(encoded)
 	}
 	if queryErr != nil {
 		record.Status = int32(adminv1.BiQueryStatus_BI_QUERY_STATUS_FAILED)
@@ -504,7 +539,7 @@ func (c *BiQueryCase) updateQueryChartType(ctx context.Context, scope bi.Scope, 
 	if id <= 0 || chartType == "" {
 		return nil
 	}
-	payload, err := json.Marshal(dto.BiQueryRecordMetadata{ChartType: chartType})
+	payload, err := json.Marshal(dto.BiQueryRecordMetadata{ChartType: chartType, ProjectScope: projectScopeKey(scope)})
 	if err != nil {
 		return err
 	}
@@ -512,32 +547,36 @@ func (c *BiQueryCase) updateQueryChartType(ctx context.Context, scope bi.Scope, 
 	record := &models.BiQuery{ContextJSON: string(payload)}
 	updateCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), biQueryTimeout)
 	defer cancel()
-	return c.biQueryRepo.Update(updateCtx, record, repository.Where(
+	opts := []repository.QueryOption{repository.Where(
 		query.ID.Eq(id),
 		query.TenantID.Eq(scope.TenantID),
 		query.UserID.Eq(scope.UserID),
 		query.ProjectID.Eq(scope.ProjectID),
 		query.Kind.Eq(dto.QueryKindAsk),
 		query.Status.Eq(int32(adminv1.BiQueryStatus_BI_QUERY_STATUS_SUCCESS)),
-	), repository.Select(query.ContextJSON))
+	), repository.Select(query.ContextJSON)}
+	if key := projectScopeKey(scope); key != "" {
+		opts = append(opts, queryProjectScopeOption(key))
+	}
+	return c.biQueryRepo.Update(updateCtx, record, opts...)
 }
 
 // scope 从认证信息和调用上下文构建可信的查询访问范围。
 func (c *BiQueryCase) scope(ctx context.Context) (bi.Scope, error) {
-	authInfo, err := c.GetAuthInfo(ctx)
+	authInfo, err := c.currentAuth(ctx)
 	if err != nil {
 		return bi.Scope{}, err
 	}
-	var projectID int64
-	projectID, err = projectIDForAuth(authInfo)
+	var scope bi.Scope
+	scope, err = queryScopeForAuth(authInfo)
 	if err != nil {
 		return bi.Scope{}, err
 	}
-	terminal := agent.TerminalFromContext(ctx)
-	if terminal == "" {
-		terminal = "admin"
+	scope.Terminal = agent.TerminalFromContext(ctx)
+	if scope.Terminal == "" {
+		scope.Terminal = "admin"
 	}
-	return bi.Scope{TenantID: authInfo.TenantId, ProjectID: projectID, UserID: authInfo.UserId, Terminal: terminal}, nil
+	return scope, nil
 }
 
 // validate 按可访问数据源的语义定义校验查询维度、指标和过滤条件。
@@ -688,33 +727,64 @@ func toProtoQueryResult(value bi.QueryResult) *adminv1.BiQueryResult {
 	return &adminv1.BiQueryResult{Columns: columns, Rows: rows, Truncated: value.Truncated, ElapsedMs: value.ElapsedMS, QueryRecordId: value.QueryRecordID, QueriedAt: value.QueriedAt}
 }
 
-// projectIDForAuth 在认证范围明确只有一个项目时传递项目范围；无法表达有限多项目范围时拒绝执行。
+// currentProjectAuth 使用实时授权替换认证快照中的项目集合，不修改共享认证对象。
+func currentProjectAuth(ctx context.Context, baseCase *biz.BaseCase, loader func(context.Context) (map[int64][]int64, error)) (*authData.UserTokenPayload, error) {
+	authInfo, err := baseCase.GetAuthInfo(ctx)
+	if err != nil || loader == nil {
+		return authInfo, err
+	}
+	var tenants map[int64][]int64
+	tenants, err = loader(ctx)
+	if err != nil {
+		return nil, err
+	}
+	current := *authInfo
+	current.TenantProjects = []authData.TenantProjectScope{{TenantId: current.TenantId, ProjectId: tenants[current.TenantId]}}
+	return &current, nil
+}
+
+// queryScopeForAuth 使用当前租户完整的授权项目集合构建查询范围。
+func queryScopeForAuth(authInfo *authData.UserTokenPayload) (bi.Scope, error) {
+	scope := bi.Scope{TenantID: authInfo.TenantId, UserID: authInfo.UserId}
+	if hasAllProjectsScope(authInfo) {
+		return scope, nil
+	}
+	projects := allowedProjectIDs(authInfo)
+	switch len(projects) {
+	case 0:
+		return bi.Scope{}, errorsx.PermissionDenied("当前用户没有可用项目范围")
+	case 1:
+		scope.ProjectID = projects[0]
+	default:
+		slices.Sort(projects)
+		scope.ProjectIDs = projects
+	}
+	return scope, nil
+}
+
+// projectIDForAuth 保留卡片和仪表盘明确的单项目或整租户归属。
 func projectIDForAuth(authInfo *authData.UserTokenPayload) (int64, error) {
-	if authInfo.TenantCode == gorm.DefaultTenantCode {
-		return 0, nil
+	scope, err := queryScopeForAuth(authInfo)
+	if err != nil {
+		return 0, err
 	}
-	if len(authInfo.TenantProjects) == 0 {
-		return 0, errorsx.PermissionDenied("当前用户没有可用项目范围")
+	if len(scope.ProjectIDs) > 0 {
+		return 0, errorsx.PermissionDenied("当前用户拥有多个项目范围，请选择单个项目后查询 BI")
 	}
-	var projectID int64
-	found := false
-	for _, scope := range authInfo.TenantProjects {
-		if scope.TenantId != authInfo.TenantId || len(scope.ProjectId) != 1 {
-			continue
-		}
-		found = true
-		if scope.ProjectId[0] == 0 {
-			return 0, nil
-		}
-		if projectID != 0 {
-			return 0, errorsx.PermissionDenied("当前用户拥有多个项目范围，请选择单个项目后查询 BI")
-		}
-		projectID = scope.ProjectId[0]
+	return scope.ProjectID, nil
+}
+
+// projectScopeKey 将排序后的有限多项目集合保存为稳定标识。
+func projectScopeKey(scope bi.Scope) string {
+	if len(scope.ProjectIDs) == 0 {
+		return ""
 	}
-	if !found {
-		return 0, errorsx.PermissionDenied("当前用户没有可用项目范围")
-	}
-	return projectID, nil
+	return fmt.Sprint(scope.ProjectIDs)
+}
+
+// queryProjectScopeOption 对历史快照的受信范围做数据库等值过滤，分页和总数采用同一条件。
+func queryProjectScopeOption(key string) repository.QueryOption {
+	return repository.Where(gen.Cond(datatypes.JSONQuery("context_json").Equals(key, "project_scope"))...)
 }
 
 // queryResultBytes 计算结果体积，避免 Adapter 返回过大的内存结果。

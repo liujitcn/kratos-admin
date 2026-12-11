@@ -11280,7 +11280,7 @@ components:
             properties:
                 frequency:
                     type: string
-                    description: daily weekdays weekly once
+                    description: daily weekdays weekly monthly once
                 weekdays:
                     type: array
                     items:
@@ -11296,6 +11296,10 @@ components:
                 timezone:
                     type: string
                     description: IANAタイムゾーン
+                month_day:
+                    type: integer
+                    description: 每月指定日付（1至31，短月取最終一日）
+                    format: int32
             description: 構造化されたローカル時刻のスケジュール。
         base.v1.AiFile:
             type: object
@@ -14277,6 +14281,9 @@ components:
                     type: integer
                     description: キャンバスの Y 座標
                     format: int32
+                project_column:
+                    type: string
+                    description: プロジェクト隔离フィールド，未設定时不支持プロジェクト范围検索
             description: 语义模型中の表ノード。
         bi.admin.v1.BiSourceRelation:
             type: object

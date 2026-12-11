@@ -2242,6 +2242,8 @@
   "system.ai.workspace.daily": "Daily",
   "system.ai.workspace.weekdays": "Weekdays (Monday–Friday)",
   "system.ai.workspace.weekly": "Weekly",
+  "system.ai.workspace.monthly": "Monthly",
+  "system.ai.workspace.month_day": "Day of month (last day in shorter months)",
   "system.ai.workspace.once": "Once",
   "system.ai.workspace.week_days": "Days of week",
   "system.ai.workspace.weekday_1": "Monday",

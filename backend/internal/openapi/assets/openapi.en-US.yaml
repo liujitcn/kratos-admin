@@ -11280,7 +11280,7 @@ components:
             properties:
                 frequency:
                     type: string
-                    description: daily weekdays weekly once
+                    description: daily weekdays weekly monthly once
                 weekdays:
                     type: array
                     items:
@@ -11296,6 +11296,10 @@ components:
                 timezone:
                     type: string
                     description: IANA time zone
+                month_day:
+                    type: integer
+                    description: Day of month (1 to 31, the last day for shorter months)
+                    format: int32
             description: Structured local-time schedule.
         base.v1.AiFile:
             type: object
@@ -14277,6 +14281,9 @@ components:
                     type: integer
                     description: Canvas Y coordinate
                     format: int32
+                project_column:
+                    type: string
+                    description: Project isolation column, required for project-scoped queries
             description: Table node in the semantic model.
         bi.admin.v1.BiSourceRelation:
             type: object

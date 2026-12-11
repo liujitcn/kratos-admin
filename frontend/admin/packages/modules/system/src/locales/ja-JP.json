@@ -2242,6 +2242,8 @@
   "system.ai.workspace.daily": "毎日",
   "system.ai.workspace.weekdays": "平日（月曜日〜金曜日）",
   "system.ai.workspace.weekly": "毎週",
+  "system.ai.workspace.monthly": "毎月",
+  "system.ai.workspace.month_day": "日付（短い月は月末）",
   "system.ai.workspace.once": "一度のみ",
   "system.ai.workspace.week_days": "曜日",
   "system.ai.workspace.weekday_1": "月曜日",

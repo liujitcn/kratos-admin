@@ -29,11 +29,12 @@ const (
 // 结构化本地时间计划。
 type AiAutomationSchedule struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Frequency     string                 `protobuf:"bytes,1,opt,name=frequency,proto3" json:"frequency,omitempty"`         // daily weekdays weekly once
-	Weekdays      []int32                `protobuf:"varint,2,rep,packed,name=weekdays,proto3" json:"weekdays,omitempty"`   // 每周指定星期；1周一至7周日
-	Time          string                 `protobuf:"bytes,3,opt,name=time,proto3" json:"time,omitempty"`                   // 本地时间 HH:mm
-	OnceAt        string                 `protobuf:"bytes,4,opt,name=once_at,json=onceAt,proto3" json:"once_at,omitempty"` // 单次本地日期时间 YYYY-MM-DDTHH:mm
-	Timezone      string                 `protobuf:"bytes,5,opt,name=timezone,proto3" json:"timezone,omitempty"`           // IANA 时区
+	Frequency     string                 `protobuf:"bytes,1,opt,name=frequency,proto3" json:"frequency,omitempty"`                // daily weekdays weekly monthly once
+	Weekdays      []int32                `protobuf:"varint,2,rep,packed,name=weekdays,proto3" json:"weekdays,omitempty"`          // 每周指定星期；1周一至7周日
+	Time          string                 `protobuf:"bytes,3,opt,name=time,proto3" json:"time,omitempty"`                          // 本地时间 HH:mm
+	OnceAt        string                 `protobuf:"bytes,4,opt,name=once_at,json=onceAt,proto3" json:"once_at,omitempty"`        // 单次本地日期时间 YYYY-MM-DDTHH:mm
+	Timezone      string                 `protobuf:"bytes,5,opt,name=timezone,proto3" json:"timezone,omitempty"`                  // IANA 时区
+	MonthDay      int32                  `protobuf:"varint,6,opt,name=month_day,json=monthDay,proto3" json:"month_day,omitempty"` // 每月指定日期（1至31，短月取最后一天）
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -101,6 +102,13 @@ func (x *AiAutomationSchedule) GetTimezone() string {
 		return x.Timezone
 	}
 	return ""
+}
+
+func (x *AiAutomationSchedule) GetMonthDay() int32 {
+	if x != nil {
+		return x.MonthDay
+	}
+	return 0
 }
 
 // 由用户确认保存的自动化配置。
@@ -1290,13 +1298,14 @@ var File_base_v1_ai_automation_proto protoreflect.FileDescriptor
 
 const file_base_v1_ai_automation_proto_rawDesc = "" +
 	"\n" +
-	"\x1bbase/v1/ai_automation.proto\x12\abase.v1\x1a\x17base/v1/ai_plugin.proto\x1a\x18base/v1/ai_session.proto\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf4\x02\n" +
-	"\x14AiAutomationSchedule\x12b\n" +
-	"\tfrequency\x18\x01 \x01(\tBD\xbaG\x1d\x92\x02\x1adaily weekdays weekly once\xbaH!r\x1fR\x05dailyR\bweekdaysR\x06weeklyR\x04onceR\tfrequency\x12H\n" +
+	"\x1bbase/v1/ai_automation.proto\x12\abase.v1\x1a\x17base/v1/ai_plugin.proto\x1a\x18base/v1/ai_session.proto\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe9\x03\n" +
+	"\x14AiAutomationSchedule\x12s\n" +
+	"\tfrequency\x18\x01 \x01(\tBU\xbaG%\x92\x02\"daily weekdays weekly monthly once\xbaH*r(R\x05dailyR\bweekdaysR\x06weeklyR\amonthlyR\x04onceR\tfrequency\x12H\n" +
 	"\bweekdays\x18\x02 \x03(\x05B,\xbaG)\x92\x02&每周指定星期；1周一至7周日R\bweekdays\x12,\n" +
 	"\x04time\x18\x03 \x01(\tB\x18\xbaG\x15\x92\x02\x12本地时间 HH:mmR\x04time\x12H\n" +
 	"\aonce_at\x18\x04 \x01(\tB/\xbaG,\x92\x02)单次本地日期时间 YYYY-MM-DDTHH:mmR\x06onceAt\x126\n" +
-	"\btimezone\x18\x05 \x01(\tB\x1a\xbaG\x0e\x92\x02\vIANA 时区\xbaH\x06r\x04\x10\x01\x18dR\btimezone\"\xfd\x03\n" +
+	"\btimezone\x18\x05 \x01(\tB\x1a\xbaG\x0e\x92\x02\vIANA 时区\xbaH\x06r\x04\x10\x01\x18dR\btimezone\x12b\n" +
+	"\tmonth_day\x18\x06 \x01(\x05BE\xbaG9\x92\x026每月指定日期（1至31，短月取最后一天）\xbaH\x06\x1a\x04\x18\x1f(\x00R\bmonthDay\"\xfd\x03\n" +
 	"\x10AiAutomationForm\x12)\n" +
 	"\x04name\x18\x01 \x01(\tB\x15\xbaG\t\x92\x02\x06名称\xbaH\x06r\x04\x10\x01\x18dR\x04name\x12:\n" +
 	"\x06prompt\x18\x02 \x01(\tB\"\xbaG\x15\x92\x02\x12明确任务指令\xbaH\ar\x05\x10\x01\x18\x80}R\x06prompt\x12\\\n" +

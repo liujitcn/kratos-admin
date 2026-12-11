@@ -8593,5 +8593,26 @@
   },
   "openapi.admin.base_session.confirm_revoke": {
     "other": "确认吊销，必须显式传 true"
+  },
+  "legacy.error.980907d784ebef1e": {
+    "other": "BI 数据源未配置完整项目范围"
+  },
+  "legacy.error.d34beaf5125963cb": {
+    "other": "BI 执行项目范围不匹配"
+  },
+  "legacy.error.cb98f2266fd6dde7": {
+    "other": "BI 执行项目范围无效"
+  },
+  "legacy.error.686fcf55893221a7": {
+    "other": "项目隔离需要不同的数字型租户和项目字段"
+  },
+  "legacy.error.16adea4054433277": {
+    "other": "每月日期必须为1至31"
+  },
+  "openapi.admin.ai_automation.month_day": {
+    "other": "每月指定日期（1至31，短月取最后一天）"
+  },
+  "openapi.admin.bi_source.project_column": {
+    "other": "项目隔离字段，未配置时不支持项目范围查询"
   }
 }

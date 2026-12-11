@@ -277,6 +277,7 @@ message BiSourceModelTable {
   ]; // 租户隔离字段，为空表示连接级隔离或共享表
   int32 x = 3 [(gnostic.openapi.v3.property) = {description: "画布横坐标"}]; // 画布横坐标
   int32 y = 4 [(gnostic.openapi.v3.property) = {description: "画布纵坐标"}]; // 画布纵坐标
+  string project_column = 5 [json_name = "projectColumn", (gnostic.openapi.v3.property) = {description: "项目隔离字段，未配置时不支持项目范围查询"}]; // 项目隔离字段，未配置时不支持项目范围查询
 }
 
 // 两张表之间经过确认的多对一关系。

@@ -22,10 +22,11 @@ import (
 // BiQueryRecordCase 管理当前租户和项目范围内的 BI 查询记录。
 type BiQueryRecordCase struct {
 	*biz.BaseCase
-	biQueryRepo  *data.BiQueryRepository
-	biCardRepo   *data.BiCardRepository
-	baseUserRepo *data.BaseUserRepository
-	recordMapper *mapper.CopierMapper[adminv1.BiQueryRecord, models.BiQuery]
+	biQueryRepo        *data.BiQueryRepository
+	biCardRepo         *data.BiCardRepository
+	baseUserRepo       *data.BaseUserRepository
+	recordMapper       *mapper.CopierMapper[adminv1.BiQueryRecord, models.BiQuery]
+	projectScopeLoader func(context.Context) (map[int64][]int64, error)
 }
 
 // NewBiQueryRecordCase 创建智能问数记录管理业务实例。
@@ -129,19 +130,21 @@ func (c *BiQueryRecordCase) DeleteBiQuery(ctx context.Context, req *adminv1.Dele
 
 // scopeOptions 限制查询记录的租户和项目范围，避免结果快照跨范围泄露。
 func (c *BiQueryRecordCase) scopeOptions(ctx context.Context) ([]repository.QueryOption, error) {
-	authInfo, err := c.GetAuthInfo(ctx)
+	authInfo, err := currentProjectAuth(ctx, c.BaseCase, c.projectScopeLoader)
 	if err != nil {
 		return nil, err
 	}
-	var projectID int64
-	projectID, err = projectIDForAuth(authInfo)
+	var scope bi.Scope
+	scope, err = queryScopeForAuth(authInfo)
 	if err != nil {
 		return nil, err
 	}
 	query := c.biQueryRepo.Query(ctx).BiQuery
-	opts := []repository.QueryOption{repository.Where(query.UserID.Eq(authInfo.UserId))}
-	if projectID != 0 {
-		opts = append(opts, repository.Where(query.ProjectID.Eq(projectID)))
+	opts := []repository.QueryOption{repository.Where(query.TenantID.Eq(scope.TenantID), query.UserID.Eq(scope.UserID))}
+	if key := projectScopeKey(scope); key != "" {
+		opts = append(opts, repository.Where(query.ProjectID.Eq(0)), queryProjectScopeOption(key))
+	} else if scope.ProjectID != 0 {
+		opts = append(opts, repository.Where(query.ProjectID.Eq(scope.ProjectID)))
 	}
 	return opts, nil
 }
