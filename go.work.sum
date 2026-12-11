@@ -784,6 +784,7 @@ github.com/liujitcn/go-scripts/hostmodule v0.0.1/go.mod h1:J2DfILhOoqLOarfTJDx+Q
 github.com/liujitcn/go-scripts/hostmodule v0.0.3/go.mod h1:36CAZM3JoEsi3Vnf8GOZWy4rmKR3juBxGwEFFp4OBxM=
 github.com/liujitcn/kratos-admin/backend/api v0.1.20/go.mod h1:Ah9J7JL8b/gw1x4JOI0M2Tb10NnGB+r0idiZQYsHqg4=
 github.com/liujitcn/kratos-admin/backend/api v0.1.26/go.mod h1:LlcnqReh+LOgbFRNRh6OmbE+dMYDzGDsKbq3QZd8hi4=
+github.com/liujitcn/kratos-admin/backend/api v0.1.29/go.mod h1:LlcnqReh+LOgbFRNRh6OmbE+dMYDzGDsKbq3QZd8hi4=
 github.com/liujitcn/kratos-kit/auth v0.0.35/go.mod h1:BZpQR8KFGtT9YYa3xknK6wenf9khxTvF0AByr7Ciwnk=
 github.com/liujitcn/kratos-kit/auth/authn v0.0.27/go.mod h1:vR++xTsEtO5kO3qn9Nr0fRV43eDcW7ATrcCaZSCoKrk=
 github.com/liujitcn/kratos-kit/auth/authn/middleware v0.0.24/go.mod h1:HvVfP5d8uvWTD7kvyHzLRIdZGNgsW1BzWNlRq8rBRwI=

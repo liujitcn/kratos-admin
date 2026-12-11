@@ -33,7 +33,7 @@ require (
 	github.com/liujitcn/go-utils/http v0.0.10
 	github.com/liujitcn/go-utils/translator v0.0.8
 	github.com/liujitcn/gorm-kit v0.0.42
-	github.com/liujitcn/kratos-admin/backend/api v0.1.28
+	github.com/liujitcn/kratos-admin/backend/api v0.1.29
 	github.com/liujitcn/kratos-core v0.0.58
 	github.com/liujitcn/kratos-core/api v0.0.8
 	github.com/liujitcn/kratos-kit v0.1.2
