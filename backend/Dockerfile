@@ -9,19 +9,11 @@ ARG GOPROXY=https://proxy.golang.org,direct
 
 WORKDIR /src
 
-COPY go.mod go.sum ./
-COPY api/go.mod api/go.sum ./api/
-
-RUN go work init . ./api
-
-RUN --mount=type=cache,target=/go/pkg/mod,sharing=locked \
-    --mount=type=cache,target=/root/.cache/go-build,sharing=locked \
-    go mod download
-
 COPY . .
 
 RUN --mount=type=cache,target=/go/pkg/mod,sharing=locked \
     --mount=type=cache,target=/root/.cache/go-build,sharing=locked \
+    go work init . ./api && \
     CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" \
     go build $BUILD_FLAGS -o /out/server ./internal/cmd/server
 

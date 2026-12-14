@@ -2,6 +2,9 @@ module github.com/liujitcn/kratos-admin/backend
 
 go 1.27.3
 
+// Tcl v1.15.3 的 Linux 代码依赖旧版 Xioctl 和 Xpthread_join 签名，使用它声明的 libc 版本。
+replace modernc.org/libc v1.83.0 => modernc.org/libc v1.22.6
+
 require (
 	buf.build/go/protovalidate v1.4.1
 	github.com/cloudwego/eino v0.9.23
