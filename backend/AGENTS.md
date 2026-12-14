@@ -10,9 +10,11 @@
 - Proto 是 HTTP、gRPC、校验和前端类型的唯一契约源。`api/proto/<module>/v1` 对应 `internal/service/<module>/v1`；Biz 去掉版本目录，对应 `internal/biz/<module>`，例如 `system/admin/v1` 对应 `service/system/admin/v1` 和 `biz/system/admin`。
 - 每个 Proto `service XxxService` 必须有且只有一个手写 `XxxService` 实现，文件名为 `<name>_service.go`，构造函数为 `NewXxxService`，并嵌入生成的 `UnimplementedXxxServiceServer`。Service 目录中的 `*Service` 不得脱离对应 Proto 另行创建；`*_http.pb.go` 等生成文件和传输辅助函数不属于手写 Service。
 - Service 只负责请求/响应适配、调用对应 Case、日志和错误兜底；事务、租户、权限、状态和业务规则放在 Biz，数据库访问限制在 data。
-- `internal/biz/<module>` 直接承载对应 Proto 模块的主 Case。主 Case 名称必须去掉 `Service` 后与 Proto 服务名一致，例如 `BaseUserService` 对应 `BaseUserCase`。
-- Biz 模块根目录的 `*Case` 仅允许两类：与 Proto `service` 对应的主 Case；与单张表结构和生成 Repository 一一对应、供多个业务复用的基础数据 Case。其他领域编排、策略、DTO、VO、查询结果和聚合类型分别放到已有主 Case、领域子包或 `dto` 目录，不在模块根目录新增无 Proto/无表 Repository 归属的 Case。
-- 同一 Proto Service 内需要拆分的内部能力，优先使用普通领域类型或放入该业务子包；对外注册和 Wire 只暴露 Proto 对应的主 Service/Case。
+
+## Biz 根目录与 Case 拆分
+- `internal/biz/<module>` 根目录的业务代码只允许两类 Case。主 Case 与 Proto `XxxService` 一一对应，基础数据 Case 与单张表及其生成的 Repository 一一对应，供多个业务复用。`init.go` 只负责依赖注册。
+- 每个 Case 的定义、构造函数、业务逻辑和私有方法集中在同一个文件中。主 Case 将服务名的 `Service` 后缀替换为 `Case`，例如 `BaseUserService` 对应的 `BaseUserCase` 统一写在 `system/admin/base_user.go`。
+- 确需提取逻辑或拆分文件时，按业务职责创建或复用子目录，将函数和类型放入独立 Go 子包，由原 Case 调用。禁止在根目录平铺 `*_helper.go`、`*_validate.go` 等辅助文件。对外注册和 Wire 只暴露 Proto 对应的主 Service/Case。
 
 ## 数据库迁移脚本
 - 修改前核对 `backend/internal/const/project.go` 中的 `Version` 和 `backend/migration/assets` 下的实际目录。优先使用已有的初始化脚本（当前为 `v0.0.1`），不得根据应用版本自动创建迁移目录。
