@@ -1,6 +1,8 @@
 package biz
 
-import "testing"
+import (
+	"testing"
+)
 
 // TestChatModelContextWindow 验证上下文容量配置可以进入现有模型管理链路，且不会吞掉输出预算。
 func TestChatModelContextWindow(t *testing.T) {

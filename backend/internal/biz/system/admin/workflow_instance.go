@@ -16,7 +16,8 @@ import (
 
 	"github.com/go-kratos/kratos/v3/log"
 	"github.com/google/uuid"
-
+	"github.com/liujitcn/go-utils/mapper"
+	"github.com/liujitcn/gorm-kit/repository"
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
 	adminv1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/system/admin/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/scripting"
@@ -24,6 +25,7 @@ import (
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/system/admin/workflow"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
+	query "github.com/liujitcn/kratos-admin/backend/internal/data/gen/query"
 	admini18n "github.com/liujitcn/kratos-admin/backend/internal/i18n"
 	"github.com/liujitcn/kratos-admin/backend/pkg/notification"
 	pkgWorkflow "github.com/liujitcn/kratos-admin/backend/pkg/workflow"
@@ -31,9 +33,6 @@ import (
 	_const "github.com/liujitcn/kratos-core/const"
 	"github.com/liujitcn/kratos-core/errorsx"
 	"github.com/liujitcn/kratos-core/resource/i18n"
-
-	"github.com/liujitcn/go-utils/mapper"
-	"github.com/liujitcn/gorm-kit/repository"
 	"github.com/liujitcn/kratos-kit/auth"
 	"github.com/liujitcn/kratos-kit/auth/authn/engine"
 	"github.com/liujitcn/kratos-kit/database/gorm"
@@ -781,11 +780,6 @@ type walkerState struct {
 	forkDepth int
 }
 
-// newWalkerState 创建步数守卫状态。
-func newWalkerState() *walkerState {
-	return &walkerState{}
-}
-
 // advanceFromNode 遍历节点图，等待并行分支全部展开后再检查通过终态。
 func (c *WorkflowInstanceCase) advanceFromNode(
 	ctx context.Context, tenantID, instanceID int64,
@@ -990,24 +984,6 @@ func (c *WorkflowInstanceCase) createTaskNodeTasks(ctx context.Context, tenantID
 		taskIDs[approver] = task.ID
 	}
 	return taskIDs, nil
-}
-
-// selectExclusiveEdge 对排他网关出边条件求值，返回命中边与默认边的目标节点 ID。
-func selectExclusiveEdge(node *workflow.Node, formData string) (hitTo, defaultTo string, err error) {
-	for _, edge := range node.OutEdges {
-		if edge.Condition == workflow.ConditionDefault {
-			defaultTo = edge.To
-			continue
-		}
-		result, evalErr := workflow.EvalCondition(edge.Condition, formData)
-		if evalErr != nil {
-			return "", "", evalErr
-		}
-		if result {
-			return edge.To, "", nil
-		}
-	}
-	return "", defaultTo, nil
 }
 
 // arriveJoin 并行汇聚到达计数：原子自增后满入度者负责删除计数并放行，未满者停止等待。
@@ -1700,107 +1676,6 @@ func (c *WorkflowInstanceCase) fireBusinessEvent(ctx context.Context, instance *
 	})
 }
 
-// ===================== DTO 装配辅助 =====================
-
-// listDefinitionIDs 收集实例列表的定义 ID 去重结果。
-func listDefinitionIDs(list []*models.WorkflowInstance) []int64 {
-	seen := make(map[int64]struct{}, len(list))
-	ids := make([]int64, 0, len(list))
-	for _, item := range list {
-		if _, exists := seen[item.DefinitionID]; exists {
-			continue
-		}
-		seen[item.DefinitionID] = struct{}{}
-		ids = append(ids, item.DefinitionID)
-	}
-	return ids
-}
-
-// listApplicantIDs 收集实例列表的申请人 ID 去重结果。
-func listApplicantIDs(list []*models.WorkflowInstance) []int64 {
-	seen := make(map[int64]struct{}, len(list))
-	ids := make([]int64, 0, len(list))
-	for _, item := range list {
-		if _, exists := seen[item.ApplicantUserID]; exists {
-			continue
-		}
-		seen[item.ApplicantUserID] = struct{}{}
-		ids = append(ids, item.ApplicantUserID)
-	}
-	return ids
-}
-
-// collectWorkflowUserIDs 收集详情装配需要的全部用户 ID。
-func collectWorkflowUserIDs(instance *models.WorkflowInstance, logs []*models.WorkflowLog, tasks []*models.WorkflowTask) []int64 {
-	seen := map[int64]struct{}{instance.ApplicantUserID: {}}
-	ids := []int64{instance.ApplicantUserID}
-	for _, item := range logs {
-		if _, exists := seen[item.OperatorUserID]; !exists {
-			seen[item.OperatorUserID] = struct{}{}
-			ids = append(ids, item.OperatorUserID)
-		}
-	}
-	for _, item := range tasks {
-		if _, exists := seen[item.AssigneeUserID]; !exists {
-			seen[item.AssigneeUserID] = struct{}{}
-			ids = append(ids, item.AssigneeUserID)
-		}
-	}
-	return ids
-}
-
-// instanceStatusName 返回实例状态名称，用于冲突错误描述。
-func instanceStatusName(status int32) string {
-	switch status {
-	case workflowStatusInstancePending:
-		return "PENDING"
-	case workflowStatusInstanceApproved:
-		return "APPROVED"
-	case workflowStatusInstanceRejected:
-		return "REJECTED"
-	case workflowStatusInstanceWithdrawn:
-		return "WITHDRAWN"
-	default:
-		return "UNKNOWN"
-	}
-}
-
-// taskStatusName 返回任务状态名称，用于冲突错误描述。
-func taskStatusName(status int32) string {
-	switch status {
-	case workflowStatusTaskPending:
-		return "PENDING"
-	case workflowStatusTaskApproved:
-		return "APPROVED"
-	case workflowStatusTaskRejected:
-		return "REJECTED"
-	case workflowStatusTaskCanceled:
-		return "CANCELED"
-	default:
-		return "UNKNOWN"
-	}
-}
-
-// afterWorkflowCommit 将外部副作用延迟到最外层事务成功提交，非事务调用立即执行。
-func afterWorkflowCommit(ctx context.Context, effect func(context.Context)) {
-	if effects, active := ctx.Value(workflowTransactionMarker{}).(*[]func(context.Context)); active {
-		*effects = append(*effects, effect)
-		return
-	}
-	effect(ctx)
-}
-
-// workflowParticipantContext 保留租户和用户身份，由工作流显式校验申请人或办理人，替代创建人数据范围。
-func workflowParticipantContext(ctx context.Context) context.Context {
-	authInfo, err := auth.FromContext(ctx)
-	if err != nil {
-		return ctx
-	}
-	identity := *authInfo
-	identity.DataScope = gorm.DataScopeAll
-	return engine.ContextWithAuthClaims(ctx, identity.MakeAuthClaims())
-}
-
 // 工作流脚本执行、恢复和终态动作。
 const (
 	scriptPending     = "PENDING"
@@ -2439,21 +2314,7 @@ func (c *WorkflowInstanceCase) listScriptRuns(ctx context.Context, tenantID, ins
 	return result, nil
 }
 
-// workflowScriptInput 构造独立JSON输入，脚本无法修改引擎持有的表单与变量对象。
-func workflowScriptInput(instance *models.WorkflowInstance, nodeID, nodeType, key string) (string, error) {
-	form, err := scripting.ParseContext(instance.FormData)
-	if err != nil {
-		return "", err
-	}
-	var variables map[string]any
-	variables, err = scripting.ParseContext(instance.Variables)
-	if err != nil {
-		return "", err
-	}
-	return scripting.MarshalOutput(map[string]any{"form": form, "variables": variables, "workflow": map[string]any{"instance_id": instance.ID, "tenant_id": instance.TenantID, "applicant_user_id": instance.ApplicantUserID, "business_type": instance.BusinessType, "business_id": instance.BusinessID, "status": instance.Status}, "node": map[string]any{"id": nodeID, "type": nodeType}, "idempotency_key": key})
-}
-
-// 工作流启动关联确认与恢复。
+// enqueueWorkflowStart 工作流启动关联确认与恢复。
 func (c *WorkflowInstanceCase) enqueueWorkflowStart(ctx context.Context, instance *models.WorkflowInstance, nodeID string, bindingRequired bool) (*models.WorkflowScriptRun, error) {
 	input, err := json.Marshal(dto.WorkflowStartInput{BindingRequired: bindingRequired})
 	if err != nil {
@@ -2604,6 +2465,153 @@ type workflowMessageAdminAction struct {
 	ListType   string `json:"list_type"`
 }
 
+// workflowNotification 生成工作流站内信的稳定国际化标记，由收件端按当前语言渲染。
+func (c *WorkflowInstanceCase) workflowNotification(_ context.Context, titleKey, contentKey string) workflowNotificationMessage {
+	return workflowNotificationMessage{
+		title:      admini18n.EncodeMessage(titleKey, nil),
+		content:    admini18n.EncodeMessage(contentKey, nil),
+		senderName: admini18n.EncodeMessage("system.notification.sender.system", nil),
+	}
+}
+
+// newWalkerState 创建步数守卫状态。
+func newWalkerState() *walkerState {
+	return &walkerState{}
+}
+
+// selectExclusiveEdge 对排他网关出边条件求值，返回命中边与默认边的目标节点 ID。
+func selectExclusiveEdge(node *workflow.Node, formData string) (hitTo, defaultTo string, err error) {
+	for _, edge := range node.OutEdges {
+		if edge.Condition == workflow.ConditionDefault {
+			defaultTo = edge.To
+			continue
+		}
+		result, evalErr := workflow.EvalCondition(edge.Condition, formData)
+		if evalErr != nil {
+			return "", "", evalErr
+		}
+		if result {
+			return edge.To, "", nil
+		}
+	}
+	return "", defaultTo, nil
+}
+
+// ===================== DTO 装配辅助 =====================
+
+// listDefinitionIDs 收集实例列表的定义 ID 去重结果。
+func listDefinitionIDs(list []*models.WorkflowInstance) []int64 {
+	seen := make(map[int64]struct{}, len(list))
+	ids := make([]int64, 0, len(list))
+	for _, item := range list {
+		if _, exists := seen[item.DefinitionID]; exists {
+			continue
+		}
+		seen[item.DefinitionID] = struct{}{}
+		ids = append(ids, item.DefinitionID)
+	}
+	return ids
+}
+
+// listApplicantIDs 收集实例列表的申请人 ID 去重结果。
+func listApplicantIDs(list []*models.WorkflowInstance) []int64 {
+	seen := make(map[int64]struct{}, len(list))
+	ids := make([]int64, 0, len(list))
+	for _, item := range list {
+		if _, exists := seen[item.ApplicantUserID]; exists {
+			continue
+		}
+		seen[item.ApplicantUserID] = struct{}{}
+		ids = append(ids, item.ApplicantUserID)
+	}
+	return ids
+}
+
+// collectWorkflowUserIDs 收集详情装配需要的全部用户 ID。
+func collectWorkflowUserIDs(instance *models.WorkflowInstance, logs []*models.WorkflowLog, tasks []*models.WorkflowTask) []int64 {
+	seen := map[int64]struct{}{instance.ApplicantUserID: {}}
+	ids := []int64{instance.ApplicantUserID}
+	for _, item := range logs {
+		if _, exists := seen[item.OperatorUserID]; !exists {
+			seen[item.OperatorUserID] = struct{}{}
+			ids = append(ids, item.OperatorUserID)
+		}
+	}
+	for _, item := range tasks {
+		if _, exists := seen[item.AssigneeUserID]; !exists {
+			seen[item.AssigneeUserID] = struct{}{}
+			ids = append(ids, item.AssigneeUserID)
+		}
+	}
+	return ids
+}
+
+// instanceStatusName 返回实例状态名称，用于冲突错误描述。
+func instanceStatusName(status int32) string {
+	switch status {
+	case workflowStatusInstancePending:
+		return "PENDING"
+	case workflowStatusInstanceApproved:
+		return "APPROVED"
+	case workflowStatusInstanceRejected:
+		return "REJECTED"
+	case workflowStatusInstanceWithdrawn:
+		return "WITHDRAWN"
+	default:
+		return "UNKNOWN"
+	}
+}
+
+// taskStatusName 返回任务状态名称，用于冲突错误描述。
+func taskStatusName(status int32) string {
+	switch status {
+	case workflowStatusTaskPending:
+		return "PENDING"
+	case workflowStatusTaskApproved:
+		return "APPROVED"
+	case workflowStatusTaskRejected:
+		return "REJECTED"
+	case workflowStatusTaskCanceled:
+		return "CANCELED"
+	default:
+		return "UNKNOWN"
+	}
+}
+
+// afterWorkflowCommit 将外部副作用延迟到最外层事务成功提交，非事务调用立即执行。
+func afterWorkflowCommit(ctx context.Context, effect func(context.Context)) {
+	if effects, active := ctx.Value(workflowTransactionMarker{}).(*[]func(context.Context)); active {
+		*effects = append(*effects, effect)
+		return
+	}
+	effect(ctx)
+}
+
+// workflowParticipantContext 保留租户和用户身份，由工作流显式校验申请人或办理人，替代创建人数据范围。
+func workflowParticipantContext(ctx context.Context) context.Context {
+	authInfo, err := auth.FromContext(ctx)
+	if err != nil {
+		return ctx
+	}
+	identity := *authInfo
+	identity.DataScope = gorm.DataScopeAll
+	return engine.ContextWithAuthClaims(ctx, identity.MakeAuthClaims())
+}
+
+// workflowScriptInput 构造独立JSON输入，脚本无法修改引擎持有的表单与变量对象。
+func workflowScriptInput(instance *models.WorkflowInstance, nodeID, nodeType, key string) (string, error) {
+	form, err := scripting.ParseContext(instance.FormData)
+	if err != nil {
+		return "", err
+	}
+	var variables map[string]any
+	variables, err = scripting.ParseContext(instance.Variables)
+	if err != nil {
+		return "", err
+	}
+	return scripting.MarshalOutput(map[string]any{"form": form, "variables": variables, "workflow": map[string]any{"instance_id": instance.ID, "tenant_id": instance.TenantID, "applicant_user_id": instance.ApplicantUserID, "business_type": instance.BusinessType, "business_id": instance.BusinessID, "status": instance.Status}, "node": map[string]any{"id": nodeID, "type": nodeType}, "idempotency_key": key})
+}
+
 // workflowMessageSourceByBusinessType 将工作流业务类型转换为消息来源。
 func workflowMessageSourceByBusinessType(businessType string) string {
 	switch businessType {
@@ -2633,11 +2641,29 @@ func workflowMessageActionParams(source string, taskID, instanceID int64) string
 	return string(data)
 }
 
-// workflowNotification 生成工作流站内信的稳定国际化标记，由收件端按当前语言渲染。
-func (c *WorkflowInstanceCase) workflowNotification(_ context.Context, titleKey, contentKey string) workflowNotificationMessage {
-	return workflowNotificationMessage{
-		title:      admini18n.EncodeMessage(titleKey, nil),
-		content:    admini18n.EncodeMessage(contentKey, nil),
-		senderName: admini18n.EncodeMessage("system.notification.sender.system", nil),
+// findDefaultTenantID 查询默认租户编号，系统工作流动作不依赖请求身份的数据范围。
+func findDefaultTenantID(queryProvider func(context.Context) *query.Query) (int64, error) {
+	ctx := context.Background()
+	baseTenantQuery := queryProvider(ctx).BaseTenant
+	baseTenant, err := baseTenantQuery.WithContext(ctx).
+		Select(baseTenantQuery.ID).
+		Where(baseTenantQuery.Code.Eq(gorm.DefaultTenantCode)).
+		First()
+	if err != nil {
+		return 0, err
 	}
+	return baseTenant.ID, nil
+}
+
+// workflowInstanceBindingExists 校验系统动作携带的流程实例与业务单据绑定关系。
+func workflowInstanceBindingExists(queryProvider func(context.Context) *query.Query, tenantID, instanceID, businessID int64, businessType string, status int32) (bool, error) {
+	ctx := context.Background()
+	instanceQuery := queryProvider(ctx).WorkflowInstance
+	count, err := instanceQuery.WithContext(ctx).
+		Where(instanceQuery.TenantID.Eq(tenantID), instanceQuery.ID.Eq(instanceID), instanceQuery.BusinessID.Eq(businessID), instanceQuery.BusinessType.Eq(businessType), instanceQuery.Status.Eq(status)).
+		Count()
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
 }

@@ -35,22 +35,22 @@ const (
 	oauthClientFailureMaximum = 10
 )
 
-// OauthClientTokenCase 处理开放授权客户端令牌签发。
+// OauthClientCase 处理开放授权客户端令牌签发。
 // 客户端密钥由入库脱敏策略落库加密，查询回调已还原为明文后直接比对。
-type OauthClientTokenCase struct {
+type OauthClientCase struct {
 	*biz.BaseCase
 	oauthClientRepo *data.OauthClientRepository
 	baseTenantRepo  *data.BaseTenantRepository
 	userToken       *authData.UserToken
 }
 
-// NewOauthClientTokenCase 创建开放授权客户端令牌业务实例。
-func NewOauthClientTokenCase(baseCase *biz.BaseCase, oauthClientRepo *data.OauthClientRepository, baseTenantRepo *data.BaseTenantRepository, userToken *authData.UserToken) *OauthClientTokenCase {
-	return &OauthClientTokenCase{BaseCase: baseCase, oauthClientRepo: oauthClientRepo, baseTenantRepo: baseTenantRepo, userToken: userToken}
+// NewOauthClientCase 创建开放授权客户端令牌业务实例。
+func NewOauthClientCase(baseCase *biz.BaseCase, oauthClientRepo *data.OauthClientRepository, baseTenantRepo *data.BaseTenantRepository, userToken *authData.UserToken) *OauthClientCase {
+	return &OauthClientCase{BaseCase: baseCase, oauthClientRepo: oauthClientRepo, baseTenantRepo: baseTenantRepo, userToken: userToken}
 }
 
 // IssueOauthClientToken 使用客户端凭据签发访问令牌。
-func (c *OauthClientTokenCase) IssueOauthClientToken(ctx context.Context, req *basev1.IssueOauthClientTokenRequest) (*basev1.IssueOauthClientTokenResponse, error) {
+func (c *OauthClientCase) IssueOauthClientToken(ctx context.Context, req *basev1.IssueOauthClientTokenRequest) (*basev1.IssueOauthClientTokenResponse, error) {
 	if req.GetGrantType() != "" && req.GetGrantType() != oauthClientGrantType {
 		return nil, errorsx.InvalidArgument("授权类型必须为 client_credentials")
 	}
@@ -129,7 +129,7 @@ func (c *OauthClientTokenCase) IssueOauthClientToken(ctx context.Context, req *b
 }
 
 // oauthClientFailureLocked 判断客户端和来源地址是否处于失败锁定窗口。
-func (c *OauthClientTokenCase) oauthClientFailureLocked(ctx context.Context, clientID string) (bool, error) {
+func (c *OauthClientCase) oauthClientFailureLocked(ctx context.Context, clientID string) (bool, error) {
 	value, err := c.Cache.Get(oauthClientFailureKey(clientID, oauthClientRequestIP(ctx)))
 	if err == nil {
 		var attempts int64
@@ -146,7 +146,7 @@ func (c *OauthClientTokenCase) oauthClientFailureLocked(ctx context.Context, cli
 }
 
 // recordOauthClientFailure 原子记录客户端认证失败次数。
-func (c *OauthClientTokenCase) recordOauthClientFailure(ctx context.Context, clientID string) error {
+func (c *OauthClientCase) recordOauthClientFailure(ctx context.Context, clientID string) error {
 	key := oauthClientFailureKey(clientID, oauthClientRequestIP(ctx))
 	attempts, err := c.Cache.Incr(key)
 	if err != nil {
@@ -164,7 +164,7 @@ func (c *OauthClientTokenCase) recordOauthClientFailure(ctx context.Context, cli
 }
 
 // clearOauthClientFailures 清除客户端成功认证后的失败计数。
-func (c *OauthClientTokenCase) clearOauthClientFailures(ctx context.Context, clientID string) error {
+func (c *OauthClientCase) clearOauthClientFailures(ctx context.Context, clientID string) error {
 	return c.Cache.Del(oauthClientFailureKey(clientID, oauthClientRequestIP(ctx)))
 }
 

@@ -14,17 +14,17 @@ import (
 // OauthClientService 开放授权客户端令牌服务。
 type OauthClientService struct {
 	basev1.UnimplementedOauthClientServiceServer
-	oauthClientTokenCase *biz.OauthClientTokenCase
+	oauthClientCase *biz.OauthClientCase
 }
 
 // NewOauthClientService 创建开放授权客户端令牌服务。
-func NewOauthClientService(oauthClientTokenCase *biz.OauthClientTokenCase) *OauthClientService {
-	return &OauthClientService{oauthClientTokenCase: oauthClientTokenCase}
+func NewOauthClientService(oauthClientCase *biz.OauthClientCase) *OauthClientService {
+	return &OauthClientService{oauthClientCase: oauthClientCase}
 }
 
 // IssueOauthClientToken 使用客户端凭据换取访问令牌。
 func (s *OauthClientService) IssueOauthClientToken(ctx context.Context, req *basev1.IssueOauthClientTokenRequest) (*basev1.IssueOauthClientTokenResponse, error) {
-	res, err := s.oauthClientTokenCase.IssueOauthClientToken(ctx, req)
+	res, err := s.oauthClientCase.IssueOauthClientToken(ctx, req)
 	if err != nil {
 		log.Error(fmt.Sprintf("IssueOauthClientToken %v", err))
 		return nil, errorsx.WrapInternal(err, "签发客户端访问令牌失败")

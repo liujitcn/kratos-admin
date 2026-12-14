@@ -39,7 +39,7 @@
 
 ## 任务 2：受控公式和执行定义
 
-**Files:** 新增 `backend/internal/biz/bi/admin/query`；修改 `dto/source.go`、`dto/query.go`、`sql_source.go`。
+**Files:** 新增 `backend/internal/biz/bi/admin/query`；修改 `dto/source.go`、`dto/query.go`、`bi_source.go`。
 
 **Interfaces:** `query.Parse(expression string, fields map[string]bi.FieldType) (*query.Expression, error)`；`Expression.Canonical() string`、`Expression.SQL(quote func(string) string) string`；`dto.CardExecution` 为唯一持久化执行定义。
 

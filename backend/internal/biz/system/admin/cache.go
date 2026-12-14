@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-kratos/kratos/v3/log"
 	adminv1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/system/admin/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/runtimeconfig"
 	"github.com/liujitcn/kratos-core/biz"
@@ -121,4 +122,11 @@ func sanitizeCacheValue(key, value string) string {
 		return value
 	}
 	return string(sanitized)
+}
+
+// incrementCacheRevision 递增共享缓存版本，缓存故障时记录日志并由短 TTL 兜底。
+func incrementCacheRevision(store cache.Cache, revisionKey string) {
+	if err := cache.IncrementRevision(store, revisionKey); err != nil {
+		log.Error("increment cache revision", "key", revisionKey, "error", err)
+	}
 }

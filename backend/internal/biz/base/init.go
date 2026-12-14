@@ -37,6 +37,6 @@ var ProviderSet = wire.NewSet(
 	NewNotificationCase,
 	wire.Bind(new(ai.ToolAccessChecker), new(*McpCase)),
 	NewOauthCase,
-	NewOauthClientTokenCase,
+	NewOauthClientCase,
 	NewSseCase,
 )

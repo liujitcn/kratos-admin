@@ -4,10 +4,12 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
+	"math/big"
 	"regexp"
 	"slices"
 	"sort"
@@ -22,6 +24,7 @@ import (
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/bi/admin/dto"
 	queryCompiler "github.com/liujitcn/kratos-admin/backend/internal/biz/bi/admin/query"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/dbconn"
+	"github.com/liujitcn/kratos-admin/backend/internal/data/dbmeta"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
 	"github.com/liujitcn/kratos-admin/backend/pkg/bi"
@@ -579,6 +582,525 @@ func (c *BiSourceCase) validateForm(ctx context.Context, form *adminv1.BiSourceF
 	return nil
 }
 
+// sourcePassword 从脱敏存储还原独立连接的密码，并确认它仍对应调用方持有的连接配置版本。
+func (c *BiSourceCase) sourcePassword(ctx context.Context, item *models.BiSource) (string, error) {
+	if item.Password == "" || item.Host == "" {
+		return "", nil
+	}
+	if c.redactResolver == nil {
+		return "", errorsx.Internal("BI 数据源密码解密服务未初始化")
+	}
+	password, err := c.redactResolver.RevealStorageField(ctx, "bi_source", "password", item.ID)
+	if err != nil {
+		return "", errorsx.Internal("读取 BI 数据源密码失败").WithCause(err)
+	}
+	// 原文读取会重新查询存储，返回密码前须确认期间没有提交新的连接版本。
+	query := c.sourceRepo.Query(ctx).BiSource
+	var count int64
+	count, err = c.sourceRepo.Count(ctx, repository.Where(query.ID.Eq(item.ID), query.TenantID.Eq(item.TenantID), query.Version.Eq(item.Version)))
+	if err != nil {
+		return "", errorsx.Internal("校验 BI 数据源版本失败").WithCause(err)
+	}
+	if count == 0 {
+		return "", errorsx.Conflict("BI 数据源已变更，请刷新后重试")
+	}
+	return password, nil
+}
+
+// sourceResponse 统一限制连接管理出口中的物理模型信息，普通读权限仅得到配置元数据。
+func (c *BiSourceCase) sourceResponse(ctx context.Context, item *models.BiSource) (*adminv1.BiSource, error) {
+	result := toBiSource(item)
+	err := c.requireModelPermission(ctx)
+	if kratosErrors.Code(err) == 403 {
+		result.SchemaJson = ""
+		return result, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+// compile 冻结当前源模型的执行定义，配置源始终保留项目和宿主连接边界。
+func (c *BiSourceCase) compile(ctx context.Context, scope bi.Scope, spec bi.QuerySpec) (*dto.CardExecution, error) {
+	var err error
+	if c.registry.Has(spec.SourceCode) {
+		if len(scope.ProjectIDs) > 0 {
+			return nil, errorsx.PermissionDenied("BI 数据源未配置完整项目范围")
+		}
+		var descriptors []bi.SourceDescriptor
+		descriptors, err = c.registry.List(ctx, scope)
+		if err != nil {
+			return nil, err
+		}
+		for _, descriptor := range descriptors {
+			if descriptor.Code == spec.SourceCode {
+				return queryCompiler.AdapterExecution(descriptor, spec)
+			}
+		}
+		return nil, errorsx.ResourceNotFound("BI 数据源不存在")
+	}
+	var item *models.BiSource
+	var model dto.ConfiguredSourceSchema
+	item, model, err = c.findEnabledSource(ctx, scope.TenantID, spec.SourceCode)
+	if err != nil {
+		return nil, err
+	}
+	if err = c.requireHostClientAccess(ctx, item.Host); err != nil {
+		return nil, err
+	}
+	var driver string
+	driver, err = c.driverForSource(item)
+	if err != nil {
+		return nil, err
+	}
+	return queryCompiler.CompileScoped(driver, item.MaxRows, model, spec, scope.ProjectCount())
+}
+
+// driverForSource 使用当前连接的实际方言，宿主客户端不能由表单伪造驱动。
+func (c *BiSourceCase) driverForSource(item *models.BiSource) (string, error) {
+	if item.Host != "" {
+		return item.Driver, nil
+	}
+	client := c.GormClients[item.SourceName]
+	if client == nil {
+		return "", errorsx.InvalidArgument("BI 数据源绑定的数据库客户端不存在")
+	}
+	return client.Driver(), nil
+}
+
+// checkExecution 在执行前后核对定义完整性和当前修订，不在每次取数时重新拼 SQL。
+func (c *BiSourceCase) checkExecution(ctx context.Context, scope bi.Scope, spec bi.QuerySpec, execution *dto.CardExecution) error {
+	if execution.Version != 1 || execution.QueryHash != queryCompiler.SpecHash(spec) {
+		return errorsx.Conflict("卡片执行定义已变化，请刷新")
+	}
+	copyExecution := *execution
+	err := queryCompiler.Seal(&copyExecution)
+	if err != nil {
+		return err
+	}
+	if copyExecution.Hash != execution.Hash {
+		return errorsx.Conflict("卡片执行定义校验失败")
+	}
+	if execution.Kind == "adapter" {
+		var current *dto.CardExecution
+		current, err = c.compile(ctx, scope, spec)
+		if err != nil {
+			return err
+		}
+		if current.Hash != execution.Hash {
+			return errorsx.Conflict("公共指标已更新，请重新发布或刷新")
+		}
+		return nil
+	}
+	if execution.Kind != "configured_sql" || execution.ProjectCount != scope.ProjectCount() || c.registry.Has(spec.SourceCode) {
+		return errorsx.PermissionDenied("卡片执行范围无效")
+	}
+	var item *models.BiSource
+	var model dto.ConfiguredSourceSchema
+	item, model, err = c.findEnabledSource(ctx, scope.TenantID, spec.SourceCode)
+	if err != nil {
+		return err
+	}
+	if err = c.requireHostClientAccess(ctx, item.Host); err != nil {
+		return err
+	}
+	var driver string
+	driver, err = c.driverForSource(item)
+	if err != nil {
+		return err
+	}
+	if execution.ProjectCount > 0 && !model.SupportsProjectScope() {
+		return errorsx.PermissionDenied("BI 数据源未配置完整项目范围")
+	}
+	if driver != execution.Driver || model.ModelRevision != execution.ModelRevision || len(execution.Metrics) != len(spec.Measures) {
+		return errorsx.Conflict("公共指标或模型已更新，请重新发布或刷新")
+	}
+	for _, selected := range execution.Metrics {
+		found := false
+		for _, metric := range model.Measures {
+			if metric.Code == selected.Code && metric.Revision == selected.Revision {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return errorsx.Conflict("公共指标已更新，请重新发布或刷新")
+		}
+	}
+	return nil
+}
+
+// executeDefinition 使用保存的 SQL 和执行时绑定参数，候选模型预览不走当前版本校验。
+func (c *BiSourceCase) executeDefinition(ctx context.Context, scope bi.Scope, spec bi.QuerySpec, execution *dto.CardExecution, days int32, now time.Time) (bi.QueryResult, error) {
+	err := c.requireLiveScope(ctx, scope)
+	if err != nil {
+		return bi.QueryResult{}, err
+	}
+	if execution.Kind == "adapter" {
+		if len(scope.ProjectIDs) > 0 {
+			return bi.QueryResult{}, errorsx.PermissionDenied("BI 数据源未配置完整项目范围")
+		}
+		executionSpec := spec
+		var descriptors []bi.SourceDescriptor
+		descriptors, err = c.registry.List(ctx, scope)
+		if err != nil {
+			return bi.QueryResult{}, err
+		}
+		for _, descriptor := range descriptors {
+			if descriptor.Code == spec.SourceCode {
+				executionSpec = applyBiCardPeriod(spec, descriptor, days, now)
+				break
+			}
+		}
+		executionSpec.Limit = execution.Limit
+		if executionSpec.TimeRange != nil {
+			var start, end string
+			start, end, err = executionTimeRange(executionSpec, 0, now, false)
+			if err != nil {
+				return bi.QueryResult{}, err
+			}
+			executionSpec.Filters = append(append([]bi.FilterSpec{}, executionSpec.Filters...), bi.FilterSpec{Field: executionSpec.TimeRange.Field, Operator: "between", Values: []string{start, end}})
+			executionSpec.TimeRange = nil
+		}
+		var result bi.QueryResult
+		result, err = c.registry.Execute(ctx, scope, executionSpec)
+		if err != nil {
+			return bi.QueryResult{}, err
+		}
+		if err = c.requireLiveScope(ctx, scope); err != nil {
+			return bi.QueryResult{}, err
+		}
+		return result, nil
+	}
+	var item *models.BiSource
+	item, _, err = c.findEnabledSource(ctx, scope.TenantID, spec.SourceCode)
+	if err != nil {
+		return bi.QueryResult{}, err
+	}
+	var database *configuredDatabase
+	database, err = c.openSource(ctx, item)
+	if err != nil {
+		return bi.QueryResult{}, err
+	}
+	defer database.Close()
+	var args []any
+	args, err = bindExecutionParameters(execution, spec, scope, days, now)
+	if err != nil {
+		return bi.QueryResult{}, err
+	}
+	var result bi.QueryResult
+	result, err = executeConfiguredDefinition(ctx, database, execution, args, execution.Limit)
+	if err != nil {
+		return bi.QueryResult{}, err
+	}
+	if err = c.requireLiveScope(ctx, scope); err != nil {
+		return bi.QueryResult{}, err
+	}
+	return result, nil
+}
+
+// requireLiveScope 在执行前后按实际调用者的当前授权校验请求的数据范围。
+func (c *BiSourceCase) requireLiveScope(ctx context.Context, scope bi.Scope) error {
+	if c.projectScopeLoader == nil {
+		return nil
+	}
+	authInfo, err := currentProjectAuth(ctx, c.BaseCase, c.projectScopeLoader)
+	if err != nil {
+		return err
+	}
+	if scope.TenantID != authInfo.TenantId {
+		return errorsx.PermissionDenied("BI 执行项目范围不匹配")
+	}
+	if hasAllProjectsScope(authInfo) {
+		return nil
+	}
+	if scope.ProjectID > 0 && len(scope.ProjectIDs) == 0 && projectAllowed(authInfo, scope.ProjectID) {
+		return nil
+	}
+	if len(scope.ProjectIDs) > 0 && scope.ProjectID == 0 {
+		allowed := allowedProjectIDs(authInfo)
+		for _, id := range scope.ProjectIDs {
+			if !slices.Contains(allowed, id) {
+				return errorsx.PermissionDenied("BI 执行项目范围不匹配")
+			}
+		}
+		return nil
+	}
+	return errorsx.PermissionDenied("BI 执行项目范围不匹配")
+}
+
+// requireModelPermission 在业务层检查公共模型管理权，覆盖所有传输及进程内调用。
+func (c *BiSourceCase) requireModelPermission(ctx context.Context) error {
+	authInfo, err := currentProjectAuth(ctx, c.BaseCase, c.projectScopeLoader)
+	if err != nil {
+		return err
+	}
+	if !hasAllProjectsScope(authInfo) || c.authorizer == nil {
+		return errorsx.PermissionDenied("无权修改数据源公共指标")
+	}
+	tenant := engine.Tenant(authInfo.TenantCode)
+	authzCtx := engine.ContextWithAuthClaims(ctx, &engine.AuthClaims{Tenant: &tenant})
+	var allowed bool
+	allowed, err = c.authorizer.IsAuthorized(authzCtx, engine.Subject(authInfo.RoleCode), engine.Action("PUT"), engine.Resource("/bi.admin.v1.BiSourceService/SaveBiSourceModel"), "")
+	if err != nil {
+		return errorsx.Internal("校验数据源模型权限失败").WithCause(err)
+	}
+	if !allowed {
+		return errorsx.PermissionDenied("无权修改数据源公共指标")
+	}
+	return nil
+}
+
+// PreviewBiSourceModel 发现并校验候选模型，静态分析全部引用而不提前更新公共定义。
+func (c *BiSourceCase) PreviewBiSourceModel(ctx context.Context, req *adminv1.SaveBiSourceModelRequest) (*adminv1.BiModelImpact, error) {
+	item, model, err := c.prepareModel(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	return c.synchronizeModel(ctx, item, model, 0, false)
+}
+
+// prepareModel 在元数据事务外发现业务表结构，校验模型管理权限和预期版本。
+func (c *BiSourceCase) prepareModel(ctx context.Context, req *adminv1.SaveBiSourceModelRequest) (*models.BiSource, dto.ConfiguredSourceSchema, error) {
+	err := c.requireModelPermission(ctx)
+	if err != nil {
+		return nil, dto.ConfiguredSourceSchema{}, err
+	}
+	var authInfo *authData.UserTokenPayload
+	authInfo, err = c.GetAuthInfo(ctx)
+	if err != nil {
+		return nil, dto.ConfiguredSourceSchema{}, err
+	}
+	var item *models.BiSource
+	item, err = c.findSource(ctx, authInfo.TenantId, req.GetId())
+	if err != nil {
+		return nil, dto.ConfiguredSourceSchema{}, err
+	}
+	if item.Version != req.GetExpectedSourceVersion() {
+		return nil, dto.ConfiguredSourceSchema{}, errorsx.Conflict("数据源版本已变化，请刷新后重新预览")
+	}
+	var database *configuredDatabase
+	database, err = c.openSource(ctx, item)
+	if err != nil {
+		return nil, dto.ConfiguredSourceSchema{}, err
+	}
+	defer database.Close()
+	var tables []*adminv1.BiSourceSchemaTable
+	tables, err = discoverSourceTables(ctx, database, item)
+	if err != nil {
+		return nil, dto.ConfiguredSourceSchema{}, err
+	}
+	var candidate dto.ConfiguredSourceSchema
+	candidate, err = configuredSourceModel(req.GetModel(), tables)
+	if err != nil {
+		return nil, dto.ConfiguredSourceSchema{}, err
+	}
+	if database.driver != "mysql" && database.driver != "postgres" && database.driver != "tidb" && slices.ContainsFunc(candidate.Dimensions, func(d dto.ConfiguredSourceDimension) bool { return d.Hierarchy != nil }) {
+		return nil, dto.ConfiguredSourceSchema{}, errorsx.InvalidArgument("当前 BI 数据源不支持层级维度")
+	}
+	if candidate.ReportTimezone != "" {
+		var restore func()
+		_, restore, err = database.reportConnection(ctx, candidate.ReportTimezone)
+		if err != nil {
+			return nil, dto.ConfiguredSourceSchema{}, errorsx.InvalidArgument("BI 数据库不支持此报表时区").WithCause(err)
+		}
+		restore()
+	}
+	var old dto.ConfiguredSourceSchema
+	if err = json.Unmarshal([]byte(item.SchemaJSON), &old); err != nil {
+		return nil, dto.ConfiguredSourceSchema{}, errorsx.Internal("读取数据源模型失败").WithCause(err)
+	}
+	return item, reviseSourceModel(old, candidate, item.Version+1), nil
+}
+
+// lockSource 按稳定源标识取得行锁，防止卡片、模型和发布并发覆盖。
+func (c *BiSourceCase) lockSource(ctx context.Context, tenantID int64, code string) (*models.BiSource, error) {
+	query := c.sourceRepo.Query(ctx).BiSource
+	opts := []repository.QueryOption{repository.Where(query.TenantID.Eq(tenantID), query.Code.Eq(code)), repository.Clauses(clause.Locking{Strength: "UPDATE"})}
+	item, err := c.sourceRepo.Find(ctx, opts...)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, errorsx.ResourceNotFound("BI 数据源不存在")
+	}
+	return item, err
+}
+
+// synchronizeModel 用同一编译路径分析或事务内同步同源全部卡片，只修改受信派生字段。
+func (c *BiSourceCase) synchronizeModel(ctx context.Context, source *models.BiSource, candidate dto.ConfiguredSourceSchema, editingCardID int64, write bool) (*adminv1.BiModelImpact, error) {
+	var old dto.ConfiguredSourceSchema
+	err := json.Unmarshal([]byte(source.SchemaJSON), &old)
+	if err != nil {
+		return nil, errorsx.Internal("读取公共指标失败").WithCause(err)
+	}
+	impact := modelImpact(old, candidate, source.Version+1)
+	var driver string
+	driver, err = c.driverForSource(source)
+	if err != nil {
+		return nil, err
+	}
+	query := c.cardRepo.Query(ctx).BiCard
+	opts := []repository.QueryOption{repository.Where(query.TenantID.Eq(source.TenantID), query.SourceCode.Eq(source.Code)), repository.Order(query.ID.Asc())}
+	if write {
+		opts = append(opts, repository.Clauses(clause.Locking{Strength: "UPDATE"}))
+	}
+	var cards []*models.BiCard
+	cards, err = c.cardRepo.List(ctx, opts...)
+	if err != nil {
+		return nil, err
+	}
+	updates := make([]*models.BiCard, 0, len(cards))
+	for _, card := range cards {
+		var spec bi.QuerySpec
+		if err = json.Unmarshal([]byte(card.QueryJSON), &spec); err != nil {
+			return nil, errorsx.Conflict("关联卡片查询配置无效，不能保存公共模型")
+		}
+		var execution *dto.CardExecution
+		execution, err = queryCompiler.CompileScoped(driver, source.MaxRows, candidate, spec, (bi.Scope{ProjectID: card.ProjectID}).ProjectCount())
+		if err != nil {
+			return nil, errorsx.Conflict("公共模型无法满足关联卡片，请先解除引用").WithCause(err)
+		}
+		if _, err = validateCardChart(card.ChartType, card.ChartJSON, spec, bi.QueryResult{Columns: execution.Columns}); err != nil {
+			return nil, errorsx.Conflict("公共模型与关联卡片图表字段不兼容").WithCause(err)
+		}
+		var current dto.CardExecution
+		if err = json.Unmarshal([]byte(card.ExecutionJSON), &current); err != nil {
+			return nil, errorsx.Conflict("关联卡片执行定义无效")
+		}
+		if current.Hash == execution.Hash {
+			continue
+		}
+		impact.AffectedCards++
+		if card.ID == editingCardID {
+			continue
+		}
+		var payload []byte
+		payload, err = json.Marshal(execution)
+		if err != nil {
+			return nil, err
+		}
+		card.ExecutionJSON = string(payload)
+		card.Version++
+		updates = append(updates, card)
+	}
+	impact.AffectedDashboards, err = c.affectedPublishedDashboards(ctx, source, candidate)
+	if err != nil {
+		return nil, err
+	}
+	if write {
+		for _, card := range updates {
+			err = c.cardRepo.Update(ctx, card, repository.Where(query.ID.Eq(card.ID), query.TenantID.Eq(source.TenantID)), repository.Select(query.ExecutionJSON, query.Version))
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	return impact, nil
+}
+
+// affectedPublishedDashboards 检查当前发布指针的指标引用，只返回总数，不暴露私人卡片内容。
+func (c *BiSourceCase) affectedPublishedDashboards(ctx context.Context, source *models.BiSource, candidate dto.ConfiguredSourceSchema) (int32, error) {
+	query := c.dashboardRepo.Query(ctx).BiDashboard
+	opts := []repository.QueryOption{repository.Where(query.TenantID.Eq(source.TenantID), query.PublishedVersion.Gt(0)), repository.Order(query.ID.Asc())}
+	items, err := c.dashboardRepo.List(ctx, opts...)
+	if err != nil {
+		return 0, err
+	}
+	var count int32
+	for _, item := range items {
+		versionQuery := c.versionRepo.Query(ctx).BiDashboardVersion
+		var version *models.BiDashboardVersion
+		version, err = c.versionRepo.Find(ctx, repository.Where(versionQuery.TenantID.Eq(source.TenantID), versionQuery.DashboardID.Eq(item.ID), versionQuery.Version.Eq(item.PublishedVersion)))
+		if err != nil {
+			return 0, err
+		}
+		var layout dto.DashboardSchema
+		if err = json.Unmarshal([]byte(version.SchemaJSON), &layout); err != nil {
+			return 0, errorsx.Conflict("当前发布快照无效，不能保存公共模型")
+		}
+		changed := false
+		for _, placed := range layout.Cards {
+			if placed.Query == nil || placed.Query.SourceCode != source.Code {
+				continue
+			}
+			for _, selected := range placed.Query.Measures {
+				if !slices.ContainsFunc(candidate.Measures, func(metric dto.ConfiguredSourceMeasure) bool { return metric.Code == selected.Code }) {
+					return 0, errorsx.Conflict("公共指标仍被当前发布版本引用，请先解除引用")
+				}
+			}
+			if !executionMatchesModel(placed.Execution, candidate) {
+				changed = true
+			}
+		}
+		if changed {
+			count++
+		}
+	}
+	return count, nil
+}
+
+// requireUnusedSource 防止删除或更换连接使现存卡片和当前发布快照失去依赖。
+func (c *BiSourceCase) requireUnusedSource(ctx context.Context, source *models.BiSource) error {
+	query := c.cardRepo.Query(ctx).BiCard
+	count, err := c.cardRepo.Count(ctx, repository.Where(query.TenantID.Eq(source.TenantID), query.SourceCode.Eq(source.Code)))
+	if err != nil {
+		return err
+	}
+	if count > 0 {
+		return errorsx.Conflict("数据源仍被卡片引用，请先解除引用")
+	}
+	_, err = c.affectedPublishedDashboards(ctx, source, dto.ConfiguredSourceSchema{})
+	return err
+}
+
+// configuredDatabase 表示一个可执行 BI 查询的数据库连接。
+type configuredDatabase struct {
+	db     *sql.DB
+	driver string
+	close  func()
+}
+
+// Close 释放独立数据源连接，宿主复用连接不执行关闭。
+func (d *configuredDatabase) Close() {
+	if d != nil && d.close != nil {
+		d.close()
+	}
+}
+
+// reportConnection 为报表借用单条连接，确保时间分组和筛选使用同一时区，归还前恢复宿主设置。
+func (d *configuredDatabase) reportConnection(ctx context.Context, zone string) (*sql.Conn, func(), error) {
+	read, set := "SELECT @@session.time_zone", "SET SESSION time_zone = ?"
+	if d.driver == "postgres" {
+		read, set = "SHOW TimeZone", "SELECT set_config('TimeZone', $1, false)"
+	} else if zone == "UTC" {
+		zone = "+00:00"
+	}
+	conn, err := d.db.Conn(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	var previous string
+	if err = conn.QueryRowContext(ctx, read).Scan(&previous); err != nil { //nolint:forbidigo // 读取当前会话设置以便归还连接时恢复。
+		_ = conn.Close()
+		return nil, nil, err
+	}
+	if previous == zone {
+		return conn, func() { _ = conn.Close() }, nil
+	}
+	restore := func() {
+		restoreCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+		defer cancel()
+		if _, restoreErr := conn.ExecContext(restoreCtx, set, previous); restoreErr != nil { //nolint:forbidigo // 恢复固定会话设置，无法恢复时丢弃物理连接。
+			_ = conn.Raw(func(any) error { return driver.ErrBadConn }) //nolint:forbidigo // database/sql 的 Raw 通过 ErrBadConn 丢弃连接，不执行 SQL。
+		}
+		_ = conn.Close()
+	}
+	if _, err = conn.ExecContext(ctx, set, zone); err != nil { //nolint:forbidigo // 只设置当前连接、时区值通过参数绑定。
+		restore()
+		return nil, nil, err
+	}
+	return conn, restore, nil
+}
+
 // configuredSourceModel 将请求模型解析为数据库已发现且可执行的语义定义。
 func configuredSourceModel(input *adminv1.BiSourceModel, discovered []*adminv1.BiSourceSchemaTable) (dto.ConfiguredSourceSchema, error) {
 	if input.GetBaseTable() == "" || len(input.GetTables()) == 0 || len(input.GetTables()) > 8 {
@@ -867,31 +1389,6 @@ func supportedSourceDriver(value string) bool {
 	}
 }
 
-// sourcePassword 从脱敏存储还原独立连接的密码，并确认它仍对应调用方持有的连接配置版本。
-func (c *BiSourceCase) sourcePassword(ctx context.Context, item *models.BiSource) (string, error) {
-	if item.Password == "" || item.Host == "" {
-		return "", nil
-	}
-	if c.redactResolver == nil {
-		return "", errorsx.Internal("BI 数据源密码解密服务未初始化")
-	}
-	password, err := c.redactResolver.RevealStorageField(ctx, "bi_source", "password", item.ID)
-	if err != nil {
-		return "", errorsx.Internal("读取 BI 数据源密码失败").WithCause(err)
-	}
-	// 原文读取会重新查询存储，返回密码前须确认期间没有提交新的连接版本。
-	query := c.sourceRepo.Query(ctx).BiSource
-	var count int64
-	count, err = c.sourceRepo.Count(ctx, repository.Where(query.ID.Eq(item.ID), query.TenantID.Eq(item.TenantID), query.Version.Eq(item.Version)))
-	if err != nil {
-		return "", errorsx.Internal("校验 BI 数据源版本失败").WithCause(err)
-	}
-	if count == 0 {
-		return "", errorsx.Conflict("BI 数据源已变更，请刷新后重试")
-	}
-	return password, nil
-}
-
 // toBiSource 将数据源模型转换为管理接口响应。
 func toBiSource(item *models.BiSource) *adminv1.BiSource {
 	return &adminv1.BiSource{
@@ -909,20 +1406,6 @@ func configuredSourceTableCount(schemaJSON string) int32 {
 		return 0
 	}
 	return int32(len(model.Tables))
-}
-
-// sourceResponse 统一限制连接管理出口中的物理模型信息，普通读权限仅得到配置元数据。
-func (c *BiSourceCase) sourceResponse(ctx context.Context, item *models.BiSource) (*adminv1.BiSource, error) {
-	result := toBiSource(item)
-	err := c.requireModelPermission(ctx)
-	if kratosErrors.Code(err) == 403 {
-		result.SchemaJson = ""
-		return result, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return result, nil
 }
 
 // findSourceTableDataTarget 从重新发现的表结构中校验预览目标和租户字段。
@@ -1018,4 +1501,484 @@ func pageSourceTableData(ctx context.Context, database *configuredDatabase, tabl
 		return nil, errorsx.Internal("遍历 BI 表数据失败").WithCause(err)
 	}
 	return result, nil
+}
+
+// decodeExecution 读取当前闭合执行定义，不解释旧版本契约。
+func decodeExecution(value string) (*dto.CardExecution, error) {
+	var execution dto.CardExecution
+	err := json.Unmarshal([]byte(value), &execution)
+	if err != nil || execution.Version != 1 {
+		return nil, errorsx.Conflict("卡片执行定义尚未生成，请重新问数保存")
+	}
+	return &execution, nil
+}
+
+// bindExecutionParameters 只从受信身份、保存的过滤配置和当前时间取得参数。
+func bindExecutionParameters(execution *dto.CardExecution, spec bi.QuerySpec, scope bi.Scope, days int32, now time.Time) ([]any, error) {
+	if execution.Kind == "configured_sql" && (execution.ProjectCount != scope.ProjectCount() || scope.ProjectID < 0 || scope.ProjectID > 0 && len(scope.ProjectIDs) > 0) {
+		return nil, errorsx.PermissionDenied("BI 执行项目范围不匹配")
+	}
+	var err error
+	if execution.ReportTimezone != "" {
+		var location *time.Location
+		location, err = time.LoadLocation(execution.ReportTimezone)
+		if err != nil {
+			return nil, errorsx.Conflict("BI 报表时区无效").WithCause(err)
+		}
+		now = now.In(location)
+	}
+	var start, end string
+	start, end, err = executionTimeRange(spec, days, now, execution.TimeRangeInstant)
+	if err != nil {
+		return nil, err
+	}
+	args := make([]any, 0, len(execution.Parameters))
+	for index, parameter := range execution.Parameters {
+		if parameter.Position != index+1 {
+			return nil, errorsx.Internal("执行参数顺序无效")
+		}
+		switch parameter.Kind {
+		case "scope":
+			switch parameter.Field {
+			case "tenant_id":
+				args = append(args, scope.TenantID)
+			case "project_id":
+				projectID := scope.ProjectID
+				if len(scope.ProjectIDs) > 0 && parameter.ValueIndex >= 0 && parameter.ValueIndex < len(scope.ProjectIDs) {
+					projectID = scope.ProjectIDs[parameter.ValueIndex]
+				}
+				if execution.ProjectCount <= 0 || parameter.ValueIndex < 0 || parameter.ValueIndex >= execution.ProjectCount || projectID <= 0 {
+					return nil, errorsx.PermissionDenied("BI 执行项目范围无效")
+				}
+				args = append(args, projectID)
+			default:
+				return nil, errorsx.Internal("执行身份参数无效")
+			}
+		case "hierarchy_root":
+			args = append(args, parameter.RootID)
+		case "filter":
+			if parameter.FilterIndex < 0 || parameter.FilterIndex >= len(spec.Filters) || parameter.ValueIndex < 0 || parameter.ValueIndex >= len(spec.Filters[parameter.FilterIndex].Values) {
+				return nil, errorsx.Internal("执行过滤参数无效")
+			}
+			value := spec.Filters[parameter.FilterIndex].Values[parameter.ValueIndex]
+			if parameter.Contains {
+				value = "%" + value + "%"
+			}
+			args = append(args, value)
+		case "time_enabled":
+			value := 0
+			if start != "" && end != "" {
+				value = 1
+			}
+			args = append(args, value)
+		case "time_start", "time_end":
+			var value any
+			if start != "" && end != "" {
+				bound := start
+				if parameter.Kind == "time_end" {
+					bound = end
+				}
+				if execution.TimeRangeUnixMillis {
+					var point time.Time
+					point, err = time.Parse(time.DateTime+".999999", bound)
+					if err != nil {
+						return nil, err
+					}
+					millis := point.UnixMilli()
+					// 左闭右开区间将非整毫秒的边界向上取整，闭区间结束向下取整。
+					if (parameter.Kind == "time_start" || spec.TimeRange != nil && spec.TimeRange.EndExclusive) && point.Nanosecond()%int(time.Millisecond) != 0 {
+						millis++
+					}
+					value = millis
+				} else {
+					if execution.TimeRangeInstant && execution.Driver == "postgres" {
+						bound += "+00:00"
+					}
+					value = bound
+				}
+			}
+			args = append(args, value)
+		case "time_override":
+			value := 0
+			if days != 0 {
+				value = 1
+			}
+			args = append(args, value)
+		default:
+			return nil, errorsx.Internal("执行参数来源无效")
+		}
+	}
+	return args, nil
+}
+
+// executionTimeRange 使用报表日历计算边界，实际时刻在绑定前才转换为 UTC。
+func executionTimeRange(spec bi.QuerySpec, days int32, now time.Time, instant bool) (string, string, error) {
+	const preciseLayout = time.DateTime + ".999999"
+	format := func(value time.Time) string {
+		if instant {
+			value = value.UTC()
+		}
+		return value.Format(preciseLayout)
+	}
+	if days != 0 {
+		if days != 7 && days != 30 {
+			return "", "", errorsx.InvalidArgument("仅支持卡片配置、近7日或近30日")
+		}
+		today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+		end := today.AddDate(0, 0, 1)
+		if spec.TimeRange == nil || !spec.TimeRange.EndExclusive {
+			end = end.Add(-time.Microsecond)
+		}
+		return format(today.AddDate(0, 0, 1-int(days))), format(end), nil
+	}
+	if spec.TimeRange == nil {
+		return "", "", nil
+	}
+	resolve := func(value string) (string, error) {
+		value = strings.TrimSpace(value)
+		point, relative, err := resolveRelativeTime(value, now)
+		if err != nil {
+			return "", err
+		}
+		if !instant && !spec.TimeRange.EndExclusive {
+			if relative {
+				return point.Format(time.DateTime), nil
+			}
+			return value, nil
+		}
+		if !relative {
+			point, err = parseBICalendarTime(value, now.Location(), instant)
+			if err != nil {
+				return "", err
+			}
+		}
+		return format(point), nil
+	}
+	start, err := resolve(spec.TimeRange.Start)
+	if err != nil {
+		return "", "", err
+	}
+	var end string
+	end, err = resolve(spec.TimeRange.End)
+	if err != nil {
+		return "", "", err
+	}
+	// 归一化后的边界按 UTC 或无时区日历排序，保留数据库支持的微秒精度。
+	if spec.TimeRange.EndExclusive && end <= start {
+		return "", "", errorsx.InvalidArgument("BI 时间范围结束必须晚于开始")
+	}
+	return start, end, nil
+}
+
+// parseBICalendarTime 校验日历边界，实际时刻允许显式偏移以区分回拨时的同名时刻。
+func parseBICalendarTime(value string, location *time.Location, instant bool) (time.Time, error) {
+	if instant {
+		for _, layout := range []string{time.RFC3339Nano, time.DateTime + "Z07:00"} {
+			if parsed, err := time.Parse(layout, value); err == nil {
+				return parsed, nil
+			}
+		}
+	} else {
+		location = time.UTC
+	}
+	for _, layout := range []string{time.DateOnly, time.DateTime, "2006-01-02T15:04:05"} {
+		if parsed, err := time.ParseInLocation(layout, value, location); err == nil {
+			return parsed, nil
+		}
+	}
+	return time.Time{}, errorsx.InvalidArgument("BI 时间范围请使用日期或日期时间")
+}
+
+// reviseSourceModel 使指标身份沿用单调源版本，画布坐标不影响查询结构修订。
+func reviseSourceModel(old, candidate dto.ConfiguredSourceSchema, version int32) dto.ConfiguredSourceSchema {
+	candidate.Measures = slices.Clone(candidate.Measures)
+	for index, metric := range candidate.Measures {
+		metric.Revision = int64(version)
+		for _, previous := range old.Measures {
+			if previous.Code == metric.Code && previous.Name == metric.Name && previous.Type == metric.Type && previous.Expression == metric.Expression && previous.Unit == metric.Unit {
+				metric.Revision = previous.Revision
+				break
+			}
+		}
+		candidate.Measures[index] = metric
+	}
+	candidate.ModelRevision = old.ModelRevision
+	if sourceStructureHash(old) != sourceStructureHash(candidate) {
+		candidate.ModelRevision++
+	}
+	return candidate
+}
+
+// sourceStructureHash 排除指标、修订和画布位置，只比较影响查询结构与元数据的内容。
+func sourceStructureHash(model dto.ConfiguredSourceSchema) string {
+	model.ModelRevision = 0
+	model.Measures = nil
+	model.Tables = slices.Clone(model.Tables)
+	for index := range model.Tables {
+		model.Tables[index].X, model.Tables[index].Y = 0, 0
+	}
+	payload, _ := json.Marshal(model) // 结构只包含 JSON 原生值，不存在无法序列化的字段。
+	return hashSchema(string(payload))
+}
+
+// modelImpact 计算公共定义差异，影响资源数量由仓储分析补充。
+func modelImpact(old, candidate dto.ConfiguredSourceSchema, version int32) *adminv1.BiModelImpact {
+	impact := &adminv1.BiModelImpact{SourceVersion: version}
+	for _, metric := range candidate.Measures {
+		var previous *adminv1.BiSourceMeasure
+		for _, before := range old.Measures {
+			if before.Code == metric.Code {
+				previous = toProtoSourceMeasure(before)
+				break
+			}
+		}
+		if previous == nil || previous.Revision != metric.Revision {
+			impact.Changes = append(impact.Changes, &adminv1.BiMetricDifference{Before: previous, After: toProtoSourceMeasure(metric)})
+		}
+	}
+	for _, metric := range old.Measures {
+		if !slices.ContainsFunc(candidate.Measures, func(item dto.ConfiguredSourceMeasure) bool { return item.Code == metric.Code }) {
+			impact.Changes = append(impact.Changes, &adminv1.BiMetricDifference{Before: toProtoSourceMeasure(metric)})
+		}
+	}
+	return impact
+}
+
+// executionMatchesModel 比较实际查询结构及所选指标身份，不用连接密码版本判断过期。
+func executionMatchesModel(execution *dto.CardExecution, model dto.ConfiguredSourceSchema) bool {
+	if execution == nil || execution.ModelRevision != model.ModelRevision {
+		return false
+	}
+	for _, selected := range execution.Metrics {
+		if !slices.ContainsFunc(model.Measures, func(metric dto.ConfiguredSourceMeasure) bool {
+			return metric.Code == selected.Code && metric.Revision == selected.Revision
+		}) {
+			return false
+		}
+	}
+	return true
+}
+
+// toProtoSourceMeasure 转换有权管理源模型的指标定义。
+func toProtoSourceMeasure(metric dto.ConfiguredSourceMeasure) *adminv1.BiSourceMeasure {
+	return &adminv1.BiSourceMeasure{Code: metric.Code, Name: metric.Name, Type: string(metric.Type), Expression: metric.Expression, Unit: metric.Unit, Revision: metric.Revision}
+}
+
+// openConfiguredSource 打开配置数据源；绑定宿主客户端时复用现有连接。
+func openConfiguredSource(ctx context.Context, clients map[string]*databaseGorm.Client, item *models.BiSource, password string) (*configuredDatabase, error) {
+	var err error
+	if item.Host == "" {
+		client := clients[item.SourceName]
+		if client == nil || client.DB == nil {
+			return nil, errorsx.WithMessageKey(errorsx.InvalidArgument(fmt.Sprintf("BI 数据源绑定的数据库客户端不存在: %s", item.SourceName)), "bi.source.error.client_missing", map[string]string{"Name": item.SourceName})
+		}
+		var db *sql.DB
+		db, err = client.DB.DB()
+		if err != nil {
+			return nil, errorsx.Internal("获取 BI 数据库连接失败").WithCause(err)
+		}
+		return &configuredDatabase{db: db, driver: client.Driver(), close: func() {}}, nil
+	}
+	var db *sql.DB
+	db, err = dbconn.Open(dbconn.Config{Driver: item.Driver, Host: item.Host, Port: item.Port, DatabaseName: item.DatabaseName, Username: item.Username, SSLMode: item.SslMode}, password)
+	if err != nil {
+		return nil, errorsx.InvalidArgument("打开 BI 数据源失败").WithCause(err)
+	}
+	closeDB := func() { _ = db.Close() }
+	if err = dbconn.Ping(ctx, db); err != nil {
+		closeDB()
+		return nil, errorsx.InvalidArgument("连接 BI 数据源失败").WithCause(err)
+	}
+	return &configuredDatabase{db: db, driver: strings.ToLower(item.Driver), close: closeDB}, nil
+}
+
+// discoverSourceTables 读取已连接数据库中可用于建模的表、字段及其注释。
+func discoverSourceTables(ctx context.Context, database *configuredDatabase, item *models.BiSource) ([]*adminv1.BiSourceSchemaTable, error) {
+	schemaName := item.SchemaName
+	var err error
+	if schemaName == "" {
+		if strings.EqualFold(database.driver, "postgres") {
+			err = database.db.QueryRowContext(ctx, "SELECT current_schema()").Scan(&schemaName) //nolint:forbidigo // 读取当前连接的默认 Schema，不接收用户 SQL。
+			if err != nil {
+				return nil, errorsx.Internal("读取当前数据库 Schema 失败").WithCause(err)
+			}
+		} else {
+			schemaName = item.DatabaseName
+			if schemaName == "" {
+				err = database.db.QueryRowContext(ctx, "SELECT DATABASE()").Scan(&schemaName) //nolint:forbidigo // 读取当前连接的默认数据库，不接收用户 SQL。
+				if err != nil {
+					return nil, errorsx.Internal("读取当前数据库名称失败").WithCause(err)
+				}
+			}
+		}
+	}
+	if schemaName == "" {
+		return nil, errorsx.InvalidArgument("无法确定数据库 Schema，请在连接配置中填写")
+	}
+	var db *gorm.DB
+	db, err = dbmeta.Bind(database.db, database.driver)
+	if err != nil {
+		return nil, errorsx.Internal("初始化数据库元数据查询失败").WithCause(err)
+	}
+	var physicalTables []dbmeta.Table
+	physicalTables, err = dbmeta.ListTables(ctx, db, database.driver, dbmeta.TableScope{Schema: schemaName, IncludeViews: true, Limit: 500})
+	if err != nil {
+		return nil, errorsx.Internal("读取数据库表结构失败").WithCause(err)
+	}
+	tables := make([]*adminv1.BiSourceSchemaTable, 0, len(physicalTables))
+	byName := make(map[string]*adminv1.BiSourceSchemaTable, len(physicalTables))
+	tableNames := make([]string, 0, len(physicalTables))
+	for _, physical := range physicalTables {
+		if !biSourceIdentifierPattern.MatchString(physical.SchemaName) || !biSourceIdentifierPattern.MatchString(physical.TableName) {
+			continue
+		}
+		table := &adminv1.BiSourceSchemaTable{Key: sourceTableKey(physical.SchemaName, physical.TableName), SchemaName: physical.SchemaName, Name: physical.TableName, TableType: physical.Type, Comment: physical.TableComment}
+		tables = append(tables, table)
+		byName[physical.TableName] = table
+		tableNames = append(tableNames, physical.TableName)
+	}
+	var physicalColumns []dbmeta.Column
+	physicalColumns, err = dbmeta.ListColumns(ctx, db, database.driver, schemaName, tableNames, false)
+	if err != nil {
+		return nil, errorsx.Internal("读取数据库字段结构失败").WithCause(err)
+	}
+	columnsByName := make(map[string]map[string]*adminv1.BiSourceSchemaColumn)
+	for _, physical := range physicalColumns {
+		if !biSourceIdentifierPattern.MatchString(physical.Name) {
+			continue
+		}
+		table := byName[physical.TableName]
+		column := &adminv1.BiSourceSchemaColumn{Name: physical.Name, DataType: physical.DataType, Nullable: strings.EqualFold(physical.IsNullable, "YES"), Comment: physical.Comment}
+		table.Columns = append(table.Columns, column)
+		if columnsByName[physical.TableName] == nil {
+			columnsByName[physical.TableName] = make(map[string]*adminv1.BiSourceSchemaColumn)
+		}
+		columnsByName[physical.TableName][physical.Name] = column
+	}
+	var constraints []dbmeta.ConstraintColumn
+	constraints, err = dbmeta.ListConstraintColumns(ctx, db, schemaName, tableNames)
+	if err != nil {
+		return nil, errorsx.Internal("读取数据库唯一键失败").WithCause(err)
+	}
+	type constraintKey struct{ table, name, kind string }
+	grouped := make(map[constraintKey][]string)
+	for _, column := range constraints {
+		key := constraintKey{column.TableName, column.ConstraintName, column.ConstraintType}
+		grouped[key] = append(grouped[key], column.ColumnName)
+	}
+	for key, names := range grouped {
+		if len(names) != 1 {
+			continue
+		}
+		if column := columnsByName[key.table][names[0]]; column != nil {
+			column.Unique = true
+			column.PrimaryKey = column.PrimaryKey || key.kind == "PRIMARY KEY"
+		}
+	}
+	return tables, nil
+}
+
+// sourceTableKey 返回数据库 Schema 与表名组成的稳定标识。
+func sourceTableKey(schemaName, tableName string) string {
+	return schemaName + "." + tableName
+}
+
+// executeConfiguredDefinition 执行由封闭编译器生成的参数化只读 SQL，结果保持十进制字符串与空值约定。
+func executeConfiguredDefinition(ctx context.Context, database *configuredDatabase, execution *dto.CardExecution, args []any, limit int32) (bi.QueryResult, error) {
+	queryText, columns := execution.SQL, execution.Columns
+	var err error
+	queryRows := database.db.QueryContext
+	zone := execution.ReportTimezone
+	if execution.TimeRangeInstant && (database.driver == "mysql" || database.driver == "tidb") {
+		zone = "UTC"
+	}
+	if zone != "" {
+		var conn *sql.Conn
+		var restore func()
+		conn, restore, err = database.reportConnection(ctx, zone)
+		if err != nil {
+			return bi.QueryResult{}, errorsx.InvalidArgument("BI 数据库不支持此报表时区").WithCause(err)
+		}
+		defer restore()
+		queryRows = conn.QueryContext
+	}
+	var rows *sql.Rows
+	rows, err = queryRows(ctx, queryText, args...) // 查询由白名单字段、固定聚合和参数占位符构造。
+	if err != nil {
+		return bi.QueryResult{}, errorsx.Internal("执行配置数据源查询失败").WithCause(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var names []string
+	names, err = rows.Columns()
+	if err != nil {
+		return bi.QueryResult{}, errorsx.Internal("读取结果字段失败").WithCause(err)
+	}
+	if len(names) != len(columns) {
+		return bi.QueryResult{}, errorsx.InvalidArgument("查询结果字段与指标定义不一致")
+	}
+	for index, name := range names {
+		if name != columns[index].Code {
+			return bi.QueryResult{}, errorsx.InvalidArgument("查询结果字段与指标定义不一致")
+		}
+	}
+
+	var types []*sql.ColumnType
+	types, err = rows.ColumnTypes()
+	if err != nil {
+		return bi.QueryResult{}, errorsx.Internal("读取结果类型失败").WithCause(err)
+	}
+	for index, column := range columns {
+		actual := types[index].DatabaseTypeName()
+		// 已保存执行定义可能仍把纯时刻的原始结果标为日期。
+		if actual != "" && sourceFieldType(actual) != column.Type && !(column.Type == bi.FieldTypeDate && isSourceClockType(strings.ToLower(actual))) {
+			return bi.QueryResult{}, errorsx.InvalidArgument("查询结果类型与公共模型不一致")
+		}
+	}
+	values := make([][]string, 0, limit)
+	for rows.Next() {
+		cells := make([]any, len(columns))
+		pointers := make([]any, len(columns))
+		for index := range cells {
+			pointers[index] = &cells[index]
+		}
+		if err = rows.Scan(pointers...); err != nil {
+			return bi.QueryResult{}, errorsx.Internal("读取配置数据源结果失败").WithCause(err)
+		}
+		row := make([]string, 0, len(cells))
+		for index, value := range cells {
+			if columns[index].Type == bi.FieldTypeNumber && value != nil {
+				if _, ok := new(big.Rat).SetString(formatConfiguredValue(value)); !ok {
+					return bi.QueryResult{}, errorsx.InvalidArgument("查询结果不是有效数值")
+				}
+			}
+			if date, ok := value.(time.Time); ok && types[index].DatabaseTypeName() == "DATE" {
+				row = append(row, date.Format(time.DateOnly))
+				continue
+			}
+			row = append(row, formatConfiguredValue(value))
+		}
+		values = append(values, row)
+	}
+	if err = rows.Err(); err != nil {
+		return bi.QueryResult{}, errorsx.Internal("遍历配置数据源结果失败").WithCause(err)
+	}
+	truncated := int32(len(values)) > limit
+	if truncated {
+		values = values[:limit]
+	}
+	return bi.QueryResult{Columns: columns, Rows: values, Truncated: truncated}, nil
+}
+
+// formatConfiguredValue 将数据库扫描出的任意单元格值格式化为结果字符串，统一时间与二进制类型的展示形式。
+func formatConfiguredValue(value any) string {
+	switch item := value.(type) {
+	case nil:
+		return ""
+	case []byte:
+		return string(item)
+	case time.Time:
+		return item.Format("2006-01-02 15:04:05")
+	default:
+		return fmt.Sprint(item)
+	}
 }

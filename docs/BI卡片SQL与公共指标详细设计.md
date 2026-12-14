@@ -45,7 +45,7 @@
 
 | 位置 | 改造前行为 | 本次实现 |
 | --- | --- | --- |
-| `backend/internal/biz/bi/admin/sql_source.go` | 根据查询规格即时生成 SQL 和参数，指标为物理列加聚合函数 | 复用表关联、过滤和方言渲染，加入指标表达式编译和可保存的 SQL 参数描述 |
+| `backend/internal/biz/bi/admin/bi_source.go` | 根据查询规格即时生成 SQL 和参数，指标为物理列加聚合函数 | 复用表关联、过滤和方言渲染，加入指标表达式编译和可保存的 SQL 参数描述 |
 | `backend/internal/biz/bi/admin/dto/source.go` | 指标包含 `table`、`column` 和允许的 `aggregations` | 改为固定聚合表达式、单位和指标修订号 |
 | `backend/pkg/bi/types.go` | 每次查询选择指标编码及聚合方式 | 每次查询只选择指标编码，聚合属于公共指标定义 |
 | `backend/internal/biz/bi/admin/bi_card.go` | 保存语义 JSON 和图表配置，取数时执行 JSON | 增加编译产物、公式预览、公共指标同步和卡片并发版本校验 |
@@ -514,7 +514,7 @@ sequenceDiagram
 | 不相关更新 | 密码或画布坐标变化不会仅因源版本加一使发布指标失效 |
 | Adapter 与 AI | 代码注册源只选择固定指标；问数提示和工具不再输出聚合覆盖，模型仍不得直接生成可执行 SQL |
 
-后端在现有 `bi_card_test.go`、`bi_query_model_test.go`、`bi_query_record_test.go` 等集成场景中补充关键行为测试；纯表达式测试放领域子包。前端在现有 BI 测试中覆盖预览失效、冲突保留输入、同步提示、字段映射和发布失效；不写只匹配组件源码字符串的替代测试。
+后端在现有 `bi_card_test.go`、`bi_query_test.go`、`bi_query_record_test.go` 等集成场景中补充关键行为测试；纯表达式测试放领域子包。前端在现有 BI 测试中覆盖预览失效、冲突保留输入、同步提示、字段映射和发布失效；不写只匹配组件源码字符串的替代测试。
 
 ### 17.2 实现完成后的命令
 

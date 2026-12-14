@@ -13,8 +13,12 @@
 
 ## Biz 根目录与 Case 拆分
 - `internal/biz/<module>` 根目录的业务代码只允许两类 Case。主 Case 与 Proto `XxxService` 一一对应，基础数据 Case 与单张表及其生成的 Repository 一一对应，供多个业务复用。`init.go` 只负责依赖注册。
-- 每个 Case 的定义、构造函数、业务逻辑和私有方法集中在同一个文件中。主 Case 将服务名的 `Service` 后缀替换为 `Case`，例如 `BaseUserService` 对应的 `BaseUserCase` 统一写在 `system/admin/base_user.go`。
-- 确需提取逻辑或拆分文件时，按业务职责创建或复用子目录，将函数和类型放入独立 Go 子包，由原 Case 调用。禁止在根目录平铺 `*_helper.go`、`*_validate.go` 等辅助文件。对外注册和 Wire 只暴露 Proto 对应的主 Service/Case。
+- 主 Case 将服务名的 `Service` 后缀替换为 `Case`，例如 `BaseUserService` 对应的 `BaseUserCase` 统一写在 `system/admin/base_user.go`。对外注册和 Wire 只暴露 Proto 对应的主 Service/Case。
+- **一个 Case 只允许一个实现文件。** 修改前在当前 Go 包定位 `type XxxCase struct` 所在文件。构造函数、业务逻辑、专用辅助函数及所有以 `XxxCase` 或 `*XxxCase` 为接收者的公开、私有方法都写在该文件。
+- 扩展已有 Case 时，禁止在同包另建文件或向历史拆分文件追加方法。修改散落在其他文件中的方法时，将该方法移回定义文件。交付前按接收者逐一核对本次新增或修改的方法。
+- `AiPluginCase` 定义在 `ai_plugin.go`，`func (c *AiPluginCase) SyncBuiltinTools(...)` 只能写在此文件，禁止写到 `ai_plugin_pool.go`、`ai_plugin_tool.go` 等同包文件。
+- 确需拆分时，按业务职责创建或复用子目录，将独立逻辑提取为 Go 子包中的函数或独立类型，由原 Case 调用。原 Case 的方法仍留在定义文件，禁止在根目录平铺辅助文件。
+- 同一 Case 的回归测试只放在对应的 `<name>_test.go`。例如 `AiPluginCase` 的测试统一写在 `ai_plugin_test.go`，禁止按功能另建 `ai_plugin_tool_test.go`，也不能在测试文件中给原 Case 增加方法。
 
 ## 数据库迁移脚本
 - 修改前核对 `backend/internal/const/project.go` 中的 `Version` 和 `backend/migration/assets` 下的实际目录。优先使用已有的初始化脚本（当前为 `v0.0.1`），不得根据应用版本自动创建迁移目录。

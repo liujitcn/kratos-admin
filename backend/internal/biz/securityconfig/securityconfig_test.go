@@ -1,6 +1,7 @@
 package securityconfig
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -36,5 +37,35 @@ func TestLiveAIHTTPClientAppliesRevocation(t *testing.T) {
 	if err == nil {
 		_ = response.Body.Close()
 		t.Fatal("撤销白名单后，已有客户端仍能访问私网")
+	}
+}
+
+// TestSecurityConfiguredClientAllowsExplicitPrivateCIDR 验证显式授权的私网 CIDR 可访问。
+func TestSecurityConfiguredClientAllowsExplicitPrivateCIDR(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("ok"))
+	}))
+	defer server.Close()
+	previous := Current()
+	configured := previous
+	configured.AIAllowedCIDRs = []string{"127.0.0.1/32"}
+	Set(configured)
+	t.Cleanup(func() { Set(previous) })
+
+	client, err := Current().AIHTTPClient(time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := http.NewRequestWithContext(context.Background(), http.MethodGet, server.URL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", response.StatusCode)
 	}
 }

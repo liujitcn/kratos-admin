@@ -1,15 +1,23 @@
 package biz
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"strings"
+	"text/template"
 	"time"
 	"unicode/utf8"
 
 	"github.com/go-kratos/kratos/v3/log"
+	"github.com/liujitcn/go-utils/id"
+	_string "github.com/liujitcn/go-utils/string"
+	_time "github.com/liujitcn/go-utils/time"
+	"github.com/liujitcn/gorm-kit/repository"
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
 	adminv1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/system/admin/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/system/admin/dto"
@@ -19,42 +27,56 @@ import (
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
 	"github.com/liujitcn/kratos-admin/backend/internal/i18n"
 	"github.com/liujitcn/kratos-admin/backend/pkg/notification"
+	commonv1 "github.com/liujitcn/kratos-core/api/gen/go/common/v1"
 	"github.com/liujitcn/kratos-core/biz"
 	coreconst "github.com/liujitcn/kratos-core/const"
 	"github.com/liujitcn/kratos-core/errorsx"
 	"github.com/liujitcn/kratos-core/queue"
 	"github.com/liujitcn/kratos-core/sse"
-
-	"github.com/liujitcn/go-utils/id"
-	_string "github.com/liujitcn/go-utils/string"
-	_time "github.com/liujitcn/go-utils/time"
-	"github.com/liujitcn/gorm-kit/repository"
 	"github.com/liujitcn/kratos-kit/database/gorm"
+	"github.com/liujitcn/kratos-kit/notify"
 	queueData "github.com/liujitcn/kratos-kit/queue/data"
 	"github.com/microcosm-cc/bluemonday"
 	"gorm.io/gen"
 	"gorm.io/gen/field"
+	gormdb "gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
 const messageDispatchStream = "base.message.dispatch"
+
 const messageScheduleStream = "base.message.schedule"
+
 const messageNotificationStream = "base.notification"
+
 const messageNotificationEvent = "inbox.changed"
+
 const messageDispatchBatchSize = 500
+
 const messageDispatchLease = 5 * time.Minute
+
 const messageDeliveryCleanupBatchSize = 1000
+
 const messageDispatchMaxAttempts = 5
+
 const messageDispatchRetryBase = time.Minute
+
 const messageDispatchRetryMaxDelay = 15 * time.Minute
+
 const defaultMessageRetentionDays = 180
+
 const maxMessageActionParamsBytes = 16 << 10
+
 const maxMessageActionDepth = 8
+
 const maxMessageActionKeyRunes = 64
+
 const maxMessageActionStringRunes = 512
+
 const defaultMessageActionParams = "{}"
 
 var messageRichTextPolicy = bluemonday.UGCPolicy()
+
 var messageMarkdownPolicy = bluemonday.StrictPolicy()
 
 // BaseMessageCase 消息管理和异步投递业务实例。
@@ -800,11 +822,6 @@ func (c *BaseMessageCase) ProcessScheduledMessage(ctx context.Context, task *dto
 	return nil
 }
 
-// scheduledMessageID 生成定时消息在延迟队列中的稳定编号。
-func scheduledMessageID(messageID int64) string {
-	return fmt.Sprintf("message:%d", messageID)
-}
-
 // RevokeBaseMessage 撤回已发布或发布中的消息。
 func (c *BaseMessageCase) RevokeBaseMessage(ctx context.Context, id int64) error {
 	entity, err := c.FindByID(ctx, id)
@@ -1343,12 +1360,6 @@ func (c *BaseMessageCase) validateMessageForm(ctx context.Context, tenantID int6
 	return nil
 }
 
-// messageAudienceKey 返回受众去重键，仅部门受众区分是否包含子部门。
-func messageAudienceKey(audience *adminv1.BaseMessageAudienceForm) string {
-	includeChildren := audience.GetType() == basev1.MessageAudienceType_MESSAGE_AUDIENCE_TYPE_DEPT && audience.GetIncludeChildren()
-	return fmt.Sprintf("%d:%d:%t", audience.GetType(), audience.GetId(), includeChildren)
-}
-
 // validateActionTarget 校验消息动作目标是否为已启用移动端菜单注册的稳定视图键。
 func (c *BaseMessageCase) validateActionTarget(ctx context.Context, actionType basev1.MessageActionType, target string) error {
 	if actionType != basev1.MessageActionType_MESSAGE_ACTION_TYPE_VIEW_KEY {
@@ -1476,132 +1487,6 @@ func (c *BaseMessageCase) newBaseMessage(ctx context.Context, req *adminv1.BaseM
 		Status: int32(basev1.MessageStatus_MESSAGE_STATUS_DRAFT), ScheduledAt: parseMessageTime(req.GetScheduledAt()), ExpiresAt: parseMessageTime(req.GetExpiresAt()),
 		Version: 1, CreatedBy: senderID, UpdatedBy: senderID, CreatedAt: now,
 	}, nil
-}
-
-// sanitizeMessageContent 按正文格式清洗富文本或 Markdown 原生 HTML，阻止可执行标记入库。
-func sanitizeMessageContent(content string, format basev1.MessageContentFormat) (string, error) {
-	switch format {
-	case basev1.MessageContentFormat_MESSAGE_CONTENT_FORMAT_SAFE_MARKDOWN:
-		content = messageMarkdownPolicy.Sanitize(content)
-	case basev1.MessageContentFormat_MESSAGE_CONTENT_FORMAT_RICH_TEXT:
-		content = messageRichTextPolicy.Sanitize(content)
-	default:
-		return content, nil
-	}
-	if content == "" {
-		return "", errorsx.InvalidArgument("消息正文清洗后不能为空")
-	}
-	return content, nil
-}
-
-// normalizeMessageActionParams 将空动作参数转换为可持久化的 JSON 对象。
-func normalizeMessageActionParams(raw string) string {
-	if raw == "" {
-		return defaultMessageActionParams
-	}
-	return raw
-}
-
-// validatePublishedMessage 校验绕过 Proto 的业务发布请求边界。
-func validatePublishedMessage(request notification.Message) error {
-	if request.CategoryCode == "" {
-		return errorsx.InvalidArgument("消息分类编码不能为空")
-	}
-	if utf8.RuneCountInString(request.Title) == 0 || utf8.RuneCountInString(request.Title) > 200 {
-		return errorsx.InvalidArgument("消息标题不能为空且不能超过200个字符")
-	}
-	if utf8.RuneCountInString(request.Content) == 0 || utf8.RuneCountInString(request.Content) > 20000 {
-		return errorsx.InvalidArgument("消息正文不能为空且不能超过20000个字符")
-	}
-	if utf8.RuneCountInString(request.Source) > 64 || utf8.RuneCountInString(request.IdempotencyKey) > 128 || utf8.RuneCountInString(request.SenderName) > 50 {
-		return errorsx.InvalidArgument("消息来源、幂等键或发送者名称长度无效")
-	}
-	if utf8.RuneCountInString(request.ActionTarget) > 255 {
-		return errorsx.InvalidArgument("消息动作目标不能超过255个字符")
-	}
-	switch request.ContentFormat {
-	case basev1.MessageContentFormat_MESSAGE_CONTENT_FORMAT_UNSPECIFIED,
-		basev1.MessageContentFormat_MESSAGE_CONTENT_FORMAT_PLAIN_TEXT,
-		basev1.MessageContentFormat_MESSAGE_CONTENT_FORMAT_SAFE_MARKDOWN,
-		basev1.MessageContentFormat_MESSAGE_CONTENT_FORMAT_RICH_TEXT:
-	default:
-		return errorsx.InvalidArgument("消息正文格式无效")
-	}
-	switch request.Priority {
-	case basev1.MessagePriority_MESSAGE_PRIORITY_UNSPECIFIED,
-		basev1.MessagePriority_MESSAGE_PRIORITY_NORMAL,
-		basev1.MessagePriority_MESSAGE_PRIORITY_IMPORTANT,
-		basev1.MessagePriority_MESSAGE_PRIORITY_URGENT:
-	default:
-		return errorsx.InvalidArgument("消息优先级无效")
-	}
-	switch request.ActionType {
-	case basev1.MessageActionType_MESSAGE_ACTION_TYPE_UNSPECIFIED,
-		basev1.MessageActionType_MESSAGE_ACTION_TYPE_VIEW_KEY:
-	default:
-		return errorsx.InvalidArgument("消息动作类型无效")
-	}
-	var err error
-	err = validateMessageActionParams(request.ActionParams)
-	if err != nil {
-		return err
-	}
-	if request.ExpiresAt > 0 && request.ExpiresAt <= time.Now().UnixMilli() {
-		return errorsx.InvalidArgument("消息过期时间必须晚于当前时间")
-	}
-	return nil
-}
-
-// validateMessageActionParams 校验动作参数 JSON 的大小、深度和字符串边界。
-func validateMessageActionParams(raw string) error {
-	if raw == "" {
-		return nil
-	}
-	if len([]byte(raw)) > maxMessageActionParamsBytes {
-		return errorsx.InvalidArgument("消息动作参数不能超过16KB")
-	}
-	var value any
-	var err error
-	err = json.Unmarshal([]byte(raw), &value)
-	if err != nil {
-		return errorsx.InvalidArgument("消息动作参数必须是有效JSON")
-	}
-	return validateMessageActionValue(value, 0)
-}
-
-// validateMessageActionValue 递归校验动作参数对象的结构边界。
-func validateMessageActionValue(value any, depth int) error {
-	var err error
-	switch item := value.(type) {
-	case map[string]any:
-		if depth >= maxMessageActionDepth {
-			return errorsx.InvalidArgument("消息动作参数嵌套层级过深")
-		}
-		for key, child := range item {
-			if utf8.RuneCountInString(key) > maxMessageActionKeyRunes {
-				return errorsx.InvalidArgument("消息动作参数键名过长")
-			}
-			err = validateMessageActionValue(child, depth+1)
-			if err != nil {
-				return err
-			}
-		}
-	case []any:
-		if depth >= maxMessageActionDepth {
-			return errorsx.InvalidArgument("消息动作参数嵌套层级过深")
-		}
-		for _, child := range item {
-			err = validateMessageActionValue(child, depth+1)
-			if err != nil {
-				return err
-			}
-		}
-	case string:
-		if utf8.RuneCountInString(item) > maxMessageActionStringRunes {
-			return errorsx.InvalidArgument("消息动作参数值过长")
-		}
-	}
-	return nil
 }
 
 // replaceDispatches 替换草稿消息的受众投递任务。
@@ -1751,21 +1636,6 @@ func (c *BaseMessageCase) failDispatch(ctx context.Context, dispatch *models.Bas
 	return cause
 }
 
-// messageDispatchRetryDelay 计算投递失败后的指数退避时间，并限制最大等待时长。
-func messageDispatchRetryDelay(attempt int32) time.Duration {
-	if attempt <= 1 {
-		return messageDispatchRetryBase
-	}
-	delay := messageDispatchRetryBase
-	for index := int32(1); index < attempt; index++ {
-		delay *= 2
-		if delay >= messageDispatchRetryMaxDelay {
-			return messageDispatchRetryMaxDelay
-		}
-	}
-	return delay
-}
-
 // finishMessageIfCompleted 在全部投递任务完成后更新消息完成状态。
 func (c *BaseMessageCase) finishMessageIfCompleted(ctx context.Context, message *models.BaseMessage) error {
 	var err error
@@ -1846,6 +1716,521 @@ func (c *BaseMessageCase) publishNotificationChanged(ctx context.Context, tenant
 	c.sse.PublishJSON(ctx, streamID, messageNotificationEvent, map[string]any{"change_type": "delivered", "message_id": messageID})
 }
 
+const (
+	messageProviderDeliveryBatchSize = 100
+)
+
+// createProviderDeliveryRecords 按分类当前绑定的 Provider 构造幂等投递记录。
+func (c *BaseMessageCase) createProviderDeliveryRecords(ctx context.Context, dispatch *models.BaseMessageDispatch, message *models.BaseMessage, providerIDs []int64, users []*models.BaseUser) ([]*models.BaseMessageDelivery, error) {
+	if len(providerIDs) == 0 {
+		return nil, nil
+	}
+	var providers []*models.BaseMessageProvider
+	var err error
+	providers, err = c.categoryCase.providerRepo.ListByIDs(ctx, providerIDs)
+	if err != nil {
+		return nil, err
+	}
+	if len(providers) != len(providerIDs) {
+		return nil, errorsx.ResourceNotFound("消息分类绑定的 Provider 不存在")
+	}
+	providerByID := make(map[int64]*models.BaseMessageProvider, len(providers))
+	for _, provider := range providers {
+		providerByID[provider.ID] = provider
+	}
+	templateQuery := c.categoryCase.templateRepo.Query(ctx).BaseMessageTemplate
+	var templates []*models.BaseMessageTemplate
+	templates, err = c.categoryCase.templateRepo.List(ctx,
+		repository.Where(templateQuery.CategoryID.Eq(message.CategoryID)),
+		repository.Where(templateQuery.ProviderID.In(providerIDs...)),
+	)
+	if err != nil {
+		return nil, err
+	}
+	templateByProvider := make(map[int64]*models.BaseMessageTemplate, len(templates))
+	for _, messageTemplate := range templates {
+		templateByProvider[messageTemplate.ProviderID] = messageTemplate
+	}
+	now := time.Now()
+	records := make([]*models.BaseMessageDelivery, 0, len(providerIDs)*len(users))
+	for _, providerID := range providerIDs {
+		provider := providerByID[providerID]
+		if provider == nil {
+			return nil, errorsx.ResourceNotFound("消息分类绑定的 Provider 不存在")
+		}
+		if provider.Status == int32(commonv1.Status_STATUS_ENABLE) && templateByProvider[providerID] == nil {
+			return nil, errorsx.ResourceNotFound("消息分类 Provider 模板不存在")
+		}
+		status := _const.MessageDeliveryStatusPending
+		lastError := ""
+		if provider.Status != int32(commonv1.Status_STATUS_ENABLE) {
+			status, lastError = _const.MessageDeliveryStatusSkipped, "Provider disabled"
+		}
+		if isBroadcastMessageProvider(provider) {
+			if dispatch.CursorUserID == 0 {
+				records = append(records, newProviderDeliveryRecord(message, provider.ID, 0, status, lastError, now))
+			}
+			continue
+		}
+		for _, user := range users {
+			records = append(records, newProviderDeliveryRecord(message, provider.ID, user.ID, status, lastError, now))
+		}
+	}
+	return records, nil
+}
+
+// processPendingProviderDeliveries 认领并处理到期的 Provider 投递记录。
+func (c *BaseMessageCase) processPendingProviderDeliveries(ctx context.Context, messageID int64) (int, error) {
+	now := time.Now()
+	query := c.deliveryRepo.Query(ctx).BaseMessageDelivery
+	retryReady := field.Or(query.NextRetryAt.Eq(0), query.NextRetryAt.Lte(now.UnixMilli()))
+	claimable := field.Or(
+		field.And(query.Status.Eq(_const.MessageDeliveryStatusPending), retryReady),
+		field.And(query.Status.Eq(_const.MessageDeliveryStatusRunning), query.LockedUntil.Lte(now.UnixMilli())),
+	)
+	opts := []repository.QueryOption{
+		repository.Where(query.DeliveryType.Eq(_const.MessageDeliveryTypeProvider)),
+		repository.Where(claimable),
+		repository.Order(query.ID.Asc()),
+		repository.Limit(messageProviderDeliveryBatchSize),
+	}
+	if messageID > 0 {
+		opts = append(opts, repository.Where(query.MessageID.Eq(messageID)))
+	}
+	records, err := c.deliveryRepo.List(ctx, opts...)
+	if err != nil {
+		return 0, err
+	}
+	processed := 0
+	for _, record := range records {
+		if record.Status == _const.MessageDeliveryStatusRunning && record.AttemptCount >= messageDispatchMaxAttempts {
+			if err = c.finishProviderDelivery(ctx, record, _const.MessageDeliveryStatusFailed, "Provider send interrupted", "", 0); err != nil {
+				return processed, err
+			}
+			processed++
+			continue
+		}
+		var claimed bool
+		claimed, err = c.claimProviderDelivery(ctx, record, time.Now())
+		if err != nil {
+			return processed, err
+		}
+		if !claimed {
+			continue
+		}
+		var receipt *notify.Receipt
+		var skipped bool
+		receipt, skipped, err = c.sendProviderDelivery(ctx, record)
+		status, lastError, nextRetryAt := _const.MessageDeliveryStatusSucceeded, "", int64(0)
+		if skipped {
+			status, lastError = _const.MessageDeliveryStatusSkipped, "Recipient unavailable"
+		} else if err != nil {
+			log.Error(fmt.Sprintf("provider delivery failed: message=%d provider=%d user=%d: %v", record.MessageID, record.ProviderID, record.UserID, err))
+			lastError = "Provider send failed"
+			if record.AttemptCount < messageDispatchMaxAttempts {
+				status = _const.MessageDeliveryStatusPending
+				nextRetryAt = time.Now().Add(messageDispatchRetryDelay(record.AttemptCount)).UnixMilli()
+			} else {
+				status = _const.MessageDeliveryStatusFailed
+			}
+		}
+		receiptID := ""
+		if receipt != nil {
+			receiptID = receipt.MessageID
+		}
+		if err = c.finishProviderDelivery(ctx, record, status, lastError, receiptID, nextRetryAt); err != nil {
+			return processed, err
+		}
+		processed++
+	}
+	return processed, nil
+}
+
+// sendProviderDelivery 按投递记录读取 Provider 当前配置和分类模板并执行发送。
+func (c *BaseMessageCase) sendProviderDelivery(ctx context.Context, delivery *models.BaseMessageDelivery) (*notify.Receipt, bool, error) {
+	message, err := c.FindByID(ctx, delivery.MessageID)
+	if err != nil {
+		return nil, false, err
+	}
+	if message.Status == int32(basev1.MessageStatus_MESSAGE_STATUS_REVOKED) {
+		return nil, true, nil
+	}
+	providerQuery := c.categoryCase.providerRepo.Query(ctx).BaseMessageProvider
+	provider, err := c.categoryCase.providerRepo.Find(ctx, repository.Where(providerQuery.ID.Eq(delivery.ProviderID)))
+	if errors.Is(err, gormdb.ErrRecordNotFound) {
+		return nil, true, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	if provider.Status != int32(commonv1.Status_STATUS_ENABLE) {
+		return nil, true, nil
+	}
+	templateQuery := c.categoryCase.templateRepo.Query(ctx).BaseMessageTemplate
+	messageTemplate, err := c.categoryCase.templateRepo.Find(ctx,
+		repository.Where(templateQuery.CategoryID.Eq(message.CategoryID)),
+		repository.Where(templateQuery.ProviderID.Eq(delivery.ProviderID)),
+	)
+	if err != nil {
+		return nil, false, err
+	}
+	var user *models.BaseUser
+	if delivery.UserID > 0 {
+		userQuery := c.baseUserRepo.Query(ctx).BaseUser
+		user, err = c.baseUserRepo.Find(ctx,
+			repository.Where(userQuery.ID.Eq(delivery.UserID)),
+			repository.Where(userQuery.TenantID.Eq(delivery.TenantID)),
+		)
+		if errors.Is(err, gormdb.ErrRecordNotFound) {
+			return nil, true, nil
+		}
+		if err != nil {
+			return nil, false, err
+		}
+	}
+	var recipient notify.Recipient
+	var available bool
+	recipient, available, err = c.messageProviderRecipient(ctx, provider, user)
+	if err != nil {
+		return nil, false, err
+	}
+	if !available {
+		return nil, true, nil
+	}
+	var payload notify.Message
+	payload, err = buildMessageProviderPayload(message, messageTemplate, provider, user, recipient)
+	if err != nil {
+		return nil, false, err
+	}
+	var receipt *notify.Receipt
+	receipt, err = c.providerManager.Send(ctx, provider, payload)
+	return receipt, false, err
+}
+
+// claimProviderDelivery 使用租约原子认领单条 Provider 投递。
+func (c *BaseMessageCase) claimProviderDelivery(ctx context.Context, delivery *models.BaseMessageDelivery, now time.Time) (bool, error) {
+	query := c.deliveryRepo.Query(ctx).BaseMessageDelivery
+	retryReady := field.Or(query.NextRetryAt.Eq(0), query.NextRetryAt.Lte(now.UnixMilli()))
+	claimable := field.Or(
+		field.And(query.Status.Eq(_const.MessageDeliveryStatusPending), retryReady),
+		field.And(query.Status.Eq(_const.MessageDeliveryStatusRunning), query.LockedUntil.Lte(now.UnixMilli())),
+	)
+	conditions := []gen.Condition{
+		query.TenantID.Eq(delivery.TenantID),
+		query.MessageID.Eq(delivery.MessageID),
+		query.DeliveryType.Eq(_const.MessageDeliveryTypeProvider),
+		query.ProviderID.Eq(delivery.ProviderID),
+		query.UserID.Eq(delivery.UserID),
+		claimable,
+		query.AttemptCount.Lt(messageDispatchMaxAttempts),
+	}
+	// 有主键时精确按主键定位，避免同元组脏数据被一并更新。
+	if delivery.ID > 0 {
+		conditions = append(conditions, query.ID.Eq(delivery.ID))
+	}
+	token := id.NewGUIDv4NoHyphen()
+	result, err := query.WithContext(ctx).
+		Where(conditions...).
+		UpdateSimple(
+			query.Status.Value(_const.MessageDeliveryStatusRunning),
+			query.AttemptCount.Add(1),
+			query.LockToken.Value(token),
+			query.LockedUntil.Value(now.Add(messageDispatchLease).UnixMilli()),
+		)
+	if err != nil {
+		return false, err
+	}
+	if result.RowsAffected == 0 {
+		return false, nil
+	}
+	delivery.Status = _const.MessageDeliveryStatusRunning
+	delivery.AttemptCount++
+	delivery.LockToken = token
+	delivery.LockedUntil = now.Add(messageDispatchLease).UnixMilli()
+	return true, nil
+}
+
+// finishProviderDelivery 保存当前租约的 Provider 结果并同步已发布消息统计。
+func (c *BaseMessageCase) finishProviderDelivery(ctx context.Context, delivery *models.BaseMessageDelivery, status int32, lastError, receiptID string, nextRetryAt int64) error {
+	return c.tx.Transaction(ctx, func(txCtx context.Context) error {
+		messageQuery := c.Query(txCtx).BaseMessage
+		message, err := c.Find(txCtx,
+			repository.Where(messageQuery.ID.Eq(delivery.MessageID)),
+			repository.Clauses(clause.Locking{Strength: "UPDATE"}),
+		)
+		if err != nil {
+			return err
+		}
+		query := c.deliveryRepo.Query(txCtx).BaseMessageDelivery
+		conditions := []gen.Condition{
+			query.TenantID.Eq(delivery.TenantID),
+			query.MessageID.Eq(delivery.MessageID),
+			query.DeliveryType.Eq(_const.MessageDeliveryTypeProvider),
+			query.ProviderID.Eq(delivery.ProviderID),
+			query.UserID.Eq(delivery.UserID),
+			query.Status.Eq(_const.MessageDeliveryStatusRunning),
+			query.LockToken.Eq(delivery.LockToken),
+		}
+		// 有主键时精确按主键定位，避免同元组脏数据被一并更新。
+		if delivery.ID > 0 {
+			conditions = append(conditions, query.ID.Eq(delivery.ID))
+		}
+		var result gen.ResultInfo
+		result, err = query.WithContext(txCtx).
+			Where(conditions...).
+			UpdateSimple(
+				query.Status.Value(status),
+				query.NextRetryAt.Value(nextRetryAt),
+				query.ReceiptID.Value(receiptID),
+				query.LastError.Value(lastError),
+				query.LockToken.Value(""),
+				query.LockedUntil.Value(0),
+			)
+		if err != nil || result.RowsAffected == 0 || message.Status != int32(basev1.MessageStatus_MESSAGE_STATUS_PUBLISHED) {
+			return err
+		}
+		if status == _const.MessageDeliveryStatusSucceeded {
+			_, err = messageQuery.WithContext(txCtx).Where(messageQuery.ID.Eq(message.ID)).UpdateSimple(
+				messageQuery.DeliveredTotal.Add(1),
+			)
+		} else if status == _const.MessageDeliveryStatusFailed {
+			_, err = messageQuery.WithContext(txCtx).Where(messageQuery.ID.Eq(message.ID)).UpdateSimple(
+				messageQuery.FailedTotal.Add(1),
+			)
+		}
+		return err
+	})
+}
+
+// messageProviderRecipient 解析当前 Provider 所需的收件人标识。
+func (c *BaseMessageCase) messageProviderRecipient(ctx context.Context, provider *models.BaseMessageProvider, user *models.BaseUser) (notify.Recipient, bool, error) {
+	var err error
+	if isBroadcastMessageProvider(provider) {
+		return notify.Recipient{}, true, nil
+	}
+	if user == nil {
+		return notify.Recipient{}, false, nil
+	}
+	switch strings.ToLower(provider.Provider) {
+	case "email":
+		return notify.Recipient{Email: user.Email}, user.Email != "", nil
+	case "sms":
+		return notify.Recipient{Phone: user.Phone}, user.Phone != "", nil
+	case "wechat", "dingtalk", "feishu", "wechatwork":
+		accountQuery := c.thirdAccountRepo.Query(ctx).BaseThirdAccount
+		var account *models.BaseThirdAccount
+		account, err = c.thirdAccountRepo.Find(ctx,
+			repository.Where(accountQuery.TenantID.Eq(user.TenantID)),
+			repository.Where(accountQuery.UserID.Eq(user.ID)),
+			repository.Where(accountQuery.Provider.Eq(strings.ToLower(provider.Provider))),
+		)
+		if errors.Is(err, gormdb.ErrRecordNotFound) {
+			return notify.Recipient{}, false, nil
+		}
+		if err != nil {
+			return notify.Recipient{}, false, err
+		}
+		recipient := notify.Recipient{}
+		switch strings.ToLower(provider.Provider) {
+		case "wechat":
+			if account.Identifier == "" {
+				return notify.Recipient{}, false, nil
+			}
+			recipient.OpenID = account.Identifier
+		case "dingtalk":
+			if account.UnionID == "" {
+				return notify.Recipient{}, false, nil
+			}
+			recipient.UnionID = account.UnionID
+		case "wechatwork":
+			if account.Identifier == "" {
+				return notify.Recipient{}, false, nil
+			}
+			recipient.UserID = account.Identifier
+		case "feishu":
+			config, configErr := decodeMessageJSON(provider.Config)
+			if configErr != nil {
+				return notify.Recipient{}, false, configErr
+			}
+			receiveIDType, _ := config.AsMap()["receive_id_type"].(string)
+			switch receiveIDType {
+			case "union_id":
+				if account.UnionID == "" {
+					return notify.Recipient{}, false, nil
+				}
+				recipient.UnionID = account.UnionID
+			case "user_id", "chat_id":
+				return notify.Recipient{}, false, nil
+			case "email":
+				recipient.Email = user.Email
+				if user.Email == "" {
+					return notify.Recipient{}, false, nil
+				}
+			default:
+				if account.Identifier == "" {
+					return notify.Recipient{}, false, nil
+				}
+				recipient.OpenID = account.Identifier
+			}
+		}
+		return recipient, true, nil
+	default:
+		return notify.Recipient{}, false, fmt.Errorf("unsupported message Provider %q", provider.Provider)
+	}
+}
+
+// scheduledMessageID 生成定时消息在延迟队列中的稳定编号。
+func scheduledMessageID(messageID int64) string {
+	return fmt.Sprintf("message:%d", messageID)
+}
+
+// messageAudienceKey 返回受众去重键，仅部门受众区分是否包含子部门。
+func messageAudienceKey(audience *adminv1.BaseMessageAudienceForm) string {
+	includeChildren := audience.GetType() == basev1.MessageAudienceType_MESSAGE_AUDIENCE_TYPE_DEPT && audience.GetIncludeChildren()
+	return fmt.Sprintf("%d:%d:%t", audience.GetType(), audience.GetId(), includeChildren)
+}
+
+// sanitizeMessageContent 按正文格式清洗富文本或 Markdown 原生 HTML，阻止可执行标记入库。
+func sanitizeMessageContent(content string, format basev1.MessageContentFormat) (string, error) {
+	switch format {
+	case basev1.MessageContentFormat_MESSAGE_CONTENT_FORMAT_SAFE_MARKDOWN:
+		content = messageMarkdownPolicy.Sanitize(content)
+	case basev1.MessageContentFormat_MESSAGE_CONTENT_FORMAT_RICH_TEXT:
+		content = messageRichTextPolicy.Sanitize(content)
+	default:
+		return content, nil
+	}
+	if content == "" {
+		return "", errorsx.InvalidArgument("消息正文清洗后不能为空")
+	}
+	return content, nil
+}
+
+// normalizeMessageActionParams 将空动作参数转换为可持久化的 JSON 对象。
+func normalizeMessageActionParams(raw string) string {
+	if raw == "" {
+		return defaultMessageActionParams
+	}
+	return raw
+}
+
+// validatePublishedMessage 校验绕过 Proto 的业务发布请求边界。
+func validatePublishedMessage(request notification.Message) error {
+	if request.CategoryCode == "" {
+		return errorsx.InvalidArgument("消息分类编码不能为空")
+	}
+	if utf8.RuneCountInString(request.Title) == 0 || utf8.RuneCountInString(request.Title) > 200 {
+		return errorsx.InvalidArgument("消息标题不能为空且不能超过200个字符")
+	}
+	if utf8.RuneCountInString(request.Content) == 0 || utf8.RuneCountInString(request.Content) > 20000 {
+		return errorsx.InvalidArgument("消息正文不能为空且不能超过20000个字符")
+	}
+	if utf8.RuneCountInString(request.Source) > 64 || utf8.RuneCountInString(request.IdempotencyKey) > 128 || utf8.RuneCountInString(request.SenderName) > 50 {
+		return errorsx.InvalidArgument("消息来源、幂等键或发送者名称长度无效")
+	}
+	if utf8.RuneCountInString(request.ActionTarget) > 255 {
+		return errorsx.InvalidArgument("消息动作目标不能超过255个字符")
+	}
+	switch request.ContentFormat {
+	case basev1.MessageContentFormat_MESSAGE_CONTENT_FORMAT_UNSPECIFIED,
+		basev1.MessageContentFormat_MESSAGE_CONTENT_FORMAT_PLAIN_TEXT,
+		basev1.MessageContentFormat_MESSAGE_CONTENT_FORMAT_SAFE_MARKDOWN,
+		basev1.MessageContentFormat_MESSAGE_CONTENT_FORMAT_RICH_TEXT:
+	default:
+		return errorsx.InvalidArgument("消息正文格式无效")
+	}
+	switch request.Priority {
+	case basev1.MessagePriority_MESSAGE_PRIORITY_UNSPECIFIED,
+		basev1.MessagePriority_MESSAGE_PRIORITY_NORMAL,
+		basev1.MessagePriority_MESSAGE_PRIORITY_IMPORTANT,
+		basev1.MessagePriority_MESSAGE_PRIORITY_URGENT:
+	default:
+		return errorsx.InvalidArgument("消息优先级无效")
+	}
+	switch request.ActionType {
+	case basev1.MessageActionType_MESSAGE_ACTION_TYPE_UNSPECIFIED,
+		basev1.MessageActionType_MESSAGE_ACTION_TYPE_VIEW_KEY:
+	default:
+		return errorsx.InvalidArgument("消息动作类型无效")
+	}
+	var err error
+	err = validateMessageActionParams(request.ActionParams)
+	if err != nil {
+		return err
+	}
+	if request.ExpiresAt > 0 && request.ExpiresAt <= time.Now().UnixMilli() {
+		return errorsx.InvalidArgument("消息过期时间必须晚于当前时间")
+	}
+	return nil
+}
+
+// validateMessageActionParams 校验动作参数 JSON 的大小、深度和字符串边界。
+func validateMessageActionParams(raw string) error {
+	if raw == "" {
+		return nil
+	}
+	if len([]byte(raw)) > maxMessageActionParamsBytes {
+		return errorsx.InvalidArgument("消息动作参数不能超过16KB")
+	}
+	var value any
+	var err error
+	err = json.Unmarshal([]byte(raw), &value)
+	if err != nil {
+		return errorsx.InvalidArgument("消息动作参数必须是有效JSON")
+	}
+	return validateMessageActionValue(value, 0)
+}
+
+// validateMessageActionValue 递归校验动作参数对象的结构边界。
+func validateMessageActionValue(value any, depth int) error {
+	var err error
+	switch item := value.(type) {
+	case map[string]any:
+		if depth >= maxMessageActionDepth {
+			return errorsx.InvalidArgument("消息动作参数嵌套层级过深")
+		}
+		for key, child := range item {
+			if utf8.RuneCountInString(key) > maxMessageActionKeyRunes {
+				return errorsx.InvalidArgument("消息动作参数键名过长")
+			}
+			err = validateMessageActionValue(child, depth+1)
+			if err != nil {
+				return err
+			}
+		}
+	case []any:
+		if depth >= maxMessageActionDepth {
+			return errorsx.InvalidArgument("消息动作参数嵌套层级过深")
+		}
+		for _, child := range item {
+			err = validateMessageActionValue(child, depth+1)
+			if err != nil {
+				return err
+			}
+		}
+	case string:
+		if utf8.RuneCountInString(item) > maxMessageActionStringRunes {
+			return errorsx.InvalidArgument("消息动作参数值过长")
+		}
+	}
+	return nil
+}
+
+// messageDispatchRetryDelay 计算投递失败后的指数退避时间，并限制最大等待时长。
+func messageDispatchRetryDelay(attempt int32) time.Duration {
+	if attempt <= 1 {
+		return messageDispatchRetryBase
+	}
+	delay := messageDispatchRetryBase
+	for index := int32(1); index < attempt; index++ {
+		delay *= 2
+		if delay >= messageDispatchRetryMaxDelay {
+			return messageDispatchRetryMaxDelay
+		}
+	}
+	return delay
+}
+
 // parseMessageTime 解析表单时间并返回毫秒时间戳。
 func parseMessageTime(value string) int64 {
 	parsed := _time.StringTimeToTime(value)
@@ -1869,4 +2254,128 @@ func messageRetentionDays(category *models.BaseMessageCategory) int32 {
 		return defaultMessageRetentionDays
 	}
 	return category.RetentionDays
+}
+
+// buildMessageProviderPayload 根据分类模板构造Provider发送内容。
+func buildMessageProviderPayload(message *models.BaseMessage, messageTemplate *models.BaseMessageTemplate, provider *models.BaseMessageProvider, user *models.BaseUser, recipient notify.Recipient) (notify.Message, error) {
+	config, err := decodeMessageJSON(messageTemplate.Config)
+	if err != nil {
+		return notify.Message{}, fmt.Errorf("decode message template config: %w", err)
+	}
+	values := map[string]string{
+		"Title": message.Title, "Content": message.Content, "SenderName": message.SenderName,
+	}
+	if user != nil {
+		values["UserName"], values["NickName"], values["UserCode"] = user.UserName, user.NickName, user.UserCode
+		values["Email"], values["Phone"] = user.Email, user.Phone
+	}
+	title := messageTemplate.Title
+	if title == "" {
+		title = message.Title
+	}
+	content := messageTemplate.Content
+	if content == "" {
+		content = message.Content
+	}
+	title, err = renderMessageTemplateText(title, values)
+	if err != nil {
+		return notify.Message{}, err
+	}
+	content, err = renderMessageTemplateText(content, values)
+	if err != nil {
+		return notify.Message{}, err
+	}
+	contentFormat := basev1.MessageContentFormat(messageTemplate.ContentFormat)
+	if contentFormat == basev1.MessageContentFormat_MESSAGE_CONTENT_FORMAT_UNSPECIFIED {
+		contentFormat = basev1.MessageContentFormat(message.ContentFormat)
+	}
+	switch contentFormat {
+	case basev1.MessageContentFormat_MESSAGE_CONTENT_FORMAT_SAFE_MARKDOWN:
+		content = messageMarkdownPolicy.Sanitize(content)
+	case basev1.MessageContentFormat_MESSAGE_CONTENT_FORMAT_RICH_TEXT:
+		content = messageRichTextPolicy.Sanitize(content)
+	}
+	contentType := notify.PlainText
+	switch contentFormat {
+	case basev1.MessageContentFormat_MESSAGE_CONTENT_FORMAT_SAFE_MARKDOWN:
+		contentType = notify.Markdown
+	case basev1.MessageContentFormat_MESSAGE_CONTENT_FORMAT_RICH_TEXT:
+		contentType = notify.HTML
+	}
+	result := notify.Message{
+		Title: title, Content: content, ContentType: contentType,
+		Metadata: map[string]string{"message_id": fmt.Sprint(message.ID), "category_id": fmt.Sprint(message.CategoryID), "provider_id": fmt.Sprint(provider.ID)},
+	}
+	if recipient.Email != "" || recipient.Phone != "" || recipient.OpenID != "" || recipient.UnionID != "" || recipient.UserID != "" || recipient.ChatID != "" {
+		result.Recipients = []notify.Recipient{recipient}
+	}
+	settings := config.AsMap()
+	code, _ := settings["template_code"].(string)
+	params := make(map[string]string)
+	if rawParams, ok := settings["params"].(map[string]any); ok {
+		for key, value := range rawParams {
+			params[key], err = renderMessageTemplateText(fmt.Sprint(value), values)
+			if err != nil {
+				return notify.Message{}, err
+			}
+		}
+	}
+	var orderedParams []string
+	if rawParams, ok := settings["ordered_params"].([]any); ok {
+		orderedParams = make([]string, 0, len(rawParams))
+		for _, value := range rawParams {
+			var rendered string
+			rendered, err = renderMessageTemplateText(fmt.Sprint(value), values)
+			if err != nil {
+				return notify.Message{}, err
+			}
+			orderedParams = append(orderedParams, rendered)
+		}
+	}
+	urlValue, _ := settings["url"].(string)
+	if urlValue != "" {
+		urlValue, err = renderMessageTemplateText(urlValue, values)
+		if err != nil {
+			return notify.Message{}, err
+		}
+	}
+	if code != "" || len(params) > 0 || len(orderedParams) > 0 || urlValue != "" {
+		result.Template = &notify.Template{Code: code, Params: params, OrderedParams: orderedParams, URL: urlValue}
+	}
+	return result, nil
+}
+
+// isBroadcastMessageProvider 判断 Provider 是否不需要逐用户收件人。
+func isBroadcastMessageProvider(provider *models.BaseMessageProvider) bool {
+	if strings.EqualFold(provider.Provider, "webhook") {
+		return true
+	}
+	config, err := decodeMessageJSON(provider.Config)
+	if err != nil {
+		return false
+	}
+	implementation, _ := config.AsMap()["implementation"].(string)
+	return strings.EqualFold(implementation, "group")
+}
+
+// newProviderDeliveryRecord 构造一条带有初始状态的Provider投递记录。
+func newProviderDeliveryRecord(message *models.BaseMessage, providerID, userID int64, status int32, lastError string, now time.Time) *models.BaseMessageDelivery {
+	return &models.BaseMessageDelivery{
+		TenantID: message.TenantID, MessageID: message.ID,
+		DeliveryType: _const.MessageDeliveryTypeProvider, ProviderID: providerID, UserID: userID,
+		Status: status, LastError: lastError, ReceivedAt: now, CreatedAt: now,
+	}
+}
+
+// renderMessageTemplateText 将消息模板文本按收件人上下文渲染。
+func renderMessageTemplateText(raw string, values map[string]string) (string, error) {
+	parsed, err := template.New("message-provider").Option("missingkey=zero").Parse(raw)
+	if err != nil {
+		return "", fmt.Errorf("parse message template: %w", err)
+	}
+	var output bytes.Buffer
+	if err = parsed.Execute(&output, values); err != nil {
+		return "", fmt.Errorf("render message template: %w", err)
+	}
+	return output.String(), nil
 }

@@ -17,13 +17,20 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/cloudwego/eino/compose"
+	kratoserrors "github.com/go-kratos/kratos/v3/errors"
+	"github.com/go-kratos/kratos/v3/log"
+	"github.com/google/uuid"
 	"github.com/liujitcn/go-utils/id"
+	"github.com/liujitcn/gorm-kit/repository"
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/agent/callback"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/agent/middleware"
 	agentmodel "github.com/liujitcn/kratos-admin/backend/internal/biz/agent/model"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/agent/tool"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/ai"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/automation"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/dto"
@@ -34,10 +41,6 @@ import (
 	"github.com/liujitcn/kratos-admin/backend/pkg/agent"
 	"github.com/liujitcn/kratos-core/biz"
 	"github.com/liujitcn/kratos-core/errorsx"
-
-	kratoserrors "github.com/go-kratos/kratos/v3/errors"
-	"github.com/go-kratos/kratos/v3/log"
-	"github.com/liujitcn/gorm-kit/repository"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	"gorm.io/gen"
 	"gorm.io/gen/field"
@@ -955,101 +958,6 @@ type generatedProduct struct {
 	expiresAt   string
 }
 
-// collectGeneratedProducts 汇总工具输出里的文件产物并去重。
-// 优先读取结构化产物 JSON（含 download_url/filename，如 Gotenberg 的无后缀签名链接），
-// 再兜底扫描正文中带文档后缀的裸链接，拦截任意接口地址被误当文件拉取。
-func collectGeneratedProducts(tools []agent.ToolUsage) []generatedProduct {
-	seen := make(map[string]bool)
-	products := make([]generatedProduct, 0, len(tools))
-	add := func(rawURL, filename, expiresAt string) {
-		cleanURL := trimGeneratedFileURL(rawURL)
-		if cleanURL == "" || seen[cleanURL] {
-			return
-		}
-		filename = path.Base(strings.ReplaceAll(filename, `\`, "/"))
-		if filename == "" || filename == "." || filename == "/" {
-			filename = "生成文件"
-		}
-		extension := strings.ToLower(path.Ext(filename))
-		if !generatedFileExtensions[extension] {
-			return
-		}
-		seen[cleanURL] = true
-		if _, err := time.Parse(time.RFC3339, expiresAt); err != nil {
-			expiresAt = ""
-		}
-		products = append(products, generatedProduct{downloadURL: cleanURL, filename: filename, expiresAt: expiresAt})
-	}
-	for _, item := range tools {
-		var parts []struct {
-			Text string `json:"text"`
-		}
-		// 工具输出是 content parts 数组；解析失败时按纯文本整体处理。
-		texts := []string{item.Output}
-		if err := json.Unmarshal([]byte(item.Output), &parts); err == nil {
-			texts = texts[:0]
-			for _, part := range parts {
-				texts = append(texts, part.Text)
-			}
-		}
-		for _, text := range texts {
-			var produced struct {
-				DownloadURL string `json:"download_url"`
-				Filename    string `json:"filename"`
-				ExpiresAt   string `json:"expires_at"`
-			}
-			if err := json.Unmarshal([]byte(text), &produced); err == nil && produced.DownloadURL != "" {
-				add(produced.DownloadURL, produced.Filename, produced.ExpiresAt)
-				continue
-			}
-			for _, rawURL := range generatedFileURLPattern.FindAllString(text, -1) {
-				base := trimGeneratedFileURL(rawURL)
-				if query := strings.IndexByte(base, '?'); query >= 0 {
-					base = base[:query]
-				}
-				add(rawURL, path.Base(base), "")
-			}
-		}
-	}
-	return products
-}
-
-// trimGeneratedFileURL 去掉链接尾部粘连的标点与引号。
-func trimGeneratedFileURL(rawURL string) string {
-	return strings.TrimRight(strings.TrimSpace(rawURL), ".,;，。）)】]'\"")
-}
-
-// fetchGeneratedFile 拉取外部生成文件字节，限制大小防止异常产物拖垮内存。
-func fetchGeneratedFile(ctx context.Context, rawURL string) ([]byte, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
-	if err != nil {
-		return nil, err
-	}
-	client, err := securityconfig.Current().AIHTTPClient(30 * time.Second)
-	if err != nil {
-		return nil, fmt.Errorf("创建生成文件安全客户端失败: %w", err)
-	}
-	response, err := client.Do(request)
-	if err != nil {
-		return nil, err
-	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("拉取生成文件返回状态 %d", response.StatusCode)
-	}
-	content, err := io.ReadAll(io.LimitReader(response.Body, aiGeneratedFileMaxSize+1))
-	if err != nil {
-		return nil, err
-	}
-	if len(content) > aiGeneratedFileMaxSize {
-		return nil, errors.New("生成文件超过转存大小限制")
-	}
-	if len(content) == 0 {
-		return nil, errors.New("生成文件内容为空")
-	}
-	return content, nil
-}
-
 // ensureAiActionCurrent 校验流程动作的来源，并返回快捷流程在服务端保存的上一步结果。
 func (c *AiMessageCase) ensureAiActionCurrent(ctx context.Context, session *models.AiSession, action *basev1.AiAction) (string, error) {
 	managed := strings.HasPrefix(action.GetFlow(), ai.ManagedShortcutFlowPrefix)
@@ -1222,6 +1130,829 @@ func (c *AiMessageCase) ensureLastAiMessage(ctx context.Context, tenantID int64,
 		return errorsx.StateConflict("只能编辑最后一条消息", "ai_message", strconv.FormatInt(messageID, 10), strconv.FormatInt(lastMessage.ID, 10))
 	}
 	return nil
+}
+
+// fillLatestHistoryImageBytes 将最近一条带图用户消息的图片字节读入历史上下文，
+// 使多轮追问时模型仍能看到该图片；更早的历史图片不再重传，其信息已沉淀在历史回复文本中。
+func (c *AiMessageCase) fillLatestHistoryImageBytes(ctx context.Context, history []ai.Message) {
+	for index := len(history) - 1; index >= 0; index-- {
+		item := history[index]
+		if item.Role != ai.RoleUser || len(item.Attachments) == 0 {
+			continue
+		}
+		for i := range item.Attachments {
+			attachment := item.Attachments[i]
+			objectPath, err := objectFilePath(attachment.URL)
+			if err != nil {
+				continue
+			}
+			content, err := c.OSS.GetFileByte(objectPath)
+			if err != nil {
+				log.Warn("读取历史对话图片失败，本轮多模态上下文将缺少该图片", "url", attachment.URL, "error", err)
+				continue
+			}
+			attachment.Bytes = content
+			item.Attachments[i] = attachment
+		}
+		return
+	}
+}
+
+// expireAiMessageRuns 在属主会话锁内终止过期生成及普通会话的过期审批。
+func (c *AiMessageCase) expireAiMessageRuns(ctx context.Context, session *models.AiSession) error {
+	return c.tx.Transaction(ctx, func(txCtx context.Context) error {
+		var err error
+		if err = c.aiSessionCase.lockAiSession(txCtx, session); err != nil {
+			return err
+		}
+		now := time.Now().Truncate(time.Millisecond)
+		query := c.aiMessageRepo.Query(txCtx).AiMessage
+		var list []*models.AiMessage
+		list, err = query.WithContext(txCtx).Where(query.TenantID.Eq(session.TenantID), query.SessionID.Eq(session.ID), query.UserID.Eq(session.UserID), query.Status.Eq(int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_GENERATING)), query.UpdatedAt.Lte(now.Add(-aiApprovalLifetime))).Find()
+		if err != nil {
+			return err
+		}
+		approval := c.aiApprovalRepo.Query(txCtx).AiToolApproval
+		for _, item := range list {
+			runs := approval.WithContext(txCtx).Where(approval.TenantID.Eq(session.TenantID), approval.SessionID.Eq(session.ID), approval.UserID.Eq(session.UserID), approval.MessageID.Eq(item.ID), approval.Status.In(aiRunRunning, aiRunPending))
+			var active int64
+			active, err = runs.WithContext(txCtx).Where(approval.ExpiresAt.Gt(now)).Count()
+			if err != nil {
+				return err
+			}
+			if active > 0 {
+				continue
+			}
+			_, err = runs.WithContext(txCtx).Where(approval.ExpiresAt.Lte(now)).UpdateSimple(approval.Status.Value(aiRunExpired), approval.CheckpointData.Value([]byte{}))
+			if err != nil {
+				return err
+			}
+			previous := ai.ParseOutputContent(item.OutputContent)
+			output := ai.MarshalReplyContent(&ai.Response{Content: c.aiRuntime.LocalizeMessage(ctx, "system.ai.chat.error.run_expired", nil, "Generation expired. This request will not resume automatically. Check the business result before retrying."), Fallback: true, BlocksJSON: previous.BlocksJSON})
+			_, err = query.WithContext(txCtx).Where(query.ID.Eq(item.ID), query.Status.Eq(int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_GENERATING))).UpdateSimple(query.Status.Value(int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_FAILED)), query.OutputContent.Value(output))
+			if err != nil {
+				return err
+			}
+		}
+		if session.AutomationRunID == 0 {
+			return c.expireAiPendingApprovals(txCtx, session, now)
+		}
+		return nil
+	})
+}
+
+// bindAiSessionTools 按会话类型匹配当前身份获准使用的工具。
+func (c *AiMessageCase) bindAiSessionTools(ctx context.Context, session *models.AiSession) (context.Context, error) {
+	if c.aiPluginCase == nil {
+		return ctx, nil
+	}
+	terminal := ai.NormalizeTerminalString(session.Terminal)
+	ctx = agent.ContextWithTerminal(ctx, terminal)
+	pool, err := c.resolveAiSessionToolPool(ctx, session, terminal)
+	if err != nil {
+		return ctx, err
+	}
+	return agent.ContextWithToolPool(ctx, pool), nil
+}
+
+// resolveAiSessionToolPool 按当前会话、终端和身份重建工具池。
+func (c *AiMessageCase) resolveAiSessionToolPool(ctx context.Context, session *models.AiSession, terminal string) (agent.ToolPool, error) {
+	selections, err := parseAiSessionPlugins(session.Plugins)
+	if err != nil {
+		return agent.ToolPool{}, err
+	}
+	if terminal == "app" && session.AutomationRunID == 0 && len(selections) == 0 {
+		return c.aiPluginCase.ResolveAutomaticAppToolPool(ctx)
+	}
+	if terminal == "admin" && session.AutomationRunID == 0 {
+		return c.aiPluginCase.ResolveAutomaticAdminDocumentToolPool(ctx, selections)
+	}
+	return c.aiPluginCase.ResolveToolPool(ctx, terminal, selections)
+}
+
+const (
+	aiRunRunning int32 = iota
+	aiRunPending
+	aiRunCompleted
+	aiRunRejected
+	aiRunExpired
+	aiRunFailed
+	aiApprovalLifetime = 10 * time.Minute
+)
+
+// DecideAiToolApproval 原子领取审批执行权，恢复原始调用；重复请求不能再次执行。
+func (c *AiMessageCase) DecideAiToolApproval(ctx context.Context, req *basev1.DecideAiToolApprovalRequest) (*basev1.SendAiMessageResponse, error) {
+	message, session, err := c.findCurrentUserMessage(ctx, req.GetSessionId(), req.GetMessageId())
+	if err != nil {
+		return nil, err
+	}
+	if session.AutomationRunID > 0 {
+		var currentRun *models.AiAutomationRun
+		currentRun, err = c.automationCase.ownedAutomationRun(ctx, strconv.FormatInt(session.AutomationRunID, 10))
+		if err != nil {
+			return nil, err
+		}
+		ctx, err = c.automationCase.automationOwnerContext(ctx, currentRun)
+		if err != nil {
+			return nil, err
+		}
+	}
+	var automationRun *models.AiAutomationRun
+	var run *models.AiToolApproval
+	var state ai.RunState
+	var calls []ai.ApprovalCall
+	var output ai.OutputContentPayload
+	decision := ""
+	err = c.tx.Transaction(ctx, func(txCtx context.Context) error {
+		var txErr error
+		if session.AutomationRunID > 0 {
+			automationRun, txErr = c.automationCase.claimAutomationApproval(txCtx, session)
+			if txErr != nil {
+				return txErr
+			}
+		}
+		if txErr = c.aiSessionCase.lockAiSession(txCtx, session); txErr != nil {
+			return txErr
+		}
+		message, txErr = c.aiMessageRepo.FindByID(txCtx, message.ID)
+		if txErr != nil {
+			return txErr
+		}
+		output = ai.ParseOutputContent(message.OutputContent)
+		if message.Status != int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_WAITING_APPROVAL) || output.Approval == nil || output.Approval.ID != req.GetApprovalId() {
+			latest := latestAiApprovalOutcome(output.BlocksJSON)
+			if session.AutomationRunID == 0 && message.Status == int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_SUCCESS) && latest.ApprovalID == req.GetApprovalId() && latest.State == "expired" {
+				decision = "expired"
+				return nil
+			}
+			return errorsx.Conflict("审批已失效或已处理")
+		}
+		if txErr = c.ensureLastAiMessage(txCtx, session.TenantID, session.ID, message.ID); txErr != nil {
+			return txErr
+		}
+		query := c.aiApprovalRepo.Query(txCtx).AiToolApproval
+		run, txErr = query.WithContext(txCtx).Where(query.ApprovalID.Eq(req.GetApprovalId()), query.TenantID.Eq(session.TenantID), query.SessionID.Eq(session.ID), query.MessageID.Eq(message.ID), query.UserID.Eq(session.UserID), query.Status.Eq(aiRunPending)).First()
+		if errors.Is(txErr, gorm.ErrRecordNotFound) {
+			return errorsx.Conflict("审批已失效或已处理")
+		}
+		if txErr != nil {
+			return txErr
+		}
+		now := time.Now().Truncate(time.Millisecond)
+		if !now.Before(run.ExpiresAt) {
+			decision = "expired"
+			return c.closeAiPendingApproval(txCtx, session, message, run, output, aiRunExpired)
+		}
+		if !req.GetApproved() {
+			decision = "rejected"
+			return c.closeAiPendingApproval(txCtx, session, message, run, output, aiRunRejected)
+		}
+		if txErr = json.Unmarshal([]byte(run.RuntimeState), &state); txErr != nil {
+			return errorsx.Internal("审批运行配置损坏").WithCause(txErr)
+		}
+		if txErr = json.Unmarshal([]byte(run.PendingCalls), &calls); txErr != nil {
+			return errorsx.Internal("审批工具参数损坏").WithCause(txErr)
+		}
+		if state.Terminal != ai.NormalizeTerminalString(session.Terminal) || len(calls) == 0 {
+			return errorsx.Conflict("审批运行状态无效")
+		}
+		if c.aiPluginCase != nil {
+			permissionCtx := agent.ContextWithTerminal(txCtx, state.Terminal)
+			var pool agent.ToolPool
+			pool, txErr = c.resolveAiSessionToolPool(permissionCtx, session, state.Terminal)
+			if txErr != nil {
+				return txErr
+			}
+			txCtx = agent.ContextWithToolPool(permissionCtx, pool)
+			ctx = agent.ContextWithToolPool(agent.ContextWithTerminal(ctx, state.Terminal), pool)
+		}
+		if txErr = c.aiRuntime.ValidateApproval(txCtx, state, calls); txErr != nil {
+			return errorsx.PermissionDenied("工具配置或当前用户权限已变化，请重新发起").WithCause(txErr)
+		}
+		now = time.Now().Truncate(time.Millisecond)
+		if !now.Before(run.ExpiresAt) {
+			decision = "expired"
+			return c.closeAiPendingApproval(txCtx, session, message, run, output, aiRunExpired)
+		}
+		var result gen.ResultInfo
+		result, txErr = query.WithContext(txCtx).Where(query.ID.Eq(run.ID), query.Status.Eq(aiRunPending), query.ApprovalID.Eq(req.GetApprovalId())).UpdateSimple(query.Status.Value(aiRunRunning), query.ExpiresAt.Value(now.Add(aiApprovalLifetime)))
+		if txErr != nil {
+			return txErr
+		}
+		if result.RowsAffected != 1 {
+			return errorsx.Conflict("审批已失效或已处理")
+		}
+		messageQuery := c.aiMessageRepo.Query(txCtx).AiMessage
+		// 先落库确认决策；进程中断时保留未知结果，不能让客户端重放已发出的调用。
+		executingOutput := output
+		executingOutput.Approval = nil
+		executingOutput.BlocksJSON = ai.AppendReplyBlocks(output.BlocksJSON, dto.AiApprovalOutcomeBlock{Type: "approval_outcome", ApprovalID: run.ApprovalID, State: "approved", Execution: "unknown"})
+		result, txErr = messageQuery.WithContext(txCtx).Where(messageQuery.ID.Eq(message.ID), messageQuery.Status.Eq(int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_WAITING_APPROVAL))).UpdateSimple(
+			messageQuery.Status.Value(int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_GENERATING)),
+			messageQuery.OutputContent.Value(ai.MarshalOutputContentPayload(executingOutput)),
+		)
+		if txErr != nil {
+			return txErr
+		}
+		if result.RowsAffected != 1 {
+			return errorsx.Conflict("消息状态已变化，请刷新后重试")
+		}
+		// 使用落库时间作为生成版本，兼容数据库时间列的精度。
+		message, txErr = c.aiMessageRepo.FindByID(txCtx, message.ID)
+		return txErr
+	})
+	if err != nil {
+		return nil, err
+	}
+	if decision != "" {
+		if automationRun != nil {
+			if decision == "expired" {
+				err = c.automationCase.completeAutomationRun(context.WithoutCancel(ctx), automationRun, "expired", "本次确认已过期", "APPROVAL_EXPIRED", false, time.Now())
+			} else {
+				err = c.automationCase.completeAutomationRun(context.WithoutCancel(ctx), automationRun, "canceled", "本人已拒绝本次操作", "APPROVAL_REJECTED", false, time.Now())
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+		return &basev1.SendAiMessageResponse{Messages: []*basev1.AiMessage{c.ToDTO(message)}, Session: c.aiSessionCase.ToDTO(session)}, nil
+	}
+	var observer agent.ToolExecutionObserver
+	if automationRun != nil {
+		var stopApproval context.CancelFunc
+		ctx, stopApproval = c.automationCase.bindAutomationApproval(ctx, automationRun)
+		defer stopApproval()
+		observer = c.automationCase.automationToolObserver(automationRun)
+	}
+	ctx, _, err = c.startAiMessageEvents(ctx, session, message, nil)
+	if err != nil {
+		return nil, err
+	}
+	callback.EmitActivity(ctx, callback.Activity{ID: "reasoning:0", Phase: "reasoning", Status: "running"})
+	startAt := time.Now()
+	var reply *ai.Response
+	var execution string
+	reply, execution, err = c.resumeAiApproval(ctx, run, state, calls, observer)
+	status := int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_SUCCESS)
+	if err == nil {
+		err = c.saveAiRuntime(ctx, run, reply, aiRunCompleted)
+	} else {
+		err = errors.Join(err, c.saveAiRuntime(ctx, run, nil, aiRunFailed))
+	}
+	if err != nil {
+		reply = c.buildAiFailedReply(ctx, reply, err, "", state.ModelName)
+		status = int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_FAILED)
+	} else if output.Fallback {
+		reply.Fallback = true
+		reply.FallbackReason = output.FallbackReason
+	}
+	// 前半轮的读取工具和 token 必须保留，等待确认的时间不计入执行耗时。
+	previous := ai.ParseTokenUsage(message.Token)
+	reply.Token.Input += previous.Input
+	reply.Token.Output += previous.Output
+	reply.Token.Cache += previous.Cache
+	reply.Token.Total += previous.Total
+	reply.Tools = append(ai.ParseTools(message.Tools), reply.Tools...)
+	// 审批恢复的执行结果按业务规则附加结构化引导卡片（例如问数成功后的建卡入口）。
+	if reply.BlocksJSON == "" {
+		if blocks := c.aiRuntime.BuildResponseBlocks(reply.Tools); len(blocks) > 0 {
+			if raw, marshalErr := json.Marshal(blocks); marshalErr == nil {
+				reply.BlocksJSON = string(raw)
+			}
+		}
+	}
+	blocks := previousAiApprovalBlocks(output.BlocksJSON)
+	blocks = append(blocks, dto.AiApprovalOutcomeBlock{Type: "approval_outcome", ApprovalID: req.GetApprovalId(), State: "approved", Execution: execution})
+	reply.BlocksJSON = ai.AppendReplyBlocks(reply.BlocksJSON, blocks...)
+	err = c.finishAiMessage(ctx, session, message, reply, message.FirstTokenMs, message.DurationMs+durationMilliseconds(startAt, time.Now()), status)
+	if err != nil {
+		return nil, err
+	}
+	response := &basev1.SendAiMessageResponse{Messages: []*basev1.AiMessage{c.ToDTO(message)}, Session: c.aiSessionCase.ToDTO(session)}
+	if automationRun != nil {
+		err = c.automationCase.finishAutomationResponse(context.WithoutCancel(ctx), automationRun, response, nil)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return response, nil
+}
+
+// resumeAiApproval 汇总恢复中真正执行的审批工具结果，忽略模型和读取工具完成状态。
+func (c *AiMessageCase) resumeAiApproval(ctx context.Context, run *models.AiToolApproval, state ai.RunState, calls []ai.ApprovalCall, observer agent.ToolExecutionObserver) (*ai.Response, string, error) {
+	var mu sync.Mutex
+	outcomes := make(map[string]string, len(calls))
+	after := observer.After
+	observer.After = func(callCtx context.Context, name string, cause error) error {
+		var err error
+		if after != nil {
+			err = after(callCtx, name, cause)
+		}
+		target, valid, decision := compose.GetResumeContext[tool.ApprovalDecision](callCtx)
+		callID := compose.GetToolCallID(callCtx)
+		if target && valid && decision.Approved && decision.Name == name && callID != "" {
+			outcome := "succeeded"
+			_, networkError := errors.AsType[net.Error](cause)
+			if err != nil || networkError || errors.Is(cause, middleware.ErrToolOutcomeUnknown) || errors.Is(cause, context.Canceled) || errors.Is(cause, context.DeadlineExceeded) {
+				outcome = "unknown"
+			} else if cause != nil {
+				outcome = "failed"
+			}
+			mu.Lock()
+			outcomes[callID] = outcome
+			mu.Unlock()
+		}
+		return err
+	}
+	ctx = agent.ContextWithToolExecutionObserver(ctx, observer)
+	reply, err := c.aiRuntime.Resume(ctx, strconv.FormatInt(run.ID, 10), state, calls, true)
+	mu.Lock()
+	defer mu.Unlock()
+	if len(outcomes) != len(calls) {
+		return reply, "unknown", err
+	}
+	execution := "succeeded"
+	for _, outcome := range outcomes {
+		if outcome == "unknown" {
+			return reply, outcome, err
+		}
+		if outcome == "failed" {
+			execution = outcome
+		}
+	}
+	return reply, execution, err
+}
+
+// closeAiPendingApproval 在会话锁内一起作废检查点和等待消息，拒绝及过期均不恢复运行。
+func (c *AiMessageCase) closeAiPendingApproval(ctx context.Context, session *models.AiSession, message *models.AiMessage, run *models.AiToolApproval, output ai.OutputContentPayload, status int32) error {
+	query := c.aiApprovalRepo.Query(ctx).AiToolApproval
+	result, err := query.WithContext(ctx).Where(query.ID.Eq(run.ID), query.Status.Eq(aiRunPending)).UpdateSimple(query.Status.Value(status), query.CheckpointData.Value([]byte{}))
+	if err != nil {
+		return err
+	}
+	if result.RowsAffected != 1 {
+		return errorsx.Conflict("审批已失效或已处理")
+	}
+	block := dto.AiApprovalOutcomeBlock{Type: "approval_outcome", ApprovalID: run.ApprovalID, State: "rejected", Execution: "not_run"}
+	output.Content = c.aiRuntime.LocalizeMessage(ctx, "system.ai.chat.approval.rejected", nil, "Rejected. No pending operation was executed.")
+	if status == aiRunExpired {
+		block.State = "expired"
+		block.Retryable = session.AutomationRunID == 0 && canRegenerateAiApproval(output.BlocksJSON)
+		output.Content = c.aiRuntime.LocalizeMessage(ctx, "system.ai.chat.approval.expired", nil, "Approval expired. No pending operation was executed.")
+	}
+	output.Approval = nil
+	output.BlocksJSON = ai.AppendReplyBlocks(output.BlocksJSON, block)
+	messageQuery := c.aiMessageRepo.Query(ctx).AiMessage
+	result, err = messageQuery.WithContext(ctx).Where(messageQuery.ID.Eq(message.ID), messageQuery.Status.Eq(int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_WAITING_APPROVAL))).UpdateSimple(
+		messageQuery.Status.Value(int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_SUCCESS)),
+		messageQuery.OutputContent.Value(ai.MarshalOutputContentPayload(output)),
+	)
+	if err != nil {
+		return err
+	}
+	if result.RowsAffected != 1 {
+		return errorsx.Conflict("消息状态已变化，请刷新后重试")
+	}
+	if status == aiRunRejected {
+		if err = c.aiSessionCase.RefreshSessionUpdatedAt(ctx, session); err != nil {
+			return err
+		}
+	}
+	var saved *models.AiMessage
+	saved, err = c.aiMessageRepo.FindByID(ctx, message.ID)
+	if err != nil {
+		return err
+	}
+	*message = *saved
+	return nil
+}
+
+// expireAiPendingApprovals 清理会话内真实到期的审批，仅按完整属主边界处理相同编号的等待消息。
+func (c *AiMessageCase) expireAiPendingApprovals(ctx context.Context, session *models.AiSession, now time.Time) error {
+	query := c.aiApprovalRepo.Query(ctx).AiToolApproval
+	runs, err := query.WithContext(ctx).Where(query.TenantID.Eq(session.TenantID), query.UserID.Eq(session.UserID), query.SessionID.Eq(session.ID), query.Status.Eq(aiRunPending), query.ExpiresAt.Lte(now)).Find()
+	if err != nil {
+		return err
+	}
+	messageQuery := c.aiMessageRepo.Query(ctx).AiMessage
+	for _, run := range runs {
+		var message *models.AiMessage
+		message, err = messageQuery.WithContext(ctx).Where(messageQuery.ID.Eq(run.MessageID), messageQuery.TenantID.Eq(session.TenantID), messageQuery.UserID.Eq(session.UserID), messageQuery.SessionID.Eq(session.ID), messageQuery.Status.Eq(int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_WAITING_APPROVAL))).First()
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		output := ai.ParseOutputContent(message.OutputContent)
+		if output.Approval != nil && output.Approval.ID == run.ApprovalID {
+			if err = c.closeAiPendingApproval(ctx, session, message, run, output, aiRunExpired); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// runAiRuntime 在会话锁内创建运行记录，并按会话类型选择模型执行策略。
+func (c *AiMessageCase) runAiRuntime(ctx context.Context, session *models.AiSession, messageID int64, input ai.RuntimeInput, onDelta func(string)) (*ai.Response, error) {
+	var run *models.AiToolApproval
+	var err error
+	ctx, err = c.bindAiSessionTools(ctx, session)
+	if err != nil {
+		return nil, err
+	}
+	err = c.tx.Transaction(ctx, func(txCtx context.Context) error {
+		if err = c.aiSessionCase.lockAiSession(txCtx, session); err != nil {
+			return err
+		}
+		now := time.Now()
+		run = &models.AiToolApproval{ApprovalID: uuid.NewString(), TenantID: session.TenantID, SessionID: session.ID, MessageID: messageID, UserID: session.UserID, CheckpointData: []byte{}, RuntimeState: "{}", PendingCalls: "[]", Status: aiRunRunning, ExpiresAt: now.Add(aiApprovalLifetime), CreatedAt: now}
+		return c.aiApprovalRepo.Create(txCtx, run)
+	})
+	if err != nil {
+		return nil, err
+	}
+	input.CheckPointID = strconv.FormatInt(run.ID, 10)
+	var reply *ai.Response
+	if session.Terminal == ai.TerminalAdmin && session.AutomationRunID == 0 {
+		reply, err = c.aiRuntime.RunChat(ctx, input, onDelta)
+	} else if onDelta == nil {
+		reply, err = c.aiRuntime.Run(ctx, input)
+	} else {
+		reply, err = c.aiRuntime.RunStream(ctx, input, onDelta)
+	}
+	if err != nil {
+		return reply, errors.Join(err, c.saveAiRuntime(ctx, run, nil, aiRunFailed))
+	}
+	if err = c.saveAiRuntime(ctx, run, reply, aiRunCompleted); err != nil {
+		return reply, err
+	}
+	return reply, nil
+}
+
+// saveAiRuntime 仅在运行有效期内保存中断或终止状态，每次中断分配新的确认编号。
+func (c *AiMessageCase) saveAiRuntime(ctx context.Context, run *models.AiToolApproval, reply *ai.Response, status int32) error {
+	var cancel context.CancelFunc
+	ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), aiMessagePersistTimeout)
+	defer cancel()
+	return c.tx.Transaction(ctx, func(ctx context.Context) error {
+		if execution := automation.ExecutionFromContext(ctx); execution.RunID > 0 {
+			if err := c.automationCase.lockAutomationExecution(ctx, execution, reply != nil && reply.Pending != nil); err != nil {
+				return err
+			}
+		}
+
+		query := c.aiApprovalRepo.Query(ctx).AiToolApproval
+		now := time.Now()
+		updates := []field.AssignExpr{query.Status.Value(status), query.CheckpointData.Value([]byte{})}
+		var err error
+		if reply != nil && reply.Pending != nil {
+			var state []byte
+			state, err = json.Marshal(reply.Pending.State)
+			if err != nil {
+				return err
+			}
+			var calls []byte
+			calls, err = json.Marshal(reply.Pending.Calls)
+			if err != nil {
+				return err
+			}
+			run.ApprovalID = uuid.NewString()
+			run.ExpiresAt = now.Add(aiApprovalLifetime)
+			updates = []field.AssignExpr{query.Status.Value(aiRunPending), query.ApprovalID.Value(run.ApprovalID), query.RuntimeState.Value(string(state)), query.PendingCalls.Value(string(calls)), query.ExpiresAt.Value(run.ExpiresAt)}
+			reply.Approval = &ai.Approval{ID: run.ApprovalID, ExpiresAt: run.ExpiresAt}
+			for _, call := range reply.Pending.Calls {
+				reply.Approval.Calls = append(reply.Approval.Calls, call.ApprovalInfo)
+			}
+		}
+		var result gen.ResultInfo
+		result, err = query.WithContext(ctx).Where(query.ID.Eq(run.ID), query.Status.Eq(aiRunRunning), query.ExpiresAt.Gt(now)).UpdateSimple(updates...)
+		if err != nil {
+			return err
+		}
+		if result.RowsAffected != 1 {
+			return errorsx.Conflict("AI运行状态已变化，不能保存审批")
+		}
+		return nil
+	})
+}
+
+type aiExecutionContextKey struct{}
+
+// ListAiMessageEvent 只读补读当前用户消息的最新执行，摘要缓存和检查点永不对外返回。
+func (c *AiMessageCase) ListAiMessageEvent(ctx context.Context, req *basev1.ListAiMessageEventRequest) (*basev1.ListAiMessageEventResponse, error) {
+	session, err := c.aiSessionCase.FindCurrentUserSessionByRawID(ctx, req.GetSessionId())
+	if err != nil {
+		return nil, err
+	}
+	var messageID int64
+	messageID, err = strconv.ParseInt(req.GetMessageId(), 10, 64)
+	if err != nil || messageID <= 0 {
+		return nil, errorsx.InvalidArgument("消息编号不合法")
+	}
+	var message *models.AiMessage
+	var after int64
+	if req.GetAfterId() != "" {
+		after, err = strconv.ParseInt(req.GetAfterId(), 10, 64)
+		if err != nil || after < 0 {
+			return nil, errorsx.InvalidArgument("事件游标不合法")
+		}
+	}
+	var response *basev1.ListAiMessageEventResponse
+	err = c.tx.Transaction(ctx, func(txCtx context.Context) error {
+		var err error
+		// 与消息终态和新运行共享会话锁，避免把旧快照和新运行事件拼成错误状态。
+		if err = c.aiSessionCase.lockAiSession(txCtx, session); err != nil {
+			return err
+		}
+		messageQuery := c.aiMessageRepo.Query(txCtx).AiMessage
+		message, err = messageQuery.WithContext(txCtx).Where(messageQuery.ID.Eq(messageID), messageQuery.SessionID.Eq(session.ID), messageQuery.TenantID.Eq(session.TenantID), messageQuery.UserID.Eq(session.UserID)).First()
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return errorsx.ResourceNotFound("消息不存在")
+		}
+		if err != nil {
+			return err
+		}
+		response = &basev1.ListAiMessageEventResponse{Events: []*basev1.AiMessageEvent{}, NextCursor: req.GetAfterId(), Messages: []*basev1.AiMessage{c.ToDTO(message)}, Session: c.aiSessionCase.ToDTO(session)}
+		query := c.aiMessageRepo.Query(txCtx).AiMessageEvent
+		conditions := []gen.Condition{query.TenantID.Eq(session.TenantID), query.UserID.Eq(session.UserID), query.SessionID.Eq(session.ID), query.MessageID.Eq(message.ID)}
+		var latest *models.AiMessageEvent
+		latest, err = query.WithContext(txCtx).Where(conditions...).Where(query.EventType.Eq("run_start")).Order(query.ID.Desc()).First()
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		response.RunId = latest.RunID
+		var items []*models.AiMessageEvent
+		items, err = query.WithContext(txCtx).Where(conditions...).Where(query.RunID.Eq(latest.RunID), query.ID.Gt(after), query.EventType.In("activity", "finish", "approval_required", "error")).Order(query.ID.Asc()).Limit(101).Find()
+		if err != nil {
+			return err
+		}
+		response.HasMore = len(items) > 100
+		if response.HasMore {
+			items = items[:100]
+		}
+		for _, item := range items {
+			id := strconv.FormatInt(item.ID, 10)
+			response.Events = append(response.Events, &basev1.AiMessageEvent{Id: id, RunId: item.RunID, Event: item.EventType, Payload: item.Payload})
+			response.NextCursor = id
+		}
+		return nil
+	})
+	return response, err
+}
+
+// startAiMessageEvents 先持久化执行边界再运行模型；活动持久化失败会取消后续模型和工具。
+func (c *AiMessageCase) startAiMessageEvents(ctx context.Context, session *models.AiSession, message *models.AiMessage, emitter dto.AiStreamEmitter) (context.Context, dto.AiStreamEmitter, error) {
+	ctx, cancel := context.WithCancelCause(ctx)
+	execution := &dto.AiExecution{RunID: uuid.NewString(), Session: session, Message: message, Generation: message.UpdatedAt, Cancel: cancel}
+	ctx = context.WithValue(ctx, aiExecutionContextKey{}, execution)
+	err := c.recordAiMessageEvent(ctx, execution, "run_start", dto.AiStreamPayload{})
+	if err != nil {
+		cancel(err)
+		return ctx, emitter, err
+	}
+	wrapped := dto.AiStreamEmitterFunc(func(event dto.AiStreamEvent, payload dto.AiStreamPayload) error {
+		execution.Mutex.Lock()
+		defer execution.Mutex.Unlock()
+		payload.RunID = execution.RunID
+		if event == dto.AiStreamEventActivity {
+			var eventErr error
+			eventErr = c.recordAiMessageEvent(ctx, execution, "activity", payload)
+			payload.EventID = execution.LastEventID
+			if eventErr != nil {
+				cancel(eventErr)
+				return eventErr
+			}
+		} else if event != dto.AiStreamEventDelta {
+			if execution.TerminalID == "" {
+				return errorsx.Conflict("消息终态尚未持久化，请通过只读接口核实")
+			}
+			payload.EventID = execution.TerminalID
+		}
+		if emitter != nil {
+			return emitter.EmitAiStream(event, payload)
+		}
+		return nil
+	})
+	ctx = callback.WithActivityEmitter(ctx, func(activity callback.Activity) {
+		err := wrapped.EmitAiStream(dto.AiStreamEventActivity, dto.AiStreamPayload{SessionID: strconv.FormatInt(session.ID, 10), MessageID: strconv.FormatInt(message.ID, 10), Activity: &dto.AiStreamActivity{ID: activity.ID, Phase: activity.Phase, Status: activity.Status, Summary: activity.Summary, ToolName: activity.ToolName, ToolTitle: activity.ToolTitle}})
+		if err != nil {
+			cancel(err)
+		}
+	})
+	return ctx, wrapped, nil
+}
+
+// recordAiMessageEvent 串行校验当前生成版本并持久化关键事件，旧请求不能向新执行追加内容。
+func (c *AiMessageCase) recordAiMessageEvent(ctx context.Context, execution *dto.AiExecution, event string, payload any) error {
+	persistCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), aiMessagePersistTimeout)
+	defer cancel()
+	var item *models.AiMessageEvent
+	err := c.tx.Transaction(persistCtx, func(txCtx context.Context) error {
+		var err error
+		if err = c.aiSessionCase.lockAiSession(txCtx, execution.Session); err != nil {
+			return err
+		}
+		query := c.aiMessageRepo.Query(txCtx).AiMessage
+		var current *models.AiMessage
+		current, err = query.WithContext(txCtx).Where(query.ID.Eq(execution.Message.ID), query.TenantID.Eq(execution.Session.TenantID), query.UserID.Eq(execution.Session.UserID), query.Status.Eq(int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_GENERATING)), query.UpdatedAt.Eq(execution.Generation)).First()
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return errorsx.Conflict("消息执行已失效")
+		}
+		if err != nil {
+			return err
+		}
+		item, err = c.createAiMessageEvent(txCtx, execution.Session, current.ID, execution.RunID, event, payload)
+		return err
+	})
+	if err == nil {
+		execution.LastEventID = strconv.FormatInt(item.ID, 10)
+	}
+	return err
+}
+
+// createAiMessageEvent 在调用方持有的会话事务内追加事件，数据库ID即稳定补读游标。
+func (c *AiMessageCase) createAiMessageEvent(ctx context.Context, session *models.AiSession, messageID int64, runID, event string, payload any) (*models.AiMessageEvent, error) {
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return nil, err
+	}
+	item := &models.AiMessageEvent{TenantID: session.TenantID, UserID: session.UserID, SessionID: session.ID, MessageID: messageID, RunID: runID, EventType: event, Payload: string(raw), CreatedAt: time.Now()}
+	err = c.aiMessageRepo.Query(ctx).AiMessageEvent.WithContext(ctx).Create(item)
+	return item, err
+}
+
+// finishAiMessageEvent 将终态与消息放入同一事务，客户端断开后仍可用只读接口恢复。
+func (c *AiMessageCase) finishAiMessageEvent(ctx context.Context, session *models.AiSession, message *models.AiMessage) error {
+	execution, _ := ctx.Value(aiExecutionContextKey{}).(*dto.AiExecution)
+	if execution == nil {
+		return nil
+	}
+	event := dto.AiStreamEventFinish
+	if message.Status == int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_FAILED) {
+		event = dto.AiStreamEventError
+	}
+	if message.Status == int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_WAITING_APPROVAL) {
+		event = dto.AiStreamEventApprovalRequired
+	}
+	payload := dto.AiStreamPayload{SessionID: strconv.FormatInt(session.ID, 10), MessageID: strconv.FormatInt(message.ID, 10), RunID: execution.RunID, Messages: []*basev1.AiMessage{c.ToDTO(message)}, Session: c.aiSessionCase.ToDTO(session)}
+	item, err := c.createAiMessageEvent(ctx, session, message.ID, execution.RunID, string(event), payload)
+	if err != nil {
+		return err
+	}
+	execution.TerminalID = strconv.FormatInt(item.ID, 10)
+	return nil
+}
+
+// loadAiContextSummary 读取同会话的候选摘要；来源与权限修订仍由运行时重新验证。
+func (c *AiMessageCase) loadAiContextSummary(ctx context.Context, session *models.AiSession) (*agent.ContextSummary, error) {
+	query := c.aiMessageRepo.Query(ctx).AiMessageEvent
+	item, err := query.WithContext(ctx).Where(query.TenantID.Eq(session.TenantID), query.UserID.Eq(session.UserID), query.SessionID.Eq(session.ID), query.EventType.Eq("context_summary")).Order(query.ID.Desc()).First()
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var summary agent.ContextSummary
+	if err = json.Unmarshal([]byte(item.Payload), &summary); err != nil {
+		return nil, errorsx.Internal("上下文摘要缓存损坏").WithCause(err)
+	}
+	return &summary, nil
+}
+
+// runManagedShortcut 按最新配置以及当前会话已授权的工具池运行流程。
+func (c *AiMessageCase) runManagedShortcut(ctx context.Context, session *models.AiSession, input ai.RuntimeInput, action *basev1.AiAction, latest string) (*ai.Response, error) {
+	record, err := c.aiToolCase.findManagedShortcut(ctx, session, action)
+	if err != nil {
+		return nil, err
+	}
+	var graph *ai.ShortcutGraph
+	graph, err = managedShortcutGraph(record.NodeConfig)
+	if err != nil {
+		return nil, err
+	}
+	ctx, err = c.bindAiSessionTools(ctx, session)
+	if err != nil {
+		return nil, err
+	}
+	required := ai.ShortcutToolNames(record.ToolName, graph)
+	if len(required) > 0 {
+		var allowed map[string]string
+		allowed, err = c.aiToolCase.ShortcutAPIOptions(ctx, basev1.Terminal(session.Terminal))
+		if err != nil {
+			return nil, err
+		}
+		if slices.ContainsFunc(required, func(name string) bool {
+			_, exists := allowed[name]
+			return !exists
+		}) {
+			return nil, errorsx.PermissionDenied("快捷入口依赖的工具在当前会话中不可用")
+		}
+	}
+	input.Content = record.Prompt
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	return c.aiRuntime.RunShortcutGraph(ctx, graph, input, action, latest)
+}
+
+// collectGeneratedProducts 汇总工具输出里的文件产物并去重。
+// 优先读取结构化产物 JSON（含 download_url/filename，如 Gotenberg 的无后缀签名链接），
+// 再兜底扫描正文中带文档后缀的裸链接，拦截任意接口地址被误当文件拉取。
+func collectGeneratedProducts(tools []agent.ToolUsage) []generatedProduct {
+	seen := make(map[string]bool)
+	products := make([]generatedProduct, 0, len(tools))
+	add := func(rawURL, filename, expiresAt string) {
+		cleanURL := trimGeneratedFileURL(rawURL)
+		if cleanURL == "" || seen[cleanURL] {
+			return
+		}
+		filename = path.Base(strings.ReplaceAll(filename, `\`, "/"))
+		if filename == "" || filename == "." || filename == "/" {
+			filename = "生成文件"
+		}
+		extension := strings.ToLower(path.Ext(filename))
+		if !generatedFileExtensions[extension] {
+			return
+		}
+		seen[cleanURL] = true
+		if _, err := time.Parse(time.RFC3339, expiresAt); err != nil {
+			expiresAt = ""
+		}
+		products = append(products, generatedProduct{downloadURL: cleanURL, filename: filename, expiresAt: expiresAt})
+	}
+	for _, item := range tools {
+		var parts []struct {
+			Text string `json:"text"`
+		}
+		// 工具输出是 content parts 数组；解析失败时按纯文本整体处理。
+		texts := []string{item.Output}
+		if err := json.Unmarshal([]byte(item.Output), &parts); err == nil {
+			texts = texts[:0]
+			for _, part := range parts {
+				texts = append(texts, part.Text)
+			}
+		}
+		for _, text := range texts {
+			var produced struct {
+				DownloadURL string `json:"download_url"`
+				Filename    string `json:"filename"`
+				ExpiresAt   string `json:"expires_at"`
+			}
+			if err := json.Unmarshal([]byte(text), &produced); err == nil && produced.DownloadURL != "" {
+				add(produced.DownloadURL, produced.Filename, produced.ExpiresAt)
+				continue
+			}
+			for _, rawURL := range generatedFileURLPattern.FindAllString(text, -1) {
+				base := trimGeneratedFileURL(rawURL)
+				if query := strings.IndexByte(base, '?'); query >= 0 {
+					base = base[:query]
+				}
+				add(rawURL, path.Base(base), "")
+			}
+		}
+	}
+	return products
+}
+
+// trimGeneratedFileURL 去掉链接尾部粘连的标点与引号。
+func trimGeneratedFileURL(rawURL string) string {
+	return strings.TrimRight(strings.TrimSpace(rawURL), ".,;，。）)】]'\"")
+}
+
+// fetchGeneratedFile 拉取外部生成文件字节，限制大小防止异常产物拖垮内存。
+func fetchGeneratedFile(ctx context.Context, rawURL string) ([]byte, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	client, err := securityconfig.Current().AIHTTPClient(30 * time.Second)
+	if err != nil {
+		return nil, fmt.Errorf("创建生成文件安全客户端失败: %w", err)
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		return nil, err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("拉取生成文件返回状态 %d", response.StatusCode)
+	}
+	content, err := io.ReadAll(io.LimitReader(response.Body, aiGeneratedFileMaxSize+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(content) > aiGeneratedFileMaxSize {
+		return nil, errors.New("生成文件超过转存大小限制")
+	}
+	if len(content) == 0 {
+		return nil, errors.New("生成文件内容为空")
+	}
+	return content, nil
 }
 
 // toAiMessageDTO 转换消息模型到接口对象。
@@ -1478,32 +2209,6 @@ func historyImageAttachments(raw string) []ai.Attachment {
 	return images
 }
 
-// fillLatestHistoryImageBytes 将最近一条带图用户消息的图片字节读入历史上下文，
-// 使多轮追问时模型仍能看到该图片；更早的历史图片不再重传，其信息已沉淀在历史回复文本中。
-func (c *AiMessageCase) fillLatestHistoryImageBytes(ctx context.Context, history []ai.Message) {
-	for index := len(history) - 1; index >= 0; index-- {
-		item := history[index]
-		if item.Role != ai.RoleUser || len(item.Attachments) == 0 {
-			continue
-		}
-		for i := range item.Attachments {
-			attachment := item.Attachments[i]
-			objectPath, err := objectFilePath(attachment.URL)
-			if err != nil {
-				continue
-			}
-			content, err := c.OSS.GetFileByte(objectPath)
-			if err != nil {
-				log.Warn("读取历史对话图片失败，本轮多模态上下文将缺少该图片", "url", attachment.URL, "error", err)
-				continue
-			}
-			attachment.Bytes = content
-			item.Attachments[i] = attachment
-		}
-		return
-	}
-}
-
 // durationMilliseconds 计算两个时间点之间的毫秒数。
 func durationMilliseconds(start time.Time, end time.Time) int32 {
 	if start.IsZero() || end.IsZero() || end.Before(start) {
@@ -1527,78 +2232,6 @@ func truncateAiErrorDetail(detail string) string {
 		return detail
 	}
 	return string(runes[:maxRunes]) + "…"
-}
-
-// expireAiMessageRuns 在属主会话锁内终止过期生成及普通会话的过期审批。
-func (c *AiMessageCase) expireAiMessageRuns(ctx context.Context, session *models.AiSession) error {
-	return c.tx.Transaction(ctx, func(txCtx context.Context) error {
-		var err error
-		if err = c.aiSessionCase.lockAiSession(txCtx, session); err != nil {
-			return err
-		}
-		now := time.Now().Truncate(time.Millisecond)
-		query := c.aiMessageRepo.Query(txCtx).AiMessage
-		var list []*models.AiMessage
-		list, err = query.WithContext(txCtx).Where(query.TenantID.Eq(session.TenantID), query.SessionID.Eq(session.ID), query.UserID.Eq(session.UserID), query.Status.Eq(int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_GENERATING)), query.UpdatedAt.Lte(now.Add(-aiApprovalLifetime))).Find()
-		if err != nil {
-			return err
-		}
-		approval := c.aiApprovalRepo.Query(txCtx).AiToolApproval
-		for _, item := range list {
-			runs := approval.WithContext(txCtx).Where(approval.TenantID.Eq(session.TenantID), approval.SessionID.Eq(session.ID), approval.UserID.Eq(session.UserID), approval.MessageID.Eq(item.ID), approval.Status.In(aiRunRunning, aiRunPending))
-			var active int64
-			active, err = runs.WithContext(txCtx).Where(approval.ExpiresAt.Gt(now)).Count()
-			if err != nil {
-				return err
-			}
-			if active > 0 {
-				continue
-			}
-			_, err = runs.WithContext(txCtx).Where(approval.ExpiresAt.Lte(now)).UpdateSimple(approval.Status.Value(aiRunExpired), approval.CheckpointData.Value([]byte{}))
-			if err != nil {
-				return err
-			}
-			previous := ai.ParseOutputContent(item.OutputContent)
-			output := ai.MarshalReplyContent(&ai.Response{Content: c.aiRuntime.LocalizeMessage(ctx, "system.ai.chat.error.run_expired", nil, "Generation expired. This request will not resume automatically. Check the business result before retrying."), Fallback: true, BlocksJSON: previous.BlocksJSON})
-			_, err = query.WithContext(txCtx).Where(query.ID.Eq(item.ID), query.Status.Eq(int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_GENERATING))).UpdateSimple(query.Status.Value(int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_FAILED)), query.OutputContent.Value(output))
-			if err != nil {
-				return err
-			}
-		}
-		if session.AutomationRunID == 0 {
-			return c.expireAiPendingApprovals(txCtx, session, now)
-		}
-		return nil
-	})
-}
-
-// bindAiSessionTools 按会话类型匹配当前身份获准使用的工具。
-func (c *AiMessageCase) bindAiSessionTools(ctx context.Context, session *models.AiSession) (context.Context, error) {
-	if c.aiPluginCase == nil {
-		return ctx, nil
-	}
-	terminal := ai.NormalizeTerminalString(session.Terminal)
-	ctx = agent.ContextWithTerminal(ctx, terminal)
-	pool, err := c.resolveAiSessionToolPool(ctx, session, terminal)
-	if err != nil {
-		return ctx, err
-	}
-	return agent.ContextWithToolPool(ctx, pool), nil
-}
-
-// resolveAiSessionToolPool 按当前会话、终端和身份重建工具池。
-func (c *AiMessageCase) resolveAiSessionToolPool(ctx context.Context, session *models.AiSession, terminal string) (agent.ToolPool, error) {
-	selections, err := parseAiSessionPlugins(session.Plugins)
-	if err != nil {
-		return agent.ToolPool{}, err
-	}
-	if terminal == "app" && session.AutomationRunID == 0 && len(selections) == 0 {
-		return c.aiPluginCase.ResolveAutomaticAppToolPool(ctx)
-	}
-	if terminal == "admin" && session.AutomationRunID == 0 {
-		return c.aiPluginCase.ResolveAutomaticAdminDocumentToolPool(ctx, selections)
-	}
-	return c.aiPluginCase.ResolveToolPool(ctx, terminal, selections)
 }
 
 // aiReplyErrorCode 用明确的错误类型区分权限、回复超时和已发出工具的未知结果。
@@ -1626,4 +2259,64 @@ func reportGeneratedFileFailure(reply *ai.Response, product generatedProduct, st
 	reply.BlocksJSON = ai.AppendReplyBlocks(reply.BlocksJSON, dto.AiGeneratedFileIssueBlock{
 		Type: "generated_file_issue", Name: product.filename, ExpiresAt: product.expiresAt,
 	})
+}
+
+// previousAiApprovalBlocks 续接时保留原知识资料和之前已决定的审批。
+func previousAiApprovalBlocks(raw string) []any {
+	var blocks []json.RawMessage
+	if raw == "" {
+		return nil
+	}
+	if err := json.Unmarshal([]byte(raw), &blocks); err != nil {
+		return nil
+	}
+	var result []any
+	for _, rawBlock := range blocks {
+		var block dto.AiApprovalOutcomeBlock
+		if err := json.Unmarshal(rawBlock, &block); err == nil && (block.Type == "approval_outcome" || block.Type == "knowledge_sources") {
+			result = append(result, rawBlock)
+		}
+	}
+	return result
+}
+
+// latestAiApprovalOutcome 返回最新的持久审批决定，旧编号不能影响下一项审批。
+func latestAiApprovalOutcome(raw string) dto.AiApprovalOutcomeBlock {
+	blocks := parseAiApprovalOutcomes(raw)
+	if len(blocks) > 0 {
+		return blocks[len(blocks)-1]
+	}
+	return dto.AiApprovalOutcomeBlock{}
+}
+
+// canRegenerateAiApproval 避免重新生成已批准或外部结果未知的操作。
+func canRegenerateAiApproval(raw string) bool {
+	var replyErrors []dto.AiReplyErrorBlock
+	if err := json.Unmarshal([]byte(raw), &replyErrors); err == nil && slices.ContainsFunc(replyErrors, func(block dto.AiReplyErrorBlock) bool {
+		return block.Type == "reply_error" && block.Code == "TOOL_OUTCOME_UNKNOWN"
+	}) {
+		return false
+	}
+	return !slices.ContainsFunc(parseAiApprovalOutcomes(raw), func(block dto.AiApprovalOutcomeBlock) bool {
+		return block.State == "approved"
+	})
+}
+
+// parseAiApprovalOutcomes 解析同一轮回复中的全部审批决定，忽略其他业务块结构。
+func parseAiApprovalOutcomes(raw string) []dto.AiApprovalOutcomeBlock {
+	var blocks []json.RawMessage
+	if raw == "" {
+		return nil
+	}
+	if err := json.Unmarshal([]byte(raw), &blocks); err != nil {
+		return nil
+	}
+	var outcomes []dto.AiApprovalOutcomeBlock
+	for _, rawBlock := range blocks {
+		var block dto.AiApprovalOutcomeBlock
+		if err := json.Unmarshal(rawBlock, &block); err == nil && block.Type == "approval_outcome" {
+			outcomes = append(outcomes, block)
+		}
+	}
+	return outcomes
 }

@@ -63,7 +63,7 @@ cloud-scp Doris 的百万行事实表聚合、筛选和租户参数隔离通过�
 
 配置 SQL 现在保留数据库的排序、截断和排序规则；Adapter 继续使用现有结果排序及裁剪逻辑。离线回归用例先复现失败，再验证修复；真实字典查询随后与独立 SQL 一致。
 
-相关实现：`backend/internal/biz/bi/admin/bi_query.go`；稳定回归：`bi_query_order_test.go`。
+相关实现：`backend/internal/biz/bi/admin/bi_query.go`；稳定回归：`bi_query_test.go`。
 
 ### 未实现：Doris 复合键多表模型
 
@@ -92,7 +92,7 @@ cloud-scp Doris 的百万行事实表聚合、筛选和租户参数隔离通过�
 
 ## 重复运行
 
-集成测试：`backend/internal/biz/bi/admin/bi_cloud_scp_integration_test.go`。默认无配置时跳过，不要求 CI 提供业务库凭据。
+集成测试：`backend/internal/biz/bi/admin/bi_source_test.go`。默认无配置时跳过，不要求 CI 提供业务库凭据。
 
 在本机创建权限为 `0600` 的私有 JSON，填写实际只读连接；不要加入版本库：
 

@@ -21,6 +21,7 @@ import (
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/agent/middleware"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/agent/model"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/agent/structured"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/ai"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/bi/admin/dto"
 	queryCompiler "github.com/liujitcn/kratos-admin/backend/internal/biz/bi/admin/query"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
@@ -32,7 +33,7 @@ import (
 	authData "github.com/liujitcn/kratos-kit/auth/data"
 	"gorm.io/datatypes"
 	"gorm.io/gen"
-	gormio "gorm.io/gorm"
+	"gorm.io/gorm"
 )
 
 // biGroupingQuestionPattern 识别明确分组及部门统计表达，防止模型静默返回总数。
@@ -50,20 +51,6 @@ const (
 	biAskMaxAttempts = 2
 )
 
-// retryableValidateError 判断校验错误是否属于模型可自行修正的编码类错误。
-func retryableValidateError(err error) bool {
-	var structuredErr *kratosErrors.Error
-	if !kratosErrors.As(err, &structuredErr) {
-		return false
-	}
-	switch structuredErr.Metadata[errorsx.METADATA_KEY_MESSAGE_KEY] {
-	case "bi.query.error.dimension_missing", "bi.query.error.measure_unavailable",
-		"bi.query.error.filter_field_unavailable", "bi.query.error.time_range_invalid", "legacy.error.19e303eaf75621aa":
-		return true
-	}
-	return false
-}
-
 // BiQueryCase 提供 BI 数据源目录、语义查询预览和自然语言问数。
 type BiQueryCase struct {
 	*biz.BaseCase
@@ -76,13 +63,6 @@ type BiQueryCase struct {
 // NewBiQueryCase 创建 BI 语义查询业务实例。
 func NewBiQueryCase(baseCase *biz.BaseCase, biSourceCase *BiSourceCase, modelStore *model.Registry, biQueryRepo *data.BiQueryRepository) *BiQueryCase {
 	return &BiQueryCase{BaseCase: baseCase, biSourceCase: biSourceCase, modelStore: modelStore, biQueryRepo: biQueryRepo}
-}
-
-// ConfigureProjectAccess 在模块装配时接入平台统一的实时项目授权计算。
-func ConfigureProjectAccess(query *BiQueryCase, records *BiQueryRecordCase, sources *BiSourceCase, loader func(context.Context) (map[int64][]int64, error)) {
-	query.projectScopeLoader = loader
-	records.projectScopeLoader = loader
-	sources.projectScopeLoader = loader
 }
 
 // currentAuth 获取查询和 BI 资产访问使用的实时项目范围。
@@ -352,7 +332,7 @@ func (c *BiQueryCase) findReusableQueryRecord(ctx context.Context, scope bi.Scop
 	}
 	var record *models.BiQuery
 	record, err = c.biQueryRepo.Find(ctx, opts...)
-	if errors.Is(err, gormio.ErrRecordNotFound) {
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
 	if err != nil {
@@ -438,7 +418,7 @@ func (c *BiQueryCase) findOwnedAskRecord(ctx context.Context, scope bi.Scope, id
 		opts = append(opts, queryProjectScopeOption(key))
 	}
 	record, err := c.biQueryRepo.Find(ctx, opts...)
-	if errors.Is(err, gormio.ErrRecordNotFound) {
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, errorsx.InvalidArgument("请选择当前账号和项目下成功的智能问数记录")
 	}
 	if err != nil {
@@ -603,6 +583,99 @@ func (c *BiQueryCase) validate(ctx context.Context, scope bi.Scope, spec bi.Quer
 		return bi.QuerySpec{}, bi.SourceDescriptor{}, err
 	}
 	return spec, descriptor, nil
+}
+
+var (
+	biMonthlyGrouping = regexp.MustCompile(`(?i)按(?:照)?(?:月份|月度|月)\s*(?:统计|分组|汇总|拆分|分布|列出)|` +
+		`每(?:个)?月\s*(?:分别|有多少|新增了?多少)|月度\s*(?:趋势|分布|分组|汇总)|` +
+		`\bmonthly\s+(?:breakdown|trend|grouping)\b|\b(?:group(?:ed)?|break\s+down|aggregate(?:d)?)\s+by\s+month\b`)
+	biFirstLevelGrouping  = regexp.MustCompile(`(?i)(?:各|每个|按(?:照)?)(?:第)?(?:一|1)级(?:部门|组织)|(?:一|1)级(?:部门|组织)(?:分组|分布|汇总)|\b(?:group(?:ed)? by|by)\s+(?:level\s*1|first[- ]level)\s+(?:department|org)`)
+	biSecondLevelGrouping = regexp.MustCompile(`(?i)(?:各|每个|按(?:照)?)(?:第)?(?:二|2)级(?:部门|组织)|(?:二|2)级(?:部门|组织)(?:分组|分布|汇总)|\b(?:group(?:ed)? by|by)\s+(?:level\s*2|second[- ]level)\s+(?:department|org)`)
+)
+
+// RefineBiQuery 保存一次人工调整后的问数结果，可作为独立的建卡来源。
+func (c *BiQueryCase) RefineBiQuery(ctx context.Context, req *adminv1.RefineBiQueryRequest) (*adminv1.AskBiQueryResponse, error) {
+	scope, err := c.scope(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var parent *models.BiQuery
+	parent, err = c.findOwnedAskRecord(ctx, scope, req.GetQueryRecordId())
+	if err != nil {
+		return nil, err
+	}
+	var spec bi.QuerySpec
+	if err = json.Unmarshal([]byte(parent.QueryJSON), &spec); err != nil {
+		return nil, errorsx.Internal("读取来源查询失败").WithCause(err)
+	}
+	spec.Dimensions = req.GetDimensions()
+	spec.GroupingOptions = fromProtoGroupingOptions(req.GetGroupingOptions())
+	spec.TimeRange = nil
+	if date := req.GetTimeRange(); date != nil {
+		spec.TimeRange = &bi.TimeRangeSpec{Field: date.GetField(), Start: date.GetStart(), End: date.GetEnd(), EndExclusive: date.GetEndExclusive()}
+	}
+	spec.Orders = slices.DeleteFunc(spec.Orders, func(order bi.OrderSpec) bool {
+		return !slices.Contains(spec.Dimensions, order.Field) && !slices.ContainsFunc(spec.Measures, func(metric bi.MeasureSpec) bool { return metric.Code == order.Field })
+	})
+	for _, dimension := range spec.Dimensions {
+		if !slices.ContainsFunc(spec.Orders, func(order bi.OrderSpec) bool { return order.Field == dimension }) && len(spec.Orders) < 2 {
+			spec.Orders = append(spec.Orders, bi.OrderSpec{Field: dimension, Direction: "asc"})
+		}
+	}
+	spec, _, err = c.validate(ctx, scope, spec)
+	if err != nil {
+		return nil, err
+	}
+	chartType := "bar"
+	if len(spec.Dimensions) == 0 {
+		chartType = "metric"
+	} else if slices.ContainsFunc(spec.GroupingOptions, func(item bi.GroupingOption) bool { return item.TimeGrain != "" }) {
+		chartType = "line"
+	}
+	var result bi.QueryResult
+	result, err = c.execute(ctx, scope, spec, &dto.BiQueryRecordContext{Kind: dto.QueryKindAsk, Question: parent.Question, ParentRecordID: parent.ID, ChartType: chartType})
+	if err != nil {
+		return nil, err
+	}
+	return &adminv1.AskBiQueryResponse{Query: toProtoQuerySpec(spec), Result: toProtoQueryResult(result), ChartType: chartType}, nil
+}
+
+const (
+	biAskToolName     = "bi_admin_v1_bi_query_service_ask_bi_query"
+	biRefineToolName  = "bi_admin_v1_bi_query_service_refine_bi_query"
+	biChatPreviewRows = 6
+)
+
+// init 按问数及调整查询的真实执行结果注册 BI 展示规则。
+func init() {
+	for _, name := range []string{biAskToolName, biRefineToolName} {
+		ai.RegisterResponseBlockRule(ai.ResponseBlockRule{
+			ToolName:      name,
+			IncludeErrors: true,
+			Build:         buildBiCardGuideBlocks,
+		})
+	}
+}
+
+// retryableValidateError 判断校验错误是否属于模型可自行修正的编码类错误。
+func retryableValidateError(err error) bool {
+	var structuredErr *kratosErrors.Error
+	if !kratosErrors.As(err, &structuredErr) {
+		return false
+	}
+	switch structuredErr.Metadata[errorsx.METADATA_KEY_MESSAGE_KEY] {
+	case "bi.query.error.dimension_missing", "bi.query.error.measure_unavailable",
+		"bi.query.error.filter_field_unavailable", "bi.query.error.time_range_invalid", "legacy.error.19e303eaf75621aa":
+		return true
+	}
+	return false
+}
+
+// ConfigureProjectAccess 在模块装配时接入平台统一的实时项目授权计算。
+func ConfigureProjectAccess(query *BiQueryCase, records *BiQueryRecordCase, sources *BiSourceCase, loader func(context.Context) (map[int64][]int64, error)) {
+	query.projectScopeLoader = loader
+	records.projectScopeLoader = loader
+	sources.projectScopeLoader = loader
 }
 
 // toSourceDescriptor 将领域层数据源字段描述（维度、度量、行数上限）转换为接口响应结构。
@@ -920,4 +993,106 @@ func biQuerySpecMatches(raw string, spec bi.QuerySpec) bool {
 		return false
 	}
 	return queryCompiler.SpecHash(stored) == queryCompiler.SpecHash(spec)
+}
+
+// requireRequestedGrouping 拒绝明确要求月度或部门层级时返回原始字段的查询计划。
+func requireRequestedGrouping(question string, spec bi.QuerySpec) error {
+	if biMonthlyGrouping.MatchString(question) && !slices.ContainsFunc(spec.GroupingOptions, func(item bi.GroupingOption) bool { return item.TimeGrain == "month" }) {
+		return errorsx.InvalidArgument("问题要求按月汇总，请选择支持月度分组的日期维度")
+	}
+	for _, requested := range []struct {
+		pattern *regexp.Regexp
+		level   int32
+	}{{biFirstLevelGrouping, 1}, {biSecondLevelGrouping, 2}} {
+		if requested.pattern.MatchString(strings.ReplaceAll(question, " ", "")) || requested.pattern.MatchString(question) {
+			if !slices.ContainsFunc(spec.GroupingOptions, func(item bi.GroupingOption) bool { return item.HierarchyLevel == requested.level }) {
+				return errorsx.InvalidArgument("问题要求按指定部门层级汇总，请检查数据源的部门层级配置")
+			}
+		}
+	}
+	return nil
+}
+
+// fromProtoGroupingOptions 从接口请求读取日期粒度及层级。
+func fromProtoGroupingOptions(items []*adminv1.BiGroupingOption) []bi.GroupingOption {
+	options := make([]bi.GroupingOption, 0, len(items))
+	for _, item := range items {
+		options = append(options, bi.GroupingOption{Field: item.GetField(), TimeGrain: item.GetTimeGrain(), HierarchyLevel: item.GetHierarchyLevel()})
+	}
+	return options
+}
+
+// toProtoGroupingOptions 转换用于接口回显的分组参数。
+func toProtoGroupingOptions(items []bi.GroupingOption) []*adminv1.BiGroupingOption {
+	options := make([]*adminv1.BiGroupingOption, 0, len(items))
+	for _, item := range items {
+		options = append(options, &adminv1.BiGroupingOption{Field: item.Field, TimeGrain: item.TimeGrain, HierarchyLevel: item.HierarchyLevel})
+	}
+	return options
+}
+
+// buildBiCardGuideBlocks 将真实问数记录、经校验的澄清或权限结果转成对话展示块。
+func buildBiCardGuideBlocks(tool agent.ToolUsage) []map[string]any {
+	if tool.Status == "error" {
+		return buildBiAskFailureBlocks(tool)
+	}
+	var output adminv1.AskBiQueryResponse
+	if err := json.Unmarshal([]byte(tool.Output), &output); err != nil || output.GetQuery() == nil || output.GetResult().GetQueryRecordId() <= 0 {
+		return nil
+	}
+	result := output.GetResult()
+	if len(result.GetRows()) == 0 {
+		return []map[string]any{{
+			"type":     "bi_query_empty",
+			"question": biAskQuestion(tool.Input),
+			"query":    output.GetQuery(),
+			"columns":  result.GetColumns(),
+		}}
+	}
+	return []map[string]any{{
+		"type":            "bi_query_result",
+		"query_record_id": result.GetQueryRecordId(),
+		"query":           output.GetQuery(),
+		"default_name":    output.GetTitle(),
+		"chart_type":      output.GetChartType(),
+		"columns":         result.GetColumns(),
+		"rows":            result.GetRows()[:min(len(result.GetRows()), biChatPreviewRows)],
+		"row_count":       len(result.GetRows()),
+		"truncated":       result.GetTruncated(),
+	}}
+}
+
+// buildBiAskFailureBlocks 只接受服务端产生的权限原因和可信澄清选项。
+func buildBiAskFailureBlocks(tool agent.ToolUsage) []map[string]any {
+	var failure struct {
+		Reason  string `json:"reason"`
+		Details struct {
+			Clarification *dto.AiMetricClarification `json:"bi_metric_clarification"`
+		} `json:"details"`
+	}
+	if err := json.Unmarshal([]byte(tool.Output), &failure); err != nil {
+		return nil
+	}
+	if failure.Reason == errorsx.ReasonPermissionDenied {
+		return []map[string]any{{"type": "bi_permission_denied", "code": failure.Reason}}
+	}
+	if clarification := failure.Details.Clarification; clarification != nil {
+		return []map[string]any{{
+			"type":        "bi_query_clarification",
+			"question":    biAskQuestion(tool.Input),
+			"source_code": clarification.SourceCode,
+			"source_name": clarification.SourceName,
+			"options":     clarification.Options,
+		}}
+	}
+	return nil
+}
+
+// biAskQuestion 从已校验的工具参数提取原问题供用户编辑。
+func biAskQuestion(input string) string {
+	var request adminv1.AskBiQueryRequest
+	if err := json.Unmarshal([]byte(input), &request); err != nil {
+		return ""
+	}
+	return request.GetQuestion()
 }
