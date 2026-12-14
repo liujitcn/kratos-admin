@@ -73,6 +73,7 @@
       "@liujitcn/kratos-admin-core/table": ["packages/core/src/table.ts"],
       "@liujitcn/kratos-admin-core/tenant": ["packages/core/src/tenant.ts"],
       "@liujitcn/kratos-admin-core/tsconfig.json": ["packages/core/tsconfig.json"],
+      "@liujitcn/kratos-admin-core/utils": ["packages/core/src/utils/index.ts"],
       "@liujitcn/kratos-admin-core/vite.config": ["packages/core/vite.config.ts"],
       "@liujitcn/kratos-admin-system": ["packages/modules/system/src/index.ts"],
       "@liujitcn/kratos-admin-system/config": ["packages/modules/system/src/config/index.ts"],
