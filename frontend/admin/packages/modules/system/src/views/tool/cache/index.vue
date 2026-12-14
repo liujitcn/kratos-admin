@@ -2,12 +2,12 @@
   <div class="table-box">
     <ProTable ref="proTable" row-key="key" :columns="columns" :request-api="requestCacheTable" />
 
-    <ProDialog
+    <ProDrawer
       v-model="detail.visible"
       :title="t('system.cache.detail.title')"
-      width="min(960px, calc(100vw - 32px))"
+      size="960px"
+      append-to-body
       destroy-on-close
-      :show-footer="false"
     >
       <template v-if="detail.entry">
         <div class="cache-detail-meta">
@@ -35,7 +35,7 @@
           <CacheValueContent :value="detail.entry.value" />
         </section>
       </template>
-    </ProDialog>
+    </ProDrawer>
   </div>
 </template>
 
@@ -43,7 +43,7 @@
 import { computed, defineComponent, h, reactive, ref } from "vue";
 import { View } from "@element-plus/icons-vue";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
-import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
+import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import type { ColumnProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import { buildPageRequest } from "@liujitcn/kratos-admin-core/table";
 import { formatDateTime } from "@liujitcn/kratos-admin-core/format";

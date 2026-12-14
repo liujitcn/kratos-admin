@@ -326,6 +326,28 @@
   }
 }
 
+// 侧向抽屉保留遮罩区域，小屏允许用满视口。上下抽屉仍由 size 控制高度。
+.el-drawer.pro-drawer {
+  overflow-wrap: anywhere;
+
+  &.rtl,
+  &.ltr {
+    max-width: 88vw;
+    @media (width <= 768px) {
+      max-width: 100vw;
+    }
+  }
+  > .adaptive-dialog-column {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .el-pagination {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+}
+
 /* el-dialog */
 .el-dialog {
   box-sizing: border-box;

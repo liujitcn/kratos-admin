@@ -1,13 +1,12 @@
 <template>
-  <ProDialog
+  <ProDrawer
     :model-value="modelValue"
     :title="t('system.code.gen.progress.title')"
-    width="1080px"
-    class="adaptive-dialog"
-    align-center
+    size="1080px"
+    append-to-body
     :close-on-click-modal="false"
-    :show-footer="false"
     @update:model-value="emit('update:modelValue', $event)"
+    @close="output = undefined"
   >
     <div v-loading="loading" class="progress-dialog">
       <template v-if="task">
@@ -84,7 +83,13 @@
               />
               <el-table-column :label="t('system.code.gen.progress.field.output')" width="90" align="center">
                 <template #default="{ row }">
-                  <el-button v-if="row.output" :icon="Document" link @click="showOutput(row.label, row.output)" />
+                  <el-button
+                    v-if="row.output"
+                    :icon="Document"
+                    link
+                    :aria-label="t('system.code.gen.progress.field.output')"
+                    @click="output = { title: row.label, text: row.output }"
+                  />
                 </template>
               </el-table-column>
             </el-table>
@@ -102,7 +107,17 @@
         </template>
       </el-result>
     </div>
-  </ProDialog>
+  </ProDrawer>
+  <ProDrawer
+    :model-value="!!output"
+    :title="output?.title"
+    size="900px"
+    append-to-body
+    destroy-on-close
+    @closed="output = undefined"
+  >
+    <pre class="code-gen-command-output">{{ output?.text }}</pre>
+  </ProDrawer>
 </template>
 
 <script setup lang="ts">
@@ -110,7 +125,7 @@ import { onBeforeUnmount, ref, watch } from "vue";
 import { Check, CircleClose, Clock, CopyDocument, Document, Loading, Minus } from "@element-plus/icons-vue";
 import { t } from "@liujitcn/kratos-admin-core";
 import { formatDateTime } from "@liujitcn/kratos-admin-core/format";
-import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
+import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import { defCodeGenService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/code_gen";
 import { subscribeCodeGenProgress, type SseStop } from "../../../../utils/code_gen_sse";
 import { normalizeCodeGenTask } from "../../../../utils/code-gen-progress";
@@ -119,10 +134,10 @@ import { CodeGenTaskStatus, CodeGenTaskStepStatus } from "@liujitcn/kratos-admin
 
 defineOptions({ name: "CodeGenProgressDialog", inheritAttrs: false });
 
-/** 代码生成进度弹窗属性。 */
+/** 代码生成进度抽屉属性。 */
 const props = defineProps<{ modelValue: boolean; taskId: string }>();
 
-/** 代码生成进度弹窗事件。 */
+/** 代码生成进度抽屉事件。 */
 const emit = defineEmits<{
   "update:modelValue": [value: boolean];
   completed: [];
@@ -133,6 +148,7 @@ const emit = defineEmits<{
 type StatusMeta = { label: string; type: "success" | "warning" | "danger" | "info" };
 
 const task = ref<CodeGenTask>();
+const output = ref<{ title: string; text: string }>();
 const loading = ref(false);
 const errorMessage = ref("");
 const expandedTables = ref<number[]>([]);
@@ -241,15 +257,6 @@ function formatTime(value: string) {
   return formatDateTime(value);
 }
 
-/** 弹出展示命令输出。 */
-function showOutput(title: string, output: string) {
-  ElMessageBox.alert(`<pre class="code-gen-command-output">${escapeHTML(output)}</pre>`, title, {
-    dangerouslyUseHTMLString: true,
-    customClass: "code-gen-output-dialog",
-    confirmButtonText: t("common.action.close")
-  });
-}
-
 /** 复制生成任务的错误信息，便于定位生成命令问题。 */
 async function copyMessage(message: string) {
   try {
@@ -260,19 +267,12 @@ async function copyMessage(message: string) {
   }
 }
 
-/** 转义命令输出中的HTML字符。 */
-function escapeHTML(value: string) {
-  return value.replace(
-    /[&<>"']/g,
-    character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!
-  );
-}
-
 watch(
   () => props.taskId,
   taskId => {
+    output.value = undefined;
     if (taskId) {
-      // 任务运行期间即使弹窗隐藏，也继续跟踪终态并通知父页面解除生成锁定。
+      // 任务运行期间即使抽屉隐藏，也继续跟踪终态并通知父页面解除生成锁定。
       void startTracking();
       return;
     }
@@ -340,13 +340,9 @@ onBeforeUnmount(stopTracking);
   overflow-wrap: break-word;
   white-space: pre-wrap;
 }
-</style>
-
-<style lang="scss">
 .code-gen-command-output {
-  max-height: 56vh;
   margin: 0;
-  overflow: auto;
+  overflow-wrap: anywhere;
   font-size: 12px;
   line-height: 1.6;
   text-align: left;

@@ -2140,6 +2140,7 @@
   "system.ai.workspace.trash": "ごみ箱",
   "system.ai.workspace.file_name": "名前",
   "system.ai.workspace.file_space": "所属プロジェクト",
+  "system.ai.workspace.file_date": "日付",
   "system.ai.workspace.file_size": "サイズ",
   "system.ai.workspace.open_file": "開く",
   "system.ai.workspace.personal_space": "個人スペース",

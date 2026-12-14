@@ -2,12 +2,12 @@
   <div class="table-box mqtt-message-page">
     <ProTable ref="proTable" row-key="id" :columns="columns" :request-api="requestTable" />
 
-    <ProDialog
+    <ProDrawer
       v-model="detail.visible"
       :title="t('system.mqtt_message.title.detail')"
-      width="min(960px, calc(100vw - 32px))"
+      size="960px"
+      append-to-body
       destroy-on-close
-      :show-footer="false"
     >
       <template v-if="detail.item">
         <el-descriptions :column="2" border>
@@ -41,7 +41,7 @@
           <pre class="mqtt-payload">{{ decodePayload(detail.item.payload_raw, detail.item.payload_format) }}</pre>
         </section>
       </template>
-    </ProDialog>
+    </ProDrawer>
   </div>
 </template>
 
@@ -50,7 +50,7 @@ import { computed, h, onMounted, reactive, ref } from "vue";
 import { ElTag } from "element-plus";
 import { View } from "@element-plus/icons-vue";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
-import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
+import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import type { ColumnProps, EnumProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import { buildPageRequest } from "@liujitcn/kratos-admin-core/table";
 import { formatDateTime } from "@liujitcn/kratos-admin-core/format";

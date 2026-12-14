@@ -25,7 +25,7 @@
 </template>
 
 <script setup lang="ts">
-import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
+import { confirmAction, handleConfirmDismissal } from "@liujitcn/kratos-admin-core/utils";
 import { computed, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
 import { CirclePlus, Delete, EditPen } from "@element-plus/icons-vue";
@@ -353,10 +353,10 @@ function handleDelete(selected: BaseTenantProjectGrant | BaseTenantProjectGrant[
   const message = rows.length === 1
     ? `${t("common.dialog.delete_single", { resource: t("system.base.tenant_project_grant.title") })}\n${t("common.dialog.resource_field", { field: t("system.base.tenant_project_grant.field.subject"), value: label })}`
     : label;
-  confirmAction(message).then(async () => {
+  return confirmAction(message).then(async () => {
     await Promise.all(rows.map(row => defBaseTenantProjectGrantService.DeleteBaseTenantProjectGrant({ tenant_id: row.tenant_id, subject_type: row.subject_type, subject_id: row.subject_id })));
     ElMessage.success(t("common.message.delete_success", { resource: t("system.base.tenant_project_grant.title") }));
     proTable.value?.getTableList();
-  });
+  }, handleConfirmDismissal);
 }
 </script>

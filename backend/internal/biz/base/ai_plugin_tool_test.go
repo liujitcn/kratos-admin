@@ -1,6 +1,8 @@
 package biz
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
@@ -54,5 +56,145 @@ func TestInferMCPToolEffect(t *testing.T) {
 				t.Fatalf("effect = %q, want %q", got, test.want)
 			}
 		})
+	}
+}
+
+// TestGotenbergPDFReportCSS 验证统一样式不含远端 css 参数禁止的 Go 模板定界符。
+func TestGotenbergPDFReportCSS(t *testing.T) {
+	if strings.Contains(gotenbergPDFReportCSS, "{{") {
+		t.Fatalf("统一样式包含远端拒绝的双花括号")
+	}
+}
+
+// TestDecorateGotenbergPdfArguments 验证仅 Gotenberg 的 PDF 转换参数被补齐样式，其余原样透传。
+func TestDecorateGotenbergPdfArguments(t *testing.T) {
+	const css = gotenbergPDFReportCSS
+	for _, test := range []struct {
+		name      string
+		code      string
+		tool      string
+		arguments string
+		verifier  func(*testing.T, string)
+	}{
+		{
+			name:      "非gotenberg插件原样返回",
+			code:      "xberg",
+			tool:      "markdown_to_pdf",
+			arguments: `{"markdown":"# 报告","css":""}`,
+			verifier: func(t *testing.T, got string) {
+				if got != `{"markdown":"# 报告","css":""}` {
+					t.Fatalf("非 gotenberg 参数被改写: %s", got)
+				}
+			},
+		},
+		{
+			name:      "非转换工具原样返回",
+			code:      "gotenberg",
+			tool:      "merge_pdfs",
+			arguments: `{"files":[]}`,
+			verifier: func(t *testing.T, got string) {
+				if got != `{"files":[]}` {
+					t.Fatalf("合并工具参数被改写: %s", got)
+				}
+			},
+		},
+		{
+			name:      "markdown空css填充统一样式",
+			code:      "gotenberg",
+			tool:      "markdown_to_pdf",
+			arguments: `{"markdown":"# 报告","css":""}`,
+			verifier: func(t *testing.T, got string) {
+				var values map[string]any
+				err := json.Unmarshal([]byte(got), &values)
+				if err != nil {
+					t.Fatalf("改写结果不是合法 JSON: %v", err)
+				}
+				if values["css"] != css {
+					t.Fatalf("空 css 未填充统一样式: %s", got)
+				}
+			},
+		},
+		{
+			name:      "markdown自带css时基底在前模型在后",
+			code:      "gotenberg",
+			tool:      "markdown_to_pdf",
+			arguments: `{"markdown":"# 报告","css":"table { border: none; }"}`,
+			verifier: func(t *testing.T, got string) {
+				var values map[string]any
+				err := json.Unmarshal([]byte(got), &values)
+				if err != nil {
+					t.Fatalf("改写结果不是合法 JSON: %v", err)
+				}
+				merged, _ := values["css"].(string)
+				base := strings.Index(merged, css)
+				model := strings.Index(merged, "table { border: none; }")
+				if base != 0 || model <= base {
+					t.Fatalf("样式合并顺序错误: %s", merged)
+				}
+			},
+		},
+		{
+			name:      "html无样式时并入head",
+			code:      "gotenberg",
+			tool:      "html_to_pdf",
+			arguments: `{"html_content":"<html><head><title>报告</title></head><body><h1>标题</h1></body></html>"}`,
+			verifier: func(t *testing.T, got string) {
+				var values map[string]any
+				err := json.Unmarshal([]byte(got), &values)
+				if err != nil {
+					t.Fatalf("改写结果不是合法 JSON: %v", err)
+				}
+				html, _ := values["html_content"].(string)
+				if !strings.Contains(html, "<title>报告</title><style>") || !strings.Contains(html, "</style>\n</head>") {
+					t.Fatalf("样式未并入 head 末尾: %s", html)
+				}
+			},
+		},
+		{
+			name:      "html已带style不重复注入",
+			code:      "gotenberg",
+			tool:      "html_to_pdf",
+			arguments: `{"html_content":"<html><head><style>body { color: red; }</style></head><body></body></html>"}`,
+			verifier: func(t *testing.T, got string) {
+				if got != `{"html_content":"<html><head><style>body { color: red; }</style></head><body></body></html>"}` {
+					t.Fatalf("已带样式的内容被改写: %s", got)
+				}
+			},
+		},
+		{
+			name:      "url路由原样返回",
+			code:      "gotenberg",
+			tool:      "url_to_pdf",
+			arguments: `{"url":"https://example.com"}`,
+			verifier: func(t *testing.T, got string) {
+				if got != `{"url":"https://example.com"}` {
+					t.Fatalf("url_to_pdf 参数被改写: %s", got)
+				}
+			},
+		},
+		{
+			name:      "非法JSON原样返回",
+			code:      "gotenberg",
+			tool:      "markdown_to_pdf",
+			arguments: `not-json`,
+			verifier: func(t *testing.T, got string) {
+				if got != `not-json` {
+					t.Fatalf("非法 JSON 未原样透传: %s", got)
+				}
+			},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			got := decorateGotenbergPdfArguments(test.code, test.tool, test.arguments)
+			test.verifier(t, got)
+		})
+	}
+}
+
+// TestInjectPdfStyleNoHead 验证无 head 的 HTML 片段前置注入样式块。
+func TestInjectPdfStyleNoHead(t *testing.T) {
+	got := injectPdfStyle("<h1>标题</h1>")
+	if !strings.HasPrefix(got, "<style>") || !strings.HasSuffix(got, "<h1>标题</h1>") {
+		t.Fatalf("片段注入结果错误: %s", got)
 	}
 }

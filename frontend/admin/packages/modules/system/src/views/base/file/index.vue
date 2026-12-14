@@ -7,13 +7,12 @@
       :request-api="requestBaseFileTable"
     />
 
-    <ProDialog
+    <ProDrawer
       v-model="detailVisible"
       :title="detail?.file_name || t('system.base.file.detail')"
-      width="min(960px, calc(100vw - 32px))"
-      top="5vh"
+      size="960px"
+      append-to-body
       destroy-on-close
-      :show-footer="false"
       @closed="resetDetail"
     >
       <el-skeleton v-if="!detail" :rows="8" animated />
@@ -72,7 +71,7 @@
           </el-button>
         </div>
       </template>
-    </ProDialog>
+    </ProDrawer>
   </div>
 </template>
 
@@ -81,7 +80,7 @@ import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, onMounted, ref } from "vue";
 import { Download, Delete, View } from "@element-plus/icons-vue";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
-import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
+import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import type { ColumnProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import { useAuthButtons } from "@liujitcn/kratos-admin-core/auth";
 import { buildPageRequest } from "@liujitcn/kratos-admin-core/table";

@@ -25,7 +25,7 @@
 </template>
 
 <script setup lang="ts">
-import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
+import { confirmAction, handleConfirmDismissal } from "@liujitcn/kratos-admin-core/utils";
 import { computed, onMounted, reactive, ref } from "vue";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
@@ -369,14 +369,11 @@ function handleDelete(selected?: number | string | Array<number | string> | Oaut
         .filter(Boolean)
         .join(", ")}`
     : t("system.base.oauth_client.resource");
-  confirmAction(t("common.dialog.delete_selected", { resource }))
-    .then(() => {
-      return defOauthClientService.DeleteOauthClient({ id: value });
-    })
-    .then(() => {
-      ElMessage.success(t("common.message.delete_success", { resource: t("system.base.oauth_client.resource") }));
-      proTable.value?.getTableList();
-    });
+  return confirmAction(t("common.dialog.delete_selected", { resource })).then(async () => {
+    await defOauthClientService.DeleteOauthClient({ id: value });
+    ElMessage.success(t("common.message.delete_success", { resource: t("system.base.oauth_client.resource") }));
+    proTable.value?.getTableList();
+  }, handleConfirmDismissal);
 }
 
 /** 轮换客户端凭证并复制到剪贴板：轮换后旧凭证立即失效，需二次确认。 */

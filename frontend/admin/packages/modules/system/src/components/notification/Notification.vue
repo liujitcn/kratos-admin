@@ -38,13 +38,13 @@
       <el-button class="notification-more" text @click="openInbox">{{ t("system.notification.action.view_all") }}</el-button>
     </div>
   </el-popover>
-  <ProDialog
+  <ProDrawer
     ref="detailDialogRef"
     v-model="detailVisible"
     :title="resolvePersistedMessage(detail?.title)"
-    width="720px"
+    size="720px"
+    append-to-body
     destroy-on-close
-    :show-footer="false"
   >
     <div v-if="detail" class="notification-detail">
       <div class="notification-detail-meta">
@@ -68,7 +68,7 @@
         {{ t("common.action.view") }}
       </el-button>
     </div>
-  </ProDialog>
+  </ProDrawer>
 </template>
 
 <script setup lang="ts">
@@ -76,7 +76,7 @@ import { formatDateTime } from "@liujitcn/kratos-admin-core/format";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { t } from "@liujitcn/kratos-admin-core";
-import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
+import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import RichTextPreview from "@liujitcn/kratos-admin-core/components/RichTextPreview/index.vue";
 import { defNotificationService } from "@liujitcn/kratos-admin-system/api/base/v1/notification";
 import { subscribeSseEvent, type SseStop } from "@liujitcn/kratos-admin-system/api/base/v1/sse";
@@ -91,7 +91,7 @@ import { isNotificationActionRouteAvailable, resolveNotificationAction } from ".
 
 const router = useRouter();
 const popoverVisible = ref(false);
-const detailDialogRef = ref<InstanceType<typeof ProDialog>>();
+const detailDialogRef = ref<InstanceType<typeof ProDrawer>>();
 const unreadTotal = ref(0);
 const latestDeliveryID = ref(0);
 const notifications = ref<Notification[]>([]);

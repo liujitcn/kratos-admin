@@ -49,7 +49,8 @@ function initializeSwaggerUI(documentKey: string) {
   SwaggerUIBundle({
     domNode: swaggerRoot,
     url: `/api/docs/openapi/${encodeURIComponent(documentKey)}${localePath}`,
-    deepLinking: true,
+    // Hash 模式下地址片段由宿主路由独占。
+    deepLinking: import.meta.env.VITE_ROUTER_MODE === "history",
     displayOperationId: true,
     displayRequestDuration: true,
     docExpansion: "list",

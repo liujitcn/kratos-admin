@@ -111,6 +111,7 @@ packages/modules/system
 | 路径                                                           | 作用                               |
 | -------------------------------------------------------------- | ---------------------------------- |
 | `src/views/ai/chat/`                                           | AI 会话、消息和附件页面。          |
+| `src/views/ai/shortcut/shortcut-dialog.vue`                     | 快捷入口新增和编辑使用两步向导，查看使用「基本信息」「流程设计」两个只读标签页。 |
 | `src/views/base/api/index.vue`                                 | API 资源管理页。                   |
 | `src/views/base/rate-limit-rule/index.vue`                     | 限流规则模板管理页。               |
 | `src/views/base/api-rate-limit-policy/index.vue`               | 接口限流策略页；同一接口多策略按 ID 升序首条生效。 |
@@ -158,8 +159,8 @@ packages/modules/system
 | `src/views/workflow/approval/index.vue`                       | 工作流审批中心页，支持按审批类型与流程名称或编码查询，使用标准弹窗办理审批、转办和加签。 |
 | `src/views/workflow/approval/submit-dialog.vue`               | 发起申请弹窗，按流程定义动态渲染 ProForm 字段。 |
 | `src/views/workflow/definition/index.vue`                     | 工作流流程定义列表页。             |
-| `src/views/workflow/definition/definition-dialog.vue`         | 流程定义新增/编辑弹窗，按基本信息、申请表单、流程设计分为三个页签，画布右侧配置节点和连线属性，校验错误自动切换页签。 |
-| `src/views/workflow/definition/definition-view.vue`            | 流程定义只读查看弹窗，展示基本信息、申请表单、流程图和节点/连线属性，不提供保存或编辑操作。 |
+| `src/views/workflow/definition/definition-dialog.vue`         | 流程定义新增和编辑使用三步向导，校验失败时自动定位到对应步骤。 |
+| `src/views/workflow/definition/definition-view.vue`            | 流程定义详情抽屉，按「基本信息」「申请表单」「流程设计」三个标签页只读展示，支持查看节点和连线属性。 |
 | `src/views/workflow/definition/workflow-graph.vue`            | 设计器与流程定义查看器共用的 Vue Flow 流程画布，支持节点拖拽、端口连线、平滑连线、缩放、小地图与办理状态高亮；审批详情在节点悬浮展示活动信息。 |
 | `src/views/workflow/definition/graph-draft.ts`                | 节点图草稿序列化、校验与拓扑自动布局纯逻辑，保存前统一整理节点坐标并校验画布与表单连线。 |
 | `src/views/workflow/delegation/index.vue`                     | 工作流审批委托页。                 |

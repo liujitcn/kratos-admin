@@ -1,13 +1,13 @@
 <template>
   <div class="table-box">
     <ProTable ref="proTable" row-key="id" :columns="columns" :header-actions="headerActions" :request-api="requestTable" />
-    <ProDialog
+    <ProDrawer
       ref="detailDialogRef"
       v-model="detailVisible"
       :title="resolvePersistedMessage(detail?.title)"
-      width="720px"
+      size="720px"
+      append-to-body
       destroy-on-close
-      :show-footer="false"
     >
       <div v-if="detail" class="message-detail">
         <div class="message-meta">
@@ -32,7 +32,7 @@
           {{ t("common.action.view") }}
         </el-button>
       </div>
-    </ProDialog>
+    </ProDrawer>
   </div>
 </template>
 
@@ -42,7 +42,7 @@ import { formatDateTime } from "@liujitcn/kratos-admin-core/format";
 import { computed, h, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
-import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
+import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import type { ProFormOption } from "@liujitcn/kratos-admin-core/components/ProForm/interface";
 import RichTextPreview from "@liujitcn/kratos-admin-core/components/RichTextPreview/index.vue";
@@ -67,7 +67,7 @@ defineOptions({ name: "NotificationInbox", inheritAttrs: false });
 
 const proTable = ref<ProTableInstance>();
 const router = useRouter();
-const detailDialogRef = ref<InstanceType<typeof ProDialog>>();
+const detailDialogRef = ref<InstanceType<typeof ProDrawer>>();
 const detailVisible = ref(false);
 const detail = ref<NotificationDetail>();
 const categoryOptions = ref<NotificationCategory[]>([]);

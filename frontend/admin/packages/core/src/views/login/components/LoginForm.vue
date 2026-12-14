@@ -67,14 +67,12 @@
       <el-link type="primary" @click="openAgreement('privacy')">{{ t("core.login.privacy_protocol") }}</el-link>
     </span>
   </div>
-  <ProDialog
-    v-model="agreementDialog.visible"
-    :title="agreementDialog.title"
-    width="min(760px, calc(100vw - 32px))"
-    @confirm="agreementDialog.visible = false"
-  >
-    <RichTextPreview :model-value="agreementDialog.content" class="login-agreement-content" />
-  </ProDialog>
+  <ProDrawer v-model="agreementDialog.visible" :title="agreementDialog.title" size="760px" append-to-body>
+    <RichTextPreview :model-value="agreementDialog.content" />
+    <template #footer>
+      <el-button type="primary" @click="agreementDialog.visible = false">{{ t("common.action.confirm") }}</el-button>
+    </template>
+  </ProDrawer>
   <div class="login-btn">
     <el-button round size="large" @click="resetForm(loginFormRef)">
       <el-icon><CircleClose /></el-icon>
@@ -222,6 +220,7 @@ import { createWebAuthnCredential, getWebAuthnAssertion } from "@/security";
 import RichTextPreview from "@/components/RichTextPreview/index.vue";
 import { acceptLoginAgreement, clearLoginAgreement, getLoginAgreementHeaders } from "@/utils/loginAgreement";
 import ProDialog from "@/components/Dialog/ProDialog.vue";
+import ProDrawer from "@/components/Dialog/ProDrawer.vue";
 import ProForm from "@/components/ProForm/index.vue";
 import MfaSetupPanel from "@/components/Mfa/MfaSetupPanel.vue";
 import MfaRecoveryCodesDialog from "@/components/Mfa/MfaRecoveryCodesDialog.vue";
@@ -1225,9 +1224,5 @@ watch(
   justify-content: flex-start;
   column-gap: 4px;
   line-height: 20px;
-}
-.login-agreement-content {
-  max-height: 65vh;
-  overflow: auto;
 }
 </style>

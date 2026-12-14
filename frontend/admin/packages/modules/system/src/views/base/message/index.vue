@@ -46,13 +46,13 @@
         </div>
       </template>
     </FormDialog>
-    <ProDialog
+    <ProDrawer
       ref="contentDialogRef"
       v-model="content.visible"
       :title="resolvePersistedMessage(content.data?.base_message?.title) || t('system.base.message.content.title')"
-      width="760px"
+      size="760px"
+      append-to-body
       destroy-on-close
-      :show-footer="false"
     >
       <el-skeleton v-if="content.loading" :rows="8" animated />
       <template v-else-if="content.data">
@@ -67,16 +67,14 @@
         />
         <pre v-else class="message-content-body">{{ resolvePersistedMessage(content.data.form?.content) }}</pre>
       </template>
-    </ProDialog>
-    <ProDialog
+    </ProDrawer>
+    <ProDrawer
       ref="detailDialogRef"
       v-model="detail.visible"
-      class="adaptive-dialog"
       body-class="adaptive-dialog-column"
-      align-center
       :title="t('system.base.message.send_detail.title')"
-      width="min(1200px, calc(100vw - 32px))"
-      :show-footer="false"
+      size="1200px"
+      append-to-body
     >
       <template v-if="detail.data">
         <el-descriptions :column="2" border class="message-delivery-summary">
@@ -147,7 +145,7 @@
           </el-table-column>
         </el-table>
       </template>
-    </ProDialog>
+    </ProDrawer>
   </div>
 </template>
 
@@ -156,7 +154,7 @@ import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { formatDateTime } from "@liujitcn/kratos-admin-core/format";
 import { computed, h, onMounted, reactive, ref, watch } from "vue";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
-import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
+import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import FormDialog from "@liujitcn/kratos-admin-core/components/Dialog/FormDialog.vue";
 import RichTextPreview from "@liujitcn/kratos-admin-core/components/RichTextPreview/index.vue";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
@@ -205,8 +203,8 @@ const { BUTTONS } = useAuthButtons();
 const { isDefaultTenant, tenantColumns, tenantFormField, loadTenantOptions, toRequestTenantId } = useTenantScope();
 const proTable = ref<ProTableInstance>();
 const formDialogRef = ref<InstanceType<typeof FormDialog>>();
-const contentDialogRef = ref<InstanceType<typeof ProDialog>>();
-const detailDialogRef = ref<InstanceType<typeof ProDialog>>();
+const contentDialogRef = ref<InstanceType<typeof ProDrawer>>();
+const detailDialogRef = ref<InstanceType<typeof ProDrawer>>();
 const categoryOptions = ref<ProFormOption[]>([]);
 const dialog = reactive({ visible: false, titleKey: "common.action.create" });
 const content = reactive<{ visible: boolean; loading: boolean; data?: BaseMessageDetail }>({ visible: false, loading: false });

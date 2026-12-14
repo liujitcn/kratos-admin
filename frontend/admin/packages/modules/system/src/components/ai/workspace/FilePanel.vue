@@ -60,7 +60,7 @@ import {
   View
 } from "@element-plus/icons-vue";
 import { t } from "@liujitcn/kratos-admin-core";
-import { formatSrc } from "@liujitcn/kratos-admin-core/format";
+import { formatDateTime, formatSrc } from "@liujitcn/kratos-admin-core/format";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
 import type { ColumnProps } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import { defFileService } from "@liujitcn/kratos-admin-core/api/base/v1/file";
@@ -105,6 +105,17 @@ const columns = computed<ColumnProps[]>(() => [
     label: t("system.ai.workspace.file_space"),
     width: 160,
     render: () => t("system.ai.workspace.personal_space")
+  },
+  {
+    prop: "created_at",
+    label: t("system.ai.workspace.file_date"),
+    width: 190,
+    align: "center",
+    render: ({ row }) => {
+      const createdAt = (row as AiFile).created_at;
+      if (!createdAt) return "-";
+      return formatDateTime(typeof createdAt === "string" ? createdAt : Number(createdAt.seconds) * 1000);
+    }
   },
   {
     prop: "size",

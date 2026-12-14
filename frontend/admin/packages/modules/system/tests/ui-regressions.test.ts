@@ -242,7 +242,7 @@ test("消息详情页与消息列表使用统一的页面左右边距", async ()
   assert.match(taroDetail, /\.detail-page \{[\s\S]*?padding: 0 20px/);
 });
 
-test("审批通知点击后直接进入审批页，普通通知仍保留详情弹窗", async () => {
+test("审批通知点击后直接进入审批页，普通通知仍保留详情抽屉", async () => {
   const [notification, inbox] = await Promise.all([
     readSource("src/components/notification/Notification.vue"),
     readSource("src/views/message/inbox/index.vue")
@@ -412,10 +412,10 @@ test("通知组件显式接管并透传顶部工具属性", async () => {
   assert.match(source, /<el-popover[\s\S]*v-bind="\$attrs"/);
 });
 
-test("文件资产详情使用可关闭的内容预览弹窗", async () => {
+test("文件资产详情使用可关闭的内容预览抽屉", async () => {
   const source = await readSource("src/views/base/file/index.vue");
 
-  assert.match(source, /<ProDialog[\s\S]*:show-footer="false"/);
+  assert.match(source, /<ProDrawer\b[^>]*@closed="resetDetail"/);
   assert.match(source, /GetFileBlob/);
   assert.match(source, /URL\.revokeObjectURL/);
   assert.doesNotMatch(source, /ElMessageBox\.alert/);
@@ -452,7 +452,7 @@ test("脱敏列表和下拉使用中文名称并保持简洁选择器", async ()
 
 test("消息标题单独打开正文，发送详情只展示投递信息", async () => {
   const source = await readSource("src/views/base/message/index.vue");
-  const sendDetailDialog = source.match(/<ProDialog(?=[^>]*v-model="detail\.visible")[\s\S]*?<\/ProDialog>/)?.[0];
+  const sendDetailDialog = source.match(/<ProDrawer(?=[^>]*v-model="detail\.visible")[\s\S]*?<\/ProDrawer>/)?.[0];
 
   assert.match(source, /prop: "title"[\s\S]*?openContent\(row\.id\)/);
   assert.match(source, /system\.base\.message\.content\.title/);
@@ -461,7 +461,7 @@ test("消息标题单独打开正文，发送详情只展示投递信息", async
   assert.match(source, /prop: "operation"[\s\S]*?message-operation-column/);
   assert.doesNotMatch(source, /prop: "operation"[\s\S]*?width: 380/);
   assert.match(source, /whiteSpace: "nowrap"[\s\S]*?\n\s*\},\n\s*resolvePersistedMessage\(row\.title\)/);
-  assert.ok(sendDetailDialog, "缺少发送详情弹窗");
+  assert.ok(sendDetailDialog, "缺少发送详情抽屉");
   assert.doesNotMatch(sendDetailDialog, /message-detail-content|detail\.data\.form\?\.content/);
 });
 
@@ -918,5 +918,49 @@ test("供应商页支持保存前连通性测试", async () => {
   for (const locale of locales) {
     assert.ok(locale["system.base.ai.model.action.test_success"], "missing model test success locale");
     assert.ok(locale["system.base.ai.model.action.test_failed"], "missing model test failure locale");
+  }
+});
+
+test("快捷指令和动态翻译只在查看时使用抽屉，编辑保留对话框", async () => {
+  for (const file of ["views/ai/shortcut/shortcut-dialog", "components/i18n/DynamicI18nEditor"]) {
+    const source = await readSource(`src/${file}.vue`);
+    assert.match(source, /:is="viewOnly \? ProDrawer : ProDialog"/);
+  }
+});
+
+test("快捷入口详情可直接切换只读标签，分步校验和保存仅用于新增编辑", async () => {
+  const source = await readSource("src/views/ai/shortcut/shortcut-dialog.vue");
+  const tabs = source.match(/<el-tabs v-if="viewOnly"[\s\S]*?<\/el-tabs>/)?.[0] ?? "";
+  assert.match(tabs, /name="basic"[\s\S]*?<ProForm[^>]* disabled/);
+  assert.match(tabs, /name="graph"[^>]* lazy/);
+  assert.doesNotMatch(tabs, /:rules=|<el-steps/);
+  assert.match(source, /<el-radio-group v-else v-model="useFlow"/);
+  assert.match(source, /<template v-else>\s*<el-steps[\s\S]*?:rules="rules"/);
+  const footer = source.match(/<template #footer>([\s\S]*?)<\/template>/)?.[1] ?? "";
+  const [viewActions, editActions] = footer.split("<div v-else");
+  assert.match(viewActions, /v-if="viewOnly"[\s\S]*common\.action\.close/);
+  assert.equal(viewActions.match(/<el-button\b/g)?.length, 1);
+  assert.match(editActions, /@click="activeStep--"[\s\S]*@click="nextStep"[\s\S]*@click="save"/);
+});
+
+test("代码生成进度和命令输出各用一个抽屉，命令输出按文本渲染", async () => {
+  const source = await readSource("src/views/tool/code-gen/components/CodeGenProgressDialog.vue");
+  assert.equal(source.match(/<ProDrawer\b/g)?.length, 2);
+  assert.match(source, /<pre[^>]*>\{\{ output\?\.text \}\}<\/pre>/);
+  assert.doesNotMatch(source, /dangerouslyUseHTMLString|v-html/);
+});
+
+test("Swagger 仅在 History 模式下启用深链接，避免覆盖 Hash 路由", async () => {
+  const source = await readSource("src/views/tool/api-doc/index.vue");
+  assert.match(source, /deepLinking: import\.meta\.env\.VITE_ROUTER_MODE === "history"/);
+});
+
+test("删除确认单独处理取消和关闭，并向调用方返回异步结果", async () => {
+  const pages = ["language", "i18n-custom", "redact-rule", "redact-storage-policy", "redact-output-policy", "script", "oauth-client", "tenant-project-grant"];
+  for (const page of pages) {
+    const source = await readSource(`src/views/base/${page}/index.vue`);
+    const handler = source.match(/function (?:handleDelete|deleteItems)\([\s\S]*?\n\}/)?.[0];
+    assert.ok(handler, page);
+    assert.match(handler, /return confirmAction\([\s\S]+\.then\([\s\S]+,\s*handleConfirmDismissal\s*\)/, page);
   }
 });

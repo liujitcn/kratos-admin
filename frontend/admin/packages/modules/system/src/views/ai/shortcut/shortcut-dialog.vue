@@ -1,5 +1,7 @@
 <template>
-  <ProDialog
+  <component
+    :is="viewOnly ? ProDrawer : ProDialog"
+    v-bind="viewOnly ? { size: '1280px', appendToBody: true } : { width: '1280px', alignCenter: true }"
     ref="dialog"
     v-model="visible"
     :title="
@@ -13,134 +15,148 @@
     "
     class="ai-shortcut-dialog"
     body-class="ai-shortcut-dialog__body"
-    width="1280px"
-    align-center
     destroy-on-close
     :close-on-click-modal="false"
     :close-on-press-escape="!saving"
     @closed="reset"
   >
-    <el-steps :active="activeStep" finish-status="success" simple class="shortcut-steps">
-      <el-step
-        v-for="(key, index) in stepKeys"
-        :key="key"
-        :title="t(key)"
-        :aria-current="activeStep === index ? 'step' : undefined"
-      />
-    </el-steps>
-    <div class="shortcut-step-content">
-      <section v-show="activeStep === 0" class="shortcut-step-panel">
-        <ProForm ref="basicForm" :model="form" :fields="basicFields" :rules="rules" :disabled="viewOnly" label-width="8em" />
-      </section>
+    <DefineGraphPanel>
+      <div class="shortcut-graph-design">
+        <el-tag v-if="viewOnly" class="shortcut-graph-mode" effect="plain">
+          {{ t(useFlow ? "system.ai.shortcut.mode.flow" : "system.ai.shortcut.mode.prompt") }}
+        </el-tag>
+        <el-radio-group v-else v-model="useFlow">
+          <el-radio :value="false">{{ t("system.ai.shortcut.mode.prompt") }}</el-radio>
+          <el-radio :value="true" :disabled="form.terminal !== Terminal.TERMINAL_ADMIN">
+            {{ t("system.ai.shortcut.mode.flow") }}
+          </el-radio>
+        </el-radio-group>
+        <el-text v-if="form.terminal !== Terminal.TERMINAL_ADMIN" size="small" type="info">
+          {{ t("system.ai.shortcut.message.app_prompt") }}
+        </el-text>
+        <template v-if="useFlow">
+          <div v-if="!viewOnly" class="shortcut-graph-toolbar">
+            <el-button
+              v-for="type in actionTypes"
+              :key="type"
+              size="small"
+              :disabled="nodeGraph.nodes.length >= 24"
+              @click="addNode(type)"
+            >
+              {{ t(nodeTypeI18nKey(type)) }}
+            </el-button>
+            <el-button size="small" @click="fitLayout">{{ t("system.ai.shortcut.action.layout") }}</el-button>
+            <el-text size="small" type="info">{{ t("system.ai.shortcut.message.graph_hint") }}</el-text>
+          </div>
+          <div class="shortcut-graph-workspace">
+            <WorkflowGraph
+              ref="graphRef"
+              :draft="graphView"
+              :selected-node-id="selectedNodeId"
+              :selected-edge-index="selectedEdgeIndex"
+              :readonly="viewOnly"
+              @select="selectNode"
+              @select-edge="selectEdge"
+              @move="moveNode"
+              @connect="connectNodes"
+            />
+            <el-aside class="shortcut-graph-properties" style="--el-aside-width: auto">
+              <el-text tag="h3">
+                {{
+                  t(
+                    selectedNode
+                      ? "system.workflow.definition.section.node_config"
+                      : selectedEdge
+                        ? "system.workflow.definition.section.edges"
+                        : "system.workflow.definition.section.properties"
+                  )
+                }}
+              </el-text>
+              <template v-if="selectedNode">
+                <ProForm :model="selectedNode" :fields="nodeFields" :disabled="viewOnly" label-width="auto">
+                  <template #type="{ model }">
+                    <el-tag effect="plain">{{ t(nodeTypeI18nKey(model.type)) }}</el-tag>
+                  </template>
+                </ProForm>
+                <el-button
+                  v-if="!viewOnly && selectedNode.id !== 'start' && selectedNode.id !== 'end'"
+                  type="danger"
+                  plain
+                  @click="removeNode"
+                >
+                  {{ t("system.workflow.definition.action.remove_node") }}
+                </el-button>
+              </template>
+              <template v-else-if="selectedEdge">
+                <ProForm :model="selectedEdge" :fields="edgeFields" :disabled="viewOnly" label-width="auto">
+                  <template #from="{ model }">
+                    <el-text>{{ model.from }} → {{ model.to }}</el-text>
+                  </template>
+                </ProForm>
+                <el-button v-if="!viewOnly" type="danger" plain @click="removeEdge">{{
+                  t("system.workflow.definition.action.remove_edge")
+                }}</el-button>
+              </template>
+              <el-empty v-else :image-size="64" :description="t('system.workflow.definition.placeholder.select_object')" />
+            </el-aside>
+          </div>
+        </template>
+        <el-alert v-else :title="t('system.ai.shortcut.message.prompt_only')" type="info" show-icon :closable="false" />
+        <el-text v-if="requiredTools.length" size="small" class="shortcut-tool-dependencies">
+          {{ t("system.ai.shortcut.field.dependencies") }} · {{ requiredTools.join(", ") }}
+        </el-text>
+      </div>
+    </DefineGraphPanel>
 
-      <section v-show="activeStep === 1" class="shortcut-step-panel">
-        <div class="shortcut-graph-design">
-          <el-radio-group v-model="useFlow" :disabled="viewOnly">
-            <el-radio :value="false">{{ t("system.ai.shortcut.mode.prompt") }}</el-radio>
-            <el-radio :value="true" :disabled="form.terminal !== Terminal.TERMINAL_ADMIN">
-              {{ t("system.ai.shortcut.mode.flow") }}
-            </el-radio>
-          </el-radio-group>
-          <el-text v-if="form.terminal !== Terminal.TERMINAL_ADMIN" size="small" type="info">
-            {{ t("system.ai.shortcut.message.app_prompt") }}
-          </el-text>
-          <template v-if="useFlow">
-            <div v-if="!viewOnly" class="shortcut-graph-toolbar">
-              <el-button
-                v-for="type in actionTypes"
-                :key="type"
-                size="small"
-                :disabled="nodeGraph.nodes.length >= 24"
-                @click="addNode(type)"
-              >
-                {{ t(nodeTypeI18nKey(type)) }}
-              </el-button>
-              <el-button size="small" @click="fitLayout">{{ t("system.ai.shortcut.action.layout") }}</el-button>
-              <el-text size="small" type="info">{{ t("system.ai.shortcut.message.graph_hint") }}</el-text>
-            </div>
-            <div class="shortcut-graph-workspace">
-              <WorkflowGraph
-                v-if="activeStep === 1"
-                ref="graphRef"
-                :draft="graphView"
-                :selected-node-id="selectedNodeId"
-                :selected-edge-index="selectedEdgeIndex"
-                :readonly="viewOnly"
-                @select="selectNode"
-                @select-edge="selectEdge"
-                @move="moveNode"
-                @connect="connectNodes"
-              />
-              <el-aside class="shortcut-graph-properties" style="--el-aside-width: auto">
-                <el-text tag="h3">
-                  {{
-                    t(
-                      selectedNode
-                        ? "system.workflow.definition.section.node_config"
-                        : selectedEdge
-                          ? "system.workflow.definition.section.edges"
-                          : "system.workflow.definition.section.properties"
-                    )
-                  }}
-                </el-text>
-                <template v-if="selectedNode">
-                  <ProForm :model="selectedNode" :fields="nodeFields" :disabled="viewOnly" label-width="auto">
-                    <template #type="{ model }">
-                      <el-tag effect="plain">{{ t(nodeTypeI18nKey(model.type)) }}</el-tag>
-                    </template>
-                  </ProForm>
-                  <el-button
-                    v-if="!viewOnly && selectedNode.id !== 'start' && selectedNode.id !== 'end'"
-                    type="danger"
-                    plain
-                    @click="removeNode"
-                  >
-                    {{ t("system.workflow.definition.action.remove_node") }}
-                  </el-button>
-                </template>
-                <template v-else-if="selectedEdge">
-                  <ProForm :model="selectedEdge" :fields="edgeFields" :disabled="viewOnly" label-width="auto">
-                    <template #from="{ model }">
-                      <el-text>{{ model.from }} → {{ model.to }}</el-text>
-                    </template>
-                  </ProForm>
-                  <el-button v-if="!viewOnly" type="danger" plain @click="removeEdge">{{
-                    t("system.workflow.definition.action.remove_edge")
-                  }}</el-button>
-                </template>
-                <el-empty v-else :image-size="64" :description="t('system.workflow.definition.placeholder.select_object')" />
-              </el-aside>
-            </div>
-          </template>
-          <el-alert v-else :title="t('system.ai.shortcut.message.prompt_only')" type="info" show-icon :closable="false" />
-          <el-text v-if="requiredTools.length" size="small" class="shortcut-tool-dependencies">
-            {{ t("system.ai.shortcut.field.dependencies") }} · {{ requiredTools.join(", ") }}
-          </el-text>
-        </div>
-      </section>
-    </div>
+    <el-tabs v-if="viewOnly" v-model="detailTab" class="adaptive-dialog-tabs">
+      <el-tab-pane :label="t(stepKeys[0])" name="basic">
+        <ProForm :model="form" :fields="basicFields" disabled label-width="8em" />
+      </el-tab-pane>
+      <el-tab-pane :label="t(stepKeys[1])" name="graph" class="shortcut-graph-pane" lazy>
+        <GraphPanel />
+      </el-tab-pane>
+    </el-tabs>
+    <template v-else>
+      <el-steps :active="activeStep" finish-status="success" simple class="shortcut-steps">
+        <el-step
+          v-for="(key, index) in stepKeys"
+          :key="key"
+          :title="t(key)"
+          :aria-current="activeStep === index ? 'step' : undefined"
+        />
+      </el-steps>
+      <div class="shortcut-step-content">
+        <section v-show="activeStep === 0" class="shortcut-step-panel">
+          <ProForm ref="basicForm" :model="form" :fields="basicFields" :rules="rules" label-width="8em" />
+        </section>
+        <section v-if="activeStep === 1" class="shortcut-step-panel">
+          <GraphPanel />
+        </section>
+      </div>
+    </template>
     <template #footer>
-      <div class="dialog-footer">
-        <el-button :disabled="saving" @click="visible = false">{{
-          t(viewOnly ? "common.action.close" : "common.action.cancel")
-        }}</el-button>
+      <el-button v-if="viewOnly" @click="visible = false">{{ t("common.action.close") }}</el-button>
+      <div v-else class="dialog-footer">
+        <el-button :disabled="saving" @click="visible = false">{{ t("common.action.cancel") }}</el-button>
         <el-button v-if="activeStep > 0" :disabled="saving" @click="activeStep--">{{
           t("system.workflow.definition.wizard.previous")
         }}</el-button>
         <el-button v-if="activeStep === 0" type="primary" @click="nextStep">{{
           t("system.workflow.definition.wizard.next")
         }}</el-button>
-        <el-button v-else-if="!viewOnly" type="primary" :loading="saving" @click="save">{{ t("common.action.save") }}</el-button>
+        <el-button v-else type="primary" :loading="saving" @click="save">{{ t("common.action.save") }}</el-button>
       </div>
     </template>
-  </ProDialog>
+  </component>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
+import { createReusableTemplate } from "@vueuse/core";
 import type { FormRules } from "element-plus";
 import { t } from "@liujitcn/kratos-admin-core";
 import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
+import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import ProForm from "@liujitcn/kratos-admin-core/components/ProForm/index.vue";
 import type { ProFormField, ProFormInstance } from "@liujitcn/kratos-admin-core/components/ProForm/interface";
 import { defAiShortcutService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/ai_shortcut";
@@ -157,12 +173,14 @@ import { addGraphEdge, formatGraphLayout, nodeTypeI18nKey, type GraphDraft } fro
 import { sources, terminals } from "./shortcut-options";
 
 const emit = defineEmits<{ saved: [] }>();
-const dialog = ref<InstanceType<typeof ProDialog>>();
+const [DefineGraphPanel, GraphPanel] = createReusableTemplate();
+const dialog = ref<InstanceType<typeof ProDialog | typeof ProDrawer>>();
 const graphRef = ref<InstanceType<typeof WorkflowGraph>>();
 const basicForm = ref<ProFormInstance>();
 const visible = ref(false);
 const viewOnly = ref(false);
 const saving = ref(false);
+const detailTab = ref("basic");
 const activeStep = ref(0);
 const form = ref(emptyForm());
 const useFlow = ref(false);
@@ -352,8 +370,14 @@ watch(
   }
 );
 
-/** 打开创建、编辑或只读查看弹窗。 */
+/** 打开创建、编辑弹窗或只读抽屉。 */
 async function open(id?: number, readonly = false) {
+  // 切换容器前取消上次加载，等新组件挂载后再提交数据。
+  if (viewOnly.value !== readonly) {
+    dialog.value?.close();
+    viewOnly.value = readonly;
+    await nextTick();
+  }
   await dialog.value?.open({
     load: () => (id ? defAiShortcutService.GetAiShortcut({ id }) : emptyForm()),
     commit: data => {
@@ -375,7 +399,7 @@ async function open(id?: number, readonly = false) {
             edges: (data.graph.edges ?? []).map(edge => ({ ...edge, condition: edge.condition ?? "" }))
           }
         : freshGraph();
-      viewOnly.value = readonly;
+      detailTab.value = "basic";
       activeStep.value = 0;
       selectNode("");
     }
@@ -437,12 +461,10 @@ function handleSourceChange() {
 
 /** 校验基本信息后进入流程设计。 */
 async function nextStep() {
-  if (!viewOnly.value) {
-    if (!(await basicForm.value?.validate())) return;
-    if (isApi.value && !tools.value.some(tool => tool.tool_name === form.value.tool_name)) {
-      ElMessage.warning(t("system.ai.shortcut.validation.tool"));
-      return;
-    }
+  if (!(await basicForm.value?.validate())) return;
+  if (isApi.value && !tools.value.some(tool => tool.tool_name === form.value.tool_name)) {
+    ElMessage.warning(t("system.ai.shortcut.validation.tool"));
+    return;
   }
   activeStep.value = 1;
 }
@@ -586,6 +608,9 @@ defineExpose({ open });
   padding-inline: 10px;
   overflow: auto;
 }
+.shortcut-graph-pane {
+  height: 100%;
+}
 .shortcut-graph-design {
   display: flex;
   flex-direction: column;
@@ -595,6 +620,7 @@ defineExpose({ open });
 .shortcut-graph-design > :not(.shortcut-graph-workspace) {
   flex: none;
 }
+.shortcut-graph-mode,
 .shortcut-tool-dependencies {
   align-self: flex-start;
   overflow-wrap: anywhere;

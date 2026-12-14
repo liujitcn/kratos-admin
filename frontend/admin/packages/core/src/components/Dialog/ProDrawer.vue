@@ -1,11 +1,12 @@
 <template>
   <el-drawer
     v-model="visible"
+    class="pro-drawer"
     :title="title"
     :size="size"
     :direction="direction"
     :destroy-on-close="destroyOnClose"
-    @close="emit('close')"
+    @close="handleClose"
     @closed="emit('closed')"
   >
     <template v-if="$slots.header" #header="headerProps">
@@ -21,6 +22,9 @@
 </template>
 
 <script setup lang="ts">
+import { onBeforeUnmount, watch } from "vue";
+import { createDialogRequestController, type DialogOpenOptions } from "./interface";
+
 /** 通用侧滑抽屉属性。 */
 interface ProDrawerProps {
   /** 抽屉标题。 */
@@ -43,4 +47,31 @@ const emit = defineEmits<{
   /** 关闭动画完成后触发。 */
   closed: [];
 }>();
+
+const requests = createDialogRequestController();
+watch(visible, value => {
+  if (!value) requests.invalidate();
+});
+onBeforeUnmount(requests.invalidate);
+
+/** 异步加载抽屉数据，仅在最新请求成功提交后显示。 */
+async function open<T>(options: DialogOpenOptions<T>) {
+  const opened = await requests.open(options);
+  if (opened) visible.value = true;
+  return opened;
+}
+
+/** 主动关闭抽屉，加载未完成时也能取消打开。 */
+function close() {
+  requests.invalidate();
+  visible.value = false;
+}
+
+/** 关闭动画开始时立即让在途请求失效，避免等待动画结束时重新打开。 */
+function handleClose() {
+  requests.invalidate();
+  emit("close");
+}
+
+defineExpose({ open, close });
 </script>

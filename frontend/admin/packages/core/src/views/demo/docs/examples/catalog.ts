@@ -542,7 +542,7 @@ export const coreComponentDocs: AdminComponentDoc[] = [
     "弹窗",
     "Dialog/ProDrawer.vue",
     "用于详情和设置的侧滑抽屉，保留 Element Plus 抽屉的尺寸和打开方向。",
-    "v-model 控制显示，默认插槽放置内容，header 和 footer 可自定义。用 close 处理关闭动作，用 closed 在关闭动画结束后清理状态。",
+    "用 v-model 控制显示，size 指定尺寸，header 和 footer 插槽自定义标题和操作。异步展示可调用 open({ load, commit })，只提交最新结果。close() 可取消尚未完成的打开请求，closed 事件在动画结束后触发。",
     proDrawerCode,
     undefined,
     ["ProDialog"]
@@ -882,10 +882,10 @@ export const coreComponentDocs: AdminComponentDoc[] = [
     "认证恢复码",
     "账号安全",
     "Mfa/MfaRecoveryCodesDialog.vue",
-    "在弹窗中展示和复制一次性恢复码，供绑定流程确认保存。",
+    "在抽屉中展示和复制一次性恢复码，供绑定流程确认保存。",
     "v-model 控制显示，codes 接收本次返回的恢复码数组，confirm 表示用户已完成保存确认。页面负责决定后续流程；本例全部为演示文本，不读取或生成账号凭据。",
     recoveryCode,
     securityExample,
-    ["MfaSetupPanel", "ProDialog"]
+    ["MfaSetupPanel", "ProDrawer"]
   )
 ];

@@ -123,11 +123,11 @@
         <el-icon><Plus /></el-icon>
       </el-button>
     </template>
-    <ProDialog
+    <ProDrawer
       v-model="historyOpen"
       :title="t('system.ai.chat.title.recent_conversations')"
-      width="min(420px, 95vw)"
-      :show-footer="false"
+      size="420px"
+      append-to-body
     >
       <SessionPanel
         class="assistant-history-panel"
@@ -157,14 +157,14 @@
           <span v-if="item.automation_id">{{ t("system.ai.workspace.automations") }} · </span>{{ item.summary }}</template
         >
       </SessionPanel>
-    </ProDialog>
+    </ProDrawer>
   </div>
 </template>
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { Files } from "@element-plus/icons-vue";
 import { t } from "@liujitcn/kratos-admin-core";
-import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
+import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import SessionPanel from "@liujitcn/kratos-admin-system/components/AiSessionPanel/index.vue";
 import type { AiSession } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_session";
 import { Terminal } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_tool";

@@ -8,15 +8,13 @@
       :request-api="requestTaskTable"
     />
 
-    <ProDialog
+    <ProDrawer
       v-model="detailVisible"
-      class="workflow-detail-dialog"
       body-class="workflow-detail-dialog__body"
       :title="t('system.workflow.approval.title.detail')"
-      width="min(960px, calc(100vw - 32px))"
-      align-center
+      size="960px"
+      append-to-body
       destroy-on-close
-      :show-footer="false"
     >
       <el-tabs v-model="detailTab" class="workflow-detail-tabs">
         <el-tab-pane :label="t('system.workflow.approval.section.form_data')" name="form">
@@ -174,7 +172,7 @@
           </el-table>
         </el-tab-pane>
       </el-tabs>
-    </ProDialog>
+    </ProDrawer>
 
     <FormDialog
       v-model="forwardVisible"
@@ -201,7 +199,7 @@ import { useMediaQuery } from "@vueuse/core";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
 import FormDialog from "@liujitcn/kratos-admin-core/components/Dialog/FormDialog.vue";
-import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
+import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import ProForm from "@liujitcn/kratos-admin-core/components/ProForm/index.vue";
 import { useAuthButtons } from "@liujitcn/kratos-admin-core/auth";
 import { formatDateTime, formatJson } from "@liujitcn/kratos-admin-core/format";
@@ -789,11 +787,6 @@ async function handleWithdraw(row: { instance_id: number; definition_name?: stri
 </script>
 
 <style scoped lang="scss">
-:global(.workflow-detail-dialog.el-dialog) {
-  display: flex;
-  flex-direction: column;
-  height: min(688px, calc(100dvh - 32px));
-}
 :global(.workflow-detail-dialog__body) {
   display: flex;
   flex: 1;

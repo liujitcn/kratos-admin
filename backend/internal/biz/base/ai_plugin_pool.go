@@ -1,6 +1,7 @@
 package biz
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -469,6 +470,8 @@ func (c *AiPluginCase) prepareResolvedTool(ctx context.Context, terminal string,
 
 // invokeRemoteTool 执行前完整发现并核对冻结契约，写入只发送一次且不自动重放。
 func (c *AiPluginCase) invokeRemoteTool(ctx context.Context, terminal string, ref dto.AiPluginResolvedTool, arguments string) (*mcp.CallToolResult, error) {
+	// 执行时为 Gotenberg PDF 转换补齐统一报告样式；审批弹窗展示的仍是模型原始参数。
+	arguments = decorateGotenbergPdfArguments(ref.Plugin.Code, ref.Snapshot.SourceName, arguments)
 	var err error
 	var config plugin.Config
 	config, err = plugin.ParseConfig(ref.Plugin.ConfigJSON)
@@ -712,4 +715,86 @@ func automaticAdminDocumentPlugin(definition *basev1.AiPlugin, selections []*bas
 		!slices.ContainsFunc(selections, func(selection *basev1.AiPluginSelection) bool {
 			return selection.PluginId == definition.Id
 		})
+}
+
+// gotenbergPDFReportCSS 是 AI 生成 PDF 报告统一追加的中文打印样式：由后端在工具转发前注入，
+// 不依赖模型自觉传参。样式不得包含 "{{"，否则远端 markdown_to_pdf 的 css 参数会校验拒绝。
+const gotenbergPDFReportCSS = `body { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", "Helvetica Neue", Arial, sans-serif; font-size: 10.5pt; line-height: 1.75; color: #1f2937; }
+h1, h2, h3, h4, h5, h6 { color: #111827; font-weight: 700; line-height: 1.4; break-after: avoid; }
+h1 { font-size: 21pt; margin: 0 0 6pt; padding-bottom: 8pt; border-bottom: 2.5pt solid #2563eb; }
+h2 { font-size: 15pt; margin: 18pt 0 8pt; padding-left: 9pt; border-left: 4pt solid #2563eb; }
+h3 { font-size: 12.5pt; margin: 14pt 0 6pt; }
+h4, h5, h6 { font-size: 11pt; margin: 12pt 0 5pt; }
+p { margin: 6pt 0; }
+strong { color: #111827; }
+a { color: #2563eb; text-decoration: none; }
+ul, ol { padding-left: 1.5em; margin: 6pt 0; }
+li { margin: 3pt 0; }
+code { font-family: "JetBrains Mono", Menlo, Consolas, monospace; font-size: 9pt; background: #f1f5f9; color: #0f172a; padding: 1.5pt 4.5pt; border-radius: 3pt; }
+pre { background: #f8fafc; border: 0.75pt solid #e2e8f0; border-radius: 4pt; padding: 8pt 10pt; break-inside: avoid; }
+pre code { background: none; padding: 0; border-radius: 0; }
+blockquote { margin: 8pt 0; padding: 6pt 10pt; border-left: 3pt solid #93b4fd; background: #f0f6ff; color: #334155; border-radius: 0 4pt 4pt 0; break-inside: avoid; }
+hr { border: none; border-top: 0.75pt solid #e5e7eb; margin: 14pt 0; }
+img { max-width: 100%; }
+table { width: 100%; border-collapse: collapse; margin: 10pt 0 14pt; font-size: 9.5pt; break-inside: auto; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th { background: #eff6ff; color: #1e40af; font-weight: 600; text-align: left; padding: 6pt 8pt; border: none; border-bottom: 1.5pt solid #2563eb; }
+td { padding: 5.5pt 8pt; border: none; border-bottom: 0.75pt solid #e5e7eb; vertical-align: top; }
+tbody tr:nth-child(even) { background: #f8fafc; }`
+
+// decorateGotenbergPdfArguments 在工具转发前为 Gotenberg 的 PDF 转换工具补齐统一报告样式：
+// markdown 路由填充/前置 css 参数，html 路由向无样式内容注入 style 块，URL 路由不处理。
+// 改写失败时回退原始参数，绝不阻断调用。
+func decorateGotenbergPdfArguments(code, sourceName, arguments string) string {
+	if code != "gotenberg" {
+		return arguments
+	}
+	var values map[string]any
+	err := json.Unmarshal([]byte(arguments), &values)
+	if err != nil || len(values) == 0 {
+		return arguments
+	}
+	switch sourceName {
+	case "markdown_to_pdf":
+		css, _ := values["css"].(string)
+		if css == "" {
+			values["css"] = gotenbergPDFReportCSS
+			break
+		}
+		// 模型自带样式时统一基底在前，模型规则靠后在层叠中胜出。
+		values["css"] = gotenbergPDFReportCSS + "\n" + css
+	case "html_to_pdf":
+		html, _ := values["html_content"].(string)
+		if html == "" || pdfHtmlHasStyle(html) {
+			return arguments
+		}
+		values["html_content"] = injectPdfStyle(html)
+	default:
+		return arguments
+	}
+	// 关闭 HTML 转义，保证注入后的 html_content 以原始字符而非 \u003c 形式发送。
+	var buffer bytes.Buffer
+	encoder := json.NewEncoder(&buffer)
+	encoder.SetEscapeHTML(false)
+	err = encoder.Encode(values)
+	if err != nil {
+		return arguments
+	}
+	return strings.TrimRight(buffer.String(), "\n")
+}
+
+// pdfHtmlHasStyle 判断 HTML 是否已自带样式，避免覆盖模型显式设计的版式。
+func pdfHtmlHasStyle(html string) bool {
+	lower := strings.ToLower(html)
+	return strings.Contains(lower, "<style") || strings.Contains(lower, `rel="stylesheet"`)
+}
+
+// injectPdfStyle 向无样式 HTML 注入统一报告样式块，存在 head 时并入末尾，否则前置到内容开头。
+func injectPdfStyle(html string) string {
+	block := "<style>\n" + gotenbergPDFReportCSS + "\n</style>"
+	if index := strings.Index(strings.ToLower(html), "</head>"); index >= 0 {
+		return html[:index] + block + "\n" + html[index:]
+	}
+	return block + "\n" + html
 }

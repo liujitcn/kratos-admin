@@ -63,9 +63,9 @@ test("过期打开请求的异常不会影响当前请求", async () => {
   assert.deepEqual(commits, [2]);
 });
 
-test("登录协议预览的确定按钮关闭弹窗", async () => {
+test("登录协议在抽屉中预览，底部确认按钮关闭抽屉", async () => {
   const source = await readFile("src/views/login/components/LoginForm.vue", "utf8");
-  const agreementDialog = source.match(/<ProDialog\b[^>]*v-model="agreementDialog\.visible"[^>]*>/)?.[0];
-  assert.ok(agreementDialog, "缺少登录协议预览弹窗");
-  assert.match(agreementDialog, /@confirm="agreementDialog\.visible = false"/);
+  const agreement = source.match(/<ProDrawer\b[^>]*v-model="agreementDialog\.visible"[\s\S]*?<\/ProDrawer>/)?.[0];
+  assert.ok(agreement, "缺少登录协议预览抽屉");
+  assert.match(agreement, /#footer[\s\S]*@click="agreementDialog\.visible = false"/);
 });

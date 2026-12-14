@@ -2140,6 +2140,7 @@
   "system.ai.workspace.trash": "Trash",
   "system.ai.workspace.file_name": "Name",
   "system.ai.workspace.file_space": "Project",
+  "system.ai.workspace.file_date": "Date",
   "system.ai.workspace.file_size": "Size",
   "system.ai.workspace.open_file": "Open",
   "system.ai.workspace.personal_space": "Personal space",

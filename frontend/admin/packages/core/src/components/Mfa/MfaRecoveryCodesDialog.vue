@@ -1,8 +1,9 @@
 <template>
-  <ProDialog
+  <ProDrawer
     :model-value="modelValue"
     :title="t('core.login.mfa_recovery_codes_title')"
-    width="420px"
+    size="420px"
+    append-to-body
     :close-on-click-modal="false"
     @update:model-value="emit('update:modelValue', $event)"
   >
@@ -18,18 +19,18 @@
     <template #footer>
       <el-button type="primary" @click="handleConfirm">{{ t("core.login.mfa_recovery_codes_confirm") }}</el-button>
     </template>
-  </ProDialog>
+  </ProDrawer>
 </template>
 
 <script setup lang="ts" name="MfaRecoveryCodesDialog">
 import { computed } from "vue";
-import ProDialog from "@/components/Dialog/ProDialog.vue";
+import ProDrawer from "@/components/Dialog/ProDrawer.vue";
 import { useLocaleStore } from "@/locales";
 import { copyText } from "@/utils/clipboard";
 
-/** MFA 恢复码弹窗属性。 */
+/** MFA 恢复码抽屉属性。 */
 interface MfaRecoveryCodesDialogProps {
-  /** 弹窗显示状态。 */
+  /** 抽屉显示状态。 */
   modelValue: boolean;
   /** 本次生成的一次性恢复码。 */
   codes: string[];
@@ -54,7 +55,7 @@ async function copyRecoveryCodes() {
   ElMessage.success(t("core.login.mfa_recovery_codes_copied"));
 }
 
-/** 关闭弹窗并通知调用方完成绑定流程。 */
+/** 关闭抽屉并通知调用方完成绑定流程。 */
 function handleConfirm() {
   emit("update:modelValue", false);
   emit("confirm");

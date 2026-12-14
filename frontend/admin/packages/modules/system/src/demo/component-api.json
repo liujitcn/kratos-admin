@@ -733,7 +733,7 @@
     "methods": [
       {
         "name": "handleOpenDialog",
-        "description": "打开审计详情弹窗。",
+        "description": "打开审计详情抽屉。",
         "type": "(id: string) => Promise<void>"
       },
       {

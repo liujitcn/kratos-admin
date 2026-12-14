@@ -13,3 +13,8 @@ export function confirmAction(message: ElMessageBoxOptions["message"], { title, 
     ...options
   });
 }
+
+/** 仅处理确认框的取消和关闭，作为 then 的第二个回调使用，保留操作本身的异常。 */
+export function handleConfirmDismissal(reason: unknown): void {
+  if (reason !== "cancel" && reason !== "close") throw reason;
+}

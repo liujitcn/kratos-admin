@@ -2,14 +2,13 @@
   <div class="table-box">
     <ProTable ref="proTable" row-key="id" :columns="resolvedColumns" :request-api="requestTable" />
 
-    <ProDialog
+    <ProDrawer
       ref="dialogRef"
       v-model="dialog.visible"
       :title="config.detailTitle"
-      class="adaptive-dialog"
       body-class="adaptive-dialog-column"
-      width="1280px"
-      align-center
+      size="1280px"
+      append-to-body
       @close="handleCloseDialog"
     >
       <el-descriptions border :column="2" class="detail-container">
@@ -48,7 +47,7 @@
       <template #footer>
         <el-button @click="handleCloseDialog">{{ config.closeText }}</el-button>
       </template>
-    </ProDialog>
+    </ProDrawer>
   </div>
 </template>
 
@@ -56,7 +55,7 @@
 import { computed, reactive, ref, unref } from "vue";
 import type { ColumnProps, EnumProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
-import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
+import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import { buildPageRequest } from "@liujitcn/kratos-admin-core/table";
 import { formatJson } from "@liujitcn/kratos-admin-core/format";
 import { t } from "@liujitcn/kratos-admin-core";
@@ -68,9 +67,9 @@ import { formatLogDateTime, logEnumLabel } from "./log";
 export interface LogDetailField {
   /** 详情对象中对应的字段名。 */
   key: string;
-  /** 字段在详情弹窗中的显示名称。 */
+  /** 字段在详情抽屉中的显示名称。 */
   label: string;
-  /** 字段内容在详情弹窗中的对齐方式。 */
+  /** 字段内容在详情抽屉中的对齐方式。 */
   align?: "left" | "center" | "right";
   /** 字段占用的描述列数，未设置时使用一列。 */
   span?: number;
@@ -86,9 +85,9 @@ export interface LogDetailField {
 export interface LogTableConfig {
   /** 审计列表表格的列定义。 */
   columns: ColumnProps[];
-  /** 详情弹窗标题。 */
+  /** 详情抽屉标题。 */
   detailTitle: string;
-  /** 详情弹窗关闭按钮文案。 */
+  /** 详情抽屉关闭按钮文案。 */
   closeText: string;
   /** 详情字段和展示格式定义。 */
   detailFields: LogDetailField[];
@@ -102,7 +101,7 @@ export interface LogTableConfig {
 
 const props = defineProps<{ config: LogTableConfig }>();
 const proTable = ref<ProTableInstance>();
-const dialogRef = ref<InstanceType<typeof ProDialog>>();
+const dialogRef = ref<InstanceType<typeof ProDrawer>>();
 const detail = reactive<Record<string, unknown>>({});
 const dialog = reactive({ visible: false });
 const traceItems = ref<BaseLogTraceItem[]>([]);
@@ -115,7 +114,7 @@ async function requestTable(params: Record<string, unknown>) {
   return { data: { list: result.list, total: result.total } };
 }
 
-/** 打开审计详情弹窗。 */
+/** 打开审计详情抽屉。 */
 async function handleOpenDialog(id: string) {
   await dialogRef.value?.open({
     load: async () => {
@@ -141,7 +140,7 @@ async function handleOpenDialog(id: string) {
   });
 }
 
-/** 关闭并清理审计详情弹窗。 */
+/** 关闭并清理审计详情抽屉。 */
 function handleCloseDialog() {
   dialogRef.value?.close();
   Object.keys(detail).forEach(key => delete detail[key]);

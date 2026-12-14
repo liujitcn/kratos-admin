@@ -68,13 +68,11 @@
       </div>
     </ProDrawer>
 
-    <ProDialog
+    <ProDrawer
       v-model="usage.visible"
-      class="adaptive-dialog adaptive-dialog--compact"
-      align-center
       :title="usage.row ? t('system.ai.session.usage.title') + ' - ' + usage.row.title : t('system.ai.session.usage.title')"
-      width="min(1320px, calc(100vw - 32px))"
-      :show-footer="false"
+      size="1320px"
+      append-to-body
     >
       <div v-loading="usage.loading" class="ai-session-usage">
         <el-table :data="usage.list" row-key="id" height="100%" border size="default">
@@ -99,7 +97,7 @@
           />
         </el-table>
       </div>
-    </ProDialog>
+    </ProDrawer>
   </div>
 </template>
 
@@ -109,7 +107,6 @@ import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.v
 import { computed, reactive, ref } from "vue";
 import { DataAnalysis, View } from "@element-plus/icons-vue";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
-import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
 import type { ColumnProps, EnumProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import { useAuthButtons } from "@liujitcn/kratos-admin-core/auth";
 import { buildPageRequest } from "@liujitcn/kratos-admin-core/table";

@@ -16,25 +16,28 @@
       />
     </el-select>
     <el-button v-if="modelValue && !disabled" link @click="testVisible = true">{{ t("system.workflow.script.test") }}</el-button>
-    <ProDialog
+    <ProDrawer
       v-model="testVisible"
       :title="t('system.workflow.script.test')"
-      width="680px"
+      size="680px"
+      append-to-body
       destroy-on-close
-      @confirm="testVisible = false"
       @closed="resetTestRun"
     >
       <el-text tag="p" class="script-help">{{ t("system.workflow.script.help") }}</el-text>
       <el-input v-model="context" type="textarea" :rows="12" :aria-label="t('system.workflow.script.input')" />
       <el-button :loading="testing" @click="testRun">{{ t("system.workflow.script.test") }}</el-button>
       <el-input :model-value="result" type="textarea" :rows="8" readonly :aria-label="t('system.workflow.script.output')" />
-    </ProDialog>
+      <template #footer>
+        <el-button @click="testVisible = false">{{ t("common.action.close") }}</el-button>
+      </template>
+    </ProDrawer>
   </div>
 </template>
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { t } from "@liujitcn/kratos-admin-core";
-import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
+import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import { defWorkflowDefinitionService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/workflow_definition";
 import type { BaseScript } from "@liujitcn/kratos-admin-system/rpc/system/admin/v1/base_script";
 import { Status } from "@liujitcn/kratos-admin-system/rpc/common/v1/enum";

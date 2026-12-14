@@ -665,7 +665,18 @@
         "type": "() => unknown"
       }
     ],
-    "methods": []
+    "methods": [
+      {
+        "name": "open",
+        "description": "异步加载抽屉数据，仅在最新请求成功提交后显示。",
+        "type": "<T>(options: DialogOpenOptions<T>) => Promise<boolean>"
+      },
+      {
+        "name": "close",
+        "description": "主动关闭抽屉，加载未完成时也能取消打开。",
+        "type": "() => void"
+      }
+    ]
   },
   "Dict/DictLabel.vue": {
     "props": [
@@ -1087,7 +1098,7 @@
     "props": [
       {
         "name": "modelValue",
-        "description": "弹窗显示状态。",
+        "description": "抽屉显示状态。",
         "type": "boolean",
         "required": false,
         "default": "false"

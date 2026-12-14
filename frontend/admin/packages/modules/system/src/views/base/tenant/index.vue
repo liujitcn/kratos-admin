@@ -22,10 +22,10 @@
       @close="handleCloseDialog"
     />
 
-    <ProDialog
+    <ProDrawer
       v-model="credentialsDialog.visible"
       :title="t('system.base.tenant.title.initial_credentials')"
-      width="min(620px, calc(100vw - 32px))"
+      size="620px"
       class="tenant-credentials-dialog"
       append-to-body
       destroy-on-close
@@ -78,7 +78,7 @@
       <template #footer>
         <el-button type="primary" @click="credentialsDialog.visible = false">{{ t("common.action.confirm") }}</el-button>
       </template>
-    </ProDialog>
+    </ProDrawer>
   </div>
 </template>
 
@@ -90,7 +90,7 @@ import { CirclePlus, CopyDocument, Delete, EditPen, Hide, View } from "@element-
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
 import FormDialog from "@liujitcn/kratos-admin-core/components/Dialog/FormDialog.vue";
-import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
+import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import type { ProFormField, ProFormOption } from "@liujitcn/kratos-admin-core/components/ProForm/interface";
 import { useAuthButtons } from "@liujitcn/kratos-admin-core/auth";
 import { defBaseTenantService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_tenant";

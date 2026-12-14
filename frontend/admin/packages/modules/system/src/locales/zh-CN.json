@@ -2140,6 +2140,7 @@
   "system.ai.workspace.trash": "回收站",
   "system.ai.workspace.file_name": "名称",
   "system.ai.workspace.file_space": "所属项目",
+  "system.ai.workspace.file_date": "日期",
   "system.ai.workspace.file_size": "大小",
   "system.ai.workspace.open_file": "打开",
   "system.ai.workspace.personal_space": "个人空间",

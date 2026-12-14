@@ -2,7 +2,7 @@
   <div class="table-box">
     <ProTable ref="proTable" row-key="id" :columns="columns" :request-api="requestBaseJobLogTable" />
 
-    <ProDialog ref="dialogRef" v-model="dialog.visible" :title="t('system.base.job.log.title.detail')" width="1200px" @close="handleCloseDialog">
+    <ProDrawer ref="dialogRef" v-model="dialog.visible" :title="t('system.base.job.log.title.detail')" size="1200px" append-to-body @close="handleCloseDialog">
       <div class="detail-container">
         <el-descriptions :title="t('system.base.job.log.section.basic')" border :column="2">
           <el-descriptions-item :label="t('common.field.status')">
@@ -34,7 +34,7 @@
       <template #footer>
         <el-button @click="handleCloseDialog">{{ t("common.action.close") }}</el-button>
       </template>
-    </ProDialog>
+    </ProDrawer>
   </div>
 </template>
 
@@ -44,7 +44,7 @@ import { useRoute } from "vue-router";
 import { InfoFilled } from "@element-plus/icons-vue";
 import type { ColumnProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
-import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
+import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import { defBaseJobService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_job";
 import { defBaseJobLogService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_job_log";
 import { buildPageRequest } from "@liujitcn/kratos-admin-core/table";
@@ -61,7 +61,7 @@ defineOptions({
 
 const route = useRoute();
 const proTable = ref<ProTableInstance>();
-const dialogRef = ref<InstanceType<typeof ProDialog>>();
+const dialogRef = ref<InstanceType<typeof ProDrawer>>();
 const initialJobID = Number(route.query.jobId ?? 0);
 
 const dialog = reactive({
@@ -179,7 +179,7 @@ async function requestBaseJobLogTable(params: PageBaseJobLogRequest) {
 }
 
 /**
- * 打开定时任务日志详情弹窗。
+ * 打开定时任务日志详情抽屉。
  */
 async function handleOpenDialog(logId?: number) {
   resetDetail();
@@ -196,7 +196,7 @@ async function handleOpenDialog(logId?: number) {
 }
 
 /**
- * 关闭定时任务日志详情弹窗。
+ * 关闭定时任务日志详情抽屉。
  */
 function handleCloseDialog() {
   dialogRef.value?.close();

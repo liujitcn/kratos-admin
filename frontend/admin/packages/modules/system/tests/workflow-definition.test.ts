@@ -89,6 +89,11 @@ test("流程定义新增编辑与查看使用独立组件", async () => {
   assert.doesNotMatch(editorSource, /:disabled="readonly"/);
   assert.match(viewSource, /async function open\(id: number\)/);
   assert.match(viewSource, /defineExpose\(\{ open \}\)/);
+  assert.match(viewSource, /<el-tabs\b/);
+  const tabs = [...viewSource.matchAll(/<el-tab-pane\b[^>]*name="(\w+)"/g)].map(match => match[1]);
+  assert.deepEqual(tabs, WORKFLOW_WIZARD_STEP_KEYS);
+  assert.match(viewSource, /name="graph"[^>]* lazy[\s\S]*?<WorkflowGraph[^>]*\breadonly\b/);
+  assert.doesNotMatch(viewSource, /<el-steps|wizard\.(previous|next|finish)/);
   assert.doesNotMatch(viewSource, /handleSave/);
   assert.doesNotMatch(viewSource, /CreateWorkflowDefinition/);
 });

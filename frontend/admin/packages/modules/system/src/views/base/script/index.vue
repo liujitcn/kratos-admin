@@ -23,7 +23,7 @@
       </template>
     </FormDialog>
 
-    <ProDialog ref="testDialogRef" v-model="testDialog.visible" :title="t('system.base.script.test.title')" width="760px">
+    <ProDrawer ref="testDialogRef" v-model="testDialog.visible" :title="t('system.base.script.test.title')" size="760px" append-to-body>
       <el-descriptions :column="2" border>
         <el-descriptions-item :label="t('system.base.script.field.name')">{{ testScript?.name }}</el-descriptions-item>
         <el-descriptions-item :label="t('system.base.script.field.language')">
@@ -46,12 +46,12 @@
         <el-button @click="testDialogRef?.close()">{{ t('common.action.close') }}</el-button>
         <el-button type="primary" :loading="testLoading" @click="handleTestRun">{{ t('system.base.script.action.run') }}</el-button>
       </template>
-    </ProDialog>
+    </ProDrawer>
   </div>
 </template>
 
 <script setup lang="ts">
-import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
+import { confirmAction, handleConfirmDismissal } from "@liujitcn/kratos-admin-core/utils";
 import { computed, reactive, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { CirclePlus, Delete, EditPen, Promotion, Tickets } from "@element-plus/icons-vue";
@@ -59,7 +59,7 @@ import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn
 import type { ProFormField, ProFormOption } from "@liujitcn/kratos-admin-core/components/ProForm/interface";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
 import FormDialog from "@liujitcn/kratos-admin-core/components/Dialog/FormDialog.vue";
-import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
+import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import CodeEditor from "@liujitcn/kratos-admin-core/components/CodeEditor/index.vue";
 import DictLabel from "@liujitcn/kratos-admin-core/components/Dict/DictLabel.vue";
 import { useAuthButtons } from "@liujitcn/kratos-admin-core/auth";
@@ -77,7 +77,7 @@ defineOptions({ name: "BaseScript", inheritAttrs: false });
 const { BUTTONS } = useAuthButtons();
 const proTable = ref<ProTableInstance>();
 const formDialogRef = ref<InstanceType<typeof FormDialog>>();
-const testDialogRef = ref<InstanceType<typeof ProDialog>>();
+const testDialogRef = ref<InstanceType<typeof ProDrawer>>();
 const testLoading = ref(false);
 const testScript = ref<BaseScript>();
 const testContext = ref("{}\n");
@@ -226,14 +226,14 @@ async function handleBeforeSetStatus(row: BaseScript) {
 
 /** 确认后删除脚本并刷新列表。 */
 function handleDelete(row: BaseScript) {
-  confirmAction(t("system.base.script.message.confirm_delete", { name: row.name })).then(async () => {
+  return confirmAction(t("system.base.script.message.confirm_delete", { name: row.name })).then(async () => {
     await defBaseScriptService.DeleteBaseScript({ id: String(row.id) });
     ElMessage.success(t("common.message.delete_success", { resource: t("system.base.script.resource") }));
     proTable.value?.getTableList();
-  });
+  }, handleConfirmDismissal);
 }
 
-/** 打开试运行弹窗，并重置测试上下文与上次运行结果。 */
+/** 打开试运行抽屉，并重置测试上下文与上次运行结果。 */
 function openTestRun(row: BaseScript) {
   testScript.value = row;
   testContext.value = "{}\n";
@@ -241,7 +241,7 @@ function openTestRun(row: BaseScript) {
   testDialog.visible = true;
 }
 
-/** 调用试运行接口执行当前脚本，返回结果写入弹窗展示。 */
+/** 调用试运行接口执行当前脚本，返回结果写入抽屉展示。 */
 async function handleTestRun() {
   if (!testScript.value) return;
   testLoading.value = true;

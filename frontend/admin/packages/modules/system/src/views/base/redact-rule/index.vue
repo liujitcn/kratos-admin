@@ -120,7 +120,7 @@
 </template>
 
 <script setup lang="ts">
-import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
+import { confirmAction, handleConfirmDismissal } from "@liujitcn/kratos-admin-core/utils";
 import { computed, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
 import type { FormRules } from "element-plus";
@@ -292,11 +292,11 @@ function deleteItems(selected?: BaseRedactRule | BaseRedactRule[] | number | str
     ElMessage.warning(t("common.message.select_delete_item"));
     return;
   }
-  confirmAction(t("common.dialog.delete_selected", { resource: t("system.base.redact_rule.title") })).then(async () => {
+  return confirmAction(t("common.dialog.delete_selected", { resource: t("system.base.redact_rule.title") })).then(async () => {
     await defBaseRedactRuleService.DeleteBaseRedactRule({ id: ids.join(",") });
     ElMessage.success(t("common.message.delete_success", { resource: t("system.base.redact_rule.title") }));
     table.value?.getTableList();
-  });
+  }, handleConfirmDismissal);
 }
 
 /** 将参数表单同步为运行时规则 JSON。 */

@@ -1,34 +1,28 @@
 <template>
-  <ProDialog
+  <ProDrawer
     v-model="visible"
     :title="t('system.workflow.definition.title.view')"
-    width="min(1400px, calc(100vw - 48px))"
-    class="adaptive-dialog"
-    align-center
+    body-class="adaptive-dialog-column"
+    size="1400px"
+    append-to-body
     destroy-on-close
     :close-on-click-modal="false"
-    @opened="handleOpened"
     @closed="resetState"
   >
     <el-skeleton v-if="loading" :rows="8" animated />
-    <div v-else class="definition-view-content">
-      <section class="definition-view-section">
-        <el-text tag="h3">{{ t("system.workflow.definition.section.basic") }}</el-text>
-        <el-descriptions :column="2" border>
+    <el-tabs v-else v-model="detailTab" class="adaptive-dialog-tabs">
+      <el-tab-pane :label="t('system.workflow.definition.wizard.basic')" name="basic">
+        <el-descriptions :column="detailColumns" border>
           <el-descriptions-item :label="t('system.workflow.definition.field.name')">{{ formData.name }}</el-descriptions-item>
           <el-descriptions-item :label="t('system.workflow.definition.field.code')">{{ formData.code }}</el-descriptions-item>
           <el-descriptions-item :label="t('system.workflow.definition.field.version')">{{ formData.version }}</el-descriptions-item>
-          <el-descriptions-item :label="t('common.field.remark')" :span="2">{{ formData.remark || "-" }}</el-descriptions-item>
+          <el-descriptions-item :label="t('common.field.remark')" :span="detailColumns">{{ formData.remark || "-" }}</el-descriptions-item>
         </el-descriptions>
-      </section>
+      </el-tab-pane>
 
-      <section class="definition-view-section">
-        <div class="definition-view-heading">
-          <el-text tag="h3">{{ t("system.workflow.definition.form_builder.preview") }}</el-text>
-          <el-tag size="small" effect="plain">{{ formFields.length }}</el-tag>
-        </div>
-        <el-empty v-if="!formFields.length" :description="t('system.workflow.definition.form_builder.preview_empty')" :image-size="64" />
-        <el-descriptions v-else :column="2" border>
+      <el-tab-pane :label="`${t('system.workflow.definition.wizard.form')} (${formFields.length})`" name="form">
+        <el-empty v-if="!formFields.length" :description="t('common.message.no_data')" :image-size="64" />
+        <el-descriptions v-else :column="detailColumns" border>
           <el-descriptions-item v-for="field in formFields" :key="field.key" :label="field.label || field.key">
             <span>{{ t(`system.workflow.definition.form_type.${field.type}`) }}</span>
             <el-tag v-if="field.required" class="definition-view-required" size="small" type="warning" effect="plain">
@@ -37,13 +31,11 @@
             <span v-if="field.options">{{ `：${field.options}` }}</span>
           </el-descriptions-item>
         </el-descriptions>
-      </section>
+      </el-tab-pane>
 
-      <section class="definition-view-section definition-view-section--graph">
-        <el-text tag="h3">{{ t("system.workflow.definition.section.graph") }}</el-text>
+      <el-tab-pane :label="t('system.workflow.definition.wizard.graph')" name="graph" class="definition-view-graph-pane" lazy>
         <div class="definition-view-graph">
           <WorkflowGraph
-            ref="graphRef"
             class="definition-view-canvas"
             :draft="draft"
             :selected-node-id="selectedNodeId"
@@ -66,7 +58,7 @@
                   {{ t(nodeTypeI18nKey(selectedNode.type)) }}
                 </el-descriptions-item>
                 <el-descriptions-item v-if="selectedNode.type === 'TASK'" :label="t('system.workflow.definition.field.strategy')">
-                  {{ t(`system.workflow.definition.strategy.${selectedNode.strategy ?? 'ALL'}`) }}
+                  {{ t(`system.workflow.definition.strategy.${(selectedNode.strategy ?? 'ALL').toLowerCase()}`) }}
                 </el-descriptions-item>
                 <el-descriptions-item v-if="selectedNode.type === 'TASK'" :label="t('system.workflow.definition.field.approver_target')">
                   {{ selectedNode.approvers?.map(item => `${item.type}:${item.id}`).join(', ') || '-' }}
@@ -87,19 +79,20 @@
             </template>
           </aside>
         </div>
-      </section>
-    </div>
+      </el-tab-pane>
+    </el-tabs>
     <template #footer>
       <el-button @click="visible = false">{{ t("common.action.close") }}</el-button>
     </template>
-  </ProDialog>
+  </ProDrawer>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref } from "vue";
+import { computed, reactive, ref } from "vue";
+import { useMediaQuery } from "@vueuse/core";
 import { ElMessage } from "element-plus";
 import { t } from "@liujitcn/kratos-admin-core";
-import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
+import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import { defWorkflowDefinitionService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/workflow_definition";
 import WorkflowGraph from "./workflow-graph.vue";
 import { nodeTypeI18nKey, parseGraph, type GraphDraft, type GraphNodeDraft } from "./graph-draft";
@@ -109,7 +102,9 @@ defineOptions({ name: "WorkflowDefinitionView" });
 
 const visible = ref(false);
 const loading = ref(false);
-const graphRef = ref<InstanceType<typeof WorkflowGraph>>();
+const detailTab = ref("basic");
+const compactDetail = useMediaQuery("(max-width: 640px)");
+const detailColumns = computed(() => (compactDetail.value ? 1 : 2));
 const selectedNodeId = ref("");
 const selectedEdgeIndex = ref(-1);
 const formData = reactive({ id: 0, name: "", code: "", version: 1, remark: "" });
@@ -146,12 +141,6 @@ async function open(id: number) {
 
 defineExpose({ open });
 
-/** 查看器打开后适配流程图尺寸。 */
-async function handleOpened() {
-  await nextTick();
-  graphRef.value?.fitGraph();
-}
-
 /** 选中节点并显示属性。 */
 function selectNode(id: string) {
   selectedNodeId.value = id;
@@ -166,6 +155,7 @@ function selectEdge(index: number) {
 
 /** 清理查看器状态，避免下次打开残留配置。 */
 function resetState() {
+  detailTab.value = "basic";
   formData.id = 0;
   formData.name = "";
   formData.code = "";
@@ -182,23 +172,6 @@ function resetState() {
 </script>
 
 <style scoped lang="scss">
-.definition-view-content {
-  display: flex;
-  flex-direction: column;
-  min-height: 100%;
-}
-
-.definition-view-section {
-  padding-bottom: 24px;
-}
-.definition-view-section--graph {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  padding-bottom: 0;
-}
-
-.definition-view-section h3,
 .definition-view-properties h4 {
   margin: 0 0 12px;
   color: var(--el-text-color-primary);
@@ -206,29 +179,28 @@ function resetState() {
   font-weight: 600;
 }
 
-.definition-view-heading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .definition-view-required {
   margin-left: 8px;
 }
 
+.definition-view-graph-pane,
+.definition-view-graph {
+  height: 100%;
+}
 .definition-view-graph {
   display: grid;
-  flex: 1;
   grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+  grid-template-rows: minmax(280px, 1fr);
   gap: 16px;
 }
 .definition-view-graph .definition-view-canvas {
-  height: auto;
-  min-height: clamp(220px, 40dvh, 360px);
+  box-sizing: border-box;
+  height: 100%;
 }
 .definition-view-properties {
   min-width: 0;
   padding: 16px;
+  overflow: auto;
   overflow-wrap: anywhere;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: var(--admin-page-radius, 6px);
@@ -236,7 +208,9 @@ function resetState() {
 
 @media (max-width: 900px) {
   .definition-view-graph {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 360px auto;
+    height: auto;
   }
 }
 </style>

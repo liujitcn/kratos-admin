@@ -372,3 +372,15 @@ test("操作确认使用当前语言、保留选项覆盖和原始 Promise", asy
     { type: "", confirmButtonText: "Confirm", cancelButtonText: "Go back" }
   ]);
 });
+
+test("确认框只忽略取消与关闭，不吞掉确认失败或业务操作异常", async () => {
+  const filename = join(sourceRoot, "utils/confirmAction.ts");
+  const { handleConfirmDismissal } = loadScript(readFileSync(filename, "utf8"), filename, { "@/locales": {} });
+  const execute = () => assert.fail("取消后不应执行操作");
+  for (const action of ["cancel", "close"]) {
+    await Promise.reject(action).then(execute, handleConfirmDismissal);
+  }
+  const failure = new Error("确认失败");
+  await assert.rejects(Promise.reject(failure).then(execute, handleConfirmDismissal), error => error === failure);
+  await assert.rejects(Promise.resolve().then(() => Promise.reject("close"), handleConfirmDismissal), error => error === "close");
+});

@@ -57,22 +57,20 @@
         </div></template
       >
     </FormDialog>
-    <ProDialog
+    <ProDrawer
       v-model="runsOpen"
       :title="t('system.ai.workspace.runs')"
-      class="adaptive-dialog adaptive-dialog--compact"
       body-class="adaptive-dialog-column automation-runs-body"
-      width="min(1100px, 96vw)"
-      align-center
-      :show-footer="false"
+      size="1100px"
+      append-to-body
     >
       <el-button class="automation-runs-refresh" :loading="runsLoading" @click="loadRuns">{{ t("common.action.refresh") }}</el-button>
       <el-alert v-if="runsError" :title="runsError" type="error" :closable="false" />
       <div v-loading="runsLoading" class="adaptive-dialog-table no-card">
         <ProTable row-key="id" :columns="runColumns" :data="runs" height="100%" :pagination="false" :tool-button="false" />
       </div>
-    </ProDialog>
-    <ProDialog v-model="runOpen" :title="t('system.ai.workspace.run_details')" :show-footer="false" width="min(680px, 96vw)">
+    </ProDrawer>
+    <ProDrawer v-model="runOpen" :title="t('system.ai.workspace.run_details')" size="680px" append-to-body>
       <template v-if="runDetail"
         ><el-text tag="p">{{ runStatus(runDetail.status) }}</el-text>
         <el-alert
@@ -90,7 +88,7 @@
           t("system.ai.workspace.result")
         }}</el-button></template
       >
-    </ProDialog>
+    </ProDrawer>
   </section>
 </template>
 <script setup lang="ts">
@@ -99,7 +97,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { getCurrentLocale, t } from "@liujitcn/kratos-admin-core";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
 import FormDialog from "@liujitcn/kratos-admin-core/components/Dialog/FormDialog.vue";
-import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
+import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import type { ColumnProps } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import type { ProFormField } from "@liujitcn/kratos-admin-core/components/ProForm/interface";
 import AiModelSelector from "@liujitcn/kratos-admin-system/components/AiModelSelector/index.vue";

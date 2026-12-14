@@ -1,7 +1,7 @@
 <template>
   <div class="table-box">
     <ProTable ref="proTable" row-key="id" :columns="columns" :request-api="requestBaseScriptLogTable" />
-    <ProDialog ref="dialogRef" v-model="dialog.visible" :title="t('system.base.script.log.title.detail')" width="900px">
+    <ProDrawer ref="dialogRef" v-model="dialog.visible" :title="t('system.base.script.log.title.detail')" size="900px" append-to-body>
       <el-descriptions border :column="2">
         <el-descriptions-item :label="t('system.base.script.log.field.script')">{{ detail.script_name }}</el-descriptions-item>
         <el-descriptions-item :label="t('system.base.script.log.field.trigger')">
@@ -13,7 +13,7 @@
         <el-descriptions-item :label="t('system.base.script.log.field.trace_id')">{{ detail.trace_id || "-" }}</el-descriptions-item>
       </el-descriptions>
       <el-alert v-if="!detail.success" class="mt-4" type="error" :title="t('system.base.script.test.failed')" :description="detail.error" show-icon />
-    </ProDialog>
+    </ProDrawer>
   </div>
 </template>
 
@@ -22,7 +22,7 @@ import { reactive, ref, watch, computed } from "vue";
 import { useRoute } from "vue-router";
 import { InfoFilled } from "@element-plus/icons-vue";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
-import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
+import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import DictLabel from "@liujitcn/kratos-admin-core/components/Dict/DictLabel.vue";
 import type { ColumnProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import { buildPageRequest } from "@liujitcn/kratos-admin-core/table";
@@ -35,7 +35,7 @@ defineOptions({ name: "BaseScriptLog", inheritAttrs: false });
 
 const route = useRoute();
 const proTable = ref<ProTableInstance>();
-const dialogRef = ref<InstanceType<typeof ProDialog>>();
+const dialogRef = ref<InstanceType<typeof ProDrawer>>();
 const initialScriptId = Number(route.query.scriptId ?? 0);
 const dialog = reactive({ visible: false });
 const detail = reactive<BaseScriptLog>({ id: 0, script_id: 0, script_name: "", language: BaseScriptLanguage.BASE_SCRIPT_LANGUAGE_UNSPECIFIED, trigger_type: "", hook_point: "", version: 0, success: false, duration_ms: 0, error: "", request_id: "", trace_id: "", created_at: "" });
@@ -56,11 +56,12 @@ async function requestBaseScriptLogTable(params: PageBaseScriptLogRequest) {
   return { data: { list: data.base_script_logs ?? [], total: data.total } };
 }
 
-/** 加载单条日志详情并打开查看弹窗。 */
+/** 加载单条日志详情并打开查看抽屉。 */
 async function handleOpenDialog(id: number) {
-  const data = await defBaseScriptLogService.GetBaseScriptLog({ id });
-  Object.assign(detail, data);
-  dialog.visible = true;
+  await dialogRef.value?.open({
+    load: () => defBaseScriptLogService.GetBaseScriptLog({ id }),
+    commit: data => Object.assign(detail, data)
+  });
 }
 
 watch(

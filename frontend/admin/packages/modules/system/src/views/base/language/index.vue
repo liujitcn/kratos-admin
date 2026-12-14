@@ -24,7 +24,7 @@
 </template>
 
 <script setup lang="ts">
-import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
+import { confirmAction, handleConfirmDismissal } from "@liujitcn/kratos-admin-core/utils";
 import { computed, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
 import { CirclePlus, Delete, EditPen } from "@element-plus/icons-vue";
@@ -234,14 +234,15 @@ function handleDelete(selected?: BaseLanguage | BaseLanguage[] | number | string
     ElMessage.warning(t("common.message.select_delete_item"));
     return;
   }
-  confirmAction(
+  return confirmAction(
     t("system.base.language.message.confirm_delete", { name: rows.length === 1 ? rows[0].native_name : ids })
-  ).then(() => defBaseLanguageService.DeleteBaseLanguage({ id: ids })).then(() => {
+  ).then(async () => {
+    await defBaseLanguageService.DeleteBaseLanguage({ id: ids });
     invalidateEnabledBaseLanguages();
     void refreshAdminLanguageConfig();
     ElMessage.success(t("common.message.delete_success", { resource: t("system.base.language.resource") }));
     proTable.value?.getTableList();
-  });
+  }, handleConfirmDismissal);
 }
 
 /** refreshAdminLanguageConfig 刷新核心语言切换器的运行时配置。 */

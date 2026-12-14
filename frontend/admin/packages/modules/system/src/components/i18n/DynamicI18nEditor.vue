@@ -13,15 +13,13 @@
         </el-button>
       </el-tooltip>
     </slot>
-    <ProDialog
+    <component
+      :is="viewOnly ? ProDrawer : ProDialog"
+      v-bind="viewOnly ? { size: '800px' } : { width: 'min(800px, calc(100vw - 32px))', confirmLoading: translating, onConfirm: confirmChanges }"
       v-model="visible"
       :title="t('system.base.i18n.field.i18ns')"
-      width="min(800px, calc(100vw - 32px))"
       append-to-body
       destroy-on-close
-      :confirm-loading="translating"
-      :show-footer="enabled && !readonly"
-      @confirm="confirmChanges"
       @close="closeDialog"
     >
       <el-empty v-if="!enabled" :description="unavailableMessage">
@@ -73,7 +71,7 @@
           </el-form-item>
         </el-form>
       </div>
-    </ProDialog>
+    </component>
   </template>
 </template>
 
@@ -82,6 +80,7 @@ import { computed, ref, useId, watch } from "vue";
 import { Languages } from "@lucide/vue";
 import { t } from "@liujitcn/kratos-admin-core";
 import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
+import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import { loadDynamicI18nLanguages, useEnabledBaseLanguages } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_language";
 import { defBaseI18nService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_i18n";
 import { getEditableLanguageOptions, getLanguageLabel, type DynamicI18nValue } from "./dynamicI18n";
@@ -107,6 +106,7 @@ const props = withDefaults(defineProps<DynamicI18nEditorProps>(), {
 const emit = defineEmits<{ "update:modelValue": [value: DynamicI18nValue[]] }>();
 const { state: languageState } = useEnabledBaseLanguages();
 const enabled = computed(() => getEditableLanguageOptions().length > 0);
+const viewOnly = computed(() => props.readonly || !enabled.value);
 const unavailable = computed(() => languageState.value === "forbidden" || languageState.value === "failed");
 const unavailableMessage = computed(() => {
   if (languageState.value === "loading") return t("system.base.i18n.message.languages_loading");

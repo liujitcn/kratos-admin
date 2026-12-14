@@ -25,7 +25,7 @@
 </template>
 
 <script setup lang="ts">
-import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
+import { confirmAction, handleConfirmDismissal } from "@liujitcn/kratos-admin-core/utils";
 import { computed, onMounted, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
 import { CirclePlus, Delete, EditPen } from "@element-plus/icons-vue";
@@ -339,12 +339,12 @@ function handleDelete(selected?: BaseI18nCustom | BaseI18nCustom[] | number | st
     ElMessage.warning(t("common.message.select_delete_item"));
     return;
   }
-  confirmAction(t("system.base.i18n_custom.message.confirm_delete", { name: rows.length === 1 ? rows[0].key : ids })).then(async () => {
+  return confirmAction(t("system.base.i18n_custom.message.confirm_delete", { name: rows.length === 1 ? rows[0].key : ids })).then(async () => {
     await defBaseI18nCustomService.DeleteBaseI18nCustom({ id: ids });
     await refreshAdminRuntimeConfig();
     ElMessage.success(t("common.message.delete_success", { resource: t("system.base.i18n_custom.resource") }));
     proTable.value?.getTableList();
-  });
+  }, handleConfirmDismissal);
 }
 
 </script>
