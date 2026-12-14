@@ -148,13 +148,21 @@ make -C backend fmt
 Docker 映像檔透過儲存庫根目錄命令建置：
 
 ```bash
-make docker-build IMAGE=kratos-admin TAG=latest
-make docker-push IMAGE=kratos-admin TAG=latest
-make docker-run IMAGE=kratos-admin TAG=latest
-make docker-stop IMAGE=kratos-admin TAG=latest
+make docker-build
+make docker-push
+make docker-run
+make docker-stop
 ```
 
-`docker-build` 預設使用 Docker Buildx 同時建置 `linux/amd64` 與 `linux/arm64`，採用 Docker media types、停用 provenance 附件，並將多平台映像寫入本機容器映像儲存區。可使用 `DOCKER_PLATFORMS` 與 `DOCKER_LOCAL_OUTPUT` 覆蓋平台及輸出方式。`docker-push` 會使用相同的 `TAG` 將本機映像標記為 `DOCKER_PUSH_IMAGE` 並推送，預設目標為 `swr.cn-north-4.myhuaweicloud.com/newcapec/$(IMAGE)`。Docker 內的 Go 模組下載預設繼承主機的 `go env GOPROXY`，主機沒有 Go 時回退到官方代理，也可透過 `DOCKER_GOPROXY` 明確覆蓋。建置命令先檢查 Docker，再重新建置管理後台、uni-app x H5、Taro H5，後端程式由 Docker 多階段建置按各目標架構編譯。三個 H5 建置會並行執行；Dockerfile 會重用專案獨立的 Go 模組與編譯快取。執行命令發佈主機 `7001/6001` 埠，將 `backend/data`、`backend/logs`、`backend/backups` 與 `backend/configs` 分別對映到容器的 `/app/data`、`/app/logs`、`/app/backups` 與 `/app/configs`。映像檔內包含預設 `configs` 與三端靜態資源；容器啟動時僅將映像檔中的缺少設定補充到主機的 `backend/configs`，不會覆蓋主機已修改的設定，再使用該目錄啟動服務。靜態站點啟動時補充到 `backend/data`，既有上傳檔案不會被清除；Core 根據 `oss.root_directory` 將本機物件統一對映到 `/data/`。完整建置參數與執行範例見本節。
+`docker-build` 預設使用 Docker Buildx 同時建置 `linux/amd64` 與 `linux/arm64`，採用 Docker media types、停用 provenance 附件，並將多平台映像寫入本機容器映像儲存區。可使用 `DOCKER_PLATFORMS` 與 `DOCKER_LOCAL_OUTPUT` 覆蓋平台及輸出方式。
+
+`IMAGE` 預設為 `kratos/kratos-admin`。推送時沿用本機映像檔的 `TAG`。
+
+- `make docker-push` 等同於 `make docker-push-hw`，只推送至華為雲 SWR。`DOCKER_PUSH_IMAGE` 預設為 `swr.cn-north-4.myhuaweicloud.com/liujitcn/$(IMAGE)`。
+- `make docker-push-harbor` 只推送至 Harbor。`HARBOR_PUSH_IMAGE` 預設為 `harbor.newcapec.cn/zhihuinengyuan/$(IMAGE)`。
+- 若要推送至兩個倉庫，請執行 `make docker-push-hw docker-push-harbor`。
+
+Docker 內的 Go 模組下載預設繼承主機的 `go env GOPROXY`，主機沒有 Go 時回退到官方代理，也可透過 `DOCKER_GOPROXY` 明確覆蓋。建置命令先檢查 Docker，再重新建置管理後台、uni-app x H5、Taro H5，後端程式由 Docker 多階段建置按各目標架構編譯。三個 H5 建置會並行執行；Dockerfile 會重用專案獨立的 Go 模組與編譯快取。執行命令發佈主機 `7001/6001` 埠，將 `backend/data`、`backend/logs`、`backend/backups` 與 `backend/configs` 分別對映到容器的 `/app/data`、`/app/logs`、`/app/backups` 與 `/app/configs`。映像檔內包含預設 `configs` 與三端靜態資源；容器啟動時僅將映像檔中的缺少設定補充到主機的 `backend/configs`，不會覆蓋主機已修改的設定，再使用該目錄啟動服務。靜態站點啟動時補充到 `backend/data`，既有上傳檔案不會被清除；Core 根據 `oss.root_directory` 將本機物件統一對映到 `/data/`。完整建置參數與執行範例見本節。
 
 `I18N_LOCALES` 使用逗號分隔的 BCP 47 語言代碼清單（預設從後端語言包自動發現，排除主語言），控制 OpenAPI 的目標語言。`make i18n` 產生 OpenAPI 多語言 YAML。離線產生使用 `I18N_OFFLINE=1 make i18n`。
 

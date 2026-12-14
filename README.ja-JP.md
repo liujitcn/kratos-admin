@@ -148,13 +148,21 @@ make -C backend fmt
 Docker イメージはリポジトリルートのコマンドでビルドします。
 
 ```bash
-make docker-build IMAGE=kratos-admin TAG=latest
-make docker-push IMAGE=kratos-admin TAG=latest
-make docker-run IMAGE=kratos-admin TAG=latest
-make docker-stop IMAGE=kratos-admin TAG=latest
+make docker-build
+make docker-push
+make docker-run
+make docker-stop
 ```
 
-`docker-build` は Docker Buildx で `linux/amd64` と `linux/arm64` をデフォルトで同時にビルドし、Docker media types を使用して provenance 添付を無効にし、マルチプラットフォームイメージをローカルのコンテナイメージストアへ書き込みます。`DOCKER_PLATFORMS` と `DOCKER_LOCAL_OUTPUT` でプラットフォームと出力方法を上書きできます。`docker-push` はローカルイメージを同じ `TAG` で `DOCKER_PUSH_IMAGE` としてタグ付けしてプッシュします。デフォルトの宛先は `swr.cn-north-4.myhuaweicloud.com/newcapec/$(IMAGE)` です。Docker 内の Go モジュールダウンロードはホストの `go env GOPROXY` を継承し、ホストに Go がない場合は公式プロキシへフォールバックします。`DOCKER_GOPROXY` で明示的に上書きできます。ビルドコマンドは最初に Docker を確認してから、管理画面、uni-app x H5、Taro H5 を再ビルドし、バックエンドは Docker のマルチステージビルドで各対象アーキテクチャ向けにコンパイルします。3つの H5 ビルドは並列実行され、Dockerfile はプロジェクト専用の Go モジュールキャッシュとコンパイルキャッシュを再利用します。実行コマンドはホストの `7001/6001` ポートを公開し、`backend/data`、`backend/logs`、`backend/backups`、`backend/configs` をそれぞれ `/app/data`、`/app/logs`、`/app/backups`、`/app/configs` にマッピングします。イメージにはデフォルト設定と 3 端末分の静的リソースが含まれ、起動時はイメージ内の不足設定だけをホストの `backend/configs` に補充し、変更済み設定は上書きしません。その後、そのディレクトリを使用してサービスを起動します。静的サイトは既存のアップロードファイルを消去せずに `backend/data` へ補充され、Core は `oss.root_directory` に従ってローカルオブジェクトを `/data/` へ統一的にマッピングします。完全なビルドパラメータと実行例は本節を参照してください。
+`docker-build` は Docker Buildx で `linux/amd64` と `linux/arm64` をデフォルトで同時にビルドし、Docker media types を使用して provenance 添付を無効にし、マルチプラットフォームイメージをローカルのコンテナイメージストアへ書き込みます。`DOCKER_PLATFORMS` と `DOCKER_LOCAL_OUTPUT` でプラットフォームと出力方法を上書きできます。
+
+`IMAGE` のデフォルトは `kratos/kratos-admin` です。どちらのレジストリにもローカルイメージと同じ `TAG` でプッシュします。
+
+- `make docker-push` と `make docker-push-hw` は Huawei Cloud SWR のみにプッシュします。`DOCKER_PUSH_IMAGE` のデフォルトは `swr.cn-north-4.myhuaweicloud.com/liujitcn/$(IMAGE)` です。
+- `make docker-push-harbor` は Harbor のみにプッシュします。`HARBOR_PUSH_IMAGE` のデフォルトは `harbor.newcapec.cn/zhihuinengyuan/$(IMAGE)` です。
+- 両方にプッシュするには `make docker-push-hw docker-push-harbor` を実行します。
+
+Docker 内の Go モジュールダウンロードはホストの `go env GOPROXY` を継承し、ホストに Go がない場合は公式プロキシへフォールバックします。`DOCKER_GOPROXY` で明示的に上書きできます。ビルドコマンドは最初に Docker を確認してから、管理画面、uni-app x H5、Taro H5 を再ビルドし、バックエンドは Docker のマルチステージビルドで各対象アーキテクチャ向けにコンパイルします。3つの H5 ビルドは並列実行され、Dockerfile はプロジェクト専用の Go モジュールキャッシュとコンパイルキャッシュを再利用します。実行コマンドはホストの `7001/6001` ポートを公開し、`backend/data`、`backend/logs`、`backend/backups`、`backend/configs` をそれぞれ `/app/data`、`/app/logs`、`/app/backups`、`/app/configs` にマッピングします。イメージにはデフォルト設定と 3 端末分の静的リソースが含まれ、起動時はイメージ内の不足設定だけをホストの `backend/configs` に補充し、変更済み設定は上書きしません。その後、そのディレクトリを使用してサービスを起動します。静的サイトは既存のアップロードファイルを消去せずに `backend/data` へ補充され、Core は `oss.root_directory` に従ってローカルオブジェクトを `/data/` へ統一的にマッピングします。完全なビルドパラメータと実行例は本節を参照してください。
 
 `I18N_LOCALES` はカンマ区切りの BCP 47 言語コード一覧です（デフォルトではバックエンド言語パッケージから主言語を除いて自動検出されます）。OpenAPI の対象言語を制御します。`make i18n` で OpenAPI の多言語 YAML を生成できます。オフライン生成には `I18N_OFFLINE=1 make i18n` を使用してください。
 

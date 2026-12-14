@@ -148,13 +148,21 @@ The backend defaults to building a `linux/amd64` binary through `make -C backend
 Build Docker images from the repository root:
 
 ```bash
-make docker-build IMAGE=kratos-admin TAG=latest
-make docker-push IMAGE=kratos-admin TAG=latest
-make docker-run IMAGE=kratos-admin TAG=latest
-make docker-stop IMAGE=kratos-admin TAG=latest
+make docker-build
+make docker-push
+make docker-run
+make docker-stop
 ```
 
-`docker-build` uses Docker Buildx to build `linux/amd64` and `linux/arm64` together by default, uses Docker media types with provenance disabled, and writes the multi-platform image to the local container image store. Override the platforms and local output with `DOCKER_PLATFORMS` and `DOCKER_LOCAL_OUTPUT`. `docker-push` tags the local image with the same `TAG` as `DOCKER_PUSH_IMAGE` and pushes it; the default target is `swr.cn-north-4.myhuaweicloud.com/newcapec/$(IMAGE)`. Go module downloads inside Docker inherit the host's `go env GOPROXY` value, fall back to the official proxy when Go is unavailable on the host, and can be overridden with `DOCKER_GOPROXY`. The build command checks Docker first, then rebuilds the administration console, uni-app x H5, and Taro H5, and compiles the backend for each target architecture through a Docker multi-stage build. The three H5 builds run in parallel; the Dockerfile reuses project-specific Go module and compilation caches. The run command publishes host ports `7001/6001`, mapping `backend/data`, `backend/logs`, `backend/backups`, and `backend/configs` to `/app/data`, `/app/logs`, `/app/backups`, and `/app/configs`. The image contains default configs and static assets for all three clients; startup only supplements missing image configs into the host's `backend/configs` and does not overwrite modified host configs, then starts the service with that directory. Static sites are supplemented into `backend/data` without clearing existing uploads; Core maps local objects uniformly to `/data/` according to `oss.root_directory`. See this section for complete build parameters and examples.
+`docker-build` uses Docker Buildx to build `linux/amd64` and `linux/arm64` together by default, uses Docker media types with provenance disabled, and writes the multi-platform image to the local container image store. Override the platforms and local output with `DOCKER_PLATFORMS` and `DOCKER_LOCAL_OUTPUT`.
+
+`IMAGE` defaults to `kratos/kratos-admin`. Both registries use the local image's `TAG`.
+
+- `make docker-push` and `make docker-push-hw` push only to Huawei Cloud SWR. `DOCKER_PUSH_IMAGE` defaults to `swr.cn-north-4.myhuaweicloud.com/liujitcn/$(IMAGE)`.
+- `make docker-push-harbor` pushes only to Harbor. `HARBOR_PUSH_IMAGE` defaults to `harbor.newcapec.cn/zhihuinengyuan/$(IMAGE)`.
+- To push to both registries, run `make docker-push-hw docker-push-harbor`.
+
+Go module downloads inside Docker inherit the host's `go env GOPROXY` value, fall back to the official proxy when Go is unavailable on the host, and can be overridden with `DOCKER_GOPROXY`. The build command checks Docker first, then rebuilds the administration console, uni-app x H5, and Taro H5, and compiles the backend for each target architecture through a Docker multi-stage build. The three H5 builds run in parallel; the Dockerfile reuses project-specific Go module and compilation caches. The run command publishes host ports `7001/6001`, mapping `backend/data`, `backend/logs`, `backend/backups`, and `backend/configs` to `/app/data`, `/app/logs`, `/app/backups`, and `/app/configs`. The image contains default configs and static assets for all three clients; startup only supplements missing image configs into the host's `backend/configs` and does not overwrite modified host configs, then starts the service with that directory. Static sites are supplemented into `backend/data` without clearing existing uploads; Core maps local objects uniformly to `/data/` according to `oss.root_directory`. See this section for complete build parameters and examples.
 
 `I18N_LOCALES` is a comma-separated list of BCP 47 language codes (discovered from backend language packages by default, excluding the primary language) and controls OpenAPI target languages. `make i18n` generates multilingual OpenAPI YAML. For offline generation, use `I18N_OFFLINE=1 make i18n`.
 
