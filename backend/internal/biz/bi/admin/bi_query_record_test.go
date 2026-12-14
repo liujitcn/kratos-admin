@@ -14,7 +14,7 @@ import (
 	adminv1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/bi/admin/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/agent/model"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/bi/admin/dto"
-	queryCompiler "github.com/liujitcn/kratos-admin/backend/internal/biz/bi/admin/query"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/bi/admin/query"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/securityconfig"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
@@ -321,7 +321,7 @@ func TestMultiProjectQueryRecords(t *testing.T) {
 		{bi.Scope{TenantID: 2, UserID: 10, ProjectIDs: []int64{42, 43}}, "其他租户"},
 		{bi.Scope{TenantID: 1, UserID: 20, ProjectIDs: []int64{42, 43}}, "其他用户"},
 	} {
-		execution, err = queryCompiler.CompileScoped("mysql", 100, model, spec, other.scope.ProjectCount())
+		execution, err = query.CompileScoped("mysql", 100, model, spec, other.scope.ProjectCount())
 		if err != nil {
 			t.Fatal(err)
 		}
