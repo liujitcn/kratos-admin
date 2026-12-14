@@ -36,7 +36,7 @@ require (
 	github.com/liujitcn/go-utils/http v0.0.10
 	github.com/liujitcn/go-utils/translator v0.0.8
 	github.com/liujitcn/gorm-kit v0.0.42
-	github.com/liujitcn/kratos-admin/backend/api v0.1.29
+	github.com/liujitcn/kratos-admin/backend/api v0.1.30
 	github.com/liujitcn/kratos-core v0.0.58
 	github.com/liujitcn/kratos-core/api v0.0.8
 	github.com/liujitcn/kratos-kit v0.1.2
@@ -307,7 +307,6 @@ require (
 	github.com/mojocn/base64Captcha v1.3.8 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
 	github.com/mvrilo/go-redoc v0.1.5 // indirect
-	github.com/ncruces/go-strftime v1.2.0 // indirect
 	github.com/nicksnyder/go-i18n/v2 v2.7.0 // indirect
 	github.com/nikolalohinski/gonja v1.5.3 // indirect
 	github.com/olekukonko/cat v0.0.0-20250911104152-50322a0618f6 // indirect
