@@ -156,7 +156,7 @@ export function useTenantScope(): TenantScope {
     const value = row[field];
     if (value === undefined || value === null || value === "") return "";
     const nameMap = new Map(options.map(item => [String(item.value), item.label] as const));
-    return nameMap.get(String(value)) ?? String(value);
+    return nameMap.get(String(value)) || (Number(value) === currentTenantId.value ? userStore.userInfo.tenant_name : "");
   }
 
   return {

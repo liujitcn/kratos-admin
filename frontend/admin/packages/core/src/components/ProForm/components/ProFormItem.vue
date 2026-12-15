@@ -42,6 +42,9 @@
   />
 
   <el-select v-else-if="field.component === 'select'" v-model="fieldValue" v-bind="fieldProps">
+    <template v-if="/(^|_)ids?$/.test(field.prop)" #label="{ value }">
+      {{ fieldOptions.find(item => item.value === value)?.label || '—' }}
+    </template>
     <el-option
       v-for="option in fieldOptions"
       :key="String(option.value)"

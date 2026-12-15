@@ -11,7 +11,6 @@
     >
       <template v-if="detail.item">
         <el-descriptions :column="2" border>
-          <el-descriptions-item :label="t('system.mqtt_message.field.id')">{{ detail.item.id }}</el-descriptions-item>
           <el-descriptions-item :label="t('system.mqtt_message.field.direction')">
             <el-tag size="small" effect="plain">{{ directionLabel(detail.item.direction) }}</el-tag>
           </el-descriptions-item>
@@ -28,7 +27,6 @@
           <el-descriptions-item :label="t('system.mqtt_message.field.qos')">{{ detail.item.qos }}</el-descriptions-item>
           <el-descriptions-item :label="t('system.mqtt_message.field.created_at')">{{ formatDateTime(detail.item.created_at) }}</el-descriptions-item>
           <el-descriptions-item :label="t('system.mqtt_message.field.handled_at')">{{ formatDateTime(detail.item.handled_at) }}</el-descriptions-item>
-          <el-descriptions-item v-if="detail.item.message_id" :label="t('system.mqtt_message.field.message_id')" :span="2">{{ detail.item.message_id }}</el-descriptions-item>
           <el-descriptions-item v-if="detail.item.error_message" :label="t('system.mqtt_message.field.error')" :span="2">{{ detail.item.error_message }}</el-descriptions-item>
         </el-descriptions>
 

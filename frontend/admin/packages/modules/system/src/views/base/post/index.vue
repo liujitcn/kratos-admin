@@ -311,7 +311,7 @@ async function handleBeforeSetStatus(row: BasePost) {
         action: text,
         resource: t("common.field.post"),
         field: t("system.base.post.field.name"),
-        value: row.name || row.code || `ID:${row.id}`
+        value: row.name || row.code || "—"
       }),
       { title: t("common.title.notice") }
     );
@@ -340,7 +340,7 @@ function handleDelete(selected?: number | string | Array<number | string> | Base
   }
   const confirmMessage =
     postList.length === 1
-      ? `${t("common.dialog.delete_single", { resource: t("common.field.post") })}\n${t("common.dialog.resource_field", { field: t("system.base.post.field.name"), value: postList[0].name || postList[0].code || `ID:${postList[0].id}` })}`
+      ? `${t("common.dialog.delete_single", { resource: t("common.field.post") })}\n${t("common.dialog.resource_field", { field: t("system.base.post.field.name"), value: postList[0].name || postList[0].code || "—" })}`
       : postList.length > 1
         ? t("common.dialog.delete_batch", { count: postList.length, unit: "", resource: t("common.field.post") })
         : t("common.dialog.delete_selected", { resource: t("common.field.post") });

@@ -59,12 +59,9 @@ const config = computed<LogTableConfig>(() => ({
   closeText: t("common.action.close"),
   trace: requestLogTrace,
   detailFields: [
-    { key: "id", label: t("system.base.log.field.id") },
     { key: "tenant_id", label: t("common.field.tenant"), format: value => resolveTenantLabel({ tenant_id: value }) },
     { key: "tenant_code", label: t("system.base.log.field.tenant_code") },
-    { key: "user_id", label: t("system.base.log.field.user_id") },
     { key: "user_name", label: t("system.base.log.field.user_name") },
-    { key: "role_id", label: t("system.base.log.field.role_id") },
     { key: "role_code", label: t("system.base.log.field.role_code") },
     { key: "engine", label: t("system.base.log.field.engine") },
     { key: "evaluation_type", label: t("system.base.log.field.evaluation_type"), enum: evaluationTypeOptions.value },
@@ -79,8 +76,6 @@ const config = computed<LogTableConfig>(() => ({
     { key: "matched_count", label: t("system.base.log.field.matched_count"), format: value => formatLogCount(value, t) },
     { key: "input_hash", label: t("system.base.log.field.input_hash") },
     { key: "client_ip", label: t("system.base.log.field.client_ip") },
-    { key: "request_id", label: t("system.base.log.field.request_id") },
-    { key: "trace_id", label: t("system.base.log.field.trace_id") },
     { key: "occurred_at", format: formatLogDateTime, label: t("system.base.log.field.occurred_at") },
     { key: "created_at", format: formatLogDateTime, label: t("system.base.log.field.created_at") }
   ],

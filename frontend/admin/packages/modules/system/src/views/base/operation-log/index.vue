@@ -42,7 +42,6 @@ const actionOptions = computed(() => createLogEnumOptions([
 const columns = computed<ColumnProps[]>(() => [
   ...tenantColumns({ label: t("common.field.tenant") }),
   { prop: "resource_type", label: t("system.base.log.field.resource_type"), minWidth: 150, search: { el: "input" } },
-  { prop: "resource_id", label: t("system.base.log.field.resource_id"), minWidth: 120 },
   { prop: "resource_name", label: t("system.base.log.field.resource_name"), minWidth: 160 },
   { prop: "action", label: t("system.base.log.field.action"), minWidth: 110, search: { el: "select", enum: actionOptions.value }, render: scope => logEnumLabel(actionOptions.value, (scope.row as BaseOperationLog).action) },
   { prop: "result", label: t("system.base.log.field.result"), minWidth: 110, search: { el: "select", enum: resultOptions.value }, render: scope => logEnumLabel(resultOptions.value, (scope.row as BaseOperationLog).result) },
@@ -57,13 +56,10 @@ const config = computed<LogTableConfig>(() => ({
   closeText: t("common.action.close"),
   trace: requestLogTrace,
   detailFields: [
-    { key: "id", label: t("system.base.log.field.id") },
     { key: "tenant_id", label: t("common.field.tenant"), format: value => resolveTenantLabel({ tenant_id: value }) },
     { key: "tenant_code", label: t("system.base.log.field.tenant_code") },
-    { key: "user_id", label: t("system.base.log.field.user_id") },
     { key: "user_name", label: t("system.base.log.field.user_name") },
     { key: "resource_type", label: t("system.base.log.field.resource_type") },
-    { key: "resource_id", label: t("system.base.log.field.resource_id") },
     { key: "resource_name", label: t("system.base.log.field.resource_name") },
     { key: "action", label: t("system.base.log.field.action"), enum: actionOptions.value },
     { key: "result", label: t("system.base.log.field.result"), enum: resultOptions.value },
@@ -72,8 +68,6 @@ const config = computed<LogTableConfig>(() => ({
     { key: "after_data", label: t("system.base.log.field.after_data"), span: 2, code: true },
     { key: "reason_code", label: t("system.base.log.field.reason_code") },
     { key: "reason", label: t("system.base.log.field.reason"), span: 2 },
-    { key: "request_id", label: t("system.base.log.field.request_id") },
-    { key: "trace_id", label: t("system.base.log.field.trace_id") },
     { key: "occurred_at", format: formatLogDateTime, label: t("system.base.log.field.occurred_at") },
     { key: "created_at", format: formatLogDateTime, label: t("system.base.log.field.created_at") }
   ],

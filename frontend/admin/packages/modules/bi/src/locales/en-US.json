@@ -286,7 +286,7 @@
   "bi.card.series_field": "Second category / target field",
   "bi.card.show_label": "Show value labels",
   "bi.card.show_legend": "Show legend",
-  "bi.card.source_record": "Source query #{id}",
+  "bi.card.source_record": "Source query",
   "bi.card.stack": "Stack series",
   "bi.card.ungrouped": "Ungrouped",
   "bi.card.value_field": "Value field",

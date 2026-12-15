@@ -361,7 +361,11 @@ const WorkspacePanel = forwardRef<AiWorkspaceHandle, WorkspacePanelProps>(functi
 
   const formatTime = (value: Parameters<typeof formatWorkspaceTime>[0], timezone?: string) =>
     formatWorkspaceTime(value, locale, timezone)
-  const pluginName = (id: string) => state.plugins.find((plugin) => plugin.id === id)?.name || id
+  const pluginName = (id: string) => state.plugins.find((plugin) => plugin.id === id)?.name || ''
+  const pluginPrefix = (id: string) => {
+    const name = pluginName(id)
+    return name ? `${name} · ` : ''
+  }
   const pluginIssue = (plugin: AiPlugin) => {
     const reason = workspacePluginIssue(plugin, state.tools[plugin.id] || [])
     return reason ? statusLabel(reason) : t('system.ai.workspace.auto_available')
@@ -731,7 +735,7 @@ const WorkspacePanel = forwardRef<AiWorkspaceHandle, WorkspacePanelProps>(functi
                         {tag(`connection_${connection.state}`)}
                       </View>
                       <Meta>
-                        {pluginName(connection.plugin_id)} ·{' '}
+                        {pluginPrefix(connection.plugin_id)}
                         {statusLabel(connection.sharing === 'tenant' ? 'shared' : 'personal')}
                       </Meta>
                       <Meta>
@@ -758,7 +762,7 @@ const WorkspacePanel = forwardRef<AiWorkspaceHandle, WorkspacePanelProps>(functi
                         {tag(tool.effective_enabled ? 'enabled' : 'disabled')}
                       </View>
                       <Meta>
-                        {pluginName(tool.plugin_id)} ·{' '}
+                        {pluginPrefix(tool.plugin_id)}
                         {t(
                           tool.effect === 'read'
                             ? 'system.ai.workspace.read_only'
@@ -920,7 +924,7 @@ const WorkspacePanel = forwardRef<AiWorkspaceHandle, WorkspacePanelProps>(functi
           ) : state.connection ? (
             <>
               <Meta>
-                {pluginName(state.connection.plugin_id)} ·{' '}
+                {pluginPrefix(state.connection.plugin_id)}
                 {statusLabel(`connection_${state.connection.state}`)}
               </Meta>
               <Meta>

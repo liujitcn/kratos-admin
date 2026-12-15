@@ -68,7 +68,7 @@
               link
               :disabled="!card.can_edit"
               @click="router.push({ path: '/bi/query', query: { record_id: String(card.query_record_id) } })"
-              >{{ t("bi.card.source_record", { id: card.query_record_id }) }}</el-button
+              >{{ t("bi.card.source_record") }}</el-button
             >
           </div></template
         ></BiDataCard

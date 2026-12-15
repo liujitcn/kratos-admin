@@ -9,8 +9,6 @@
         </el-descriptions-item>
         <el-descriptions-item :label="t('system.base.script.log.field.version')">{{ detail.version }}</el-descriptions-item>
         <el-descriptions-item :label="t('system.base.script.log.field.duration')">{{ detail.duration_ms }}ms</el-descriptions-item>
-        <el-descriptions-item :label="t('system.base.script.log.field.request_id')">{{ detail.request_id || "-" }}</el-descriptions-item>
-        <el-descriptions-item :label="t('system.base.script.log.field.trace_id')">{{ detail.trace_id || "-" }}</el-descriptions-item>
       </el-descriptions>
       <el-alert v-if="!detail.success" class="mt-4" type="error" :title="t('system.base.script.test.failed')" :description="detail.error" show-icon />
     </ProDrawer>

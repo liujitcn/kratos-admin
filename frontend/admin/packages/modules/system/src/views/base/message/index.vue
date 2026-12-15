@@ -24,13 +24,13 @@
                 :value="option.value"
               />
             </el-select>
-            <el-input-number
-              v-model="audience.id"
-              class="audience-id"
-              :min="audience.type === MessageAudienceType.MESSAGE_AUDIENCE_TYPE_TENANT ? 0 : 1"
-              :precision="0"
-              :disabled="audience.type === MessageAudienceType.MESSAGE_AUDIENCE_TYPE_TENANT"
-            />
+            <el-select
+              v-if="audience.type !== MessageAudienceType.MESSAGE_AUDIENCE_TYPE_TENANT"
+              :model-value="targets[audience.type]?.some(item => item.value === audience.id) ? audience.id : undefined"
+              filterable class="audience-id" @update:model-value="audience.id = $event"
+            >
+              <el-option v-for="item in targets[audience.type]" :key="String(item.value)" v-bind="item" />
+            </el-select>
             <el-switch
               v-if="audience.type === MessageAudienceType.MESSAGE_AUDIENCE_TYPE_DEPT"
               v-model="audience.include_children"
@@ -109,11 +109,9 @@
           }}</el-descriptions-item>
         </el-descriptions>
         <el-table :data="detail.data.dispatches" class="message-delivery-table" height="100%" size="small">
-          <el-table-column prop="id" label="ID" width="90" align="right" />
           <el-table-column prop="audience_type" :label="t('system.base.message.field.audience_type')" width="120">
             <template #default="scope">{{ optionLabel(audienceOptions, scope.row.audience_type) }}</template>
           </el-table-column>
-          <el-table-column prop="audience_id" :label="t('system.base.message.field.audience_id')" width="110" align="right" />
           <el-table-column prop="include_children" :label="t('system.base.message.field.include_children')" width="120">
             <template #default="scope">{{ scope.row.include_children ? t("common.value.yes") : t("common.value.no") }}</template>
           </el-table-column>
@@ -164,6 +162,10 @@ import { buildPageRequest, normalizeSelectedIds } from "@liujitcn/kratos-admin-c
 import { useTenantScope } from "@liujitcn/kratos-admin-core/tenant";
 import { t } from "@liujitcn/kratos-admin-core";
 import { resolvePersistedMessage } from "../../../utils/persisted-message";
+import { defBaseUserService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_user";
+import { defBaseRoleService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_role";
+import { defBasePostService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_post";
+import { defBaseDeptService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_dept";
 import { defBaseMessageService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_message";
 import { defBaseMessageCategoryService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_message_category";
 import { BaseMessageCategoryInboxEnabled } from "@liujitcn/kratos-admin-system/rpc/system/admin/v1/base_message_category";
@@ -252,17 +254,42 @@ watch(
   }
 );
 
-/** 校验受众列表：至少包含一条有效受众（租户全员天然有效，其余类型需填写有效 ID）。 */
+const targets = ref<Record<number, ProFormOption[]>>({});
+/** 按租户和所选受众类型查询，部门选项保留完整路径以区分同名部门。 */
+function flattenTargets(options: ProFormOption[], prefix = ""): ProFormOption[] {
+  return options.flatMap(item => {
+    const label = prefix + item.label;
+    return [{ value: item.value, label, disabled: item.disabled }, ...flattenTargets(item.children ?? [], `${label} / `)];
+  });
+}
+watch(() => [dialog.visible, formState.tenant_id, ...formState.audiences.map(row => row.type)], async (_, previous, onCleanup) => {
+  if (!dialog.visible || previous?.[1] !== formState.tenant_id) targets.value = {};
+  if (!dialog.visible || (isDefaultTenant.value && !formState.tenant_id)) return;
+  const tenant_id = toRequestTenantId(formState.tenant_id);
+  const kinds = new Set(formState.audiences.map(row => row.type));
+  let cancelled = false;
+  onCleanup(() => { cancelled = true; });
+  await Promise.allSettled([...kinds].map(async type => {
+    if (type === MessageAudienceType.MESSAGE_AUDIENCE_TYPE_TENANT || targets.value[type]) return;
+    const result = type === MessageAudienceType.MESSAGE_AUDIENCE_TYPE_USER ? await defBaseUserService.OptionBaseUser({ keyword: "", tenant_id })
+      : type === MessageAudienceType.MESSAGE_AUDIENCE_TYPE_ROLE ? await defBaseRoleService.OptionBaseRole({ tenant_id })
+      : type === MessageAudienceType.MESSAGE_AUDIENCE_TYPE_POST ? await defBasePostService.OptionBasePost({ tenant_id })
+      : await defBaseDeptService.OptionBaseDept({ tenant_id });
+    if (!cancelled) targets.value[type] = flattenTargets((result.list ?? []) as ProFormOption[]).filter(item => item.label);
+  }));
+});
+
+/** 每条指定受众都需要有效的选择。 */
 function validateAudiences(_rule: unknown, value: unknown, callback: (error?: Error) => void) {
   const audiences = Array.isArray(value) ? (value as BaseMessageAudienceForm[]) : [];
-  const hasValidAudience = audiences.some(
+  const hasValidAudience = audiences.length && audiences.every(
     audience => audience.type === MessageAudienceType.MESSAGE_AUDIENCE_TYPE_TENANT || Number(audience.id) > 0
   );
   if (hasValidAudience) {
     callback();
     return;
   }
-  callback(new Error(t("system.base.message.validation.audience_id")));
+  callback(new Error(t("common.validation.required_select", { field: t("system.base.message.field.audience_type") })));
 }
 
 const rules = computed(() => ({
@@ -304,7 +331,7 @@ const formFields = computed<ProFormField[]>(() => [
     ...tenantFormField({
       label: t("common.field.tenant"),
       disabledOnEdit: true,
-      props: { placeholder: t("system.base.message.placeholder.tenant") }
+      props: { placeholder: t("system.base.message.placeholder.tenant"), onChange: () => { formState.audiences = [defaultAudience()]; } }
     }),
     labelTooltip: t("system.base.message.tooltip.tenant")
   },
@@ -560,7 +587,7 @@ function removeAudience(index: number) {
 
 /** 切换受众类型时清理不适用的字段。 */
 function onAudienceTypeChange(audience: BaseMessageAudienceForm) {
-  if (audience.type === MessageAudienceType.MESSAGE_AUDIENCE_TYPE_TENANT) audience.id = 0;
+  audience.id = 0;
   if (audience.type !== MessageAudienceType.MESSAGE_AUDIENCE_TYPE_DEPT) audience.include_children = false;
 }
 

@@ -70,7 +70,7 @@ const formFields = computed<ProFormField[]>(() => [
   { prop: "name", label: t("system.base.message_provider.field.name"), component: "input", props: { maxlength: 50 } },
   { prop: "description", label: t("system.base.message_provider.field.description"), component: "input", colSpan: 24, props: { maxlength: 255 } },
   { prop: "icon", label: t("system.base.message_provider.field.icon"), component: "input", props: { maxlength: 100 } },
-  { prop: "client_id", label: t("system.base.message_provider.field.client_id"), component: "input", props: { maxlength: 255, autocomplete: "off" } },
+  { prop: "client_id", label: t("system.base.message_provider.field.client_id"), component: "input", props: { type: "password", maxlength: 255, autocomplete: "new-password" } },
   { prop: "client_secret", label: t("system.base.message_provider.field.client_secret"), component: "input", secret: { resource: "base_message_provider", field: "client_secret" }, props: { type: "password", showPassword: true, maxlength: 1024, autocomplete: "new-password", placeholder: dialog.editing ? t("system.base.message_provider.placeholder.keep_secret") : "" } },
   { prop: "config_items", label: t("system.base.message_provider.field.config"), component: "kv-list", props: { keyInputProps: { maxlength: 128 } } },
   { prop: "sort", label: t("common.field.sort"), component: "input-number", props: { min: 0, precision: 0 } },
@@ -81,7 +81,6 @@ const columns = computed<ColumnProps[]>(() => [
   { type: "selection", width: 55 },
   { prop: "name", label: t("system.base.message_provider.field.name"), minWidth: 150, search: { el: "input" } },
   { prop: "provider", label: t("system.base.message_provider.field.provider"), minWidth: 130, search: { el: "input" } },
-  { prop: "client_id", label: t("system.base.message_provider.field.client_id"), minWidth: 180 },
   { prop: "secret_configured", label: t("system.base.message_provider.field.secret_configured"), width: 120, render: scope => (scope.row as BaseMessageProvider).secret_configured ? t("common.status.configured") : t("common.status.not_configured") },
   { prop: "sort", label: t("common.field.sort"), width: 80, align: "right" },
   { prop: "status", label: t("common.field.status"), width: 110, search: { el: "select", enum: statusOptions.value }, cellType: "status", statusProps: {

@@ -286,7 +286,7 @@
   "bi.card.series_field": "第2カテゴリ / 対象フィールド",
   "bi.card.show_label": "値ラベルを表示",
   "bi.card.show_legend": "凡例を表示",
-  "bi.card.source_record": "元のクエリ #{id}",
+  "bi.card.source_record": "元のクエリ",
   "bi.card.stack": "積み上げ表示",
   "bi.card.ungrouped": "グループ化なし",
   "bi.card.value_field": "数値フィールド",

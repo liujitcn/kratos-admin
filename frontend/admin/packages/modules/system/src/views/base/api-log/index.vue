@@ -62,10 +62,8 @@ const config = computed<LogTableConfig>(() => ({
   closeText: t("common.action.close"),
   trace: requestLogTrace,
   detailFields: [
-    { key: "id", label: t("system.base.log.field.id") },
     { key: "tenant_id", label: t("common.field.tenant"), format: value => resolveTenantLabel({ tenant_id: value }) },
     { key: "tenant_code", label: t("system.base.log.field.tenant_code") },
-    { key: "user_id", label: t("system.base.log.field.user_id") },
     { key: "user_name", label: t("system.base.log.field.user_name") },
     { key: "service_name", label: t("system.base.log.field.service_name") },
     { key: "operation", label: t("system.base.log.field.operation"), span: 2 },
@@ -80,8 +78,6 @@ const config = computed<LogTableConfig>(() => ({
     { key: "response_size", label: t("system.base.log.field.response_size"), format: value => formatLogBytes(value, t) },
     { key: "client_ip", label: t("system.base.log.field.client_ip") },
     { key: "user_agent", label: t("system.base.log.field.user_agent"), span: 2 },
-    { key: "request_id", label: t("system.base.log.field.request_id") },
-    { key: "trace_id", label: t("system.base.log.field.trace_id") },
     { key: "occurred_at", format: formatLogDateTime, label: t("system.base.log.field.occurred_at") },
     { key: "created_at", format: formatLogDateTime, label: t("system.base.log.field.created_at") }
   ],

@@ -413,7 +413,7 @@ function handleSubmit() {
 async function handleBeforeSetStatus(row: BaseDept) {
   const nextStatus = row.status === Status.STATUS_ENABLE ? Status.STATUS_DISABLE : Status.STATUS_ENABLE;
   const text = t(nextStatus === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
-  const deptName = row.name || `ID:${row.id}`;
+  const deptName = row.name || "—";
   try {
     await confirmAction(
       t("common.dialog.status_change", {
@@ -452,7 +452,7 @@ function handleDelete(selected?: number | string | Array<number | string> | Base
 
   const confirmMessage = deptList.length
     ? deptList.length === 1
-      ? `${t("common.dialog.delete_single", { resource: t("common.field.department") })}\n${t("common.dialog.resource_field", { field: t("system.base.dept.field.name"), value: deptList[0].name || `ID:${deptList[0].id}` })}`
+      ? `${t("common.dialog.delete_single", { resource: t("common.field.department") })}\n${t("common.dialog.resource_field", { field: t("system.base.dept.field.name"), value: deptList[0].name || "—" })}`
       : t("common.dialog.delete_batch", { count: deptList.length, unit: "", resource: t("common.field.department") })
     : t("common.dialog.delete_selected", { resource: t("common.field.department") });
 

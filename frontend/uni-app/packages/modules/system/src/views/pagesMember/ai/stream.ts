@@ -29,7 +29,7 @@ export function mergeAiToolActivity(
   const tool: AiStreamTool = {
     activityId: activity.id,
     type: 'activity',
-    name: activity.tool_name || previous?.name || activity.id,
+    name: activity.tool_name || previous?.name || activity.tool_title || '',
     title: activity.tool_title || previous?.title || activity.summary || activity.phase,
     status: activity.status,
     input: '',

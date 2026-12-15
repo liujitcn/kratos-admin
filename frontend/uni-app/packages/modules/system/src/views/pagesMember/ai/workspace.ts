@@ -84,14 +84,15 @@ export function workspaceAutomationStatus(task: AiAutomation): string {
     : task.status
 }
 
-/** 知识库按当前可见名称展示，已不可见引用仍保留其编号。 */
+/** 知识库仅显示当前可见的名称，保留原始关联供编辑。 */
 export function formatWorkspaceKnowledge(
   ids: number[] | undefined,
   options: AiKnowledgeOption[],
 ): string {
   return (
     (ids || [])
-      .map((id) => options.find((item) => item.id === id)?.name || String(id))
+      .map((id) => options.find((item) => item.id === id)?.name)
+      .filter(Boolean)
       .join('、') || '—'
   )
 }

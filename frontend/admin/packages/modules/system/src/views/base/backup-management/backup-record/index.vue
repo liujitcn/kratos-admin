@@ -24,7 +24,6 @@ const statusOptions = computed(() => [
   { label: t("system.backup.status.deleted"), value: BaseTableBackupRecordStatus.BASE_TABLE_BACKUP_RECORD_STATUS_DELETED }
 ]);
 const columns = computed<ColumnProps[]>(() => [
-  { prop: "id", label: t("system.backup.field.id"), width: 90, align: "right" },
   { prop: "source_name", label: t("system.backup.field.source_name"), minWidth: 140 },
   { prop: "database_name", label: t("system.backup.field.database_name"), minWidth: 160 },
   { prop: "object_key", label: t("system.backup.field.object_key"), minWidth: 260 },

@@ -390,7 +390,7 @@ function resetForm() {
 async function changeStatus(item: AiAutomation, value: string) {
   if (props.mobile) return;
   await confirmAction(
-    t("system.ai.workspace.status_confirm", { name: item.configuration?.name || item.id }),
+    t("system.ai.workspace.status_confirm", { name: item.configuration?.name || "—" }),
     { title: t(`system.ai.workspace.${value}`) }
   );
   await api.SetAiAutomationStatus({ id: item.id, revision: item.revision, status: value });
@@ -402,7 +402,7 @@ async function runOnce(item: AiAutomation) {
   busyIDs.value.push(item.id);
   try {
     await confirmAction(
-      t("system.ai.workspace.run_confirm", { name: item.configuration?.name || item.id }),
+      t("system.ai.workspace.run_confirm", { name: item.configuration?.name || "—" }),
       {
         title: t("system.ai.workspace.run_once"),
         type: ""

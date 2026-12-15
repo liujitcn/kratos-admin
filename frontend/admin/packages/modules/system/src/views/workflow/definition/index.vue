@@ -182,7 +182,7 @@ async function handleToggleStatus(row: WorkflowDefinition): Promise<boolean> {
         action: statusLabel,
         resource: t("system.workflow.definition.resource"),
         field: t("system.workflow.definition.field.name"),
-        value: row.name || row.code || `ID:${row.id}`
+        value: row.name || row.code || "—"
       }),
       { title: t("common.title.notice") }
     );
@@ -211,7 +211,7 @@ function handleDelete(selected?: number | string | Array<number | string> | Work
   }
   confirmAction(
     list.length === 1
-      ? `${t("common.dialog.delete_single", { resource: t("system.workflow.definition.resource") })}\n${t("common.dialog.resource_field", { field: t("system.workflow.definition.field.name"), value: list[0].name || list[0].code || `ID:${list[0].id}` })}`
+      ? `${t("common.dialog.delete_single", { resource: t("system.workflow.definition.resource") })}\n${t("common.dialog.resource_field", { field: t("system.workflow.definition.field.name"), value: list[0].name || list[0].code || "—" })}`
       : t("common.dialog.delete_batch", { count: list.length, unit: "", resource: t("system.workflow.definition.resource") })
   ).then(
     () =>

@@ -286,7 +286,7 @@
   "bi.card.series_field": "第二分类 / 流向字段",
   "bi.card.show_label": "显示数值标签",
   "bi.card.show_legend": "显示图例",
-  "bi.card.source_record": "来源问数记录 #{id}",
+  "bi.card.source_record": "来源问数记录",
   "bi.card.stack": "堆叠展示",
   "bi.card.ungrouped": "不分组",
   "bi.card.value_field": "数值字段",

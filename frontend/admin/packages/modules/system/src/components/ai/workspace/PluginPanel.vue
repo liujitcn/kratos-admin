@@ -308,7 +308,7 @@ const connectionColumns = computed<ColumnProps[]>(() => [
   {
     prop: "plugin_id",
     label: t("system.ai.workspace.plugins"),
-    render: ({ row }) => props.plugins.find(item => item.id === row.plugin_id)?.name || row.plugin_id
+    render: ({ row }) => props.plugins.find(item => item.id === row.plugin_id)?.name || "—"
   },
   { prop: "label", label: t("system.ai.workspace.account") },
   { prop: "sharing", label: t("system.ai.workspace.scope"), render: ({ row }) => t(`system.ai.workspace.${row.sharing}`) },

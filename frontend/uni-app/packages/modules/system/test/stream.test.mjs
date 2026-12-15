@@ -47,8 +47,17 @@ test('SSE 解析器消费 activity 和 approval_required 事件', async () => {
       mergeAiToolActivity(tools, { id: 'answer', phase: 'answering', status: 'running' }),
       tools,
     )
+    const unnamed = { id: 'tool-1', phase: 'tool', status: 'running' }
+    const pending = mergeAiToolActivity(tools, unnamed)
+    assert.equal(pending[0].name, '')
+    assert.equal(pending[0].activityId, unnamed.id)
+    const titled = mergeAiToolActivity(pending, { ...unnamed, tool_title: '搜索' })
+    assert.equal(titled[0].name, '搜索')
     const activity = { id: 'tool-1', phase: 'tool', status: 'running', tool_name: 'search' }
-    const running = mergeAiToolActivity(tools, activity)
+    const running = mergeAiToolActivity(titled, activity)
+    assert.equal(running.length, 1)
+    assert.equal(running[0].name, 'search')
+    assert.equal(mergeAiToolActivity(running, unnamed)[0].name, 'search')
     const completed = mergeAiToolActivity(running, { ...activity, status: 'completed' })
     assert.deepEqual(
       completed.map(({ name, status }) => [name, status]),

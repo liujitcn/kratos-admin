@@ -151,7 +151,6 @@ const terminalEnum = computed<EnumProps[]>(() => [
 ]);
 
 const columns = computed<ColumnProps[]>(() => [
-  { prop: "id", label: t("system.ai.session.field.id"), width: 90, align: "center" },
   { prop: "title", label: t("system.ai.session.field.title"), minWidth: 200, showOverflowTooltip: true, search: { el: "input" } },
   {
     prop: "user",
@@ -210,7 +209,7 @@ async function requestTable(params: Record<string, unknown>) {
 
 /** 展示会话所属用户，昵称缺失时回退账号，用户已删除时标注未知用户。 */
 function displayUser(row: AiSessionRecord): string {
-  return row.nick_name || row.user_name || t("system.ai.session.unknown_user", { id: row.user_id ?? 0 });
+  return row.nick_name || row.user_name || t("common.value.unknown");
 }
 
 /** 转换终端枚举为展示文案。 */

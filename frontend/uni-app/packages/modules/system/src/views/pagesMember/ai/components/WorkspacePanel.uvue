@@ -388,9 +388,14 @@ async function readFile(file: AiFile, preview: boolean) {
     if (current === previewSequence) previewLoading.value = false
   }
 }
-/** 插件名称缺失时仍显示其确定编号。 */
+/** 仅使用当前可见的插件名称。 */
 function pluginName(id: string) {
-  return plugins.value.find((plugin) => plugin.id === id)?.name || id
+  return plugins.value.find((plugin) => plugin.id === id)?.name || ''
+}
+/** 仅在插件名称可见时添加分隔符。 */
+function pluginPrefix(id: string) {
+  const name = pluginName(id)
+  return name ? `${name} · ` : ''
 }
 /** 未知服务端状态显示原值，避免把错误状态当成成功。 */
 function statusLabel(value: string) {
@@ -725,8 +730,7 @@ defineExpose({ goBack })
                   statusLabel(`connection_${connection.state}`)
                 }}</text></view
               ><view class="ai-workspace-meta"
-                >{{ pluginName(connection.plugin_id) }} ·
-                {{ statusLabel(connection.sharing === 'tenant' ? 'shared' : 'personal') }}</view
+                >{{ pluginPrefix(connection.plugin_id) }}{{ statusLabel(connection.sharing === 'tenant' ? 'shared' : 'personal') }}</view
               ><view class="ai-workspace-meta"
                 >{{ t('system.ai.workspace.authorization_scope') }}：{{
                   connection.scopes || '—'
@@ -753,8 +757,7 @@ defineExpose({ goBack })
                   statusLabel(tool.effective_enabled ? 'enabled' : 'disabled')
                 }}</text></view
               ><view class="ai-workspace-meta"
-                >{{ pluginName(tool.plugin_id) }} ·
-                {{
+                >{{ pluginPrefix(tool.plugin_id) }}{{
                   t(
                     tool.effect === 'read'
                       ? 'system.ai.workspace.read_only'
@@ -854,8 +857,7 @@ defineExpose({ goBack })
       >
       <template v-else-if="detailConnection"
         ><view class="ai-workspace-meta"
-          >{{ pluginName(detailConnection.plugin_id) }} ·
-          {{ statusLabel(`connection_${detailConnection.state}`) }}</view
+          >{{ pluginPrefix(detailConnection.plugin_id) }}{{ statusLabel(`connection_${detailConnection.state}`) }}</view
         ><view class="ai-workspace-meta"
           >{{ t('system.ai.workspace.auth_type') }}：{{ detailConnection.auth_type }}</view
         ><view class="ai-workspace-meta"

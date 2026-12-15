@@ -228,7 +228,6 @@ const columns = computed<ColumnProps[]>(() => [
     render: scope => renderArgsCell(scope as unknown as RenderScope<BaseJob>)
   },
   { prop: "cron_expression", label: t("system.base.job.field.cron"), minWidth: 150 },
-  { prop: "entry_id", label: t("system.base.job.field.entry_id"), minWidth: 100, align: "right" },
   {
     prop: "status",
     label: t("common.field.status"),
@@ -440,7 +439,7 @@ function handleSubmit() {
 async function handleBeforeSetStatus(row: BaseJob) {
   const nextStatus = row.status === Status.STATUS_ENABLE ? Status.STATUS_DISABLE : Status.STATUS_ENABLE;
   const action = t(nextStatus === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
-  const jobName = row.name || row.invoke_target || `ID:${row.id}`;
+  const jobName = row.name || row.invoke_target || "—";
   try {
     await confirmAction(
       t("system.base.job.message.confirm_status", { action, name: jobName }),
@@ -472,7 +471,7 @@ function handleDelete(selected?: number | string | Array<number | string> | Base
     return;
   }
 
-  const singleJobName = jobList[0]?.name || jobList[0]?.invoke_target || `ID:${jobList[0]?.id ?? ""}`;
+  const singleJobName = jobList[0]?.name || jobList[0]?.invoke_target || "—";
   const confirmMessage = jobList.length
     ? jobList.length === 1
       ? t("system.base.job.message.confirm_delete_single", { name: singleJobName })

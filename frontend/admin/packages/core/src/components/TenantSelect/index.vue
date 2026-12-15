@@ -1,7 +1,7 @@
 <template>
   <el-select
     v-if="isDefaultTenant"
-    :model-value="modelValue"
+    :model-value="options.find(item => item.label && String(item.value) === String(modelValue))?.value"
     v-bind="$attrs"
     :loading="isLoading"
     @update:model-value="value => emit('update:modelValue', value)"
@@ -42,7 +42,7 @@ const emit = defineEmits<{
 
 const { isDefaultTenant, tenantOptions, loadTenantOptions } = useTenantScope();
 const internalLoading = ref(false);
-const options = computed(() => props.options ?? tenantOptions.value);
+const options = computed(() => (props.options ?? tenantOptions.value).filter(item => item.label));
 const isLoading = computed(() => props.loading || internalLoading.value);
 
 onMounted(async () => {

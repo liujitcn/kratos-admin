@@ -1184,7 +1184,7 @@ async function handleSubmit() {
 async function handleBeforeSetStatus(row: BaseMenu) {
   const nextStatus = row.status === Status.STATUS_ENABLE ? Status.STATUS_DISABLE : Status.STATUS_ENABLE;
   const action = t(nextStatus === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
-  const menuName = resolveDynamicI18nText(row.meta?.title ?? "", row.i18ns, locale.value) || row.name || row.path || `ID:${row.id}`;
+  const menuName = resolveDynamicI18nText(row.meta?.title ?? "", row.i18ns, locale.value) || row.name || row.path || "—";
   try {
     await confirmAction(
       t("system.base.menu.message.confirm_status", { action, name: menuName }),
@@ -1220,7 +1220,7 @@ function handleDeleteMenu(selected?: number | string | Array<number | string> | 
     return;
   }
 
-  const singleMenuName = resolveDynamicI18nText(menuList[0]?.meta?.title ?? "", menuList[0]?.i18ns, locale.value) || menuList[0]?.name || menuList[0]?.path || `ID:${menuList[0]?.id ?? ""}`;
+  const singleMenuName = resolveDynamicI18nText(menuList[0]?.meta?.title ?? "", menuList[0]?.i18ns, locale.value) || menuList[0]?.name || menuList[0]?.path || "—";
   const confirmMessage = menuList.length
     ? menuList.length === 1
       ? t("system.base.menu.message.confirm_delete_single", { name: singleMenuName })

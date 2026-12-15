@@ -25,8 +25,8 @@
             <el-descriptions-item :label="t('system.workflow.definition.field.name')">{{
               detail.instance?.definition_name || "-"
             }}</el-descriptions-item>
-            <el-descriptions-item :label="t('system.workflow.approval.field.applicant')">
-              {{ detail.instance?.applicant_name || detail.instance?.applicant_user_id }}
+            <el-descriptions-item v-if="detail.instance?.applicant_name" :label="t('system.workflow.approval.field.applicant')">
+              {{ detail.instance.applicant_name }}
             </el-descriptions-item>
             <el-descriptions-item :label="t('system.workflow.approval.field.instance_status')">
               <el-tag :type="instanceStatusTag(detail.instance?.status)">{{
@@ -145,7 +145,6 @@
             <el-table-column :label="t('system.workflow.script.stage')" width="92"
               ><template #default="{ row }">{{ t(`system.workflow.script.stage.${row.stage}`) }}</template></el-table-column
             >
-            <el-table-column prop="node_id" :label="t('system.workflow.definition.field.node_id')" min-width="90" />
             <el-table-column :label="t('common.field.status')" width="84"
               ><template #default="{ row }">{{ t(`system.workflow.script.status.${row.status}`) }}</template></el-table-column
             >
@@ -774,7 +773,7 @@ async function handleWithdraw(row: { instance_id: number; definition_name?: stri
     await confirmAction(
       `${t("system.workflow.approval.dialog.withdraw_confirm")}\n${t("common.dialog.resource_field", {
         field: t("system.workflow.definition.field.name"),
-        value: row.definition_name || `ID:${row.instance_id}`
+        value: row.definition_name || "—"
       })}`
     );
     await defWorkflowInstanceService.WithdrawWorkflowInstance({ id: row.instance_id });

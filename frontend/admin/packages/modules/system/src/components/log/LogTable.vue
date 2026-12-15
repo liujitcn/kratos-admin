@@ -13,7 +13,7 @@
     >
       <el-descriptions border :column="2" class="detail-container">
         <el-descriptions-item
-          v-for="field in config.detailFields"
+          v-for="field in visibleDetails"
           :key="field.key"
           :label="field.label"
           :span="field.span ?? 1"
@@ -107,6 +107,9 @@ const dialog = reactive({ visible: false });
 const traceItems = ref<BaseLogTraceItem[]>([]);
 const traceLoading = ref(false);
 const resolvedColumns = computed(() => unref(props.config.columns));
+const visibleDetails = computed(() => props.config.detailFields.filter(field =>
+  field.key !== "tenant_id" || field.format?.(detail[field.key])
+));
 
 /** 请求审计日志分页数据。 */
 async function requestTable(params: Record<string, unknown>) {

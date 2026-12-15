@@ -260,13 +260,6 @@
                     </el-table-column>
                   </el-table>
                 </template>
-                <el-collapse class="node-details">
-                  <el-collapse-item :title="t('system.workflow.definition.section.advanced')" name="id">
-                    <span class="definition-hint"
-                      >{{ t("system.workflow.definition.field.node_id") }}: {{ selectedNode.id }}</span
-                    >
-                  </el-collapse-item>
-                </el-collapse>
                 <el-button v-if="canRemoveNode" type="danger" plain class="full-width" @click="removeSelectedNode">{{
                   t("system.workflow.definition.action.remove_node")
                 }}</el-button>
@@ -536,8 +529,6 @@ const nodeFields = computed<ProFormField[]>(() => [
   }
 ]);
 const edgeFields = computed<ProFormField[]>(() => [
-  { prop: "from", label: t("system.workflow.definition.field.edge_from"), component: "input", props: { readonly: true } },
-  { prop: "to", label: t("system.workflow.definition.field.edge_to"), component: "input", props: { readonly: true } },
   {
     prop: "condition",
     label: t("system.workflow.definition.field.edge_condition"),
@@ -601,7 +592,7 @@ function approverLabel(approver: Record<string, unknown>): string {
   const type = approver.type as ApproverDraft["type"];
   const id = Number(approver.id);
   const options = type === "USER" ? userOptions.value : type === "ROLE" ? roleOptions.value : postOptions.value;
-  return options.find(item => Number(item.value) === id)?.label ?? String(id);
+  return options.find(item => Number(item.value) === id)?.label || "—";
 }
 
 /** 打开流程定义弹窗并回填草稿，id 为空表示新增。 */

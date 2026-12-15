@@ -96,6 +96,8 @@ const normalizeActionIcon = (icon: unknown): any => {
 
 // 渲染表格数据
 const renderCellData = (item: ColumnProps, scope: RenderScope<any>) => {
+  // 关联目录不可用时不能将原始关联值回退成单元格文案。
+  if (/(^|_)(?:u?ids?|by)$/.test(item.prop ?? "") && !(enumMap.value.has(item.prop) && item.isFilterEnum)) return "—";
   return enumMap.value.get(item.prop) && item.isFilterEnum
     ? filterEnum(handleRowAccordingToProp(scope.row, item.prop!), enumMap.value.get(item.prop)!, item.fieldNames)
     : formatValue(handleRowAccordingToProp(scope.row, item.prop!));

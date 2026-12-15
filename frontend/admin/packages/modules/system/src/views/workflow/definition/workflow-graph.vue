@@ -42,14 +42,12 @@
             >
               <Handle v-if="data.type !== 'START'" id="in" type="target" :position="Position.Left" />
               <el-text tag="strong">{{ t(nodeTypeI18nKey(data.type)) }}</el-text>
-              <el-text tag="small">{{ id }}</el-text>
               <Handle v-if="data.type !== 'END'" id="out" type="source" :position="Position.Right" />
             </div>
           </template>
           <div class="workflow-node-detail">
             <div class="workflow-node-detail-title">
               <el-text tag="strong">{{ t(nodeTypeI18nKey(data.type)) }}</el-text>
-              <el-text tag="small">{{ id }}</el-text>
             </div>
             <div v-if="nodeDetails[id]?.activities.length" class="workflow-node-activities">
               <div
@@ -79,7 +77,6 @@
         >
           <Handle v-if="data.type !== 'START'" id="in" type="target" :position="Position.Left" />
           <el-text tag="strong">{{ t(nodeTypeI18nKey(data.type)) }}</el-text>
-          <el-text tag="small">{{ id }}</el-text>
           <Handle v-if="data.type !== 'END'" id="out" type="source" :position="Position.Right" />
         </div>
       </template>

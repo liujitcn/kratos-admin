@@ -53,25 +53,22 @@
             />
             <template v-if="selectedNode">
               <el-descriptions :column="1" border size="small">
-                <el-descriptions-item :label="t('system.workflow.definition.field.node_id')">{{ selectedNode.id }}</el-descriptions-item>
                 <el-descriptions-item :label="t('system.workflow.definition.field.node_type')">
                   {{ t(nodeTypeI18nKey(selectedNode.type)) }}
                 </el-descriptions-item>
                 <el-descriptions-item v-if="selectedNode.type === 'TASK'" :label="t('system.workflow.definition.field.strategy')">
                   {{ t(`system.workflow.definition.strategy.${(selectedNode.strategy ?? 'ALL').toLowerCase()}`) }}
                 </el-descriptions-item>
-                <el-descriptions-item v-if="selectedNode.type === 'TASK'" :label="t('system.workflow.definition.field.approver_target')">
-                  {{ selectedNode.approvers?.map(item => `${item.type}:${item.id}`).join(', ') || '-' }}
+                <el-descriptions-item v-if="approvers" :label="t('system.workflow.definition.field.approver_target')">
+                  {{ approvers }}
                 </el-descriptions-item>
-                <el-descriptions-item v-if="selectedNode.type === 'SCRIPT'" :label="t('system.workflow.script.script')">
-                  {{ selectedNode.script_id || '-' }}
+                <el-descriptions-item v-if="scriptName" :label="t('system.workflow.script.script')">
+                  {{ scriptName }}
                 </el-descriptions-item>
               </el-descriptions>
             </template>
             <template v-else-if="selectedEdge">
               <el-descriptions :column="1" border size="small">
-                <el-descriptions-item :label="t('system.workflow.definition.field.edge_from')">{{ selectedEdge.from }}</el-descriptions-item>
-                <el-descriptions-item :label="t('system.workflow.definition.field.edge_to')">{{ selectedEdge.to }}</el-descriptions-item>
                 <el-descriptions-item :label="t('system.workflow.definition.field.edge_condition')">
                   {{ selectedEdge.condition || t("system.workflow.definition.field.default_condition") }}
                 </el-descriptions-item>
@@ -94,6 +91,9 @@ import { ElMessage } from "element-plus";
 import { t } from "@liujitcn/kratos-admin-core";
 import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import { defWorkflowDefinitionService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/workflow_definition";
+import { defBaseUserService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_user";
+import { defBaseRoleService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_role";
+import { defBasePostService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_post";
 import WorkflowGraph from "./workflow-graph.vue";
 import { nodeTypeI18nKey, parseGraph, type GraphDraft, type GraphNodeDraft } from "./graph-draft";
 import { parseFormSchema, type FormSchemaField } from "./form-schema";
@@ -113,6 +113,26 @@ const formFields = ref<FormSchemaField[]>([]);
 
 const selectedNode = computed<GraphNodeDraft | undefined>(() => draft.nodes.find(node => node.id === selectedNodeId.value));
 const selectedEdge = computed(() => draft.edges[selectedEdgeIndex.value]);
+const scriptName = computed(() => {
+  const scriptId = selectedNode.value?.script_id || selectedNode.value?.approver_script_id;
+  return Object.values(draft.script_snapshots ?? {}).find(item => item.id === scriptId)?.name;
+});
+const approverNames = ref(new Map<string, string>());
+const approvers = computed(() => selectedNode.value?.approvers?.map(item => approverNames.value.get(`${item.type}:${item.id}`)).filter(Boolean).join(", "));
+
+/** 仅加载流程实际使用的审批对象类型。 */
+async function loadApprovers(tenant_id?: number) {
+  const types = new Set(draft.nodes.flatMap(node => node.approvers?.map(item => item.type) ?? []));
+  const names = new Map<string, string>();
+  await Promise.allSettled([...types].map(async type => {
+    const data = type === "USER" ? await defBaseUserService.OptionBaseUser({ keyword: "", tenant_id })
+      : type === "ROLE" ? await defBaseRoleService.OptionBaseRole({ tenant_id })
+      : await defBasePostService.OptionBasePost({ tenant_id });
+    for (const item of data.list ?? []) names.set(`${type}:${item.value}`, item.label);
+  }));
+  approverNames.value = names;
+}
+
 /** 打开流程定义查看器并加载完整配置。 */
 async function open(id: number) {
   resetState();
@@ -131,6 +151,7 @@ async function open(id: number) {
     draft.script_snapshots = parsed.script_snapshots;
     draft.nodes = parsed.nodes;
     draft.edges = parsed.edges;
+    await loadApprovers(form.tenant_id);
     visible.value = true;
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : t("common.message.request_error"));

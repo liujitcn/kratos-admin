@@ -386,7 +386,7 @@ async function handleSubmitEdit() {
 async function handleBeforeSetMcpStatus(row: BaseApi) {
   const nextStatus = row.mcp_status === Status.STATUS_ENABLE ? Status.STATUS_DISABLE : Status.STATUS_ENABLE;
   const action = t(nextStatus === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
-  const apiName = row.desc || row.operation || `ID:${row.id}`;
+  const apiName = row.desc || row.operation || "—";
   try {
     await confirmAction(
       t("system.base.api.message.confirm_mcp_status", { action, api: apiName }),
@@ -407,7 +407,7 @@ async function handleBeforeSetMcpStatus(row: BaseApi) {
 async function handleBeforeSetAgentStatus(row: BaseApi) {
   const nextStatus = row.agent_status === Status.STATUS_ENABLE ? Status.STATUS_DISABLE : Status.STATUS_ENABLE;
   const action = t(nextStatus === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
-  const apiName = row.desc || row.operation || `ID:${row.id}`;
+  const apiName = row.desc || row.operation || "—";
   try {
     await confirmAction(
       t("system.base.api.message.confirm_agent_status", { action, api: apiName }),

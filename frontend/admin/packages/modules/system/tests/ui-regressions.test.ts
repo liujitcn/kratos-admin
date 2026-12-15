@@ -360,22 +360,21 @@ test("管理端共享同一套 Vue 运行时并延后初始化页签拖拽", asy
   assert.match(dashboardSource, /const loading = ref\(true\);/);
 });
 
-test("归档和备份恢复拒绝零值记录ID", async () => {
-  const [archiveRestore, backupRestore] = await Promise.all([
-    readSource("src/views/base/backup-management/archive-restore/index.vue"),
-    readSource("src/views/base/backup-management/backup-restore/index.vue")
-  ]);
-
-  assert.match(
-    archiveRestore,
-    /archive_record_id[\s\S]*?props:\s*\{\s*min:\s*0[\s\S]*?archive_record_id:\s*\[[\s\S]*?type:\s*"number"[\s\S]*?min:\s*1[\s\S]*?archive_record_id_positive/
-  );
-  assert.match(archiveRestore, /Number\.isInteger\(formData\.archive_record_id\)/);
-  assert.match(
-    backupRestore,
-    /backup_record_id[\s\S]*?props:\s*\{\s*min:\s*0[\s\S]*?backup_record_id:\s*\[[\s\S]*?type:\s*"number"[\s\S]*?min:\s*1[\s\S]*?backup_record_id_positive/
-  );
-  assert.match(backupRestore, /Number\.isInteger\(formData\.backup_record_id\)/);
+test("归档和备份恢复按名称选择成功记录，提交时拒绝非正整数编号", async () => {
+  for (const kind of ["archive", "backup"]) {
+    const source = await readSource(`src/views/base/backup-management/${kind}-restore/index.vue`);
+    const field = `${kind}_record_id`;
+    assert.ok(source.includes(`BASE_TABLE_${kind.toUpperCase()}_RECORD_STATUS_SUCCESS`));
+    assert.match(source, /const label = \[row\.source_name, .*formatDateTime\(row\.started_at\)\]/);
+    assert.match(source, /if \(label\) options\.push\(\{ label, value: row\.id \}\)/);
+    const selector = source.split(`prop: "${field}"`)[1]?.split("\n  },")[0] ?? "";
+    assert.match(selector, /component: "select",\s*options: records\.value/);
+    assert.match(selector, /filterable: true, emptyValues: \[0, "", null, undefined\]/);
+    const rules = source.split(`${field}: [`)[1]?.split("]")[0] ?? "";
+    assert.match(rules, /required: true, message: t\("common\.validation\.required_select"/);
+    assert.match(rules, /type: "number", min: 1/);
+    assert.ok(source.includes(`!Number.isInteger(formData.${field}) || formData.${field} < 1`));
+  }
 });
 
 test("状态切换先确认再调用接口", async () => {

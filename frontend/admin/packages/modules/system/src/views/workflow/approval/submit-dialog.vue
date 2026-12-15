@@ -62,12 +62,6 @@ const formFields = computed<ProFormField[]>(() => {
       component: "input",
       props: { ...untrimmedInput, maxlength: 50, placeholder: t("system.workflow.approval.placeholder.business_type") }
     },
-    {
-      prop: "business_id",
-      label: t("system.workflow.approval.field.business_id"),
-      component: "input-number",
-      props: { ...numberProps, min: 0 }
-    },
     ...fields.value.map<ProFormField>((field, index) => {
       const input: ProFormField = {
         // 用字段位置绑定控件，提交时按流程定义的原始键组装数据。

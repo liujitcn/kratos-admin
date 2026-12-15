@@ -104,7 +104,7 @@ const formFields = computed<ProFormField[]>(() => [
   { prop: "name", suffixSlotName: "nameI18ns", label: t("system.base.oauth_provider.field.name"), component: "input", colSpan: 12, props: { maxlength: 50, placeholder: t("system.base.oauth_provider.placeholder.name") } },
   { prop: "description", suffixSlotName: "descriptionI18ns", label: t("system.base.oauth_provider.field.description"), component: "input", colSpan: 24, props: { maxlength: 255, placeholder: t("system.base.oauth_provider.placeholder.description") } },
   { prop: "icon", label: t("system.base.oauth_provider.field.icon"), component: "input", colSpan: 12, props: { maxlength: 255, placeholder: t("system.base.oauth_provider.placeholder.icon") } },
-  { prop: "client_id", label: t("system.base.oauth_provider.field.client_id"), component: "input", colSpan: 12, props: { maxlength: 255, autocomplete: "off", placeholder: t("system.base.oauth_provider.placeholder.client_id") } },
+  { prop: "client_id", label: t("system.base.oauth_provider.field.client_id"), component: "input", colSpan: 12, props: { type: "password", maxlength: 255, autocomplete: "new-password", placeholder: t("system.base.oauth_provider.placeholder.client_id") } },
   { prop: "client_secret", label: t("system.base.oauth_provider.field.client_secret"), component: "input", colSpan: 12, secret: { resource: "base_oauth_provider", field: "client_secret" }, props: { type: "password", showPassword: true, maxlength: 512, autocomplete: "new-password", placeholder: dialog.editing ? t("system.base.oauth_provider.placeholder.keep_secret") : t("system.base.oauth_provider.placeholder.client_secret") } },
   { prop: "redirect_uri", label: t("system.base.oauth_provider.field.redirect_uri"), component: "input", colSpan: 12, props: { maxlength: 512, placeholder: t("system.base.oauth_provider.placeholder.redirect_uri") } },
   { prop: "scopes", label: t("system.base.oauth_provider.field.scopes"), component: "dynamic-list", colSpan: 12, props: { inputProps: { maxlength: 128, placeholder: t("system.base.oauth_provider.placeholder.scopes") } } },
@@ -117,7 +117,6 @@ const columns = computed<ColumnProps[]>(() => [
   { type: "selection", width: 55 },
   { prop: "name", label: t("system.base.oauth_provider.field.name"), minWidth: 150, search: { el: "input" } },
   { prop: "provider", label: t("system.base.oauth_provider.field.provider"), minWidth: 130, search: { el: "input" } },
-  { prop: "client_id", label: t("system.base.oauth_provider.field.client_id"), minWidth: 180 },
   { prop: "redirect_uri", label: t("system.base.oauth_provider.field.redirect_uri"), minWidth: 240 },
   { prop: "sort", label: t("common.field.sort"), width: 80, align: "right" },
   {

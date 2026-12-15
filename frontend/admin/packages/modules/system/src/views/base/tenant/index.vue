@@ -449,7 +449,7 @@ async function handleBeforeSetStatus(row: BaseTenant) {
         action: text,
         resource: t("common.field.tenant"),
         field: t("system.base.tenant.field.name"),
-        value: row.name || `ID:${row.id}`
+        value: row.name || "—"
       }),
       { title: t("common.title.notice") }
     );
@@ -489,7 +489,7 @@ function handleDelete(selected?: number | string | Array<number | string> | Base
 
   const confirmMessage = tenantList.length
     ? tenantList.length === 1
-      ? `${t("common.dialog.delete_single", { resource: t("common.field.tenant") })}\n${t("common.dialog.resource_field", { field: t("system.base.tenant.field.name"), value: tenantList[0].name || `ID:${tenantList[0].id}` })}`
+      ? `${t("common.dialog.delete_single", { resource: t("common.field.tenant") })}\n${t("common.dialog.resource_field", { field: t("system.base.tenant.field.name"), value: tenantList[0].name || "—" })}`
       : t("common.dialog.delete_batch", { count: tenantList.length, unit: "", resource: t("common.field.tenant") })
     : t("common.dialog.delete_selected", { resource: t("common.field.tenant") });
 

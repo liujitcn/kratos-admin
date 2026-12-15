@@ -378,7 +378,7 @@ async function handleDelete(value: BaseMessageCategory | BaseMessageCategory[] |
 async function handleSetStatus(row: BaseMessageCategory) {
   const status = row.status === Status.STATUS_ENABLE ? Status.STATUS_DISABLE : Status.STATUS_ENABLE;
   const action = t(status === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
-  const name = row.name || row.code || `ID:${row.id}`;
+  const name = row.name || row.code || "—";
   try {
     await confirmAction(
       t("common.dialog.status_change", {

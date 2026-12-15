@@ -170,7 +170,6 @@ const formFields = computed<ProFormField[]>(() => [
 const columns = computed<ColumnProps[]>(() => [
   { type: "selection", width: 55 },
   ...tenantColumns({ label: t("common.field.tenant"), minWidth: 130, order: 1 }),
-  { prop: "client_id", label: t("system.base.oauth_client.field.client_id"), minWidth: 220 },
   { prop: "client_name", label: t("system.base.oauth_client.field.client_name"), minWidth: 160, search: { el: "input" } },
   {
     prop: "crypto_type",

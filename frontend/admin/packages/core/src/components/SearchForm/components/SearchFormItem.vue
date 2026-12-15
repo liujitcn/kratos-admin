@@ -14,6 +14,9 @@
     v-model="_searchParam[column.search?.key ?? handleProp(column.prop!)]"
     :style="handleSearchStyle"
   >
+    <template v-if="/(^|_)ids?$/.test(column.search?.key ?? column.prop ?? '')" #label="{ value }">
+      {{ columnEnum.find(item => item[fieldNames.value] === value)?.[fieldNames.label] || '—' }}
+    </template>
     <el-option v-for="(col, index) in columnEnum" :key="index" :label="col[fieldNames.label]" :value="col[fieldNames.value]" />
   </ElSelect>
   <ElRadioGroup

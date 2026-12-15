@@ -103,10 +103,10 @@ export function resolveTenantProjectDisplay(tenantId?: number, projectId?: numbe
 /** 根据租户项目 ID 生成展示文本。 */
 export function resolveTenantProjectLabel(row: TenantProjectScopeRow, isDefaultTenant: boolean) {
   const displayInfo = resolveTenantProjectDisplay(row.tenant_id, row.project_id);
-  const projectName = row.project_name ?? displayInfo?.projectName ?? row.project_id ?? "-";
+  const projectName = row.project_name ?? displayInfo?.projectName ?? "";
   if (!isDefaultTenant) return String(projectName);
   const tenantName = row.tenant_name ?? displayInfo?.tenantName;
-  return tenantName ? `${tenantName} / ${projectName}` : String(projectName);
+  return [tenantName, projectName].filter(Boolean).join(" / ");
 }
 
 /** 加载并缓存当前账号可见的租户项目目录。 */

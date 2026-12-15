@@ -286,7 +286,7 @@
   "bi.card.series_field": "第二分類 / 流向欄位",
   "bi.card.show_label": "顯示數值標籤",
   "bi.card.show_legend": "顯示圖例",
-  "bi.card.source_record": "來源問數記錄 #{id}",
+  "bi.card.source_record": "來源問數記錄",
   "bi.card.stack": "堆疊顯示",
   "bi.card.ungrouped": "不分組",
   "bi.card.value_field": "數值欄位",

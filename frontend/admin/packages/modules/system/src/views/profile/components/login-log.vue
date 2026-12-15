@@ -65,12 +65,7 @@ const columns = computed<ColumnProps[]>(() => [
     render: scope => enumLabel(resultOptions.value, (scope.row as BaseLoginLog).result)
   },
   { prop: "client_ip", label: t("system.profile.login_log.field.client_ip"), minWidth: 140 },
-  {
-    prop: "device_id",
-    label: t("system.profile.login_log.field.device_id"),
-    minWidth: 160,
-    render: scope => (scope.row as BaseLoginLog).device_id || (scope.row as BaseLoginLog).user_agent || "--"
-  },
+  { prop: "user_agent", label: t("system.base.log.field.user_agent"), minWidth: 160 },
   { prop: "reason", label: t("system.profile.login_log.field.reason"), minWidth: 180 }
 ]);
 

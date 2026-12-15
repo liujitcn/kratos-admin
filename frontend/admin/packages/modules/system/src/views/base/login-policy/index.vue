@@ -609,8 +609,8 @@ function scopeTypeLabel(value: BaseLoginPolicyScopeType) {
 function targetLabel(row: BaseLoginPolicy) {
   if (row.scope_type === BaseLoginPolicyScopeType.BASE_LOGIN_POLICY_SCOPE_TYPE_GLOBAL)
     return t("system.base.login_policy.scope.global");
-  if (row.scope_type === BaseLoginPolicyScopeType.BASE_LOGIN_POLICY_SCOPE_TYPE_USER) return row.user_name || String(row.user_id);
-  return row.tenant_name || String(row.tenant_id);
+  if (row.scope_type === BaseLoginPolicyScopeType.BASE_LOGIN_POLICY_SCOPE_TYPE_USER) return row.user_name || "—";
+  return row.tenant_name || "—";
 }
 
 /** 输出限制规则摘要。 */

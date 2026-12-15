@@ -35,6 +35,8 @@ import { useAuthButtons } from "@liujitcn/kratos-admin-core/auth";
 import { t } from "@liujitcn/kratos-admin-core";
 import { formatDateTime } from "@liujitcn/kratos-admin-core/format";
 import { resolvePersistedMessage } from "../../../../utils/persisted-message";
+import { defBaseTableBackupRecordService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_table_backup_record";
+import { BaseTableBackupRecordStatus } from "@liujitcn/kratos-admin-system/rpc/system/admin/v1/base_table_backup_record";
 import { defBaseTableBackupRestoreService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_table_backup_restore";
 import { defDatabaseService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/database";
 import {
@@ -81,12 +83,14 @@ const statusOptions = computed(() => [
     tagType: "danger"
   }
 ]);
+const records = ref<ProFormOption[]>([]);
 const formFields = computed<ProFormField[]>(() => [
   {
     prop: "backup_record_id",
     label: t("system.backup.field.backup_record_id"),
-    component: "input-number",
-    props: { min: 0, precision: 0 }
+    component: "select",
+    options: records.value,
+    props: { filterable: true, emptyValues: [0, "", null, undefined] }
   },
   {
     prop: "target_source_name",
@@ -100,15 +104,13 @@ const formFields = computed<ProFormField[]>(() => [
 ]);
 const formRules = computed(() => ({
   backup_record_id: [
-    { required: true, message: t("system.backup.validation.backup_record_id"), trigger: "blur" },
-    { type: "number", min: 1, message: t("system.backup.validation.backup_record_id_positive"), trigger: "change" }
+    { required: true, message: t("common.validation.required_select", { field: t("system.backup.field.backup_record_id") }), trigger: "blur" },
+    { type: "number", min: 1, message: t("common.validation.required_select", { field: t("system.backup.field.backup_record_id") }), trigger: "change" }
   ],
   target_source_name: [{ required: true, message: t("system.backup.validation.target_source_name"), trigger: "blur" }],
   target_database: [{ required: true, message: t("system.backup.validation.target_database"), trigger: "blur" }]
 }));
 const columns = computed<ColumnProps[]>(() => [
-  { prop: "id", label: t("system.backup.field.id"), width: 90 },
-  { prop: "backup_record_id", label: t("system.backup.field.backup_record_id"), width: 130 },
   { prop: "source_name", label: t("system.backup.field.source_name"), minWidth: 130 },
   { prop: "target_source_name", label: t("system.backup.field.target_source_name"), minWidth: 130 },
   { prop: "target_database", label: t("system.backup.field.target_database"), minWidth: 150 },
@@ -173,11 +175,28 @@ function resetForm() {
   formDialogRef.value?.clearValidate();
   Object.assign(formData, defaultForm());
 }
+/** 使用数据源、表名或库名及执行时间标记可恢复记录。 */
+async function loadRecords() {
+  const options: ProFormOption[] = [];
+  for (let page = 1; ; page++) {
+    const result = await defBaseTableBackupRecordService.PageBaseTableBackupRecord({
+      backup_id: 0, source_name: "", status: BaseTableBackupRecordStatus.BASE_TABLE_BACKUP_RECORD_STATUS_SUCCESS,
+      page_num: page, page_size: 100
+    });
+    const rows = result.base_table_backup_records ?? [];
+    for (const row of rows) {
+      const label = [row.source_name, row.database_name, row.object_key, formatDateTime(row.started_at)].filter(Boolean).join(" / ");
+      if (label) options.push({ label, value: row.id });
+    }
+    if (!rows.length || page * 100 >= result.total) return options;
+  }
+}
 /** 加载目标数据源后打开手工恢复弹窗。 */
 async function openDialog() {
   await formDialogRef.value?.open({
-    load: () => defDatabaseService.OptionBaseTableSource({}),
-    commit: data => {
+    load: () => Promise.all([defDatabaseService.OptionBaseTableSource({}), loadRecords()]),
+    commit: ([data, options]) => {
+      records.value = options;
       sourceOptions.value = (data.value ?? []).map(value => ({ label: value, value }));
       if (!sourceOptions.value.some(item => item.value === formData.target_source_name))
         formData.target_source_name = String(sourceOptions.value[0]?.value ?? "");
@@ -188,7 +207,7 @@ async function openDialog() {
 async function submitRestore() {
   if (!(await formDialogRef.value?.validate())) return;
   if (!Number.isInteger(formData.backup_record_id) || formData.backup_record_id < 1) {
-    ElMessage.warning(t("system.backup.validation.backup_record_id_positive"));
+    ElMessage.warning(t("common.validation.required_select", { field: t("system.backup.field.backup_record_id") }));
     return;
   }
   submitting.value = true;

@@ -71,10 +71,7 @@
             </el-tag>
             <el-tag v-else-if="activeFile?.is_compressed" size="small" effect="plain">GZIP</el-tag>
           </div>
-          <el-text tag="p" v-if="activeSource.kind === 'live'">
-            {{ t("system.runtime.log.value.instance", { id: instanceId || "-" }) }}
-          </el-text>
-          <el-text tag="p" v-else-if="activeFile">
+          <el-text tag="p" v-if="activeSource.kind !== 'live' && activeFile">
             {{ formatFileSize(activeFile.size_bytes) }} · {{ formatDateTime(activeFile.modified_at) }}
           </el-text>
         </div>
@@ -224,7 +221,6 @@ const fileKeyword = ref("");
 const selectedLevels = ref<string[]>([]);
 const nextCursor = ref("");
 const hasMore = ref(false);
-const instanceId = ref("");
 const gapCount = ref(0);
 const scrollbarRef = ref<RuntimeLogScrollbar>();
 let stopRuntimeLog: (() => void) | undefined;
@@ -288,7 +284,6 @@ async function openRuntimeConsole(requestId: number) {
     const response = await defRuntimeLogService.OpenRuntimeConsole({ backlog_limit: 300 });
     if (requestId !== activeRequestId || activeSource.value.kind !== "live") return;
     entries.value = (response.entries ?? []).slice(-maxLiveEntries);
-    instanceId.value = response.instance_id;
     connectionState.value = "live";
     stopRuntimeLog = subscribeRuntimeLog(
       response.channel_id,

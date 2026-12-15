@@ -315,7 +315,7 @@ function handleSubmit() {
 async function handleBeforeSetStatus(row: BaseDict) {
   const nextStatus = row.status === Status.STATUS_ENABLE ? Status.STATUS_DISABLE : Status.STATUS_ENABLE;
   const action = t(nextStatus === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
-  const dictName = row.name || row.code || String(row.id);
+  const dictName = row.name || row.code || "—";
   try {
     await confirmAction(
       t("system.base.dict.message.confirm_status", { action, name: dictName }),
@@ -350,7 +350,7 @@ function handleDelete(selected?: number | string | Array<number | string> | Base
   const confirmMessage = dictList.length
     ? dictList.length === 1
       ? t("system.base.dict.message.confirm_delete_single", {
-          name: dictList[0].name || dictList[0].code || `ID:${dictList[0].id}`
+          name: dictList[0].name || dictList[0].code || "—"
         })
       : t("system.base.dict.message.confirm_delete_batch", { count: dictList.length })
     : t("system.base.dict.message.confirm_delete_selected");

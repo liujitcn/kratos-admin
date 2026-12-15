@@ -522,7 +522,7 @@ async function handleBeforeSetStatus(row: BaseRole) {
 
   const nextStatus = row.status === Status.STATUS_ENABLE ? Status.STATUS_DISABLE : Status.STATUS_ENABLE;
   const action = t(nextStatus === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
-  const roleName = row.name || row.code || `ID:${row.id}`;
+  const roleName = row.name || row.code || "—";
   try {
     await confirmAction(
       t("system.base.role.message.confirm_status", { action, name: roleName }),
@@ -561,7 +561,7 @@ function handleDelete(selected?: number | string | Array<number | string> | Base
 
   const confirmMessage = roleList.length
     ? roleList.length === 1
-      ? t("system.base.role.message.confirm_delete_single", { name: roleList[0].name || roleList[0].code || `ID:${roleList[0].id}` })
+      ? t("system.base.role.message.confirm_delete_single", { name: roleList[0].name || roleList[0].code || "—" })
       : t("system.base.role.message.confirm_delete_batch", { count: roleList.length })
     : t("system.base.role.message.confirm_delete_selected");
 

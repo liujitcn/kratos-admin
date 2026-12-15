@@ -35,6 +35,8 @@ import { useAuthButtons } from "@liujitcn/kratos-admin-core/auth";
 import { t } from "@liujitcn/kratos-admin-core";
 import { formatDateTime } from "@liujitcn/kratos-admin-core/format";
 import { resolvePersistedMessage } from "../../../../utils/persisted-message";
+import { defBaseTableArchiveRecordService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_table_archive_record";
+import { BaseTableArchiveRecordStatus } from "@liujitcn/kratos-admin-system/rpc/system/admin/v1/base_table_archive_record";
 import { defBaseTableArchiveRestoreService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_table_archive_restore";
 import {
   BaseTableArchiveRestoreMode,
@@ -76,12 +78,14 @@ const statusOptions = computed(() => [
     tagType: "danger"
   }
 ]);
+const records = ref<ProFormOption[]>([]);
 const formFields = computed<ProFormField[]>(() => [
   {
     prop: "archive_record_id",
     label: t("system.backup.field.archive_record_id"),
-    component: "input-number",
-    props: { min: 0, precision: 0 }
+    component: "select",
+    options: records.value,
+    props: { filterable: true, emptyValues: [0, "", null, undefined] }
   },
   { prop: "restore_mode", label: t("system.backup.field.restore_mode"), component: "select", options: modeOptions.value },
   {
@@ -89,18 +93,16 @@ const formFields = computed<ProFormField[]>(() => [
     label: t("system.backup.field.restore_range"),
     component: "input",
     visible: model => model.restore_mode === BaseTableArchiveRestoreMode.BASE_TABLE_ARCHIVE_RESTORE_MODE_SELECTED,
-    props: { placeholder: '{"start_id":1,"end_id":100}' }
+    props: { placeholder: t("system.backup.field.restore_range") }
   }
 ]);
 const formRules = computed(() => ({
   archive_record_id: [
-    { required: true, message: t("system.backup.validation.archive_record_id"), trigger: "blur" },
-    { type: "number", min: 1, message: t("system.backup.validation.archive_record_id_positive"), trigger: "change" }
+    { required: true, message: t("common.validation.required_select", { field: t("system.backup.field.archive_record_id") }), trigger: "blur" },
+    { type: "number", min: 1, message: t("common.validation.required_select", { field: t("system.backup.field.archive_record_id") }), trigger: "change" }
   ]
 }));
 const columns = computed<ColumnProps[]>(() => [
-  { prop: "id", label: t("system.backup.field.id"), width: 90 },
-  { prop: "archive_record_id", label: t("system.backup.field.archive_record_id"), width: 130 },
   { prop: "table_name", label: t("system.backup.field.table_name"), minWidth: 180 },
   { prop: "restore_mode", label: t("system.backup.field.restore_mode"), width: 120, enum: modeOptions.value },
   { prop: "restored_rows", label: t("system.backup.field.restored_rows"), width: 110 },
@@ -164,15 +166,31 @@ function resetForm() {
   formDialogRef.value?.clearValidate();
   Object.assign(formData, defaultForm());
 }
-/** 打开手工恢复归档弹窗。 */
-function openDialog() {
-  dialogVisible.value = true;
+/** 使用数据源、表名或库名及执行时间标记可恢复记录。 */
+async function loadRecords() {
+  const options: ProFormOption[] = [];
+  for (let page = 1; ; page++) {
+    const result = await defBaseTableArchiveRecordService.PageBaseTableArchiveRecord({
+      archive_id: 0, source_name: "", table_name: "", status: BaseTableArchiveRecordStatus.BASE_TABLE_ARCHIVE_RECORD_STATUS_SUCCESS,
+      page_num: page, page_size: 100
+    });
+    const rows = result.base_table_archive_records ?? [];
+    for (const row of rows) {
+      const label = [row.source_name, row.table_name, row.archive_table_name, row.object_key, formatDateTime(row.started_at)].filter(Boolean).join(" / ");
+      if (label) options.push({ label, value: row.id });
+    }
+    if (!rows.length || page * 100 >= result.total) return options;
+  }
+}
+/** 选择可见的归档记录后恢复。 */
+async function openDialog() {
+  await formDialogRef.value?.open({ load: loadRecords, commit: options => { records.value = options; } });
 }
 /** 手工提交归档恢复请求。 */
 async function submitRestore() {
   if (!(await formDialogRef.value?.validate())) return;
   if (!Number.isInteger(formData.archive_record_id) || formData.archive_record_id < 1) {
-    ElMessage.warning(t("system.backup.validation.archive_record_id_positive"));
+    ElMessage.warning(t("common.validation.required_select", { field: t("system.backup.field.archive_record_id") }));
     return;
   }
   submitting.value = true;

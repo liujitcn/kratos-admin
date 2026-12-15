@@ -14,6 +14,20 @@ async function loadRules() {
   return import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
 }
 
+test('知识库只展示可见名称，保留原始关联和顺序', async () => {
+  const { formatWorkspaceKnowledge } = await loadRules()
+  const ids = [3, 2, 1, 4]
+  const options = [
+    { id: 1, name: '文档' },
+    { id: 3, name: '手册' },
+    { id: 4, name: '' },
+  ]
+  assert.equal(formatWorkspaceKnowledge(ids, options), '手册、文档')
+  assert.equal(formatWorkspaceKnowledge(ids, []), '—')
+  assert.equal(formatWorkspaceKnowledge(undefined, options), '—')
+  assert.deepEqual(ids, [3, 2, 1, 4])
+})
+
 test('只读工作区时间兼容真实JSON时间、空值和计划时区', async () => {
   const { workspaceTimestamp, formatWorkspaceTime, formatWorkspaceSchedule } = await loadRules()
   assert.equal(workspaceTimestamp(undefined), 0)

@@ -25,7 +25,6 @@ const statusOptions = computed(() => [
   { label: t("system.backup.status.deleted"), value: BaseTableArchiveRecordStatus.BASE_TABLE_ARCHIVE_RECORD_STATUS_DELETED }
 ]);
 const columns = computed<ColumnProps[]>(() => [
-  { prop: "id", label: t("system.backup.field.id"), width: 90, align: "right" },
   { prop: "source_name", label: t("system.backup.field.source_name"), minWidth: 140 },
   { prop: "table_name", label: t("system.backup.field.table_name"), minWidth: 180 },
   { prop: "archive_mode", label: t("system.backup.field.archive_mode"), width: 130, render: scope => scope.row.archive_mode === BaseTableArchiveMode.BASE_TABLE_ARCHIVE_MODE_INTERNAL_DATABASE ? t("system.backup.archive.mode.internal") : t("system.backup.archive.mode.oss") },

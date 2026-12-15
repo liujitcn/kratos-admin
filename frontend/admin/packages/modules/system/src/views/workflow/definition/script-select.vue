@@ -11,7 +11,7 @@
       <el-option
         v-if="modelValue && !scripts.some(item => item.id === modelValue)"
         :value="modelValue"
-        :label="`ID: ${modelValue}`"
+        :label="t('common.value.unknown')"
         disabled
       />
     </el-select>

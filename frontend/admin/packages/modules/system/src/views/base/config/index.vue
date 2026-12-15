@@ -925,7 +925,7 @@ const handleRefreshCache = useDebounceFn(() => {
 async function handleBeforeSetStatus(row: BaseConfig) {
   const nextStatus = row.status === Status.STATUS_ENABLE ? Status.STATUS_DISABLE : Status.STATUS_ENABLE;
   const text = t(nextStatus === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
-  const configName = row.name || row.key || `ID:${row.id}`;
+  const configName = row.name || row.key || "—";
   try {
     await confirmAction(
       t("common.dialog.status_change", {
@@ -966,7 +966,7 @@ function handleDelete(selected?: number | string | Array<number | string> | Base
 
   const confirmMessage = configList.length
     ? configList.length === 1
-      ? `${t("common.dialog.delete_single", { resource: t("system.base.config.resource") })}\n${t("common.dialog.resource_field", { field: t("system.base.config.field.name"), value: configList[0].name || configList[0].key || `ID:${configList[0].id}` })}`
+      ? `${t("common.dialog.delete_single", { resource: t("system.base.config.resource") })}\n${t("common.dialog.resource_field", { field: t("system.base.config.field.name"), value: configList[0].name || configList[0].key || "—" })}`
       : t("common.dialog.delete_batch", { count: configList.length, unit: "", resource: t("system.base.config.resource") })
     : t("common.dialog.delete_selected", { resource: t("system.base.config.resource") });
 

@@ -753,7 +753,7 @@ function handleResetPassword(row: BaseUser) {
   resetPwdFormDialogRef.value?.clearValidate();
   resetPwdForm.id = row.id;
   resetPwdForm.pwd = "";
-  resetPwdTargetName.value = row.nick_name || row.user_name || `ID:${row.id}`;
+  resetPwdTargetName.value = row.nick_name || row.user_name || "—";
   resetPwdDialog.visible = true;
 }
 
@@ -821,7 +821,7 @@ async function handleBeforeSetStatus(row: BaseUser) {
 
   const nextStatus = row.status === Status.STATUS_ENABLE ? Status.STATUS_DISABLE : Status.STATUS_ENABLE;
   const action = t(nextStatus === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
-  const userName = row.nick_name || row.user_name || `ID:${row.id}`;
+  const userName = row.nick_name || row.user_name || "—";
   try {
     await confirmAction(
       t("system.base.user.message.confirm_status", { action, name: userName }),
@@ -860,7 +860,7 @@ function handleDelete(selected?: number | string | Array<number | string> | Base
   const confirmMessage = userList.length
     ? userList.length === 1
       ? t("system.base.user.message.confirm_delete_single", {
-          name: userList[0].nick_name || userList[0].user_name || `ID:${userList[0].id}`
+          name: userList[0].nick_name || userList[0].user_name || "—"
         })
       : t("system.base.user.message.confirm_delete_batch", { count: userList.length })
     : t("system.base.user.message.confirm_delete_selected");

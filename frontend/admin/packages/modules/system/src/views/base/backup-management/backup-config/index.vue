@@ -105,7 +105,7 @@ async function handleSubmit() { const valid = await formDialogRef.value?.validat
 async function setStatus(row: BaseTableBackupForm) {
   const status = row.status === Status.STATUS_ENABLE ? Status.STATUS_DISABLE : Status.STATUS_ENABLE;
   const action = t(status === Status.STATUS_ENABLE ? "common.status.enabled" : "common.status.disabled");
-  const name = row.source_name || `ID:${row.id}`;
+  const name = row.source_name || "—";
   try {
     await confirmAction(
       t("common.dialog.status_change", {

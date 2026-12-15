@@ -417,7 +417,7 @@ async function handleBeforeSetStatus(row: BaseTenantProject) {
         action: text,
         resource: t("common.field.project"),
         field: t("system.base.tenant_project.field.name"),
-        value: row.name || row.code || `ID:${row.id}`
+        value: row.name || row.code || "—"
       }),
       { title: t("common.title.notice") }
     );
@@ -445,7 +445,7 @@ function handleDelete(selected?: number | string | Array<number | string> | Base
   }
   const confirmMessage =
     projectList.length === 1
-      ? `${t("common.dialog.delete_single", { resource: t("common.field.project") })}\n${t("common.dialog.resource_field", { field: t("system.base.tenant_project.field.name"), value: projectList[0].name || projectList[0].code || `ID:${projectList[0].id}` })}`
+      ? `${t("common.dialog.delete_single", { resource: t("common.field.project") })}\n${t("common.dialog.resource_field", { field: t("system.base.tenant_project.field.name"), value: projectList[0].name || projectList[0].code || "—" })}`
       : projectList.length > 1
         ? t("common.dialog.delete_batch", { count: projectList.length, unit: "", resource: t("common.field.project") })
         : t("common.dialog.delete_selected", { resource: t("common.field.project") });

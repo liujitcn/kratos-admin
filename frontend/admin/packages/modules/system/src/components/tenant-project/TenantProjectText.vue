@@ -47,10 +47,10 @@ onMounted(() => {
 const label = computed(() => {
   const projectId = props.projectId ?? props.row.project_id;
   const displayInfo = resolveTenantProjectDisplay(props.tenantId ?? props.row.tenant_id, projectId);
-  const projectName = props.row[props.projectField] ?? props.row.project_name ?? props.row.name ?? displayInfo?.projectName ?? projectId ?? "";
+  const projectName = props.row[props.projectField] ?? props.row.project_name ?? props.row.name ?? displayInfo?.projectName ?? "";
   if (!isDefaultTenant.value) return String(projectName);
   // 共享目录的租户名优先于租户选项解析，避免选项未加载时把租户 ID 当名称展示。
   const tenantName = props.row[props.tenantField] ?? displayInfo?.tenantName ?? resolveTenantLabel(props.row, "tenant_id", props.tenantOptions);
-  return tenantName ? `${tenantName} / ${projectName}` : String(projectName);
+  return [tenantName, projectName].filter(Boolean).join(" / ");
 });
 </script>

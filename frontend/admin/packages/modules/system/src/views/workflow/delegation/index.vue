@@ -197,7 +197,7 @@ function handleDelete(selected?: number | string | Array<number | string> | Work
     list.length === 1
       ? `${t("common.dialog.delete_single", { resource: t("system.workflow.delegation.resource") })}\n${t("common.dialog.resource_field", {
           field: t("system.workflow.delegation.field.delegator"),
-          value: list[0].delegator_name || `ID:${list[0].id}`
+          value: list[0].delegator_name || "—"
         })}`
       : t("common.dialog.delete_batch", { count: list.length, unit: "", resource: t("system.workflow.delegation.resource") })
   ).then(
