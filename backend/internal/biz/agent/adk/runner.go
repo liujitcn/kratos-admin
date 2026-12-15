@@ -25,7 +25,7 @@ import (
 // defaultMaxIterations 限制单轮 Agent 的模型与工具循环次数，避免工具调用链异常时拖垮请求。
 // 聚合网关的 tool_search 元工具检索会占用多个前置轮次，工具执行后仍需总结轮，
 // 上限过低会在工具结果就绪后耗尽轮次导致整轮失败。
-const defaultMaxIterations = 8
+const defaultMaxIterations = 16
 
 // maxCheckpointInputBytes 为快照重复保存上下文及模型、工具输出预留空间。
 const maxCheckpointInputBytes = 28 * 1024 * 1024
