@@ -34,6 +34,8 @@
   "bi.chat.permission_description": "Ask an administrator to check your data source or project permissions.",
   "bi.chat.create_card": "Create data card",
   "bi.chat.preview_rows": "Showing {shown} of {returned} returned rows",
+  "bi.chat.show_chart": "Show chart",
+  "bi.chat.show_table": "Show table",
   "bi.chat.export_csv": "Export CSV",
   "bi.chat.export_returned_csv": "Export returned rows (CSV)",
   "bi.chat.export_failed": "The CSV export failed. You can retry the download.",

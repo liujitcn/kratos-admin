@@ -3,10 +3,10 @@ import type { BiChartEncoding, BiChartStyle, BiChartSchema, BiRow } from "./sche
 import type { BiCard } from "./rpc/bi/admin/v1/bi_card";
 import type { BiQueryResult, BiSourceDescriptor } from "./rpc/bi/admin/v1/bi_query";
 
-/** 将卡片查询结果映射到现有图表引擎，保留分组及全部所选指标。 */
+/** 将卡片查询结果映射到现有图表引擎，保留分组及全部所选指标；入参仅要求图表映射所需字段。 */
 export function buildCardChart(
-  card: BiCard,
-  result: BiQueryResult,
+  card: Pick<BiCard, "chart_json" | "id" | "query" | "chart_type">,
+  result: Pick<BiQueryResult, "columns" | "rows">,
   compact = false
 ): { chart: BiChartSchema; rows: BiRow[]; metrics: CardMetric[]; metricOnly: boolean } {
   const config = parseCardChart(card);

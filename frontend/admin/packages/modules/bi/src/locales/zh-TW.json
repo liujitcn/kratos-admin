@@ -34,6 +34,8 @@
   "bi.chat.permission_description": "請聯絡管理員檢查資料來源或專案權限。",
   "bi.chat.create_card": "產生資料卡片",
   "bi.chat.preview_rows": "預覽 {shown} 筆，查詢傳回 {returned} 筆",
+  "bi.chat.show_chart": "切換為圖表",
+  "bi.chat.show_table": "切換為表格",
   "bi.chat.export_csv": "匯出 CSV",
   "bi.chat.export_returned_csv": "匯出本次傳回的資料列（CSV）",
   "bi.chat.export_failed": "CSV 匯出失敗，可個別重試。",

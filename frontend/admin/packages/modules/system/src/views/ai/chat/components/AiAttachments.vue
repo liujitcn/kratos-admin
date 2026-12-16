@@ -61,6 +61,7 @@
           <template v-else-if="generated">
             <img v-if="preview.kind === 'image'" :src="preview.url" :alt="file.name" />
             <iframe v-else-if="preview.kind === 'pdf'" :src="preview.url" :title="file.name" />
+            <iframe v-else-if="preview.kind === 'html'" :src="preview.url" :title="file.name" sandbox="" />
             <pre v-else>{{ preview.text }}</pre>
             <p v-if="preview.truncated">{{ t("system.base.file.message.preview_download_hint") }}</p>
           </template>
@@ -94,7 +95,7 @@ import { getAIAttachmentExtension, getAIImageMimeType, isAIImageAttachment } fro
 import type { AIFlowBlock } from "../types";
 
 /** 可直接在消息或图片查看器中展示的附件类型。 */
-type PreviewKind = "image" | "pdf" | "text";
+type PreviewKind = "image" | "pdf" | "html" | "text";
 
 /** 当前处于展开状态的附件预览。 */
 type AttachmentPreview = {
@@ -174,6 +175,7 @@ function previewKind(file: AiAttachment): PreviewKind | undefined {
   if (!props.generated) return;
   const extension = getAIAttachmentExtension(file.name);
   if (extension === "pdf") return "pdf";
+  if (extension === "html" || extension === "htm") return "html";
   if (["csv", "txt", "md", "markdown", "log", "json", "xml"].includes(extension)) return "text";
 }
 
@@ -194,7 +196,8 @@ async function togglePreview(file: AiAttachment) {
       const text = await blob.slice(0, PREVIEW_TEXT_LIMIT).text();
       if (requestId === previewRevision) preview.value = { id, kind, loading: false, text, truncated: blob.size > PREVIEW_TEXT_LIMIT };
     } else {
-      const mimeType = kind === "pdf" ? "application/pdf" : getAIImageMimeType(file);
+      // HTML 报告与 PDF 一样按完整内容渲染，不受文本预览截断限制。
+      const mimeType = kind === "pdf" ? "application/pdf" : kind === "html" ? "text/html" : getAIImageMimeType(file);
       const source = blob.slice(0, blob.size, mimeType);
       preview.value = { id, kind, loading: false, url: URL.createObjectURL(source) };
     }

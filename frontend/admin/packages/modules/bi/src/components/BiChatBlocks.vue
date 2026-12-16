@@ -53,28 +53,36 @@
           <dd>{{ block.rows[0]?.values?.[columnIndex] ?? '—' }} <small v-if="column.unit">{{ column.unit }}</small></dd>
         </div>
       </dl>
-      <div v-else-if="block.rows?.length && block.columns?.length" class="bi-chat-block__table" role="region" :aria-label="resultTitle(block)" tabindex="0">
-        <table>
-          <thead>
-            <tr v-if="block.row_count && block.row_count > block.rows.length" class="bi-chat-block__table-count">
-              <td :colspan="block.columns.length">{{ t('bi.chat.preview_rows', { shown: block.rows.length, returned: block.row_count }) }}</td>
-            </tr>
-            <tr>
-              <th v-for="column in block.columns" :key="column.code" scope="col" :class="{ 'is-numeric': column.type === 'number' }">
-                {{ column.name || column.code }} <small v-if="column.unit">({{ column.unit }})</small>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="(row, rowIndex) in block.rows" :key="rowIndex">
-              <td v-for="(column, columnIndex) in block.columns" :key="column.code" :class="{ 'is-numeric': column.type === 'number' }">
-                {{ row.values?.[columnIndex] ?? '—' }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <template v-else-if="block.rows?.length && block.columns?.length">
+        <div v-if="hasChart(index, block)" class="bi-chat-block__chart">
+          <BiChart v-bind="chartBindings(index, block)" :empty-text="t('bi.query.empty')" />
+        </div>
+        <div v-else class="bi-chat-block__table" role="region" :aria-label="resultTitle(block)" tabindex="0">
+          <table>
+            <thead>
+              <tr v-if="block.row_count && block.row_count > block.rows.length" class="bi-chat-block__table-count">
+                <td :colspan="block.columns.length">{{ t('bi.chat.preview_rows', { shown: block.rows.length, returned: block.row_count }) }}</td>
+              </tr>
+              <tr>
+                <th v-for="column in block.columns" :key="column.code" scope="col" :class="{ 'is-numeric': column.type === 'number' }">
+                  {{ column.name || column.code }} <small v-if="column.unit">({{ column.unit }})</small>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(row, rowIndex) in block.rows" :key="rowIndex">
+                <td v-for="(column, columnIndex) in block.columns" :key="column.code" :class="{ 'is-numeric': column.type === 'number' }">
+                  {{ row.values?.[columnIndex] ?? '—' }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
       <div v-if="block.query_record_id" class="bi-chat-block__actions">
+        <el-button v-if="charts.has(chartKey(index, block))" size="small" @click="toggleView(index, block)">
+          {{ t(tableViews.has(chartKey(index, block)) ? 'bi.chat.show_chart' : 'bi.chat.show_table') }}
+        </el-button>
         <span v-if="savedRecords.has(block.query_record_id)" role="status" class="bi-chat-block__saved">
           <el-icon><CircleCheck /></el-icon>{{ t('bi.card.saved') }}
         </span>
@@ -106,16 +114,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref } from "vue";
+import { computed, defineAsyncComponent, ref, watch } from "vue";
 import { t } from "@liujitcn/kratos-admin-core";
 import type { ChatMessageItem } from "@liujitcn/kratos-admin-system/components/ai/chat";
 import { defBiQueryRecordService } from "../api/bi/admin/v1/bi_query_record";
 import { resolveBiChatBlocks, type BiCardGuide, type BiChatBlock, type BiMetricOption } from "../bi-chat";
+import { buildCardChart } from "../card-schema";
 import { classifyBiCsvExportFailure, downloadBiCsv, type BiCsvExportFailure } from "../bi-csv";
+import { useBiTheme } from "../env";
 import { normalizeBiQuerySpec } from "../bi-response";
 import { describeBiQuery, describeBiTimeRange } from "../query-summary";
 import type { BiCard } from "../rpc/bi/admin/v1/bi_card";
-import type { BiFilterSpec } from "../rpc/bi/admin/v1/bi_query";
+import type { BiFilterSpec, BiResultRow } from "../rpc/bi/admin/v1/bi_query";
+import type { BiChartSchema } from "../schema/types";
+import BiChart from "./BiChart.vue";
 
 const BiCardGuideDialog = defineAsyncComponent(() => import("../views/query/components/BiCardGuideDialog.vue"));
 const props = defineProps<{ message: ChatMessageItem; activeFlowMessageId: string }>();
@@ -133,6 +145,91 @@ const exportFailureLabels: Record<BiCsvExportFailure, string> = {
   unavailable: "bi.chat.export_unavailable",
   retry: "bi.chat.export_failed"
 };
+
+/** 聊天结果支持渲染为图表的类型，指标卡类型沿用数值摘要卡片。 */
+const CHART_TYPES = new Set(["bar", "line", "area", "pie", "donut", "scatter", "radar", "gauge", "funnel", "treemap", "sunburst", "sankey", "heatmap"]);
+const theme = useBiTheme();
+const tableViews = ref(new Set<string>());
+const fullRows = ref(new Map<number, BiResultRow[]>());
+const loadingRecords = ref(new Set<number>());
+
+/** 结果块图表视图的键，同一消息内按块序号隔离。 */
+function chartKey(index: number, block: BiChatBlock) {
+  return `${index}:${block.query_record_id ?? 0}`;
+}
+
+/** 结果块可渲染图表时返回图型：服务端建议优先，缺失时按时间分组或单一维度推断。 */
+function chartKind(block: BiChatBlock): string | undefined {
+  if (block.type !== "bi_query_result" || (block.rows?.length ?? 0) < 2) return undefined;
+  const kind = block.chart_type || fallbackChartKind(block);
+  return kind && CHART_TYPES.has(kind) ? kind : undefined;
+}
+
+/** 服务端未给图型时按数据特征推断：时间分组用折线，单一维度分组用柱形，其余交由表格。 */
+function fallbackChartKind(block: BiChatBlock): string | undefined {
+  const numeric = (block.columns ?? []).filter(column => column.type === "number").length;
+  if (numeric < 1 || numeric > 2) return undefined;
+  if (block.query?.grouping_options?.some(item => item.time_grain)) return "line";
+  if ((block.query?.dimensions?.length ?? 0) === 1) return "bar";
+  return undefined;
+}
+
+/** 按块预构建图表配置，全量行加载完成后随响应式依赖自动重建。 */
+const charts = computed(() => {
+  const map = new Map<string, { chart: BiChartSchema; rows: Record<string, any>[] }>();
+  blocks.value.forEach((block, index) => {
+    const kind = chartKind(block);
+    if (!kind) return;
+    const recordID = block.query_record_id ?? 0;
+    const data = buildCardChart(
+      { id: recordID, query: block.query, chart_type: kind, chart_json: "" },
+      { columns: block.columns ?? [], rows: fullRows.value.get(recordID) ?? block.rows ?? [] }
+    );
+    map.set(chartKey(index, block), { chart: data.chart, rows: data.rows });
+  });
+  return map;
+});
+
+/** 当前块是否显示图表视图；用户切回表格或无图型时用表格呈现。 */
+function hasChart(index: number, block: BiChatBlock) {
+  const key = chartKey(index, block);
+  return charts.value.has(key) && !tableViews.value.has(key);
+}
+
+/** 组装聊天内图表的渲染参数，主题值在模板外解包。 */
+function chartBindings(index: number, block: BiChatBlock) {
+  const data = charts.value.get(chartKey(index, block))!;
+  return { chart: data.chart, rows: data.rows, theme: theme.value };
+}
+
+/** 在图表与表格视图间切换。 */
+function toggleView(index: number, block: BiChatBlock) {
+  const key = chartKey(index, block);
+  if (tableViews.value.has(key)) tableViews.value.delete(key);
+  else tableViews.value.add(key);
+}
+
+/** 图表渲染前加载服务端保存的完整结果，避免预览截断影响趋势与排名。 */
+async function loadFullRows(block: BiChatBlock) {
+  const recordID = block.query_record_id;
+  if (!recordID || fullRows.value.has(recordID) || loadingRecords.value.has(recordID)) return;
+  loadingRecords.value.add(recordID);
+  try {
+    const { result } = await defBiQueryRecordService.GetBiQuery({ id: recordID });
+    if (result?.rows?.length) fullRows.value.set(recordID, result.rows);
+  } catch {
+    // 加载失败时继续用消息内预览行渲染图表。
+  } finally {
+    loadingRecords.value.delete(recordID);
+  }
+}
+
+// 消息块就绪后预取可图表化结果的全量行，供趋势与排名完整呈现。
+watch(blocks, value => {
+  for (const block of value) {
+    if (chartKind(block) && block.query_record_id) loadFullRows(block);
+  }
+}, { immediate: true });
 
 /** 区分首次导出、失败重试以及再次下载同一结果。 */
 function exportActionLabel(block: BiChatBlock) {
@@ -297,6 +394,10 @@ async function exportResult(block: BiChatBlock, recordID: number) {
   margin: 0;
   font-size: 1.15em;
   font-weight: 600;
+}
+
+.bi-chat-block__chart {
+  height: 240px;
 }
 
 .bi-chat-block__table {

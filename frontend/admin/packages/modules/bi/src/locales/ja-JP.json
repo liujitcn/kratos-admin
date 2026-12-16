@@ -34,6 +34,8 @@
   "bi.chat.permission_description": "データソースまたはプロジェクトの権限を管理者に確認してください。",
   "bi.chat.create_card": "データカードを作成",
   "bi.chat.preview_rows": "取得した {returned} 行のうち {shown} 行を表示",
+  "bi.chat.show_chart": "グラフに切替",
+  "bi.chat.show_table": "表に切替",
   "bi.chat.export_csv": "CSV を出力",
   "bi.chat.export_returned_csv": "取得した行を CSV で出力",
   "bi.chat.export_failed": "CSV の出力に失敗しました。ダウンロードを再試行できます。",

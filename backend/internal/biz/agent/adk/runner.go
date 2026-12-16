@@ -23,8 +23,8 @@ import (
 )
 
 // defaultMaxIterations 限制单轮 Agent 的模型与工具循环次数，避免工具调用链异常时拖垮请求。
-// 聚合网关的 tool_search 元工具检索会占用多个前置轮次，工具执行后仍需总结轮，
-// 上限过低会在工具结果就绪后耗尽轮次导致整轮失败。
+// 聚合网关的 tool_search 元工具检索会占用多个前置轮次，运营运维日报、根因收敛等
+// 任务需要十次以上工具调用，上限过低会在工具结果就绪后耗尽轮次导致整轮失败。
 const defaultMaxIterations = 16
 
 // maxCheckpointInputBytes 为快照重复保存上下文及模型、工具输出预留空间。
@@ -59,6 +59,8 @@ type Request struct {
 	ContextWindow int
 	// MaxOutputTokens 是每次模型调用预留的输出上限。
 	MaxOutputTokens int
+	// MaxIterations 是本轮模型与工具循环次数上限，0 沿用 defaultMaxIterations。
+	MaxIterations int
 	// CheckPointID 是由业务层分配的运行编号。
 	CheckPointID string
 	// Decisions 只允许受信业务入口传入定向审批决定。
@@ -219,6 +221,11 @@ func (r *Runner) newAgent(ctx context.Context, request Request) (*adk.TypedChatM
 	if !request.ModelStreaming {
 		retryConfig = middleware.ModelRetryConfig(middleware.ModelRetryOptions{MaxRetries: 1})
 	}
+	// 调用方未显式放宽时按默认上限执行，负值同样视为未配置。
+	maxIterations := request.MaxIterations
+	if maxIterations <= 0 {
+		maxIterations = defaultMaxIterations
+	}
 	return adk.NewTypedChatModelAgent(ctx, &adk.TypedChatModelAgentConfig[*schema.AgenticMessage]{
 		Name:        r.name,
 		Description: r.description,
@@ -231,7 +238,7 @@ func (r *Runner) newAgent(ctx context.Context, request Request) (*adk.TypedChatM
 		},
 		Handlers:         handlers,
 		ModelRetryConfig: retryConfig,
-		MaxIterations:    defaultMaxIterations,
+		MaxIterations:    maxIterations,
 	})
 }
 

@@ -34,6 +34,8 @@
   "bi.chat.permission_description": "请联系管理员检查数据源或项目权限。",
   "bi.chat.create_card": "生成数据卡片",
   "bi.chat.preview_rows": "预览 {shown} 行，查询返回 {returned} 行",
+  "bi.chat.show_chart": "切换为图表",
+  "bi.chat.show_table": "切换为表格",
   "bi.chat.export_csv": "导出 CSV",
   "bi.chat.export_returned_csv": "导出本次返回的行（CSV）",
   "bi.chat.export_failed": "CSV 导出失败，可单独重试。",
