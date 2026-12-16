@@ -6,6 +6,7 @@ import (
 	"github.com/google/wire"
 	"github.com/liujitcn/kratos-admin/backend/adapter/kit"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/agent/model"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/ai"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/scripting"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/system/admin/codegen"
@@ -38,6 +39,7 @@ import (
 
 // BuildModules 使用宿主共享的任务管理器装配 Admin 协议服务。
 func BuildModules(
+	registry *model.Registry,
 	dispatcher *aiautomation.Dispatcher,
 	migrations *migration.Migration,
 	config *configv1.Bootstrap,

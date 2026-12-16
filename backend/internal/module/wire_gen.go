@@ -61,7 +61,7 @@ import (
 // Injectors from wire.go:
 
 // BuildModules 使用宿主共享的任务管理器装配 Admin 协议服务。
-func BuildModules(dispatcher *aiautomation.Dispatcher, migrations *migration.Migration, config2 *configv1.Bootstrap, databases map[string]*gorm.Client, baseCase *biz.BaseCase, authorizer engine.Engine, authenticator engine2.Authenticator, userToken *data.UserToken, jobRuntime *job.Job, sseRuntime *sse.SSE, catalog *i18n.I18n, openAPIRuntime *openapi.OpenAPI, redactResolver *kit.RedactPolicyResolver, rateLimitResolver *kit.RateLimitPolicyResolver, progressManager *codegen.Manager, lifecycle *projectaccess.Lifecycle, mqttServer *mqtt.Server) (module.Modules, func(), error) {
+func BuildModules(registry *model.Registry, dispatcher *aiautomation.Dispatcher, migrations *migration.Migration, config2 *configv1.Bootstrap, databases map[string]*gorm.Client, baseCase *biz.BaseCase, authorizer engine.Engine, authenticator engine2.Authenticator, userToken *data.UserToken, jobRuntime *job.Job, sseRuntime *sse.SSE, catalog *i18n.I18n, openAPIRuntime *openapi.OpenAPI, redactResolver *kit.RedactPolicyResolver, rateLimitResolver *kit.RateLimitPolicyResolver, progressManager *codegen.Manager, lifecycle *projectaccess.Lifecycle, mqttServer *mqtt.Server) (module.Modules, func(), error) {
 	dataData, err := data2.NewData(databases)
 	if err != nil {
 		return nil, nil, err
@@ -79,7 +79,6 @@ func BuildModules(dispatcher *aiautomation.Dispatcher, migrations *migration.Mig
 	aiPluginToolPolicyRepository := data2.NewAiPluginToolPolicyRepository(dataData)
 	aiPluginConnectionRepository := data2.NewAiPluginConnectionRepository(dataData)
 	baseTenantRepository := data2.NewBaseTenantRepository(dataData)
-	registry := model.NewRegistry()
 	baseAPIRepository := data2.NewBaseAPIRepository(dataData)
 	mcpCase, err := biz2.NewMcpCase(baseCase, baseAPIRepository, authorizer, catalog)
 	if err != nil {

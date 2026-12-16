@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/agent/model"
 	"github.com/liujitcn/kratos-admin/backend/pkg/agent"
 	"github.com/liujitcn/kratos-admin/backend/pkg/aiautomation"
 	"github.com/liujitcn/kratos-admin/backend/pkg/aiplugin"
@@ -107,11 +108,27 @@ type AdminStreams sse.Streams
 // AdminConsumers 表示 Admin 提供的队列消费者集合。
 type AdminConsumers queue.Consumers
 
+// StructuredModels 为宿主业务提供与 AI 助手共享的数据库模型快照。
+type StructuredModels struct {
+	registry *model.Registry
+}
+
+// NewStructuredModels 创建由管理模块在启动和配置变更时刷新的模型注册表。
+func NewStructuredModels() *StructuredModels {
+	return &StructuredModels{registry: model.NewRegistry()}
+}
+
+// DefaultRunner 为一次结构化任务选取当前首个启用的聊天模型，无可用模型时返回禁用的运行器。
+func (m *StructuredModels) DefaultRunner() *agent.StructuredRunner {
+	return agent.NewStructuredRunner(m.registry.DefaultChatClient())
+}
+
 // ProviderSet 提供可被外部 Core 宿主复用的 Backend 业务、模块和运行时能力。
 //
 // 外部项目将本集合与其他业务模块的具名贡献合并后，再交给 kratos-core.ProviderSet
 // 统一创建 HTTP、gRPC、MCP、SSE、队列、定时任务和 MQTT 运行时。
 var ProviderSet = wire.NewSet(
+	NewStructuredModels,
 	aiautomation.NewDispatcher,
 	core.ProviderSet,
 	kit.ProviderSet,
@@ -139,6 +156,7 @@ func NewModuleResources() AdminResources {
 // Admin 提供脱敏与限流策略解析器，并在迁移完成后初始化。Admin 业务依赖
 // 在 Backend 内部完成装配，避免外部项目的生成代码引用 backend/internal 包。
 func NewModules(
+	models *StructuredModels,
 	dispatcher *aiautomation.Dispatcher,
 	migrations *migration.Migration,
 	config *configv1.Bootstrap,
@@ -185,7 +203,7 @@ func NewModules(
 	}
 	var modules module.Modules
 	var cleanup func()
-	modules, cleanup, err = adminModule.BuildModules(dispatcher, migrations, config, databases, baseCase, authorizer, authenticator, userToken, jobRuntime, sseRuntime, catalog, openAPIRuntime, redactResolver, rateLimitResolver, progressManager, lifecycle, mqttServer)
+	modules, cleanup, err = adminModule.BuildModules(models.registry, dispatcher, migrations, config, databases, baseCase, authorizer, authenticator, userToken, jobRuntime, sseRuntime, catalog, openAPIRuntime, redactResolver, rateLimitResolver, progressManager, lifecycle, mqttServer)
 	if err != nil {
 		mqtt.SetDefaultClient(nil)
 		stopErr := logstream.StopConsoleCapture()

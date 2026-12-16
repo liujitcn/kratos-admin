@@ -37,6 +37,7 @@ MCP 服务端和生成的工具注册代码统一使用 `github.com/mark3labs/mc
   - 为代码生成的字段配置（`97501000`）、Proto 配置（`97501500`）和页面预览（`97502000`）菜单授予 `/system.admin.v1.DatabaseService/OptionBaseTable`；新增（`97500501`）和编辑（`97500502`）表配置仍需保留 `/system.admin.v1.CodeGenTableService/ListCodeGenDatabaseTable`。完成授权调整后同步权限。
 - AI 会话、流式消息、附件、工具调用、重试、再生成和分支会话。
 - 管理端 AI 工作区提供插件和账号、定时自动化及文件管理。可配置 Gotenberg MCP 作为文档转换工具，符合转存条件的产物登记到文件工作区。
+- 宿主结构化任务可在每次执行时调用 `backend.StructuredModels.DefaultRunner()`，使用与 AI 助手共享的首个可用聊天模型。无可用模型时，`Enabled()` 返回 `false`。
 - AI 供应商与模型管理：供应商弹窗内维护模型子列表、`chat` 到 `audio` 分类枚举、模型连通性测试；AI 知识库可使用独立 PostgreSQL 数据源，支持文档上传、切片、embedding 入库与检索增强对话。
 - BI 分析与智能问数：先保存数据库连接，再发现并勾选表结构，通过关系画布配置多表语义模型；查询使用受控维度、指标和服务端租户范围。一个模型支持按日历粒度和部门层级组合统计，BIGINT 毫秒时间戳可配置为日期维度。AI 对话与 BI 页面统一使用语义问数，可从结果调整分组和时间、保存卡片、发布仪表盘。问数、调整、预览、卡片和仪表盘执行统一记录到 `bi_query`。BI 前端依赖 System 的共享模型选择与历史记录组件，问数使用当前选择的模型；通过 System 的 AI 扩展注册建卡弹窗，System 无需依赖 BI。详见 [BI 与智能问数设计](docs/BI与智能问数设计.md)。
 - 敏感字段全链路加密：前端以 SecretCrypto 临时公钥加密提交，服务端解密后对 API Key、OAuth/消息 Provider 凭据等列信封加密落库，管理端通过“眼睛”按需查看明文。
