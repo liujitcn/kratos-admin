@@ -92,7 +92,7 @@
   </section>
 </template>
 <script setup lang="ts">
-import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
+import { confirmAction, generateUUID } from "@liujitcn/kratos-admin-core/utils";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { getCurrentLocale, t } from "@liujitcn/kratos-admin-core";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
@@ -408,7 +408,7 @@ async function runOnce(item: AiAutomation) {
         type: ""
       }
     );
-    await api.RunAiAutomation({ id: item.id, revision: item.revision, request_key: crypto.randomUUID() });
+    await api.RunAiAutomation({ id: item.id, revision: item.revision, request_key: generateUUID() });
     await loadAutomations();
     await openRuns(item.id);
   } finally {
