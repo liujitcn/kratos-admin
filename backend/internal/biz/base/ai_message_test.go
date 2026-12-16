@@ -621,14 +621,14 @@ func TestGeneratedFilesRespectOutboundPolicy(t *testing.T) {
 				config.AIAllowedCIDRs = []string{"127.0.0.1/32"}
 			}
 			securityconfig.Set(config)
-			signedURL := server.URL + "/files/test?sig=secret"
-			reply := &ai.Response{Content: "下载：" + signedURL, Tools: []agent.ToolUsage{{Output: `{"download_url":"` + signedURL + `","filename":"验证.pdf"}`}}}
+			signedURL := server.URL + "/files/test?exp=123&sig=secret"
+			reply := &ai.Response{Content: "[下载](" + strings.ReplaceAll(signedURL, "&", `\&`) + ")", Tools: []agent.ToolUsage{{Output: `{"download_url":"` + signedURL + `","filename":"验证.pdf"}`}}}
 			c.persistGeneratedToolFiles(ctx, 7, reply, nil)
 			if requested.Load() != allowed || (len(reply.Attachments) == 1) != allowed {
 				t.Fatalf("出站边界或附件转存结果错误: requested=%v attachments=%d", requested.Load(), len(reply.Attachments))
 			}
 			if !allowed {
-				if !strings.Contains(reply.BlocksJSON, "generated_file_issue") {
+				if !strings.Contains(reply.BlocksJSON, "generated_file_issue") || strings.Contains(reply.Content, server.URL) {
 					t.Fatal("文件转存失败仍静默显示生成成功")
 				}
 				return
@@ -639,7 +639,7 @@ func TestGeneratedFilesRespectOutboundPolicy(t *testing.T) {
 			}
 			var stored []byte
 			stored, err = c.OSS.GetFileByte(strings.TrimPrefix(reply.Attachments[0].Url, "/data/"))
-			if err != nil || string(stored) != "%PDF-1.4 test" || strings.Contains(reply.Content, signedURL) {
+			if err != nil || string(stored) != "%PDF-1.4 test" || reply.Content != "[下载]("+reply.Attachments[0].Url+")" {
 				t.Fatalf("持久文件内容或正文链接错误: %q, %v", stored, err)
 			}
 		})

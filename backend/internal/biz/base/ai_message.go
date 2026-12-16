@@ -880,18 +880,18 @@ var generatedFileURLPattern = regexp.MustCompile(`https?://[^\s"'<>\\]+`)
 
 // persistGeneratedToolFiles 识别工具输出中的文档产物并转存为系统持久文件。
 // 外部转换服务的签名链接存在有效期，回复落库前把产物拉取到对象存储并登记为生成文件；
-// 单个文件失败保留原始链接并明确提示未登记，不阻断回复落库。
+// 结构化产物转存失败时移除正文中的临时链接并提示未登记，不阻断回复落库。
 // existing 为消息上已有的附件（含历史审批轮次），用于按名称和体积跨轮去重。
 func (c *AiMessageCase) persistGeneratedToolFiles(ctx context.Context, tenantID int64, reply *ai.Response, existing []*basev1.AiAttachment) {
 	if reply == nil || len(reply.Tools) == 0 || c.aiFileCase == nil || c.OSS == nil {
 		return
 	}
-	stored := make(map[string]bool, len(existing))
+	stored := make(map[string]string, len(existing))
 	for _, item := range existing {
 		if item == nil {
 			continue
 		}
-		stored[item.GetName()+"|"+strconv.FormatInt(item.GetSize(), 10)] = true
+		stored[item.GetName()+"|"+strconv.FormatInt(item.GetSize(), 10)] = item.GetUrl()
 	}
 	for _, product := range collectGeneratedProducts(reply.Tools) {
 		rawURL := product.downloadURL
@@ -909,7 +909,8 @@ func (c *AiMessageCase) persistGeneratedToolFiles(ctx context.Context, tenantID 
 		extension := strings.ToLower(path.Ext(fileName))
 		// 审批恢复会把历史工具输出合并回本轮，同名同体积产物只登记一次。
 		duplicateKey := fileName + "|" + strconv.FormatInt(int64(len(content)), 10)
-		if stored[duplicateKey] {
+		if persistentURL := stored[duplicateKey]; persistentURL != "" {
+			reply.Content = replaceGeneratedFileURL(reply.Content, rawURL, persistentURL)
 			continue
 		}
 		mimeType := http.DetectContentType(content)
@@ -945,14 +946,15 @@ func (c *AiMessageCase) persistGeneratedToolFiles(ctx context.Context, tenantID 
 			Url:      persistentURL,
 			MimeType: mimeType,
 		})
-		stored[duplicateKey] = true
+		stored[duplicateKey] = persistentURL
 		// 正文里的临时签名链接一并替换为持久地址，避免过期后无法访问。
-		reply.Content = strings.ReplaceAll(reply.Content, rawURL, persistentURL)
+		reply.Content = replaceGeneratedFileURL(reply.Content, rawURL, persistentURL)
 	}
 }
 
 // generatedProduct 表示工具输出的单个文件产物。
 type generatedProduct struct {
+	structured  bool
 	downloadURL string
 	filename    string
 	expiresAt   string
@@ -1866,7 +1868,7 @@ func (c *AiMessageCase) runManagedShortcut(ctx context.Context, session *models.
 func collectGeneratedProducts(tools []agent.ToolUsage) []generatedProduct {
 	seen := make(map[string]bool)
 	products := make([]generatedProduct, 0, len(tools))
-	add := func(rawURL, filename, expiresAt string) {
+	add := func(rawURL, filename, expiresAt string, structured bool) {
 		cleanURL := trimGeneratedFileURL(rawURL)
 		if cleanURL == "" || seen[cleanURL] {
 			return
@@ -1883,7 +1885,7 @@ func collectGeneratedProducts(tools []agent.ToolUsage) []generatedProduct {
 		if _, err := time.Parse(time.RFC3339, expiresAt); err != nil {
 			expiresAt = ""
 		}
-		products = append(products, generatedProduct{downloadURL: cleanURL, filename: filename, expiresAt: expiresAt})
+		products = append(products, generatedProduct{downloadURL: cleanURL, filename: filename, expiresAt: expiresAt, structured: structured})
 	}
 	for _, item := range tools {
 		var parts []struct {
@@ -1904,7 +1906,7 @@ func collectGeneratedProducts(tools []agent.ToolUsage) []generatedProduct {
 				ExpiresAt   string `json:"expires_at"`
 			}
 			if err := json.Unmarshal([]byte(text), &produced); err == nil && produced.DownloadURL != "" {
-				add(produced.DownloadURL, produced.Filename, produced.ExpiresAt)
+				add(produced.DownloadURL, produced.Filename, produced.ExpiresAt, true)
 				continue
 			}
 			for _, rawURL := range generatedFileURLPattern.FindAllString(text, -1) {
@@ -1912,7 +1914,7 @@ func collectGeneratedProducts(tools []agent.ToolUsage) []generatedProduct {
 				if query := strings.IndexByte(base, '?'); query >= 0 {
 					base = base[:query]
 				}
-				add(rawURL, path.Base(base), "")
+				add(rawURL, path.Base(base), "", false)
 			}
 		}
 	}
@@ -2250,10 +2252,18 @@ func aiReplyErrorCode(cause error) string {
 	return ""
 }
 
+// replaceGeneratedFileURL 同时替换正文中的原始链接及 Markdown 转义的查询参数分隔符。
+func replaceGeneratedFileURL(content, rawURL, replacement string) string {
+	return strings.NewReplacer(rawURL, replacement, strings.ReplaceAll(rawURL, "&", `\&`), replacement).Replace(content)
+}
+
 // reportGeneratedFileFailure 显示产物登记失败，并避免将临时签名链接写入错误日志。
 func reportGeneratedFileFailure(reply *ai.Response, product generatedProduct, stage string, err error) {
 	if requestError, ok := errors.AsType[*url.Error](err); ok {
 		err = requestError.Err
+	}
+	if product.structured {
+		reply.Content = replaceGeneratedFileURL(reply.Content, product.downloadURL, "")
 	}
 	log.Warn("AI生成文件未保存到文件工作区", "filename", product.filename, "stage", stage, "error", err)
 	reply.BlocksJSON = ai.AppendReplyBlocks(reply.BlocksJSON, dto.AiGeneratedFileIssueBlock{
