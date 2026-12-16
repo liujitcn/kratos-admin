@@ -67,6 +67,7 @@ service_tmp/
 /backend/configs/root.key
 /backend/configs/full/root.key
 /backend/configs/ai.local.yaml
+/docs/deploy/
 /gorse/data/
 /docker-compose/gotenberg/data/
 /docker-compose/xberg/data/
