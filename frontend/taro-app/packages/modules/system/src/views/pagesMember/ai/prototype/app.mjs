@@ -1,7 +1,7 @@
 import { t, html as translateHtml, translateDocument } from './messages.mjs'
-const html = translateHtml
 import { createDemoData, previewSchedule } from './demo-data.mjs'
 
+const html = translateHtml
 translateDocument()
 
 const $ = selector => document.querySelector(selector)
