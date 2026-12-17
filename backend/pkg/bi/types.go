@@ -12,6 +12,8 @@ import (
 type Scope struct {
 	// TenantID 表示当前租户。
 	TenantID int64
+	// AllTenants 表示配置型数据源按全租户范围查询。
+	AllTenants bool
 	// ProjectID 表示单项目授权范围，0 且 ProjectIDs 为空时表示租户级查询。
 	ProjectID int64
 	// ProjectIDs 表示有限多项目授权，仅配置型数据源支持联合查询。

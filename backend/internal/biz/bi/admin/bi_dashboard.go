@@ -423,7 +423,7 @@ func (c *BiDashboardCase) resolveSchema(ctx context.Context, authInfo *authData.
 			scope := bi.Scope{TenantID: authInfo.TenantId, ProjectID: projectID, UserID: authInfo.UserId, Terminal: "admin"}
 			ownerScope := scope
 			ownerScope.UserID = item.OwnerID
-			if _, err = c.biQueryCase.cardSourceRecord(ctx, ownerScope, item.QueryRecordID, spec); err != nil {
+			if _, _, err = c.biQueryCase.cardSourceRecord(ctx, ownerScope, item.QueryRecordID, spec); err != nil {
 				return nil, err
 			}
 			var execution *dto.CardExecution
@@ -432,6 +432,7 @@ func (c *BiDashboardCase) resolveSchema(ctx context.Context, authInfo *authData.
 				return nil, err
 			}
 			var compiled *dto.CardExecution
+			scope.AllTenants = execution.AllTenants
 			compiled, err = c.biQueryCase.biSourceCase.compile(ctx, scope, spec)
 			if err != nil {
 				return nil, err
@@ -477,7 +478,9 @@ func (c *BiDashboardCase) validatePublishedExecutions(ctx context.Context, scope
 		if placed.Query == nil || placed.Execution == nil {
 			return errorsx.Conflict("公共指标或模型已更新，请重新发布仪表盘")
 		}
-		if err := c.biQueryCase.biSourceCase.checkExecution(ctx, scope, *placed.Query, placed.Execution); err != nil {
+		executionScope := scope
+		executionScope.AllTenants = placed.Execution.AllTenants
+		if err := c.biQueryCase.biSourceCase.checkExecution(ctx, executionScope, *placed.Query, placed.Execution); err != nil {
 			return err
 		}
 	}

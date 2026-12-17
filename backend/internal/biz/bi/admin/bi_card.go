@@ -199,7 +199,7 @@ func (c *BiCardCase) SaveBiCard(ctx context.Context, req *adminv1.SaveBiCardRequ
 		return nil, err
 	}
 	var origin *models.BiQuery
-	origin, err = c.biQueryCase.cardSourceRecord(ctx, scope, form.GetQueryRecordId(), spec)
+	origin, scope.AllTenants, err = c.biQueryCase.cardSourceRecord(ctx, scope, form.GetQueryRecordId(), spec)
 	if err != nil {
 		return nil, err
 	}
@@ -290,7 +290,7 @@ func (c *BiCardCase) SaveBiCard(ctx context.Context, req *adminv1.SaveBiCardRequ
 				if err != nil {
 					return err
 				}
-				execution, err = queryCompiler.CompileScoped(driver, source.MaxRows, candidate, spec, scope.ProjectCount())
+				execution, err = queryCompiler.CompileScoped(driver, source.MaxRows, candidate, spec, scope)
 				if err != nil {
 					return err
 				}
@@ -646,7 +646,7 @@ func (c *BiCardCase) PreviewBiCardSql(ctx context.Context, req *adminv1.PreviewB
 		return nil, err
 	}
 	var origin *models.BiQuery
-	origin, err = c.biQueryCase.cardSourceRecord(ctx, scope, req.GetQueryRecordId(), spec)
+	origin, scope.AllTenants, err = c.biQueryCase.cardSourceRecord(ctx, scope, req.GetQueryRecordId(), spec)
 	if err != nil {
 		return nil, err
 	}
@@ -715,7 +715,7 @@ func (c *BiCardCase) PreviewBiCardSql(ctx context.Context, req *adminv1.PreviewB
 			if err != nil {
 				return nil, err
 			}
-			execution, err = queryCompiler.CompileScoped(driver, source.MaxRows, candidate, spec, scope.ProjectCount())
+			execution, err = queryCompiler.CompileScoped(driver, source.MaxRows, candidate, spec, scope)
 			if err != nil {
 				return nil, err
 			}

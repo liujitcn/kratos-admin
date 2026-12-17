@@ -22,7 +22,9 @@ type CardExecution struct {
 	Kind    string `json:"kind"`
 	Driver  string `json:"driver,omitempty"`
 	// ProjectCount 标识执行定义中的项目身份参数数量。
-	ProjectCount   int                  `json:"project_count,omitempty"`
+	ProjectCount int `json:"project_count,omitempty"`
+	// AllTenants 表示 SQL 按跨租户范围编译。
+	AllTenants     bool                 `json:"all_tenants,omitempty"`
 	ModelRevision  int64                `json:"model_revision"`
 	AdapterVersion int32                `json:"adapter_version,omitempty"`
 	SQL            string               `json:"sql,omitempty"`

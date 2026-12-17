@@ -18,7 +18,7 @@ type compiledGrouping struct {
 }
 
 // compileGrouping 将日期粒度和父子层级编译为受控表达式，层级 CTE 的参数先于主查询参数。
-func compileGrouping(driver string, schema dto.ConfiguredSourceSchema, tables map[string]dto.ConfiguredSourceTable, spec bi.QuerySpec, args *[]dto.ExecutionParameter, projectCount int) ([]string, map[string]compiledGrouping, error) {
+func compileGrouping(driver string, schema dto.ConfiguredSourceSchema, tables map[string]dto.ConfiguredSourceTable, spec bi.QuerySpec, args *[]dto.ExecutionParameter, projectCount int, allTenants bool) ([]string, map[string]compiledGrouping, error) {
 	grouping := make(map[string]compiledGrouping, len(spec.GroupingOptions))
 	var ctes []string
 	for _, option := range spec.GroupingOptions {
@@ -59,35 +59,46 @@ func compileGrouping(driver string, schema dto.ConfiguredSourceSchema, tables ma
 			root = "d." + parent + " = " + Placeholder(driver, len(*args)+1) + " AND d." + id + " <> d." + parent
 			*args = append(*args, dto.ExecutionParameter{Position: len(*args) + 1, Kind: "hierarchy_root", RootID: rootID})
 		}
-		anchorTenant, childTenant, labelTenant, labelProject := "", "", "", ""
+		anchorScope, childScope, labelTenant, labelProject := "", "", "", ""
+		tenantColumn, anchorTenant, childTenant := "", "", ""
 		if table.TenantColumn != "" {
 			labelTenant = quoteSourceIdentifier(driver, table.TenantColumn)
-			anchorTenant = " AND d." + labelTenant + " = " + Placeholder(driver, len(*args)+1)
-			*args = append(*args, dto.ExecutionParameter{Position: len(*args) + 1, Kind: "scope", Field: "tenant_id"})
+			if allTenants {
+				tenantColumn = ", scope_tenant_id"
+				anchorTenant = ", d." + labelTenant
+				childTenant = ", c." + labelTenant
+			} else {
+				anchorScope = " AND d." + labelTenant + " = " + Placeholder(driver, len(*args)+1)
+				*args = append(*args, dto.ExecutionParameter{Position: len(*args) + 1, Kind: "scope", Field: "tenant_id"})
+			}
 		}
 		if table.ProjectColumn != "" {
 			labelProject = quoteSourceIdentifier(driver, table.ProjectColumn)
 			if projectCount > 0 {
-				anchorTenant += " AND " + projectCondition(driver, "d."+labelProject, projectCount, args)
+				anchorScope += " AND " + projectCondition(driver, "d."+labelProject, projectCount, args)
 			}
 		}
 		if labelTenant != "" {
-			childTenant = " AND c." + labelTenant + " = " + Placeholder(driver, len(*args)+1)
-			*args = append(*args, dto.ExecutionParameter{Position: len(*args) + 1, Kind: "scope", Field: "tenant_id"})
+			if allTenants {
+				childScope = " AND c." + labelTenant + " = w.scope_tenant_id"
+			} else {
+				childScope = " AND c." + labelTenant + " = " + Placeholder(driver, len(*args)+1)
+				*args = append(*args, dto.ExecutionParameter{Position: len(*args) + 1, Kind: "scope", Field: "tenant_id"})
+			}
 		}
 		projectColumn, anchorProject, childProject := "", "", ""
 		if labelProject != "" {
 			projectColumn = ", scope_project_id"
 			anchorProject = ", d." + labelProject
 			childProject = ", c." + labelProject
-			childTenant += " AND c." + labelProject + " = w.scope_project_id"
+			childScope += " AND c." + labelProject + " = w.scope_project_id"
 		}
 		// shortcut: 最多沿组织树向下遍历128层，更深的节点归入未归类，实际支持更深组织时调整限制。
-		ctes = append(ctes, name+" (node_id, root_id, depth, first_id, second_id"+projectColumn+") AS ("+
-			"SELECT d."+id+", d."+parent+", 1, d."+id+", CASE WHEN 1 = 0 THEN d."+id+" END"+anchorProject+" FROM "+physicalTable+" AS d WHERE "+root+anchorTenant+
-			" UNION ALL SELECT c."+id+", w.root_id, w.depth + 1, w.first_id, CASE WHEN w.depth = 1 THEN c."+id+" ELSE w.second_id END"+childProject+
+		ctes = append(ctes, name+" (node_id, root_id, depth, first_id, second_id"+tenantColumn+projectColumn+") AS ("+
+			"SELECT d."+id+", d."+parent+", 1, d."+id+", CASE WHEN 1 = 0 THEN d."+id+" END"+anchorTenant+anchorProject+" FROM "+physicalTable+" AS d WHERE "+root+anchorScope+
+			" UNION ALL SELECT c."+id+", w.root_id, w.depth + 1, w.first_id, CASE WHEN w.depth = 1 THEN c."+id+" ELSE w.second_id END"+childTenant+childProject+
 			" FROM "+physicalTable+" AS c INNER JOIN "+name+" AS w ON c."+parent+" = w.node_id"+
-			" WHERE w.depth < 128 AND (w.root_id IS NULL OR c."+id+" <> w.root_id)"+childTenant+")")
+			" WHERE w.depth < 128 AND (w.root_id IS NULL OR c."+id+" <> w.root_id)"+childScope+")")
 		walk, first, second := "bw"+index, "bf"+index, "bs"+index
 		firstLabel := "COALESCE(" + first + "." + label + ", CONCAT('#', " + walk + ".first_id))"
 		keys := walk + ".first_id"
@@ -96,11 +107,17 @@ func compileGrouping(driver string, schema dto.ConfiguredSourceSchema, tables ma
 			keys += ", " + walk + ".second_id"
 			expression = "CASE WHEN " + walk + ".first_id IS NULL THEN '未归类' WHEN " + walk + ".second_id IS NULL THEN CONCAT(" + firstLabel + ", ' / 直属 (#', " + walk + ".first_id, ')') ELSE CONCAT(" + firstLabel + ", ' / ', COALESCE(" + second + "." + label + ", ''), ' (#', " + walk + ".second_id, ')') END"
 		}
+		if tenantColumn != "" {
+			keys += ", " + walk + ".scope_tenant_id"
+		}
 		if labelProject != "" {
 			keys += ", " + walk + ".scope_project_id"
 		}
 		grouping[option.Field] = compiledGrouping{table: dimension.Table, expression: expression, keys: keys, join: func(alias string) string {
 			joins := "LEFT JOIN " + name + " AS " + walk + " ON " + walk + ".node_id = " + alias + "." + id
+			if tenantColumn != "" {
+				joins += " AND " + walk + ".scope_tenant_id = " + alias + "." + labelTenant
+			}
 			if labelProject != "" {
 				joins += " AND " + walk + ".scope_project_id = " + alias + "." + labelProject
 			}

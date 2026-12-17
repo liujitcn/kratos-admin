@@ -635,7 +635,13 @@ func (c *BiSourceCase) compile(ctx context.Context, scope bi.Scope, spec bi.Quer
 		}
 		for _, descriptor := range descriptors {
 			if descriptor.Code == spec.SourceCode {
-				return queryCompiler.AdapterExecution(descriptor, spec)
+				var execution *dto.CardExecution
+				execution, err = queryCompiler.AdapterExecution(descriptor, spec)
+				if err != nil {
+					return nil, err
+				}
+				execution.AllTenants = scope.AllTenants
+				return execution, nil
 			}
 		}
 		return nil, errorsx.ResourceNotFound("BI 数据源不存在")
@@ -654,7 +660,7 @@ func (c *BiSourceCase) compile(ctx context.Context, scope bi.Scope, spec bi.Quer
 	if err != nil {
 		return nil, err
 	}
-	return queryCompiler.CompileScoped(driver, item.MaxRows, model, spec, scope.ProjectCount())
+	return queryCompiler.CompileScoped(driver, item.MaxRows, model, spec, scope)
 }
 
 // driverForSource 使用当前连接的实际方言，宿主客户端不能由表单伪造驱动。
@@ -674,6 +680,7 @@ func (c *BiSourceCase) checkExecution(ctx context.Context, scope bi.Scope, spec 
 	if execution.Version != 1 || execution.QueryHash != queryCompiler.SpecHash(spec) {
 		return errorsx.Conflict("卡片执行定义已变化，请刷新")
 	}
+	scope.AllTenants = execution.AllTenants
 	copyExecution := *execution
 	err := queryCompiler.Seal(&copyExecution)
 	if err != nil {
@@ -733,6 +740,7 @@ func (c *BiSourceCase) checkExecution(ctx context.Context, scope bi.Scope, spec 
 
 // executeDefinition 使用保存的 SQL 和执行时绑定参数，候选模型预览不走当前版本校验。
 func (c *BiSourceCase) executeDefinition(ctx context.Context, scope bi.Scope, spec bi.QuerySpec, execution *dto.CardExecution, days int32, now time.Time) (bi.QueryResult, error) {
+	scope.AllTenants = execution.AllTenants
 	err := c.requireLiveScope(ctx, scope)
 	if err != nil {
 		return bi.QueryResult{}, err
@@ -800,9 +808,9 @@ func (c *BiSourceCase) executeDefinition(ctx context.Context, scope bi.Scope, sp
 	return result, nil
 }
 
-// requireLiveScope 在执行前后按实际调用者的当前授权校验请求的数据范围。
+// requireLiveScope 在执行前后按实际调用者的当前授权校验租户与项目范围。
 func (c *BiSourceCase) requireLiveScope(ctx context.Context, scope bi.Scope) error {
-	if c.projectScopeLoader == nil {
+	if c.projectScopeLoader == nil && !scope.AllTenants {
 		return nil
 	}
 	authInfo, err := currentProjectAuth(ctx, c.BaseCase, c.projectScopeLoader)
@@ -811,6 +819,9 @@ func (c *BiSourceCase) requireLiveScope(ctx context.Context, scope bi.Scope) err
 	}
 	if scope.TenantID != authInfo.TenantId {
 		return errorsx.PermissionDenied("BI 执行项目范围不匹配")
+	}
+	if scope.AllTenants && (authInfo.TenantCode != databaseGorm.DefaultTenantCode || scope.ProjectCount() != 0 || !hasAllProjectsScope(authInfo)) {
+		return errorsx.PermissionDenied("BI 跨租户查询需要默认租户的全部项目授权")
 	}
 	if hasAllProjectsScope(authInfo) {
 		return nil
@@ -954,17 +965,18 @@ func (c *BiSourceCase) synchronizeModel(ctx context.Context, source *models.BiSo
 		if err = json.Unmarshal([]byte(card.QueryJSON), &spec); err != nil {
 			return nil, errorsx.Conflict("关联卡片查询配置无效，不能保存公共模型")
 		}
+		var current *dto.CardExecution
+		current, err = decodeExecution(card.ExecutionJSON)
+		if err != nil {
+			return nil, errorsx.Conflict("关联卡片执行定义无效").WithCause(err)
+		}
 		var execution *dto.CardExecution
-		execution, err = queryCompiler.CompileScoped(driver, source.MaxRows, candidate, spec, (bi.Scope{ProjectID: card.ProjectID}).ProjectCount())
+		execution, err = queryCompiler.CompileScoped(driver, source.MaxRows, candidate, spec, bi.Scope{ProjectID: card.ProjectID, AllTenants: current.AllTenants})
 		if err != nil {
 			return nil, errorsx.Conflict("公共模型无法满足关联卡片，请先解除引用").WithCause(err)
 		}
 		if _, err = validateCardChart(card.ChartType, card.ChartJSON, spec, bi.QueryResult{Columns: execution.Columns}); err != nil {
 			return nil, errorsx.Conflict("公共模型与关联卡片图表字段不兼容").WithCause(err)
-		}
-		var current dto.CardExecution
-		if err = json.Unmarshal([]byte(card.ExecutionJSON), &current); err != nil {
-			return nil, errorsx.Conflict("关联卡片执行定义无效")
 		}
 		if current.Hash == execution.Hash {
 			continue
@@ -1515,7 +1527,7 @@ func decodeExecution(value string) (*dto.CardExecution, error) {
 
 // bindExecutionParameters 只从受信身份、保存的过滤配置和当前时间取得参数。
 func bindExecutionParameters(execution *dto.CardExecution, spec bi.QuerySpec, scope bi.Scope, days int32, now time.Time) ([]any, error) {
-	if execution.Kind == "configured_sql" && (execution.ProjectCount != scope.ProjectCount() || scope.ProjectID < 0 || scope.ProjectID > 0 && len(scope.ProjectIDs) > 0) {
+	if execution.Kind == "configured_sql" && (execution.ProjectCount != scope.ProjectCount() || execution.AllTenants != scope.AllTenants || scope.ProjectID < 0 || scope.ProjectID > 0 && len(scope.ProjectIDs) > 0) {
 		return nil, errorsx.PermissionDenied("BI 执行项目范围不匹配")
 	}
 	var err error

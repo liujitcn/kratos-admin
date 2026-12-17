@@ -16,12 +16,13 @@ import (
 
 // Compile 冻结参数化 SQL、受控参数来源和公共指标修订。
 func Compile(driver string, maxRows int32, model dto.ConfiguredSourceSchema, spec bi.QuerySpec) (*dto.CardExecution, error) {
-	return CompileScoped(driver, maxRows, model, spec, 0)
+	return CompileScoped(driver, maxRows, model, spec, bi.Scope{})
 }
 
-// CompileScoped 将项目授权编译为独立于用户筛选条件的受信身份参数。
-func CompileScoped(driver string, maxRows int32, model dto.ConfiguredSourceSchema, spec bi.QuerySpec, projectCount int) (*dto.CardExecution, error) {
-	if projectCount < 0 || projectCount > 0 && !model.SupportsProjectScope() {
+// CompileScoped 将可信租户和项目范围编译为独立于业务筛选的 SQL。
+func CompileScoped(driver string, maxRows int32, model dto.ConfiguredSourceSchema, spec bi.QuerySpec, scope bi.Scope) (*dto.CardExecution, error) {
+	projectCount := scope.ProjectCount()
+	if projectCount > 0 && (scope.AllTenants || !model.SupportsProjectScope()) {
 		return nil, errorsx.PermissionDenied("BI 数据源未配置完整项目范围")
 	}
 	descriptor := model.Descriptor(spec.SourceCode, "", "", 0, maxRows, driver)
@@ -52,11 +53,11 @@ func CompileScoped(driver string, maxRows int32, model dto.ConfiguredSourceSchem
 	var sql string
 	var parameters []dto.ExecutionParameter
 	var columns []bi.ResultColumn
-	sql, parameters, columns, err = compileSQL(driver, maxRows, model, validated, timeField, instant, projectCount)
+	sql, parameters, columns, err = compileSQL(driver, maxRows, model, validated, timeField, instant, projectCount, scope.AllTenants)
 	if err != nil {
 		return nil, err
 	}
-	execution := &dto.CardExecution{Version: 1, Limit: configuredSourceLimit(maxRows, spec.Limit), Kind: "configured_sql", Driver: driver, ProjectCount: projectCount, ModelRevision: model.ModelRevision, ReportTimezone: model.ReportTimezone, TimeRangeInstant: instant, TimeRangeUnixMillis: unixMillis, SQL: sql, Parameters: parameters, Columns: columns, QueryHash: SpecHash(spec)}
+	execution := &dto.CardExecution{Version: 1, Limit: configuredSourceLimit(maxRows, spec.Limit), Kind: "configured_sql", Driver: driver, ProjectCount: projectCount, AllTenants: scope.AllTenants, ModelRevision: model.ModelRevision, ReportTimezone: model.ReportTimezone, TimeRangeInstant: instant, TimeRangeUnixMillis: unixMillis, SQL: sql, Parameters: parameters, Columns: columns, QueryHash: SpecHash(spec)}
 	for _, column := range columns {
 		if column.Role == "measure" {
 			execution.Metrics = append(execution.Metrics, dto.MetricRevision{Code: column.Code, Revision: column.Revision})
@@ -168,7 +169,7 @@ func TimeField(descriptor bi.SourceDescriptor, spec bi.QuerySpec) string {
 }
 
 // compileSQL 根据受控模型生成 SQL 与参数来源，不解析执行身份。
-func compileSQL(driver string, maxRows int32, schema dto.ConfiguredSourceSchema, spec bi.QuerySpec, timeField string, instant bool, projectCount int) (string, []dto.ExecutionParameter, []bi.ResultColumn, error) {
+func compileSQL(driver string, maxRows int32, schema dto.ConfiguredSourceSchema, spec bi.QuerySpec, timeField string, instant bool, projectCount int, allTenants bool) (string, []dto.ExecutionParameter, []bi.ResultColumn, error) {
 	convertTimezone := instant && (driver == "mysql" || driver == "tidb") && schema.ReportTimezone != "UTC"
 	if strings.ContainsAny(schema.ReportTimezone, "'\\\x00") {
 		return "", nil, nil, errorsx.InvalidArgument("请选择有效的 IANA 报表时区")
@@ -206,7 +207,7 @@ func compileSQL(driver string, maxRows int32, schema dto.ConfiguredSourceSchema,
 	tableAliases := map[string]string{schema.BaseTable: "t0"}
 	joinParts := make([]string, 0, len(schema.Relations))
 	args := make([]dto.ExecutionParameter, 0, len(schema.Relations)+len(spec.Filters)*2+3)
-	ctes, grouping, err := compileGrouping(driver, schema, tables, spec, &args, projectCount)
+	ctes, grouping, err := compileGrouping(driver, schema, tables, spec, &args, projectCount, allTenants)
 	if err != nil {
 		return "", nil, nil, err
 	}
@@ -227,8 +228,13 @@ func compileSQL(driver string, maxRows int32, schema dto.ConfiguredSourceSchema,
 			tableAliases[relation.RightTable] = rightAlias
 			on := quoteSourceIdentifier(driver, leftAlias) + "." + quoteSourceIdentifier(driver, relation.LeftColumn) + " = " + quoteSourceIdentifier(driver, rightAlias) + "." + quoteSourceIdentifier(driver, relation.RightColumn)
 			if rightTable.TenantColumn != "" {
-				on += " AND " + quoteSourceIdentifier(driver, rightAlias) + "." + quoteSourceIdentifier(driver, rightTable.TenantColumn) + " = " + Placeholder(driver, len(args)+1)
-				args = append(args, dto.ExecutionParameter{Position: len(args) + 1, Kind: "scope", Field: "tenant_id"})
+				rightTenant := quoteSourceIdentifier(driver, rightAlias) + "." + quoteSourceIdentifier(driver, rightTable.TenantColumn)
+				if !allTenants {
+					on += " AND " + rightTenant + " = " + Placeholder(driver, len(args)+1)
+					args = append(args, dto.ExecutionParameter{Position: len(args) + 1, Kind: "scope", Field: "tenant_id"})
+				} else if leftTenant := tables[relation.LeftTable].TenantColumn; leftTenant != "" {
+					on += " AND " + rightTenant + " = " + quoteSourceIdentifier(driver, leftAlias) + "." + quoteSourceIdentifier(driver, leftTenant)
+				}
 			}
 			if leftProject := tables[relation.LeftTable].ProjectColumn; leftProject != "" && rightTable.ProjectColumn != "" {
 				on += " AND " + quoteSourceIdentifier(driver, rightAlias) + "." + quoteSourceIdentifier(driver, rightTable.ProjectColumn) + " = " + quoteSourceIdentifier(driver, leftAlias) + "." + quoteSourceIdentifier(driver, leftProject)
@@ -311,7 +317,7 @@ func compileSQL(driver string, maxRows int32, schema dto.ConfiguredSourceSchema,
 		return "", nil, nil, errorsx.InvalidArgument("BI 查询至少需要一个维度或指标")
 	}
 	whereParts := make([]string, 0, len(spec.Filters)+1)
-	if baseTable.TenantColumn != "" {
+	if !allTenants && baseTable.TenantColumn != "" {
 		whereParts = append(whereParts, quoteSourceIdentifier(driver, "t0")+"."+quoteSourceIdentifier(driver, baseTable.TenantColumn)+" = "+Placeholder(driver, len(args)+1))
 		args = append(args, dto.ExecutionParameter{Position: len(args) + 1, Kind: "scope", Field: "tenant_id"})
 	}

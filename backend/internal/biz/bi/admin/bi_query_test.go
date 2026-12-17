@@ -353,6 +353,26 @@ func TestAskOutputNormalize(t *testing.T) {
 	}
 }
 
+// TestQueryScopeForAuthDefaultTenantAllowsAllData 验证默认租户的全项目授权会启用跨租户查询范围。
+func TestQueryScopeForAuthDefaultTenantAllowsAllData(t *testing.T) {
+	defaultAuth := &authdata.UserTokenPayload{TenantId: 1, TenantCode: gorm.DefaultTenantCode, UserId: 10, TenantProjects: []authdata.TenantProjectScope{{TenantId: 1, ProjectId: []int64{0}}}}
+	scope, err := queryScopeForAuth(defaultAuth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !scope.AllTenants || scope.ProjectCount() != 0 {
+		t.Fatalf("默认租户未启用全量查询范围: %+v", scope)
+	}
+	ordinaryAuth := &authdata.UserTokenPayload{TenantId: 2, TenantCode: "tenant", UserId: 20, TenantProjects: []authdata.TenantProjectScope{{TenantId: 2, ProjectId: []int64{0}}}}
+	scope, err = queryScopeForAuth(ordinaryAuth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if scope.AllTenants || scope.ProjectCount() != 0 {
+		t.Fatalf("普通租户不应启用跨租户查询范围: %+v", scope)
+	}
+}
+
 // TestConfiguredSQLPreservesDatabaseOrder 防止返回前再次按数值排序破坏数据库字符串排序和 Top-N 顺序。
 func TestConfiguredSQLPreservesDatabaseOrder(t *testing.T) {
 	cards, _ := newBiWorkflowTestCases(t)

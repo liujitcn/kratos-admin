@@ -31,6 +31,7 @@ import (
 	"github.com/liujitcn/kratos-core/biz"
 	"github.com/liujitcn/kratos-core/errorsx"
 	authData "github.com/liujitcn/kratos-kit/auth/data"
+	databaseGorm "github.com/liujitcn/kratos-kit/database/gorm"
 	"gorm.io/datatypes"
 	"gorm.io/gen"
 	"gorm.io/gorm"
@@ -398,16 +399,27 @@ func (c *BiQueryCase) execute(ctx context.Context, scope bi.Scope, spec bi.Query
 	return result, nil
 }
 
-// cardSourceRecord 仅接受所属账号成功执行的智能问数记录，并核对完整查询定义。
-func (c *BiQueryCase) cardSourceRecord(ctx context.Context, scope bi.Scope, id int64, spec bi.QuerySpec) (*models.BiQuery, error) {
+// cardSourceRecord 校验原始问数记录及其查询范围，供卡片复用经过验证的执行定义。
+func (c *BiQueryCase) cardSourceRecord(ctx context.Context, scope bi.Scope, id int64, spec bi.QuerySpec) (*models.BiQuery, bool, error) {
 	record, err := c.findOwnedAskRecord(ctx, scope, id)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if !biQuerySpecMatches(record.QueryJSON, spec) {
-		return nil, errorsx.InvalidArgument("查询条件已变化，请重新问数后保存卡片")
+		return nil, false, errorsx.InvalidArgument("查询条件已变化，请重新问数后保存卡片")
 	}
-	return record, nil
+	var execution *dto.CardExecution
+	execution, err = decodeExecution(record.ExecutionJSON)
+	if err != nil {
+		return nil, false, err
+	}
+	if execution.AllTenants {
+		scope.AllTenants = true
+		if err = c.biSourceCase.requireLiveScope(ctx, scope); err != nil {
+			return nil, false, err
+		}
+	}
+	return record, scope.AllTenants, nil
 }
 
 // findOwnedAskRecord 只读取本人当前租户和项目下成功的问数及其派生记录。
@@ -816,10 +828,11 @@ func currentProjectAuth(ctx context.Context, baseCase *biz.BaseCase, loader func
 	return &current, nil
 }
 
-// queryScopeForAuth 使用当前租户完整的授权项目集合构建查询范围。
+// queryScopeForAuth 将登录租户及其完整项目授权转换为查询范围。
 func queryScopeForAuth(authInfo *authData.UserTokenPayload) (bi.Scope, error) {
 	scope := bi.Scope{TenantID: authInfo.TenantId, UserID: authInfo.UserId}
 	if hasAllProjectsScope(authInfo) {
+		scope.AllTenants = authInfo.TenantCode == databaseGorm.DefaultTenantCode
 		return scope, nil
 	}
 	projects := allowedProjectIDs(authInfo)

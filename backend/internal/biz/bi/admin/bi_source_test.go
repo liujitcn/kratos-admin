@@ -383,7 +383,7 @@ func TestConfiguredProjectScope(t *testing.T) {
 	}
 	spec := bi.QuerySpec{SourceCode: "orders", Dimensions: []string{"department"}, Measures: []bi.MeasureSpec{{Code: "amount"}}}
 	var execution *dto.CardExecution
-	execution, err = query.CompileScoped("mysql", 100, model, spec, 1)
+	execution, err = query.CompileScoped("mysql", 100, model, spec, bi.Scope{ProjectID: 42})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -407,8 +407,25 @@ func TestConfiguredProjectScope(t *testing.T) {
 	if _, err = bindExecutionParameters(execution, spec, bi.Scope{TenantID: 1}, 0, time.Now()); err == nil {
 		t.Fatal("项目执行定义不能直接供全租户范围执行")
 	}
+	allTenantScope := bi.Scope{AllTenants: true}
+	execution, err = query.CompileScoped("mysql", 100, model, spec, allTenantScope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	args, err = bindExecutionParameters(execution, spec, allTenantScope, 0, time.Now())
+	if err != nil || len(args) != 0 || !execution.AllTenants {
+		t.Fatalf("默认租户全量查询不应绑定租户参数: %v, %+v", args, execution)
+	}
+	result, err = executeConfiguredDefinition(t.Context(), &configuredDatabase{db: sqlDB, driver: "mysql"}, execution, args, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.SortFunc(result.Rows, func(a, b []string) int { return cmp.Compare(a[0], b[0]) })
+	if len(result.Rows) != 4 {
+		t.Fatalf("默认租户未查询全部租户数据: %v", result.Rows)
+	}
 	scope = bi.Scope{TenantID: 1, ProjectIDs: []int64{42, 43}}
-	execution, err = query.CompileScoped("mysql", 100, model, spec, scope.ProjectCount())
+	execution, err = query.CompileScoped("mysql", 100, model, spec, scope)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -429,7 +446,7 @@ func TestConfiguredProjectScope(t *testing.T) {
 	}
 	model.Dimensions[0].Hierarchy = &dto.ConfiguredSourceHierarchy{ParentColumn: "parent_id", RootID: "0"}
 	spec.GroupingOptions = []bi.GroupingOption{{Field: "department", HierarchyLevel: 1}}
-	execution, err = query.CompileScoped("mysql", 100, model, spec, scope.ProjectCount())
+	execution, err = query.CompileScoped("mysql", 100, model, spec, scope)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -445,8 +462,24 @@ func TestConfiguredProjectScope(t *testing.T) {
 	if len(result.Rows) != 2 || !slices.Equal(result.Rows[0], []string{"A-root (#2)", "10"}) || !slices.Equal(result.Rows[1], []string{"B-root (#2)", "100"}) {
 		t.Fatalf("项目内部门层级聚合错误: %v", result.Rows)
 	}
+	execution, err = query.CompileScoped("mysql", 100, model, spec, allTenantScope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	args, err = bindExecutionParameters(execution, spec, allTenantScope, 0, time.Now())
+	if err != nil || !slices.Equal(args, []any{int64(0)}) {
+		t.Fatalf("默认租户层级查询不应绑定租户参数: %v", args)
+	}
+	result, err = executeConfiguredDefinition(t.Context(), &configuredDatabase{db: sqlDB, driver: "mysql"}, execution, args, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.SortFunc(result.Rows, func(a, b []string) int { return cmp.Compare(a[0], b[0]) })
+	if len(result.Rows) != 4 {
+		t.Fatalf("默认租户层级查询未覆盖全部租户数据: %v", result.Rows)
+	}
 	model.Tables[1].ProjectColumn = ""
-	if _, err = query.CompileScoped("mysql", 100, model, spec, 1); err == nil {
+	if _, err = query.CompileScoped("mysql", 100, model, spec, bi.Scope{ProjectID: 42}); err == nil {
 		t.Fatal("关联表缺少项目隔离时必须拒绝查询")
 	}
 }

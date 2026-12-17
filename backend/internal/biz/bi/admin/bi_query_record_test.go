@@ -321,7 +321,7 @@ func TestMultiProjectQueryRecords(t *testing.T) {
 		{bi.Scope{TenantID: 2, UserID: 10, ProjectIDs: []int64{42, 43}}, "其他租户"},
 		{bi.Scope{TenantID: 1, UserID: 20, ProjectIDs: []int64{42, 43}}, "其他用户"},
 	} {
-		execution, err = query.CompileScoped("mysql", 100, model, spec, other.scope.ProjectCount())
+		execution, err = query.CompileScoped("mysql", 100, model, spec, other.scope)
 		if err != nil {
 			t.Fatal(err)
 		}
