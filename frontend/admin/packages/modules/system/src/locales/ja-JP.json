@@ -534,6 +534,10 @@
   "system.base.job.placeholder.invoke_target": "呼び出し先を入力してください",
   "system.base.job.placeholder.name": "タスク名を入力してください",
   "system.base.job.resource": "定期タスク",
+  "system.base.job.result.ai_automation_completed": "AI 自動化スキャンが完了しました。実行履歴で結果を確認してください",
+  "system.base.job.result.mqtt_message_retention_completed": "MQTT メッセージ保持クリーンアップが完了しました。{Count} 件削除しました",
+  "system.base.job.error.mqtt_message_query_failed": "期限切れの MQTT メッセージのクエリに失敗しました",
+  "system.base.job.error.mqtt_message_delete_failed": "期限切れの MQTT メッセージの削除に失敗しました",
   "system.base.job.result.i18n_no_target_locales": "有効な対象言語がありません",
   "system.base.job.result.i18n_translated_count": "機械翻訳を{Count}件生成しました",
   "system.base.job.result.i18n_translator_disabled": "機械翻訳が有効になっていません",
@@ -2393,5 +2397,8 @@
   "system.demo.docs.entry.LogTable": "ログテーブル",
   "system.demo.docs.entry.Notification": "通知",
   "system.demo.docs.entry.ChangePasswordForm": "パスワード変更フォーム",
-  "system.demo.docs.entry.ForcedPasswordDialog": "パスワード変更必須ダイアログ"
+  "system.demo.docs.entry.ForcedPasswordDialog": "パスワード変更必須ダイアログ",
+  "system.base.script.error.execution_failed": "スクリプトの実行に失敗しました",
+  "system.workflow.script.error.execution_failed": "ワークフロースクリプトの実行に失敗しました",
+  "system.workflow.script.error.lease_expired": "実行リースの有効期限が切れ、自動再試行も上限に達しました。手動で再試行してください。"
 }

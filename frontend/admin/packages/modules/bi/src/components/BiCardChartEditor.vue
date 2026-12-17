@@ -87,13 +87,11 @@ import type { BiQueryResult, BiQuerySpec } from "../rpc/bi/admin/v1/bi_query";
 import type { CardChartConfig, MetricGridItem } from "../card-schema";
 import type { BiChartEncoding } from "../schema/types";
 import { getChartTypes } from "../engine/chart-types";
-import { useBiI18n } from "../env";
 const props = defineProps<{ modelValue: CardChartConfig; chartType: string; query: BiQuerySpec; result?: BiQueryResult }>();
 const emit = defineEmits<{ "update:modelValue": [value: CardChartConfig]; "update:chartType": [value: string] }>();
-const { t: messages } = useBiI18n();
 const chartOptions = computed(() => [...getChartTypes(), "metric", "metric_grid"].map(type => ({
   value: type,
-  label: ["metric", "metric_grid"].includes(type) ? t(`bi.card.chart.${type}`) : messages(`types.${type}`),
+  label: t(`bi.card.chart.${type}`),
   reason: reason(type)
 })));
 const numbers = computed(

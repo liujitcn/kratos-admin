@@ -207,6 +207,16 @@ test("同语言自定义翻译更新多级表头，页面显式显隐配置仍�
   assert.equal(props.columns[0]._children[0].isShow, true);
 });
 
+test("自定义译文占位符不一致时保留默认文案", () => {
+  const locales = createLocaleRuntime();
+  const key = "common.error.conflict.unique_location";
+  const source = locales.t(key, { resource: "角色", fields: "code" });
+  locales.applyCustomLocaleMessages([{ locale: "zh-CN", key, value: "冲突：{resource}" }]);
+  assert.equal(locales.t(key, { resource: "角色", fields: "code" }), source);
+  locales.applyCustomLocaleMessages([{ locale: "zh-CN", key, value: "冲突：{fields}；资源：{resource}" }]);
+  assert.equal(locales.t(key, { resource: "角色", fields: "code" }), "冲突：code；资源：角色");
+});
+
 test("刷新字典期间保留选中值，响应完成后更新单选与多选文案", async context => {
   let resolveResponse!: (value: any) => void;
   const dictStore = createDictStore(

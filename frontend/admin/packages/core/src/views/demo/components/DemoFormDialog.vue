@@ -45,7 +45,7 @@ import type { UploadUserFile } from "element-plus";
 import FormDialog from "@/components/Dialog/FormDialog.vue";
 import type { ProFormField, ProFormOption } from "@/components/ProForm/interface";
 import { t } from "@/locales";
-import { demoDeptTree, demoLevelOptions } from "../demo-data";
+import { demoLevelOptions, getDemoDeptTree } from "../demo-data";
 
 defineOptions({
   name: "DemoFormDialog"
@@ -115,11 +115,11 @@ const formData = reactive({
 });
 
 /** 部门树静态选项：把 DemoDeptNode 映射成 el-tree-select 需要的 value/label/children 结构。 */
-const deptTreeOptions: ProFormOption[] = demoDeptTree.map(dept => ({
+const deptTreeOptions = computed<ProFormOption[]>(() => getDemoDeptTree().map(dept => ({
   label: dept.name,
   value: Number(dept.id),
   children: dept.children?.map(child => ({ label: child.name, value: Number(child.id) }))
-}));
+})));
 
 /** 租户静态选项：tenant-select 传入 options 后不再请求租户接口，纯静态可渲染。 */
 const tenantOptions: ProFormOption[] = [
@@ -128,10 +128,10 @@ const tenantOptions: ProFormOption[] = [
 ];
 
 /** 协作成员穿梭框数据源：value 即选中后的 key。 */
-const memberOptions: ProFormOption[] = demoDeptTree[0].children!.map((dept, index) => ({
+const memberOptions = computed<ProFormOption[]>(() => getDemoDeptTree()[0].children!.map((dept, index) => ({
   label: t("core.demo.form.leader_title", { name: dept.name }),
   value: index + 1
-}));
+})));
 
 /**
  * 全量字段配置：每个字段注释了组件类型与关键 props，属性透传规则见
@@ -264,7 +264,7 @@ const formFields = computed<ProFormField[]>(() => [
     prop: "dept_id",
     label: t("common.field.department"),
     component: "tree-select",
-    options: deptTreeOptions,
+    options: deptTreeOptions.value,
     props: {
       clearable: true,
       filterable: true,
@@ -311,7 +311,7 @@ const formFields = computed<ProFormField[]>(() => [
     label: t("core.demo.form.field.members"),
     component: "transfer",
     colSpan: 24,
-    options: memberOptions,
+    options: memberOptions.value,
     props: {
       filterable: true,
       targetOrder: "unshift",
@@ -454,7 +454,7 @@ function handleSubmit() {
     // Demo 中父页面监听 submit 事件演示本地落库（树形表格页的新增子级）。
     emit("submit", submitData);
     // eslint-disable-next-line no-console
-    console.log("[DemoFormDialog] 提交数据：", submitData);
+    console.log("[DemoFormDialog] submit data:", submitData);
     ElMessage.success(t("core.demo.form.message.submit_success"));
     handleClose();
   });

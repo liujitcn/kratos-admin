@@ -395,5 +395,15 @@
   "bi.demo.docs.entry.BiQueryRefinement": "Refine query results",
   "bi.demo.docs.entry.BiSourceModelDialog": "Data source model dialog",
   "bi.demo.docs.entry.BiDashboardMenuDialog": "Dashboard menu settings",
-  "bi.demo.docs.entry.BiWorkbenchPreview": "Workbench preview"
+  "bi.demo.docs.entry.BiWorkbenchPreview": "Workbench preview",
+  "bi.source.model.field.item_count": "{count} items",
+  "bi.dashboard.theme.tech-blue": "Tech Blue Screen",
+  "bi.dashboard.theme.ocean": "Ocean Screen",
+  "bi.dashboard.theme.forest": "Forest Screen",
+  "bi.dashboard.theme.purple": "Nebula Purple Screen",
+  "bi.dashboard.theme.dawn": "Dawn Screen",
+  "bi.dashboard.theme.midnight-violet": "Midnight Violet Screen",
+  "bi.dashboard.theme.aurora-teal": "Aurora Teal Screen",
+  "bi.dashboard.theme.graphite": "Graphite Screen",
+  "bi.dashboard.theme.paper": "Morning Paper"
 }

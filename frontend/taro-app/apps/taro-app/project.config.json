@@ -1,6 +1,6 @@
 {
   "miniprogramRoot": "./dist/dev/mp-weixin",
-  "projectname": "通用应用",
+  "projectname": "Kratos App",
   "description": "Kratos Taro React application",
   "appid": "wx3fe0d8a39051f39a",
   "setting": {

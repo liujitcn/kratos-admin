@@ -2,12 +2,12 @@ package admin
 
 import (
 	"context"
-	"fmt"
 	"strconv"
 	"time"
 
 	"github.com/liujitcn/gorm-kit/repository"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
+	"github.com/liujitcn/kratos-admin/backend/internal/i18n"
 	"github.com/liujitcn/kratos-kit/transport/cron"
 )
 
@@ -42,7 +42,7 @@ func (t *MqttMessageRetentionTask) Exec(ctx context.Context, _ map[string]string
 			repository.Limit(mqttMessageRetentionBatch),
 		)
 		if err != nil {
-			return nil, fmt.Errorf("查询过期 MQTT 消息失败: %w", err)
+			return nil, i18n.WrapMessageError("system.base.job.error.mqtt_message_query_failed", err)
 		}
 		if len(items) == 0 {
 			break
@@ -52,14 +52,14 @@ func (t *MqttMessageRetentionTask) Exec(ctx context.Context, _ map[string]string
 			ids = append(ids, item.ID)
 		}
 		if err = t.mqttMessageRepository.DeleteByIDs(ctx, ids); err != nil {
-			return nil, fmt.Errorf("删除过期 MQTT 消息失败: %w", err)
+			return nil, i18n.WrapMessageError("system.base.job.error.mqtt_message_delete_failed", err)
 		}
 		deleted += len(ids)
 		if len(ids) < mqttMessageRetentionBatch {
 			break
 		}
 	}
-	return []string{fmt.Sprintf("MQTT 消息保留清理完成，删除 %s 条记录", strconv.Itoa(deleted))}, nil
+	return []string{i18n.EncodeMessage("system.base.job.result.mqtt_message_retention_completed", map[string]string{"Count": strconv.Itoa(deleted)})}, nil
 }
 
 // Task 返回交由 base_job 调度的任务定义。

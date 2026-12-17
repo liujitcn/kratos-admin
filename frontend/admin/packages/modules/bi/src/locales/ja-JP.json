@@ -395,5 +395,15 @@
   "bi.demo.docs.entry.BiQueryRefinement": "クエリ結果の絞り込み",
   "bi.demo.docs.entry.BiSourceModelDialog": "データソースモデルダイアログ",
   "bi.demo.docs.entry.BiDashboardMenuDialog": "ダッシュボードメニュー設定",
-  "bi.demo.docs.entry.BiWorkbenchPreview": "ワークベンチのプレビュー"
+  "bi.demo.docs.entry.BiWorkbenchPreview": "ワークベンチのプレビュー",
+  "bi.source.model.field.item_count": "{count} 件",
+  "bi.dashboard.theme.tech-blue": "テックブルー",
+  "bi.dashboard.theme.ocean": "オーシャン",
+  "bi.dashboard.theme.forest": "フォレスト",
+  "bi.dashboard.theme.purple": "ネビュラパープル",
+  "bi.dashboard.theme.dawn": "ドーン",
+  "bi.dashboard.theme.midnight-violet": "ミッドナイトバイオレット",
+  "bi.dashboard.theme.aurora-teal": "オーロラティール",
+  "bi.dashboard.theme.graphite": "グラファイト",
+  "bi.dashboard.theme.paper": "モーニングペーパー"
 }

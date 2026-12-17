@@ -12,6 +12,7 @@
  * 空数据不挂引擎，只显示占位文案。
  */
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useLocaleStore } from "@liujitcn/kratos-admin-core";
 import { getEngine, transformRows } from "../bi-core";
 import type { BiChartEvent, BiChartSchema, BiResolvedTheme, ChartHandle } from "../bi-core";
 
@@ -31,6 +32,7 @@ const emit = defineEmits<{
   "chart-click": [event: BiChartEvent];
 }>();
 
+const { locale } = useLocaleStore();
 const hostRef = ref<HTMLElement | null>(null);
 const ready = ref(false);
 let handle: ChartHandle | null = null;
@@ -51,7 +53,7 @@ function teardown() {
 function compileAndApply() {
   if (!handle) return;
   const engine = getEngine(props.chart.engine);
-  handle.update(engine.compile(props.chart, transformRows(props.chart, props.rows), props.theme));
+  handle.update(engine.compile(props.chart, transformRows(props.chart, props.rows, locale.value), props.theme, locale.value));
 }
 
 /** 等弹窗或折叠区域实际显示后再挂载图表，避免以零尺寸初始化。 */
@@ -68,7 +70,7 @@ function setup() {
         return;
       }
       const engine = getEngine(props.chart.engine);
-      handle = engine.mount(host, engine.compile(props.chart, transformRows(props.chart, props.rows), props.theme));
+      handle = engine.mount(host, engine.compile(props.chart, transformRows(props.chart, props.rows, locale.value), props.theme, locale.value));
       engine.bindEvents(handle, (e) => emit("chart-click", { ...e, chartId: props.chart.id }));
       ready.value = true;
     });
@@ -79,7 +81,7 @@ function setup() {
 onMounted(setup);
 
 watch(
-  () => [props.rows, props.theme, props.chart] as const,
+  () => [props.rows, props.theme, props.chart, locale.value] as const,
   () => {
     // 数据从空到有 / 引擎未挂时重建；否则原地重编译
     if (!handle || !props.rows.length) {

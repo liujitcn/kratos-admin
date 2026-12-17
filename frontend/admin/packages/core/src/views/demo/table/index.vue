@@ -37,17 +37,17 @@
 
 <script setup lang="ts">
 import { confirmAction } from "@/utils";
-import { computed, h, ref } from "vue";
+import { computed, h, ref, watch } from "vue";
 import { ElMessage, ElProgress, ElTooltip } from "element-plus";
 import { CirclePlus, Delete, EditPen, QuestionFilled, View } from "@element-plus/icons-vue";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@/components/ProTable/interface";
 import ProTable from "@/components/ProTable";
-import { getCurrentLocale, t } from "@/locales";
+import { getCurrentLocale, t, useLocaleStore } from "@/locales";
 
 import DemoFormDialog from "../components/DemoFormDialog.vue";
 import DemoDetailDrawer from "../components/DemoDetailDrawer.vue";
 import type { DemoDetailModel, DemoProject } from "../demo-data";
-import { STATUS_DISABLE, STATUS_ENABLE, demoLevelOptions, demoOwnerGroupTree, demoProjects, demoRegionTree } from "../demo-data";
+import { STATUS_DISABLE, STATUS_ENABLE, demoLevelOptions, getDemoOwnerGroupTree, getDemoProjects, getDemoRegionTree } from "../demo-data";
 
 defineOptions({
   name: "DemoTable",
@@ -60,27 +60,37 @@ const detailVisible = ref(false);
 const detailModel = ref<DemoDetailModel | null>(null);
 
 /** 项目本地数据副本：删除操作在这份副本上进行，真实项目调用 RPC 后刷新表格。 */
-const projectList = ref<DemoProject[]>([...demoProjects]);
+const projectList = ref<DemoProject[]>(getDemoProjects());
+const { locale } = useLocaleStore();
+const regionTree = computed(() => getDemoRegionTree());
 
 /** 状态枚举选项：tagType 决定标签颜色，同时供搜索下拉复用。 */
-const statusTagOptions = [
+const statusTagOptions = computed(() => [
   { label: t("common.status.enabled"), value: STATUS_ENABLE, tagType: "success" },
   { label: t("common.status.disabled"), value: STATUS_DISABLE, tagType: "info" }
-];
+]);
 
 /** select-v2 大数据下拉的静态选项（isShow: false，仅出现在搜索区）。 */
-const tagSearchOptions = Array.from({ length: 50 }, (_, index) => ({ label: t("core.demo.table.tag_item", { index: index + 1 }), value: `tag-${index + 1}` }));
+const tagSearchOptions = computed(() => Array.from({ length: 50 }, (_, index) => ({ label: t("core.demo.table.tag_item", { index: index + 1 }), value: `tag-${index + 1}` })));
 
 /** tree-select 搜索项的静态团队树（isShow: false，仅出现在搜索区）。 */
-const ownerGroupOptions = demoOwnerGroupTree;
+const ownerGroupOptions = computed(() => getDemoOwnerGroupTree());
+
+watch(locale, () => {
+  const localized = new Map(getDemoProjects().map(row => [row.id, row]));
+  projectList.value = projectList.value.map(row => {
+    const source = localized.get(row.id);
+    return source ? { ...row, name: source.name, owner: source.owner } : row;
+  });
+});
 
 /** 把级联编码翻译成“省 / 市”文本，用于 region 列单元格展示。 */
 function formatRegion(region: string[]): string {
   const names: string[] = [];
   for (const code of region) {
-    for (const province of demoRegionTree) {
+    for (const province of regionTree.value) {
       if (province.value === code) names.push(province.label);
-      const city = province.children.find(item => item.value === code);
+      const city = province.children?.find(item => item.value === code);
       if (city) names.push(city.label);
     }
   }
@@ -112,8 +122,8 @@ const columns = computed<ColumnProps[]>(() => [
     minWidth: 90,
     align: "center",
     tag: true,
-    enum: statusTagOptions,
-    search: { el: "select", enum: statusTagOptions, order: 7 }
+    enum: statusTagOptions.value,
+    search: { el: "select", enum: statusTagOptions.value, order: 7 }
   },
   {
     // 金额列演示：cellType: "money"，suffix 拼在金额后
@@ -166,7 +176,7 @@ const columns = computed<ColumnProps[]>(() => [
     minWidth: 160,
     search: {
       el: "cascader",
-      enum: demoRegionTree,
+      enum: regionTree.value,
       props: { clearable: true, placeholder: t("common.placeholder.select") },
       order: 3
     },
@@ -189,14 +199,14 @@ const columns = computed<ColumnProps[]>(() => [
     prop: "tags",
     label: t("core.demo.table.field.tags"),
     isShow: false,
-    search: { el: "select-v2", enum: tagSearchOptions, props: { clearable: true, filterable: true }, order: 1 }
+    search: { el: "select-v2", enum: tagSearchOptions.value, props: { clearable: true, filterable: true }, order: 1 }
   },
   {
     // tree-select：树形下拉搜索
     prop: "owner_group",
     label: t("core.demo.table.field.owner_group"),
     isShow: false,
-    search: { el: "tree-select", enum: ownerGroupOptions, props: { clearable: true }, order: 1 }
+    search: { el: "tree-select", enum: ownerGroupOptions.value, props: { clearable: true }, order: 1 }
   },
   {
     // time-picker：时间范围

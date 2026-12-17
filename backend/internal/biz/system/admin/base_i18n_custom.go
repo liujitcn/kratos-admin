@@ -2,7 +2,9 @@ package biz
 
 import (
 	"context"
+	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	adminv1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/system/admin/v1"
@@ -101,6 +103,9 @@ func (c *BaseI18nCustomCase) CreateBaseI18nCustom(ctx context.Context, req *admi
 	if err = c.validateLocale(ctx, req.GetLocale()); err != nil {
 		return err
 	}
+	if err = c.validateTranslation(req.GetKey(), req.GetValue()); err != nil {
+		return err
+	}
 	item := c.formMapper.ToEntity(req)
 	if item.Status == 0 {
 		item.Status = _const.STATUS_STATUS_ENABLE
@@ -133,6 +138,9 @@ func (c *BaseI18nCustomCase) UpdateBaseI18nCustom(ctx context.Context, req *admi
 		return err
 	}
 	if err = c.validateLocale(ctx, req.GetLocale()); err != nil {
+		return err
+	}
+	if err = c.validateTranslation(req.GetKey(), req.GetValue()); err != nil {
 		return err
 	}
 	item := c.formMapper.ToEntity(req)
@@ -218,6 +226,23 @@ func (c *BaseI18nCustomCase) validateTenantAccess(ctx context.Context, tenantID 
 	}
 	if authInfo.TenantCode != gorm.DefaultTenantCode && tenantID != authInfo.TenantId {
 		return errorsx.PermissionDenied("无权管理其他租户的自定义翻译")
+	}
+	return nil
+}
+
+var emptyTranslationPlaceholder = regexp.MustCompile(`\{\s*\}`)
+
+// validateTranslation 校验自定义译文的基本结构，避免保存空键、空值和损坏的插值占位符。
+// 占位符与源文案的集合一致性由持有完整语言包的前端在应用覆盖项时校验。
+func (c *BaseI18nCustomCase) validateTranslation(key, value string) error {
+	if strings.TrimSpace(key) == "" {
+		return errorsx.InvalidArgument("国际化自定义翻译键不能为空")
+	}
+	if strings.TrimSpace(value) == "" {
+		return errorsx.InvalidArgument("国际化自定义翻译内容不能为空")
+	}
+	if strings.Count(value, "{") != strings.Count(value, "}") || emptyTranslationPlaceholder.MatchString(value) {
+		return errorsx.InvalidArgument("国际化自定义翻译占位符格式无效")
 	}
 	return nil
 }

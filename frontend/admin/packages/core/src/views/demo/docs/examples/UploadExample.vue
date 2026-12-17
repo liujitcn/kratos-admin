@@ -1,19 +1,20 @@
 <template>
   <div v-if="active">
-    <el-text tag="p" class="example-tip">选择的图片只在浏览器中预览，刷新页面后清空。</el-text>
+    <el-text tag="p" class="example-tip">{{ t('core.demo.example.514f57245d') }}</el-text>
     <template v-if="componentId === 'UploadImg'">
       <UploadImg v-model:image-url="imageUrl" :api="previewImage" width="180px" height="150px">
-        <template #tip>支持 JPG、PNG、GIF，单张不超过 5 MB。</template>
+        <template #tip>{{ t('core.demo.example.extra001') }}</template>
       </UploadImg>
     </template>
     <UploadImgs v-else v-model:file-list="images" :api="previewImage" :limit="3" width="140px" height="140px">
-      <template #tip>最多 3 张，可预览或移除。</template>
+      <template #tip>{{ t('core.demo.example.extra002') }}</template>
     </UploadImgs>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onDeactivated, ref } from "vue";
+import { t, useLocaleStore } from "@/locales";
+import { onBeforeUnmount, onDeactivated, ref, watch } from "vue";
 import type { UploadUserFile } from "element-plus";
 import UploadImg from "@/components/Upload/Img.vue";
 import UploadImgs from "@/components/Upload/Imgs.vue";
@@ -24,8 +25,15 @@ import { useDemoActive } from "./useDemoActive";
 defineProps<{ componentId: string }>();
 const active = useDemoActive();
 const imageUrl = ref(avatar);
-const images = ref<UploadUserFile[]>([{ name: "示例头像.png", url: avatar }]);
+const images = ref<UploadUserFile[]>([{ name: t("core.demo.example.sample.avatar_filename"), url: avatar }]);
 const objectUrls = new Set<string>();
+const { locale } = useLocaleStore();
+let sampleFilename = images.value[0]?.name ?? "";
+watch(locale, () => {
+  const next = t("core.demo.example.sample.avatar_filename");
+  images.value = images.value.map(file => (file.name === sampleFilename ? { ...file, name: next } : file));
+  sampleFilename = next;
+});
 
 /** 用浏览器对象地址完成图片选择回填，不发送上传请求。 */
 async function previewImage(file: File): Promise<FileInfo> {
@@ -39,7 +47,8 @@ function clearPreviews() {
   objectUrls.forEach(url => URL.revokeObjectURL(url));
   objectUrls.clear();
   imageUrl.value = avatar;
-  images.value = [{ name: "示例头像.png", url: avatar }];
+  sampleFilename = t("core.demo.example.sample.avatar_filename");
+  images.value = [{ name: sampleFilename, url: avatar }];
 }
 
 onDeactivated(clearPreviews);

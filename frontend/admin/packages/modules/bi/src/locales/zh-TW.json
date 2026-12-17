@@ -395,5 +395,15 @@
   "bi.demo.docs.entry.BiQueryRefinement": "調整查詢結果",
   "bi.demo.docs.entry.BiSourceModelDialog": "資料來源模型對話框",
   "bi.demo.docs.entry.BiDashboardMenuDialog": "儀表板選單設定",
-  "bi.demo.docs.entry.BiWorkbenchPreview": "工作台預覽"
+  "bi.demo.docs.entry.BiWorkbenchPreview": "工作台預覽",
+  "bi.source.model.field.item_count": "{count} 項",
+  "bi.dashboard.theme.tech-blue": "科技藍·大螢幕",
+  "bi.dashboard.theme.ocean": "深海藍·大螢幕",
+  "bi.dashboard.theme.forest": "森林綠·大螢幕",
+  "bi.dashboard.theme.purple": "星雲紫·大螢幕",
+  "bi.dashboard.theme.dawn": "暮光橙·大螢幕",
+  "bi.dashboard.theme.midnight-violet": "午夜紫·大螢幕",
+  "bi.dashboard.theme.aurora-teal": "極光青·大螢幕",
+  "bi.dashboard.theme.graphite": "石墨灰·大螢幕",
+  "bi.dashboard.theme.paper": "清晨·淺色"
 }

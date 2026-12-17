@@ -190,7 +190,7 @@ test("指标网格按当前值和比较值配对，保留单位并计算方向�
     value: "12847",
     unit: "元",
     compareValue: "12000",
-    compareLabel: "较昨日",
+    compareLabel: "",
     delta: "7.06",
     trend: "up"
   });

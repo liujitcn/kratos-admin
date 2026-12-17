@@ -1,6 +1,6 @@
 <template>
   <div class="component-table-example">
-    <el-text tag="p" class="example-tip">查询、编辑、状态切换与删除均使用本地数据；右侧列设置按钮会打开真实抽屉。</el-text>
+    <el-text tag="p" class="example-tip">{{ t('core.demo.example.1199ad7b35') }}</el-text>
     <ProTable
       :key="treeMode ? 'tree' : 'list'"
       ref="tableRef"
@@ -13,14 +13,14 @@
       :tool-button="active"
     />
     <div class="example-options">
-      <el-switch v-model="treeMode" active-text="树形表格" inactive-text="分页表格" />
-      <span>{{ rows.length }} 条本地记录</span>
+      <el-switch v-model="treeMode" :active-text="t('core.demo.example.e595f568c5')" :inactive-text="t('core.demo.example.5803f0f465')" />
+      <span>{{ t('core.demo.example.count_records', { count: rows.length }) }}</span>
     </div>
     <FormDialog
       v-if="active"
       ref="dialogRef"
       v-model="visible"
-      :title="editingId ? '编辑项目' : '新增项目'"
+      :title="editingId ? t('core.demo.example.b18abd2257') : t('core.demo.example.3f6da571c7')"
       :model="model"
       :fields="fields"
       @confirm="saveProject"
@@ -30,7 +30,8 @@
 </template>
 
 <script setup lang="ts">
-import { onDeactivated, reactive, ref } from "vue";
+import { t, useLocaleStore } from "@/locales";
+import { computed, onDeactivated, reactive, ref, watch } from "vue";
 import ProTable from "@/components/ProTable";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@/components/ProTable/interface";
 import FormDialog from "@/components/Dialog/FormDialog.vue";
@@ -57,61 +58,80 @@ const dialogRef = ref<ProFormInstance>();
 const treeMode = ref(false);
 const visible = ref(false);
 const editingId = ref(0);
-const model = reactive({ name: "", owner: "张明", status: true, budget: 10000 });
-const rows = ref<ProjectRow[]>(
-  Array.from({ length: 23 }, (_, index) => ({
+const { locale } = useLocaleStore();
+const ownerKeys = ["core.demo.data.person.zhangming", "core.demo.data.person.lihua", "core.demo.data.person.wangfang"];
+const projectKeys = ["core.demo.example.sample.smart_campus", "core.demo.example.sample.campus_payment", "core.demo.example.sample.academic_service", "core.demo.example.sample.visitor_management"];
+const model = reactive({ name: "", owner: t(ownerKeys[0]), status: true, budget: 10000 });
+let sampleOwner = model.owner;
+function createRows(): ProjectRow[] {
+  return Array.from({ length: 23 }, (_, index) => ({
     id: index + 1,
-    name: ["智慧校园", "校园支付", "教务服务", "访客管理"][index % 4] + (index < 4 ? "平台" : `项目 ${index + 1}`),
-    owner: ["张明", "李华", "王芳"][index % 3],
+    name: t(projectKeys[index % 4]) + (index < 4 ? t("core.demo.example.sample.platform") : t("core.demo.example.sample.project_number", { index: index + 1 })),
+    owner: t(ownerKeys[index % 3]),
     status: index % 4 !== 3,
     budget: (index + 1) * 3600,
     image: avatar
-  }))
-);
-const fields: ProFormField[] = [
+  }));
+}
+const rows = ref<ProjectRow[]>(createRows());
+watch(locale, () => {
+  const nextOwner = t(ownerKeys[0]);
+  if (model.owner === sampleOwner) model.owner = nextOwner;
+  sampleOwner = nextOwner;
+  const previous = new Map(rows.value.map(row => [row.id, { name: row.name, owner: row.owner }]));
+  const localized = new Map(createRows().map(row => [row.id, row]));
+  rows.value = rows.value.map(row => {
+    const before = previous.get(row.id);
+    const source = localized.get(row.id);
+    return source && before
+      ? { ...row, name: row.name === before.name ? source.name : row.name, owner: row.owner === before.owner ? source.owner : row.owner }
+      : row;
+  });
+});
+const fields = computed<ProFormField[]>(() => [
   {
     prop: "name",
-    label: "项目名称",
+    label: t("core.demo.example.3e7255522b"),
     component: "input",
-    rules: [{ required: true, message: "请输入项目名称", trigger: "blur" }]
+    rules: [{ required: true, message: t("core.demo.example.9695a594d5"), trigger: "blur" }]
   },
   {
     prop: "owner",
-    label: "负责人",
+    label: t("core.demo.example.974d383f36"),
     component: "select",
-    options: ["张明", "李华", "王芳"].map(value => ({ label: value, value }))
+    options: ownerKeys.map(value => ({ label: t(value), value: t(value) }))
   },
-  { prop: "budget", label: "预算", component: "input-number", props: { min: 0, controlsPosition: "right" } },
-  { prop: "status", label: "启用状态", component: "switch" }
-];
-const columns: ColumnProps[] = [
+  { prop: "budget", label: t("core.demo.example.0dcf0e012a"), component: "input-number", props: { min: 0, controlsPosition: "right" } },
+  { prop: "status", label: t("core.demo.example.5691b3791b"), component: "switch" }
+]);
+const columns = computed<ColumnProps[]>(() => [
   { type: "selection", width: 48 },
   {
     prop: "image",
-    label: "图片",
+    label: t("core.demo.example.be8da62ea1"),
     width: 72,
     cellType: "image",
     imageProps: { src: scope => (active.value ? scope.row.image : ""), width: 32, height: 32 }
   },
-  { prop: "name", label: "项目名称", minWidth: 170, search: { el: "input", props: { placeholder: "输入项目名称" } } },
+  { prop: "name", label: t("core.demo.example.3e7255522b"), minWidth: 170, search: { el: "input", props: { placeholder: t("core.demo.example.a674cb55d5") } } },
   {
     prop: "owner",
-    label: "负责人",
+    label: t("core.demo.example.974d383f36"),
     minWidth: 100,
     search: { el: "select" },
-    enum: ["张明", "李华", "王芳"].map(value => ({ label: value, value }))
+    enum: ownerKeys.map(value => ({ label: t(value), value: t(value) }))
   },
-  { prop: "budget", label: "预算", minWidth: 110, cellType: "money", moneyProps: { prefix: "¥" } },
+  { prop: "budget", label: t("core.demo.example.0dcf0e012a"), minWidth: 110, cellType: "money", moneyProps: { prefix: "¥" } },
   {
     prop: "status",
-    label: "状态",
+    label: t("core.demo.example.62e951a692"),
     minWidth: 110,
     cellType: "status",
     statusProps: {
       activeValue: true,
       inactiveValue: false,
-      activeText: "启用",
-      inactiveText: "停用",
+      activeText: t("core.demo.example.d4e9ca3dd4"),
+      inactiveText: t("core.demo.example.d989e55188"),
       onChange: (value, scope) => {
         scope.row.status = Boolean(value);
       }
@@ -119,24 +139,24 @@ const columns: ColumnProps[] = [
   },
   {
     prop: "operation",
-    label: "操作",
+    label: t("core.demo.example.f3ea6d345e"),
     width: 120,
     cellType: "actions",
     actions: [
-      { label: "编辑", onClick: scope => openProject(scope.row as ProjectRow) },
-      { label: "删除", type: "danger", onClick: scope => removeProjects([scope.row.id]) }
+      { label: t("core.demo.example.a7f814c0a4"), onClick: scope => openProject(scope.row as ProjectRow) },
+      { label: t("core.demo.example.3755f56f2f"), type: "danger", onClick: scope => removeProjects([scope.row.id]) }
     ]
   }
-];
-const headerActions: HeaderActionProps[] = [
-  { label: "新增项目", onClick: () => openProject() },
+]);
+const headerActions = computed<HeaderActionProps[]>(() => [
+  { label: t("core.demo.example.3f6da571c7"), onClick: () => openProject() },
   {
-    label: "删除选中",
+    label: t("core.demo.example.42b7a0e011"),
     type: "danger",
     disabled: scope => !scope.isSelected,
     onClick: scope => removeProjects(scope.selectedList.map(row => row.id))
   }
-];
+]);
 onDeactivated(() => {
   visible.value = false;
 });
@@ -151,8 +171,8 @@ async function requestProjectTable(params: Record<string, any>) {
       data: [
         {
           id: 1000,
-          name: "校园应用",
-          owner: "张明",
+          name: t("core.demo.example.sample.campus_app"),
+          owner: t(ownerKeys[0]),
           status: true,
           budget: filtered.reduce((sum, row) => sum + row.budget, 0),
           image: avatar,
@@ -168,11 +188,12 @@ async function requestProjectTable(params: Record<string, any>) {
 /** 打开项目编辑表单。 */
 function openProject(row?: ProjectRow) {
   editingId.value = row?.id ?? 0;
+  if (!row) sampleOwner = t(ownerKeys[0]);
   Object.assign(
     model,
     row
       ? { name: row.name, owner: row.owner, status: row.status, budget: row.budget }
-      : { name: "", owner: "张明", status: true, budget: 10000 }
+      : { name: "", owner: t(ownerKeys[0]), status: true, budget: 10000 }
   );
   visible.value = true;
 }
@@ -195,7 +216,8 @@ function removeProjects(ids: number[]) {
 
 /** 关闭后重置表单及校验状态。 */
 function resetForm() {
-  Object.assign(model, { name: "", owner: "张明", status: true, budget: 10000 });
+  sampleOwner = t(ownerKeys[0]);
+  Object.assign(model, { name: "", owner: sampleOwner, status: true, budget: 10000 });
   dialogRef.value?.clearValidate();
 }
 </script>

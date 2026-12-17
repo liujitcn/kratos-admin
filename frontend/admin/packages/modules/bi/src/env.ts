@@ -4,8 +4,6 @@
  */
 import { computed, inject, provide, ref } from "vue";
 import type { ComputedRef, InjectionKey } from "vue";
-import { getLocaleText, useLocaleStore } from "@liujitcn/kratos-admin-core";
-import { BI_MESSAGES_EN, BI_MESSAGES_ZH } from "./bi-messages";
 import { resolveTheme, watchDark } from "./bi-core";
 import type { BiResolvedTheme } from "./bi-core";
 
@@ -54,35 +52,4 @@ export function useBiTheme(): ComputedRef<BiResolvedTheme> {
     const mode = env.themeMode();
     return resolveTheme(mode === "auto" ? fallback : mode);
   });
-}
-
-/** 从嵌套的 BI 内置语言包读取回退文案。 */
-function getBuiltinMessage(messages: Record<string, unknown>, key: string): string {
-  const value = key.split(".").reduce<unknown>((current, segment) => {
-    if (!current || typeof current !== "object") return undefined;
-    return (current as Record<string, unknown>)[segment];
-  }, messages);
-  return typeof value === "string" ? value : "";
-}
-
-/** 对 BI 组件内置文案执行管理端风格的插值。 */
-function interpolate(message: string, params: Record<string, unknown>): string {
-  return message.replace(/\{([A-Za-z0-9_]+)\}/g, (_, key: string) => String(params[key] ?? `{${key}}`));
-}
-
-/** 使用管理端现有 Vue I18n，并以 BI 内置语言包作为缺省回退。 */
-export function useBiI18n() {
-  const { locale } = useLocaleStore();
-
-  return {
-    t(key: string, params: Record<string, unknown> = {}) {
-      const currentLocale = locale.value;
-      const projectMessage = getLocaleText(currentLocale, key);
-      // 内置回退包仅有简中与英文：中文系语言（含 zh-TW，降级到简体）用中文包，
-      // ja-JP 等其余语言用英文包。项目语言包始终优先，仅当 key 缺失时才落到内置包。
-      const builtinMessages =
-        currentLocale === "zh-CN" || currentLocale === "zh-TW" ? BI_MESSAGES_ZH : BI_MESSAGES_EN;
-      return interpolate(projectMessage || getBuiltinMessage(builtinMessages, key) || key, params);
-    }
-  };
 }

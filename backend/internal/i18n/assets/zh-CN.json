@@ -2267,6 +2267,9 @@
   "legacy.error.4901070bdec3330a": {
     "other": "查询数据访问日志详情失败"
   },
+  "legacy.error.49072f62d1869be7": {
+    "other": "国际化自定义翻译键不能为空"
+  },
   "legacy.error.490b5cd41129c88f": {
     "other": "查询审批委托失败"
   },
@@ -2746,6 +2749,9 @@
   },
   "legacy.error.5efc308bfda54903": {
     "other": "撤销全部会话失败"
+  },
+  "legacy.error.5f1dce8b24fec9be": {
+    "other": "BI 跨租户查询需要默认租户的全部项目授权"
   },
   "legacy.error.5f2bea1131b1e985": {
     "other": "消息动作参数键名过长"
@@ -5384,6 +5390,9 @@
   "legacy.error.e744b6ce7a8acf92": {
     "other": "发送AI助手消息失败"
   },
+  "legacy.error.e7640d7fb85510a3": {
+    "other": "国际化自定义翻译内容不能为空"
+  },
   "legacy.error.e7c3fa9643b03f00": {
     "other": "删除OAuth登录方式失败"
   },
@@ -5560,6 +5569,9 @@
   },
   "legacy.error.f0c321fa54e7e4ed": {
     "other": "查询登录策略详情失败"
+  },
+  "legacy.error.f0f9e1744f2f4d0c": {
+    "other": "国际化自定义翻译占位符格式无效"
   },
   "legacy.error.f107a75fa6afd927": {
     "other": "当前终端不能使用这些插件，请到原终端处理"
@@ -8614,5 +8626,20 @@
   },
   "openapi.admin.bi_source.project_column": {
     "other": "项目隔离字段，未配置时不支持项目范围查询"
+  },
+  "system.base.tenant.notification.title": {
+    "other": "租户创建完成"
+  },
+  "system.base.tenant.notification.content": {
+    "other": "租户 {tenant} 已审批通过。管理员账号：{username}，初始密码：{password}，请登录后立即修改密码。"
+  },
+  "system.base.script.error.execution_failed": {
+    "other": "脚本执行失败"
+  },
+  "system.workflow.script.error.execution_failed": {
+    "other": "流程脚本执行失败"
+  },
+  "system.workflow.script.error.lease_expired": {
+    "other": "执行租约已过期，自动重试次数已耗尽，请人工重试"
   }
 }

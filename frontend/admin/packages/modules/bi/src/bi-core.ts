@@ -34,9 +34,6 @@ export type { BiChartEvent, ChartEngine, ChartHandle } from "./engine/types";
 // 图型注册表（引擎适配器包扩展设计器图型）
 export { registerChartType, getChartTypes, getEngineForType } from "./engine/chart-types";
 
-// 文案包（纯数据）
-export { BI_MESSAGES_ZH, BI_MESSAGES_EN } from "./bi-messages";
-
 import { installEchartsEngine } from "./engine/echarts";
 
 // 包加载即注册内置引擎

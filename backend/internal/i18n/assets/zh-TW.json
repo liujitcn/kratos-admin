@@ -2267,6 +2267,9 @@
   "legacy.error.4901070bdec3330a": {
     "other": "查詢資料存取日誌詳情失敗"
   },
+  "legacy.error.49072f62d1869be7": {
+    "other": "國際化自訂翻譯鍵不能為空"
+  },
   "legacy.error.490b5cd41129c88f": {
     "other": "查詢審批委託失敗"
   },
@@ -2746,6 +2749,9 @@
   },
   "legacy.error.5efc308bfda54903": {
     "other": "撤銷全部工作階段失敗"
+  },
+  "legacy.error.5f1dce8b24fec9be": {
+    "other": "BI 跨租戶查詢需要預設租戶的全部專案授權"
   },
   "legacy.error.5f2bea1131b1e985": {
     "other": "訊息動作參數鍵名過長"
@@ -5384,6 +5390,9 @@
   "legacy.error.e744b6ce7a8acf92": {
     "other": "傳送AI助手訊息失敗"
   },
+  "legacy.error.e7640d7fb85510a3": {
+    "other": "國際化自訂翻譯內容不能為空"
+  },
   "legacy.error.e7c3fa9643b03f00": {
     "other": "刪除 OAuth 登入方式失敗"
   },
@@ -5560,6 +5569,9 @@
   },
   "legacy.error.f0c321fa54e7e4ed": {
     "other": "查詢登入策略詳情失敗"
+  },
+  "legacy.error.f0f9e1744f2f4d0c": {
+    "other": "國際化自訂翻譯佔位符格式無效"
   },
   "legacy.error.f107a75fa6afd927": {
     "other": "當前用戶端不能使用這些外掛，請到原用戶端處理"
@@ -8614,5 +8626,20 @@
   },
   "openapi.admin.bi_source.project_column": {
     "other": "專案隔離欄位，未設定時不支援專案範圍查詢"
+  },
+  "system.base.tenant.notification.title": {
+    "other": "租戶建立完成"
+  },
+  "system.base.tenant.notification.content": {
+    "other": "租戶 {tenant} 已審核通過。管理員帳號：{username}，初始密碼：{password}，請登入後立即修改密碼。"
+  },
+  "system.base.script.error.execution_failed": {
+    "other": "腳本執行失敗"
+  },
+  "system.workflow.script.error.execution_failed": {
+    "other": "流程腳本執行失敗"
+  },
+  "system.workflow.script.error.lease_expired": {
+    "other": "執行租約已過期，自動重試次數已用盡，請人工重試"
   }
 }

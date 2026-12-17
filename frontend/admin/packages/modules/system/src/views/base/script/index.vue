@@ -36,7 +36,7 @@
         </el-form-item>
       </el-form>
       <el-alert v-if="testResult" :type="testResult.success ? 'success' : 'error'" :title="testResult.success ? t('system.base.script.test.success') : t('system.base.script.test.failed')" show-icon :closable="false">
-        <template v-if="!testResult.success">{{ testResult.error }}</template>
+        <template v-if="!testResult.success">{{ resolvePersistedMessage(testResult.error) }}</template>
       </el-alert>
       <template v-if="testResult?.success">
         <div class="result-title">{{ t('system.base.script.test.output') }} · {{ testResult.duration_ms }}ms</div>
@@ -66,6 +66,7 @@ import { useAuthButtons } from "@liujitcn/kratos-admin-core/auth";
 import { buildPageRequest } from "@liujitcn/kratos-admin-core/table";
 import { formatJson } from "@liujitcn/kratos-admin-core/format";
 import { t } from "@liujitcn/kratos-admin-core";
+import { resolvePersistedMessage } from "../../../utils/persisted-message";
 import router, { navigateTo } from "@liujitcn/kratos-admin-core/navigation";
 import { defBaseScriptService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_script";
 import type { BaseScript, BaseScriptForm, PageBaseScriptRequest, TestRunBaseScriptResponse } from "@liujitcn/kratos-admin-system/rpc/system/admin/v1/base_script";

@@ -534,6 +534,10 @@
   "system.base.job.placeholder.invoke_target": "請輸入呼叫目標",
   "system.base.job.placeholder.name": "請輸入任務名稱",
   "system.base.job.resource": "定時任務",
+  "system.base.job.result.ai_automation_completed": "AI自動化掃描完成，結果請查看執行記錄",
+  "system.base.job.result.mqtt_message_retention_completed": "MQTT 訊息保留清理完成，刪除 {Count} 筆記錄",
+  "system.base.job.error.mqtt_message_query_failed": "查詢過期 MQTT 訊息失敗",
+  "system.base.job.error.mqtt_message_delete_failed": "刪除過期 MQTT 訊息失敗",
   "system.base.job.result.i18n_no_target_locales": "沒有啟用的目標語言",
   "system.base.job.result.i18n_translated_count": "產生機器翻譯 {Count} 條",
   "system.base.job.result.i18n_translator_disabled": "機器翻譯功能未啟用",
@@ -2393,5 +2397,8 @@
   "system.demo.docs.entry.LogTable": "日誌表格",
   "system.demo.docs.entry.Notification": "訊息通知",
   "system.demo.docs.entry.ChangePasswordForm": "變更密碼表單",
-  "system.demo.docs.entry.ForcedPasswordDialog": "強制變更密碼彈窗"
+  "system.demo.docs.entry.ForcedPasswordDialog": "強制變更密碼彈窗",
+  "system.base.script.error.execution_failed": "腳本執行失敗",
+  "system.workflow.script.error.execution_failed": "流程腳本執行失敗",
+  "system.workflow.script.error.lease_expired": "執行租約已過期，自動重試次數已用盡，請人工重試"
 }

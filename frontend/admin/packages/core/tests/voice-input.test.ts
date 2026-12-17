@@ -55,6 +55,7 @@ test("点击停止后应立即退出录音态，不等待浏览器 onend", () =>
 
   try {
     const recognition = useSpeechRecognition({
+      locale: "en-US",
       onEnd: () => {
         endCount++;
       }
@@ -68,6 +69,7 @@ test("点击停止后应立即退出录音态，不等待浏览器 onend", () =>
     assert.equal(recognition.loading.value, false);
     assert.equal(endCount, 1);
     assert.ok(activeRecognition);
+    assert.equal((activeRecognition as unknown as { lang: string }).lang, "en-US");
     activeRecognition.onend?.();
     assert.equal(endCount, 1);
   } finally {
@@ -85,7 +87,7 @@ test("浏览器不支持语音识别时应提示错误并保留非录音态", ()
     recognition.start();
     assert.equal(recognition.loading.value, false);
     assert.equal(recognition.value.value, "");
-    assert.deepEqual(errors, [{ code: -1, message: "Speech recognition is not supported by this browser" }]);
+    assert.deepEqual(errors, [{ code: -1, message: "core.speech.error.unsupported" }]);
   } finally {
     Object.assign(globalThis, { window: previousWindow });
   }

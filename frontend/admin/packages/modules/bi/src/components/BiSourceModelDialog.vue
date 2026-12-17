@@ -174,7 +174,7 @@
                   <el-text tag="strong">{{ t('bi.source.model.field.dimensions') }}</el-text>
                   <el-text size="small" type="info">{{ t('bi.source.model.hint.dimension') }}</el-text>
                 </div>
-                <el-text size="small" type="info" v-if="model.dimensions.length">{{ model.dimensions.length }} 项</el-text>
+                <el-text size="small" type="info" v-if="model.dimensions.length">{{ t('bi.source.model.field.item_count', { count: model.dimensions.length }) }}</el-text>
               </header>
               <p v-if="!model.dimensions.length" class="source-model__list-empty">{{ t('bi.source.model.dimensions_empty') }}</p>
               <div v-else class="source-model__field-rows">

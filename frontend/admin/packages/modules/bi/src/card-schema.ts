@@ -83,7 +83,7 @@ export function buildCardChart(
           ? {
               ...(compareValue !== undefined && compareValue !== "" ? { compareValue } : {}),
               ...(change
-                ? { compareLabel: item.compareLabel || "较昨日", delta: change.delta, trend: change.trend }
+                ? { compareLabel: item.compareLabel || "", delta: change.delta, trend: change.trend }
                 : {})
             }
           : {})

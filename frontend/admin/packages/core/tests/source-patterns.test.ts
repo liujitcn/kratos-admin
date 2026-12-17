@@ -25,7 +25,7 @@ test("POSIX 路径转义特殊字符并限制源码目录和文件类型", () =>
 test("纯表格的团队筛选不复用城市级联树", async () => {
   const source = await readFile(join(process.cwd(), "src/views/demo/table/index.vue"), "utf8");
   const data = await readFile(join(process.cwd(), "src/views/demo/demo-data.ts"), "utf8");
-  assert.match(data, /export const demoOwnerGroupTree/);
-  assert.match(source, /demoOwnerGroupTree/);
-  assert.doesNotMatch(source, /const ownerGroupOptions = demoRegionTree/);
+  assert.match(data, /export function getDemoOwnerGroupTree/);
+  assert.match(source, /getDemoOwnerGroupTree/);
+  assert.doesNotMatch(source, /const ownerGroupOptions = .*getDemoRegionTree/);
 });

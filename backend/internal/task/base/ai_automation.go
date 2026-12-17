@@ -3,6 +3,7 @@ package base
 import (
 	"context"
 
+	"github.com/liujitcn/kratos-admin/backend/internal/i18n"
 	"github.com/liujitcn/kratos-admin/backend/pkg/aiautomation"
 )
 
@@ -23,5 +24,5 @@ func (t *AiAutomationTask) Exec(ctx context.Context, _ map[string]string) ([]str
 	if err != nil {
 		return nil, err
 	}
-	return []string{"AI自动化扫描完成，结果请查看执行记录"}, nil
+	return []string{i18n.EncodeMessage("system.base.job.result.ai_automation_completed", nil)}, nil
 }

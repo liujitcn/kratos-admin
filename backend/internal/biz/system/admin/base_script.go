@@ -10,6 +10,7 @@ import (
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/scripting"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
+	"github.com/liujitcn/kratos-admin/backend/internal/i18n"
 	commonv1 "github.com/liujitcn/kratos-core/api/gen/go/common/v1"
 	"github.com/liujitcn/kratos-core/biz"
 	"github.com/liujitcn/kratos-core/errorsx"
@@ -197,12 +198,12 @@ func (c *BaseScriptCase) testRunBaseScript(ctx context.Context, req *adminv1.Tes
 	}
 	response := &adminv1.TestRunBaseScriptResponse{Success: err == nil}
 	if err != nil {
-		response.Error = err.Error()
+		response.Error = i18n.EncodeMessage("system.base.script.error.execution_failed", map[string]string{"detail": err.Error()})
 	} else {
 		response.OutputJson, err = scripting.MarshalOutput(output)
 		if err != nil {
 			response.Success = false
-			response.Error = err.Error()
+			response.Error = i18n.EncodeMessage("system.base.script.error.execution_failed", map[string]string{"detail": err.Error()})
 		}
 	}
 	response.DurationMs = time.Since(started).Milliseconds()

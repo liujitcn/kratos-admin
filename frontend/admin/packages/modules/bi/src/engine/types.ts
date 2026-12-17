@@ -31,7 +31,7 @@ export interface ChartEngine {
   /** 挂载容器并渲染首帧（option 由 compile 产出） */
   mount(el: HTMLElement, option: unknown): ChartHandle;
   /** schema + 行数据 + 主题 → 引擎原生 option */
-  compile(chart: BiChartSchema, rows: BiRow[], theme: BiResolvedTheme): unknown;
+  compile(chart: BiChartSchema, rows: BiRow[], theme: BiResolvedTheme, locale?: string): unknown;
   /** 订阅归一化点击事件 */
   bindEvents(handle: ChartHandle, cb: (e: BiChartEvent) => void): void;
 }

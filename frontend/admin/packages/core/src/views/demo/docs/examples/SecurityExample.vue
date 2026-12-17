@@ -1,26 +1,27 @@
 <template>
   <div v-if="active" class="security-example">
     <template v-if="componentId === 'SecretInput'">
-      <SecretInput v-model="password" placeholder="输入示例密钥" />
-      <el-text tag="p" class="example-tip">点击眼睛切换本地输入的明文与掩码，不读取账号密钥。</el-text>
+      <SecretInput v-model="password" :placeholder="t('core.demo.example.87c57a143f')" />
+      <el-text tag="p" class="example-tip">{{ t('core.demo.example.78e5a1aef6') }}</el-text>
     </template>
     <template v-else-if="componentId === 'PasswordStrength'">
-      <el-input v-model="password" type="password" show-password placeholder="输入示例密码" />
-      <PasswordStrength :password="password" tip="建议使用至少 8 位字符，组合大小写字母、数字和符号。" />
+      <el-input v-model="password" type="password" show-password :placeholder="t("core.demo.example.b90014f2ff")" />
+      <PasswordStrength :password="password" :tip="t("core.demo.example.f357e48fbf")" />
     </template>
     <template v-else-if="componentId === 'MfaSetupPanel'">
       <MfaSetupPanel :uri="setupUri" />
-      <el-text tag="p" class="example-tip">此二维码使用公开演示密钥，仅用于查看绑定面板。</el-text>
+      <el-text tag="p" class="example-tip">{{ t('core.demo.example.extra003') }}</el-text>
     </template>
     <template v-else>
-      <el-button type="primary" @click="visible = true">查看示例恢复码</el-button>
-      <el-text tag="p" class="example-tip" role="status">{{ saved ? "已确认保存演示恢复码。" : "可查看、复制并确认保存恢复码。" }}</el-text>
+      <el-button type="primary" @click="visible = true">{{ t('core.demo.example.extra004') }}</el-button>
+      <el-text tag="p" class="example-tip" role="status">{{ saved ? t("core.demo.example.4c2564cf40") : t("core.demo.example.b834e11b0f") }}</el-text>
       <MfaRecoveryCodesDialog v-model="visible" :codes="codes" @confirm="saved = true" />
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
+import { t } from "@/locales";
 import { onDeactivated, ref } from "vue";
 import SecretInput from "@/components/ProForm/components/SecretInput.vue";
 import PasswordStrength from "@/components/PasswordStrength/index.vue";

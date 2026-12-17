@@ -2267,6 +2267,9 @@
   "legacy.error.4901070bdec3330a": {
     "other": "データアクセスログ詳細の照会に失敗しました"
   },
+  "legacy.error.49072f62d1869be7": {
+    "other": "カスタム翻訳のキーを空にすることはできません"
+  },
   "legacy.error.490b5cd41129c88f": {
     "other": "承認委任の検索に失敗"
   },
@@ -2746,6 +2749,9 @@
   },
   "legacy.error.5efc308bfda54903": {
     "other": "すべてのセッションの取り消しに失敗しました"
+  },
+  "legacy.error.5f1dce8b24fec9be": {
+    "other": "テナント横断の BI クエリには、デフォルトテナントのすべてのプロジェクト権限が必要です"
   },
   "legacy.error.5f2bea1131b1e985": {
     "other": "メッセージアクションパラメータのキー名が長すぎます"
@@ -5384,6 +5390,9 @@
   "legacy.error.e744b6ce7a8acf92": {
     "other": "AIアシスタントメッセージの送信に失敗しました"
   },
+  "legacy.error.e7640d7fb85510a3": {
+    "other": "カスタム翻訳の内容を空にすることはできません"
+  },
   "legacy.error.e7c3fa9643b03f00": {
     "other": "OAuthログイン方式を削除できませんでした"
   },
@@ -5560,6 +5569,9 @@
   },
   "legacy.error.f0c321fa54e7e4ed": {
     "other": "ログインポリシー詳細の照会に失敗しました"
+  },
+  "legacy.error.f0f9e1744f2f4d0c": {
+    "other": "カスタム翻訳のプレースホルダー形式が無効です"
   },
   "legacy.error.f107a75fa6afd927": {
     "other": "現在のクライアントではこれらのプラグインを使用できません。元のクライアントで操作してください"
@@ -8614,5 +8626,20 @@
   },
   "openapi.admin.bi_source.project_column": {
     "other": "プロジェクト分離列。プロジェクト範囲のクエリには必須"
+  },
+  "system.base.tenant.notification.title": {
+    "other": "テナント作成完了"
+  },
+  "system.base.tenant.notification.content": {
+    "other": "テナント {tenant} が承認されました。管理者アカウント：{username}、初期パスワード：{password}。ログイン後すぐに変更してください。"
+  },
+  "system.base.script.error.execution_failed": {
+    "other": "スクリプトの実行に失敗しました"
+  },
+  "system.workflow.script.error.execution_failed": {
+    "other": "ワークフロースクリプトの実行に失敗しました"
+  },
+  "system.workflow.script.error.lease_expired": {
+    "other": "実行リースの有効期限が切れ、自動再試行も上限に達しました。手動で再試行してください。"
   }
 }

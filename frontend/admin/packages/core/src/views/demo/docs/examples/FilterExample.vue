@@ -3,16 +3,16 @@
     <template v-if="componentId === 'TreeFilter'">
       <div class="tree-example">
         <TreeFilter
-          title="项目分类"
+          :title="t('core.demo.example.9b4201b8df')"
           :data="treeData"
           :multiple="multiple"
           :default-value="selected"
           @change="selected = $event"
         />
         <div class="tree-result">
-          <el-switch v-model="multiple" active-text="多选" inactive-text="单选" @change="selected = multiple ? [] : ''" />
-          <el-text tag="p" class="example-tip">选择结果：{{ JSON.stringify(selected) }}</el-text>
-          <el-text tag="p" class="example-tip">可以搜索节点名称，并展开或收起树。</el-text>
+          <el-switch v-model="multiple" :active-text="t('core.demo.example.83c68005f4')" :inactive-text="t('core.demo.example.3e886a9ca6')" @change="selected = multiple ? [] : ''" />
+          <el-text tag="p" class="example-tip">{{ t('core.demo.example.selection_result', { value: JSON.stringify(selected) }) }}</el-text>
+          <el-text tag="p" class="example-tip">{{ t('core.demo.example.0305c147e3') }}</el-text>
         </div>
       </div>
     </template>
@@ -24,7 +24,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { t } from "@/locales";
+import { computed, ref } from "vue";
 import TreeFilter from "@/components/TreeFilter/index.vue";
 import SelectFilter from "@/components/SelectFilter/index.vue";
 
@@ -32,45 +33,45 @@ defineProps<{ componentId: string }>();
 const multiple = ref(false);
 const selected = ref<unknown>("");
 const filterDefaults = { status: "", channels: [""] };
-const treeData = [
+const treeData = computed(() => [
   {
     id: "campus",
-    label: "校园服务",
+    label: t("core.demo.example.sample.campus_service"),
     children: [
-      { id: "payment", label: "校园支付" },
-      { id: "visitor", label: "访客管理" }
+      { id: "payment", label: t("core.demo.example.sample.campus_payment") },
+      { id: "visitor", label: t("core.demo.example.sample.visitor_management") }
     ]
   },
   {
     id: "teaching",
-    label: "教学应用",
+    label: t("core.demo.example.sample.teaching_app"),
     children: [
-      { id: "course", label: "课程管理" },
-      { id: "schedule", label: "课表服务" }
+      { id: "course", label: t("core.demo.example.sample.course_management") },
+      { id: "schedule", label: t("core.demo.example.sample.schedule_service") }
     ]
   }
-];
-const filterData = [
+]);
+const filterData = computed(() => [
   {
-    title: "项目状态",
+    title: t("core.demo.example.61b3834232"),
     key: "status",
     options: [
-      { label: "全部", value: "" },
-      { label: "启用", value: "enabled" },
-      { label: "停用", value: "disabled" }
+      { label: t("core.demo.example.778fc8f994"), value: "" },
+      { label: t("core.demo.example.d4e9ca3dd4"), value: "enabled" },
+      { label: t("core.demo.example.d989e55188"), value: "disabled" }
     ]
   },
   {
-    title: "通知渠道",
+    title: t("core.demo.example.56807dfa08"),
     key: "channels",
     multiple: true,
     options: [
-      { label: "全部", value: "" },
-      { label: "电子邮件", value: "email" },
-      { label: "站内消息", value: "inbox" }
+      { label: t("core.demo.example.778fc8f994"), value: "" },
+      { label: t("core.demo.example.64b2c1c54c"), value: "email" },
+      { label: t("core.demo.example.925f26b9e1"), value: "inbox" }
     ]
   }
-];
+]);
 </script>
 
 <style scoped lang="scss">

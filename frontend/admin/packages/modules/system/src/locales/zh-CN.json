@@ -534,6 +534,10 @@
   "system.base.job.placeholder.invoke_target": "请输入调用目标",
   "system.base.job.placeholder.name": "请输入任务名称",
   "system.base.job.resource": "定时任务",
+  "system.base.job.result.ai_automation_completed": "AI自动化扫描完成，结果请查看执行记录",
+  "system.base.job.result.mqtt_message_retention_completed": "MQTT 消息保留清理完成，删除 {Count} 条记录",
+  "system.base.job.error.mqtt_message_query_failed": "查询过期 MQTT 消息失败",
+  "system.base.job.error.mqtt_message_delete_failed": "删除过期 MQTT 消息失败",
   "system.base.job.result.i18n_no_target_locales": "没有启用的目标语言",
   "system.base.job.result.i18n_translated_count": "生成机器译文 {Count} 条",
   "system.base.job.result.i18n_translator_disabled": "机器翻译功能未启用",
@@ -2393,5 +2397,8 @@
   "system.demo.docs.entry.LogTable": "日志表格",
   "system.demo.docs.entry.Notification": "消息通知",
   "system.demo.docs.entry.ChangePasswordForm": "修改密码表单",
-  "system.demo.docs.entry.ForcedPasswordDialog": "强制改密弹窗"
+  "system.demo.docs.entry.ForcedPasswordDialog": "强制改密弹窗",
+  "system.base.script.error.execution_failed": "脚本执行失败",
+  "system.workflow.script.error.execution_failed": "流程脚本执行失败",
+  "system.workflow.script.error.lease_expired": "执行租约已过期，自动重试次数已耗尽，请人工重试"
 }

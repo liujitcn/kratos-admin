@@ -37,17 +37,17 @@
 
 <script setup lang="ts">
 import { confirmAction } from "@/utils";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { CirclePlus, Delete, EditPen, Plus, View } from "@element-plus/icons-vue";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@/components/ProTable/interface";
 import ProTable from "@/components/ProTable";
-import { t } from "@/locales";
+import { t, useLocaleStore } from "@/locales";
 
 import DemoFormDialog from "../components/DemoFormDialog.vue";
 import DemoDetailDrawer from "../components/DemoDetailDrawer.vue";
 import type { DemoCatalog, DemoDetailModel } from "../demo-data";
-import { STATUS_DISABLE, STATUS_ENABLE, demoCatalogTree } from "../demo-data";
+import { STATUS_DISABLE, STATUS_ENABLE, getDemoCatalogTree } from "../demo-data";
 
 defineOptions({
   name: "DemoTreeGrid",
@@ -63,16 +63,39 @@ const detailModel = ref<DemoDetailModel | null>(null);
  * 目录树本地数据副本：新增子级/删除在这份副本上递归操作。
  * 真实项目由后端返回树形列表，前端只负责展示。
  */
-const catalogList = ref<DemoCatalog[]>(structuredClone(demoCatalogTree));
+const catalogList = ref<DemoCatalog[]>(getDemoCatalogTree());
+const { locale } = useLocaleStore();
 
 /** 是否默认展开全部节点：工具按钮切换，透传给 el-table 的 default-expand-all。 */
 const expandAll = ref(false);
 
 /** 状态枚举选项：tag 形态展示（success/info 两色）。 */
-const statusTagOptions = [
+const statusTagOptions = computed(() => [
   { label: t("common.status.enabled"), value: STATUS_ENABLE, tagType: "success" },
   { label: t("common.status.disabled"), value: STATUS_DISABLE, tagType: "info" }
-];
+]);
+
+watch(locale, () => {
+  const localized = new Map<number, DemoCatalog>();
+  const indexNodes = (nodes: DemoCatalog[]) => {
+    nodes.forEach(node => {
+      localized.set(node.id, node);
+      if (node.children) indexNodes(node.children);
+    });
+  };
+  indexNodes(getDemoCatalogTree());
+  const refresh = (nodes: DemoCatalog[]): DemoCatalog[] =>
+    nodes.map(node => {
+      const source = localized.get(node.id);
+      return {
+        ...node,
+        name: source?.name ?? node.name,
+        owner: source?.owner ?? node.owner,
+        children: node.children ? refresh(node.children) : undefined
+      };
+    });
+  catalogList.value = refresh(catalogList.value);
+});
 
 /**
  * 表格列配置：首列 name 即树形展开列（el-table 会自动在该列前加展开箭头）。
@@ -88,7 +111,7 @@ const columns = computed<ColumnProps[]>(() => [
     minWidth: 90,
     align: "center",
     tag: true,
-    enum: statusTagOptions
+    enum: statusTagOptions.value
   },
   { prop: "doc_count", label: t("core.demo.grid.field.doc_count"), minWidth: 100, align: "right" },
   {

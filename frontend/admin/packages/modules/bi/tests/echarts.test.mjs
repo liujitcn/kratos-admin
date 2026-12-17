@@ -28,6 +28,7 @@ registerHooks({
 const { compileEcharts, createEchartsEngine } = await import("../src/engine/echarts.ts");
 const { BI_THEME_LIGHT } = await import("../src/theme/index.ts");
 const { createDimensionLabelFormatter } = await import("../src/dataset/labels.ts");
+const { formatNumber } = await import("../src/dataset/transform.ts");
 const { buildCardChart } = await import("../src/card-schema.ts");
 const { dashboardResults, dashboardSnapshotCard } = await import("../src/bi-dashboard-schema.ts");
 echarts.use(SVGRenderer);
@@ -323,4 +324,12 @@ test("所有分类图型共用日期短标签，提示数据及桑基节点关�
       else assert.equal(option.series[0].data[0].children[0].name, date);
     }
   }
+});
+
+test("BI 日期标签与数字格式跟随语言区域", () => {
+  assert.equal(createDimensionLabelFormatter(["2026-06-01"], "consume_month", "en-US")("2026-06-01"), "Jun");
+  assert.equal(createDimensionLabelFormatter(["2026-06-23 14:00:00"], "consume_hour", "ja-JP")("2026-06-23 14:00:00"), "14時");
+  assert.equal(createDimensionLabelFormatter(["2026-06-23"], "", "en-US")("2026-06-23"), "06/23");
+  assert.equal(formatNumber(12345.5, { thousand: true, decimals: 1 }, "en-US"), "12,345.5");
+  assert.equal(formatNumber(12345.5, { thousand: true, decimals: 1 }, "de-DE"), "12.345,5");
 });

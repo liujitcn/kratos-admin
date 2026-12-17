@@ -128,7 +128,7 @@ export function aggregateRows(
 }
 
 /** 按图表排序配置对数据行排序（不改变原数组），以首个维度为键、首个度量为次键。 */
-export function sortRows(rows: BiRow[], chart: BiChartSchema): BiRow[] {
+export function sortRows(rows: BiRow[], chart: BiChartSchema, locale = "zh-CN"): BiRow[] {
   const sort: BiChartSort | undefined = chart.sort;
   if (!sort) return rows;
   const dim = chart.encoding?.dimension ?? "";
@@ -138,18 +138,18 @@ export function sortRows(rows: BiRow[], chart: BiChartSchema): BiRow[] {
     if (sort.by === "measure" && measure) {
       return (toNumber(a[measure]) - toNumber(b[measure])) * dir;
     }
-    return String(a[dim] ?? "").localeCompare(String(b[dim] ?? ""), "zh-CN") * dir;
+    return String(a[dim] ?? "").localeCompare(String(b[dim] ?? ""), locale) * dir;
   });
   return sort.topN && sort.topN > 0 ? sorted.slice(0, sort.topN) : sorted;
 }
 
 /** 渲染管线：过滤 → 聚合 → 排序/TopN，返回供 compile 消费的行 */
-export function transformRows(chart: BiChartSchema, inputRows: BiRow[]): BiRow[] {
+export function transformRows(chart: BiChartSchema, inputRows: BiRow[], locale = "zh-CN"): BiRow[] {
   let rows = applyFilters(inputRows, chart.filters);
   if (shouldAggregate(chart)) {
     rows = aggregateRows(rows, chart);
   }
-  rows = sortRows(rows, chart);
+  rows = sortRows(rows, chart, locale);
   return rows;
 }
 
@@ -182,11 +182,14 @@ export function inferFieldType(rows: BiRow[] | undefined, field: string): BiFiel
 
 export function formatNumber(
   value: number,
-  format?: { decimals?: number; thousand?: boolean; prefix?: string; suffix?: string }
+  format?: { decimals?: number; thousand?: boolean; prefix?: string; suffix?: string },
+  locale = "zh-CN"
 ): string {
-  let n = Number.isFinite(value) ? value : 0;
-  if (format?.decimals !== undefined) n = Number(n.toFixed(format.decimals));
-  let str = String(n);
-  if (format?.thousand) str = str.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const n = Number.isFinite(value) ? value : 0;
+  const str = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: format?.decimals ?? 0,
+    maximumFractionDigits: format?.decimals ?? (Number.isInteger(n) ? 0 : 20),
+    useGrouping: format?.thousand ?? false
+  }).format(n);
   return (format?.prefix ?? "") + str + (format?.suffix ?? "");
 }

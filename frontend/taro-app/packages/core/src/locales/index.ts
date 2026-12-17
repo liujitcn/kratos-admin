@@ -165,6 +165,7 @@ export function applyCustomLocaleMessages(customs: I18nCustomItem[]): void {
     customs.forEach((item) => {
       if (parseSupportedLocale(item.locale) !== locale || !item.key || !item.value) return
       if (!Object.prototype.hasOwnProperty.call(messages, item.key)) return
+      if (!hasMatchingLocalePlaceholders('custom', item.key, item.value, defaultLocaleMessages.get(DEFAULT_LOCALE)?.[item.key] ?? '')) return
       messages[item.key] = item.value
     })
     localeMessages.set(locale, messages)

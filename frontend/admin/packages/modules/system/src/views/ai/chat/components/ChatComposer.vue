@@ -183,7 +183,7 @@ import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from "vue
 import { useRouter } from "vue-router";
 import { ArrowRight, BookOpen, Check, ChevronDown, CircleAlert, FileUp, Info, LoaderCircle, Mic, MicOff, Paperclip, Send, Settings, X } from "@lucide/vue";
 import type { PopoverInstance } from "element-plus";
-import { resolveRequestErrorMessage, t, useSpeechRecognition } from "@liujitcn/kratos-admin-core";
+import { getCurrentLocale, resolveRequestErrorMessage, t, useSpeechRecognition } from "@liujitcn/kratos-admin-core";
 import type { SpeechRecognitionError } from "@liujitcn/kratos-admin-core";
 import { navigateTo } from "@liujitcn/kratos-admin-core/navigation";
 import request from "@liujitcn/kratos-admin-core/request";
@@ -279,7 +279,8 @@ const { loading: recording, start: startRecord, stop: stopRecord } = useSpeechRe
     const text = recordText.replace(/\s+/g, " ").trim();
     if (text) inputText.value = voiceBaseText && !/\s$/.test(voiceBaseText) ? `${voiceBaseText} ${text}` : voiceBaseText + text;
   },
-  onError: showRecordError
+  onError: showRecordError,
+  locale: getCurrentLocale()
 });
 const voiceActionLabel = computed(() =>
   t(recording.value ? "system.ai.chat.action.stop_voice_input" : "system.ai.chat.action.voice_input")
@@ -366,6 +367,8 @@ function toggleRecord() {
 function showRecordError(error: SpeechRecognitionError) {
   if (error.code === -1) {
     voiceNotice.value = t("system.ai.chat.message.voice_unsupported");
+  } else if (error.code === -3) {
+    voiceNotice.value = t("core.speech.error.start_timeout");
   } else if (["not-allowed", "service-not-allowed", "permission-denied"].includes(error.error ?? "")) {
     voiceNotice.value = t("system.ai.chat.message.microphone_denied");
   } else {

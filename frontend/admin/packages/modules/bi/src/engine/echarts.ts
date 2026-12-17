@@ -136,18 +136,19 @@ function tooltipStyles(theme: BiResolvedTheme) {
 export function compileEcharts(
   chart: BiChartSchema,
   rows: BiRow[],
-  theme: BiResolvedTheme
+  theme: BiResolvedTheme,
+  locale = "zh-CN"
 ): BiEChartsOption {
   const enc = chart.encoding ?? {};
   const style = chart.style ?? {};
   const { thumbnail } = chart;
   const compact = chart.compact || thumbnail;
   const cols = getColumns(rows);
-  const dimensionLabel = createDimensionLabelFormatter(rows.map(row => row[enc.dimension ?? cols[0] ?? ""]), enc.dimension);
-  const seriesLabel = createDimensionLabelFormatter(rows.map(row => row[enc.series ?? cols[1] ?? ""]), enc.series);
+  const dimensionLabel = createDimensionLabelFormatter(rows.map(row => row[enc.dimension ?? cols[0] ?? ""]), enc.dimension, locale);
+  const seriesLabel = createDimensionLabelFormatter(rows.map(row => row[enc.series ?? cols[1] ?? ""]), enc.series, locale);
   const fmt = style.format;
   const palette = resolvePalette(style.palette, theme);
-  const fmtTooltip = fmt ? { valueFormatter: (v: unknown) => formatNumber(toNumber(v), fmt) } : {};
+  const fmtTooltip = fmt ? { valueFormatter: (v: unknown) => formatNumber(toNumber(v), fmt, locale) } : {};
   const base: BiEChartsOption = {
     backgroundColor: "transparent",
     color: palette,
@@ -163,7 +164,7 @@ export function compileEcharts(
   // 引擎原生透传：浅合并每个顶层键（嵌套覆盖用整键替换语义）
   const passthrough = (chart.options ?? {}) as object;
   // y 轴数值格式化
-  const yAxisLabel = fmt ? { formatter: (v: number) => formatNumber(v, fmt) } : {};
+  const yAxisLabel = fmt ? { formatter: (v: number) => formatNumber(v, fmt, locale) } : {};
 
   const labelOption = style.showLabel ? { label: { show: true, color: theme.subText } } : {};
   const cartesianLabels = new Map<string, { legend: string; tooltip: string }>();
@@ -181,12 +182,12 @@ export function compileEcharts(
     if (!thumbnail && cartesianLabels.size) {
       tooltip.formatter = params => {
         const items = Array.isArray(params) ? params : [params];
-        const { encodeHTML, addCommas } = echarts.format;
+        const { encodeHTML } = echarts.format;
         return [
           encodeHTML(items[0]?.name ?? ""),
           ...items.map(({ seriesName = "", value, marker }) => {
             const label = cartesianLabels.get(seriesName)?.tooltip ?? seriesName;
-            const text = value == null ? "-" : fmt ? formatNumber(toNumber(value), fmt) : addCommas(String(value));
+            const text = value == null ? "-" : fmt ? formatNumber(toNumber(value), fmt, locale) : new Intl.NumberFormat(locale, { useGrouping: true, maximumFractionDigits: 20 }).format(toNumber(value));
             return `${typeof marker === "string" ? marker : ""}${encodeHTML(label)}: ${encodeHTML(text)}`;
           }),
         ].join("<br>");
@@ -301,7 +302,7 @@ export function compileEcharts(
             label: {
               show: style.showLabel ?? true,
               color: theme.subText,
-              formatter: (p: any) => dimensionLabel(p.name) + (fmt ? ` ${formatNumber(toNumber(p.value), fmt)}` : ""),
+              formatter: (p: any) => dimensionLabel(p.name) + (fmt ? ` ${formatNumber(toNumber(p.value), fmt, locale)}` : ""),
             },
             data: rows.map((r) => ({
               name: String(r[dim] ?? ""),
@@ -375,7 +376,7 @@ export function compileEcharts(
             detail: {
               valueAnimation: true,
               formatter: fmt
-                ? (v: number) => formatNumber(v, fmt)
+                ? (v: number) => formatNumber(v, fmt, locale)
                 : "{value}",
               color: theme.text,
               fontSize: 22,
@@ -407,7 +408,7 @@ export function compileEcharts(
             width: "80%",
             sort: "descending",
             gap: 2,
-            label: { show: true, position: "inside", color: "#fff", formatter: (p: any) => dimensionLabel(p.name) + (fmt ? ` ${formatNumber(toNumber(p.value), fmt)}` : "") },
+            label: { show: true, position: "inside", color: "#fff", formatter: (p: any) => dimensionLabel(p.name) + (fmt ? ` ${formatNumber(toNumber(p.value), fmt, locale)}` : "") },
             data: sorted,
           },
         ],
@@ -430,7 +431,7 @@ export function compileEcharts(
             roam: false,
             nodeClick: false,
             breadcrumb: { show: false },
-            label: { show: true, color: "#fff", formatter: (p: any) => dimensionLabel(p.name) + (fmt ? ` ${formatNumber(toNumber(p.value), fmt)}` : "") },
+            label: { show: true, color: "#fff", formatter: (p: any) => dimensionLabel(p.name) + (fmt ? ` ${formatNumber(toNumber(p.value), fmt, locale)}` : "") },
             data: rows.map((r) => ({
               name: String(r[dim] ?? ""),
               value: toNumber(r[measure]),
@@ -589,8 +590,8 @@ export function createEchartsEngine(): ChartEngine {
       };
       return handle;
     },
-    compile(chart, rows, theme) {
-      return compileEcharts(chart, rows, theme);
+    compile(chart, rows, theme, locale) {
+      return compileEcharts(chart, rows, theme, locale);
     },
     bindEvents(handle, cb) {
       const inst = (handle as any).__echartsInstance as echarts.ECharts | undefined;

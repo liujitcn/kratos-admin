@@ -125,6 +125,8 @@ export function applyCustomLocaleMessages(customs: Array<{ locale?: string; key?
     const messages = { ...(defaultLocaleMessages.get(locale) ?? {}) };
     customs.forEach(item => {
       if (!item.locale || normalizeLocale(item.locale) !== locale || !item.key || !item.value || !Object.prototype.hasOwnProperty.call(messages, item.key)) return;
+      const sourceMessage = defaultLocaleMessages.get(DEFAULT_LOCALE)?.[item.key] ?? "";
+      if (!hasMatchingLocalePlaceholders("custom", item.key, item.value, sourceMessage)) return;
       messages[item.key] = item.value;
     });
     customLocaleMessages.set(locale, messages);

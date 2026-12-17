@@ -118,7 +118,7 @@
                     :closable="false"
                     show-icon
                   >
-                    <p class="script-run-error">{{ row.last_error }}</p>
+                    <p class="script-run-error">{{ resolvePersistedMessage(row.last_error) }}</p>
                   </el-alert>
                   <div class="script-run-payloads">
                     <div v-for="field in scriptPayloadFields" :key="field.prop" class="script-run-payload">
@@ -205,6 +205,7 @@ import { formatDateTime, formatJson } from "@liujitcn/kratos-admin-core/format";
 import { useTenantScope } from "@liujitcn/kratos-admin-core/tenant";
 import { buildPageRequest } from "@liujitcn/kratos-admin-core/table";
 import { t } from "@liujitcn/kratos-admin-core";
+import { resolvePersistedMessage } from "../../../utils/persisted-message";
 import type { ProFormField, ProFormOption } from "@liujitcn/kratos-admin-core/components/ProForm/interface";
 import { defWorkflowDefinitionService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/workflow_definition";
 import { defWorkflowTaskService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/workflow_task";

@@ -338,9 +338,12 @@ func (c *BaseTenantCase) completeTenantCreation(ctx context.Context, tenantID, n
 		if idempotencyKey == "" {
 			idempotencyKey = fmt.Sprintf("workflow:tenant-create:%d", tenantID)
 		}
-		content := fmt.Sprintf("租户 %s 已审批通过。管理员账号：%s，初始密码：%s，请登录后立即修改密码。", response.TenantCode, response.AdminUserName, response.InitialPassword)
+		locale := biz.LocaleFromContext(ctx)
+		content := c.catalog.Localize(locale, "zh-CN", "system.base.tenant.notification.content", map[string]any{
+			"tenant": response.TenantCode, "username": response.AdminUserName, "password": response.InitialPassword,
+		}, "Tenant {tenant} was approved. Administrator: {username}. Initial password: {password}. Change it immediately after signing in.")
 		_, err = notification.Publish(ctx, notification.Message{
-			TenantID: notificationTenantID, CategoryCode: workflowMessageCategory, Title: "租户创建完成", Content: content,
+			TenantID: notificationTenantID, CategoryCode: workflowMessageCategory, Title: c.localizeTenantDefault(locale, "system.base.tenant.notification.title", "Tenant created"), Content: content,
 			ContentFormat: basev1.MessageContentFormat_MESSAGE_CONTENT_FORMAT_PLAIN_TEXT,
 			Priority:      basev1.MessagePriority_MESSAGE_PRIORITY_NORMAL,
 			ActionType:    basev1.MessageActionType_MESSAGE_ACTION_TYPE_VIEW_KEY,

@@ -534,6 +534,10 @@
   "system.base.job.placeholder.invoke_target": "Enter target",
   "system.base.job.placeholder.name": "Enter job name",
   "system.base.job.resource": "Scheduled task",
+  "system.base.job.result.ai_automation_completed": "AI automation scan completed. Check the execution records for results",
+  "system.base.job.result.mqtt_message_retention_completed": "MQTT message retention cleanup completed. Deleted {Count} records",
+  "system.base.job.error.mqtt_message_query_failed": "Failed to query expired MQTT messages",
+  "system.base.job.error.mqtt_message_delete_failed": "Failed to delete expired MQTT messages",
   "system.base.job.result.i18n_no_target_locales": "No target languages are enabled",
   "system.base.job.result.i18n_translated_count": "Generated {Count} machine translations",
   "system.base.job.result.i18n_translator_disabled": "Machine translation is not enabled",
@@ -2393,5 +2397,8 @@
   "system.demo.docs.entry.LogTable": "Log table",
   "system.demo.docs.entry.Notification": "Notifications",
   "system.demo.docs.entry.ChangePasswordForm": "Change password form",
-  "system.demo.docs.entry.ForcedPasswordDialog": "Required password change dialog"
+  "system.demo.docs.entry.ForcedPasswordDialog": "Required password change dialog",
+  "system.base.script.error.execution_failed": "Script execution failed",
+  "system.workflow.script.error.execution_failed": "Workflow script execution failed",
+  "system.workflow.script.error.lease_expired": "The execution lease expired and all automatic retries were exhausted. Please retry manually."
 }

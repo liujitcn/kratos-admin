@@ -9,5 +9,5 @@ export { default as BiDesigner } from "./components/BiDesigner.vue";
 export { default as BiChart } from "./components/BiChart.vue";
 
 // 环境注入（主题跟随 / resolvers / 项目 i18n）
-export { provideBiEnv, useBiEnv, useBiTheme, useBiI18n } from "./env";
+export { provideBiEnv, useBiEnv, useBiTheme } from "./env";
 export type { BiEnv } from "./env";

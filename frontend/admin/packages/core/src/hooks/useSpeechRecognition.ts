@@ -49,6 +49,8 @@ type SpeechRecognitionOptions = {
   onEnd?: (text: string) => void;
   /** 识别结果回调。 */
   onResult?: (text: string) => void;
+  /** 浏览器识别语言，由宿主按当前区域注入。 */
+  locale?: string;
 };
 
 /** 增量累积语音识别结果，避免连续模式下 interim 结果重复计入已确认文本。 */
@@ -76,7 +78,7 @@ export function accumulateSpeechResultText(
 }
 
 /** useSpeechRecognition 创建浏览器语音识别实例，并统一结果、状态和卸载处理。 */
-export function useSpeechRecognition({ onError, onStart, onEnd, onResult }: SpeechRecognitionOptions = {}) {
+export function useSpeechRecognition({ onError, onStart, onEnd, onResult, locale = "zh-CN" }: SpeechRecognitionOptions = {}) {
   const loading = ref(false);
   const value = ref("");
   let recognition: SpeechRecognitionInstance | null = null;
@@ -105,7 +107,7 @@ export function useSpeechRecognition({ onError, onStart, onEnd, onResult }: Spee
     if (loading.value) return;
     const RecognitionConstructor = resolveRecognitionConstructor();
     if (!RecognitionConstructor) {
-      onError?.({ code: -1, message: "Speech recognition is not supported by this browser" });
+      onError?.({ code: -1, message: "core.speech.error.unsupported" });
       return;
     }
 
@@ -116,7 +118,7 @@ export function useSpeechRecognition({ onError, onStart, onEnd, onResult }: Spee
     const isCurrentRecognition = () => recognition === nextRecognition && recognitionSession === currentSession;
     nextRecognition.continuous = true;
     nextRecognition.interimResults = true;
-    nextRecognition.lang = "zh-CN";
+    nextRecognition.lang = locale;
     nextRecognition.onstart = () => {
       if (!isCurrentRecognition()) return;
       startAcknowledged = true;
@@ -170,7 +172,7 @@ export function useSpeechRecognition({ onError, onStart, onEnd, onResult }: Spee
       recognitionSession++;
       loading.value = false;
       recognition = null;
-      onError?.({ code: -3, message: "语音识别启动超时，请检查麦克风设备与浏览器授权" });
+      onError?.({ code: -3, message: "core.speech.error.start_timeout" });
     }, 5000);
   }
 

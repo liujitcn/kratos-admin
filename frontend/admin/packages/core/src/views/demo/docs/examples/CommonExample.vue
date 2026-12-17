@@ -1,8 +1,8 @@
 <template>
   <div v-if="active" class="component-common-example">
     <template v-if="componentId === 'SelectIcon'">
-      <SelectIcon v-model:icon-value="icon" title="选择图标" />
-      <el-text tag="p" class="example-tip">当前图标：{{ icon || "未选择" }}</el-text>
+      <SelectIcon v-model:icon-value="icon" :title="t('core.demo.example.ef6e0d1008')" />
+      <el-text tag="p" class="example-tip">{{ t('core.demo.example.current_icon', { value: icon ? icon : t('core.demo.example.not_selected') }) }}</el-text>
     </template>
     <template v-else-if="componentId === 'SvgIcon'">
       <svg class="svg-symbol" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -14,28 +14,29 @@
       <div class="icon-sizes">
         <SvgIcon v-for="size in [20, 32, 48]" :key="size" icon-class="circle" prefix="component-docs" :size="size" />
       </div>
-      <el-text tag="p" class="example-tip">按 SVG symbol 名称引用，同一图标可设置不同尺寸。</el-text>
+      <el-text tag="p" class="example-tip">{{ t('core.demo.example.extra014') }}</el-text>
     </template>
     <template v-else-if="componentId === 'SwitchDark'">
       <SwitchDark />
-      <el-text tag="p" class="example-tip">切换后立即应用当前管理端的明暗主题。</el-text>
+      <el-text tag="p" class="example-tip">{{ t('core.demo.example.extra015') }}</el-text>
     </template>
     <template v-else-if="componentId === 'LocaleSwitch'">
-      <div class="locale-control"><LocaleSwitch /><span>点击选择语言</span></div>
-      <el-text tag="p" class="example-tip">使用管理端全局语言设置；当前语言：{{ locale }}。</el-text>
+      <div class="locale-control"><LocaleSwitch /><span>{{ t('core.demo.example.extra016') }}</span></div>
+      <el-text tag="p" class="example-tip">{{ t('core.demo.example.current_locale', { value: locale }) }}</el-text>
     </template>
     <template v-else-if="componentId === 'Loading'">
-      <el-switch v-model="loading" active-text="显示加载状态" />
+      <el-switch v-model="loading" :active-text="t("core.demo.example.720c64815a")" />
       <div class="loading-example">
         <Loading v-if="loading" />
-        <el-text tag="p" v-else class="example-tip">内容已经准备就绪。</el-text>
+        <el-text tag="p" v-else class="example-tip">{{ t('core.demo.example.extra017') }}</el-text>
       </div>
     </template>
-    <div v-else class="error-example"><ErrorMessage code="404" :image="notFound" message="未找到你要访问的页面" /></div>
+    <div v-else class="error-example"><ErrorMessage code="404" :image="notFound" :message="t("core.demo.example.2b0863bfd5")" /></div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { t } from "@/locales";
 import { ref } from "vue";
 import SelectIcon from "@/components/SelectIcon/index.vue";
 import SvgIcon from "@/components/SvgIcon/index.vue";

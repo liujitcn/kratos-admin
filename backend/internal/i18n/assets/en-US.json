@@ -2267,6 +2267,9 @@
   "legacy.error.4901070bdec3330a": {
     "other": "Failed to query data access log detail"
   },
+  "legacy.error.49072f62d1869be7": {
+    "other": "The custom translation key cannot be empty"
+  },
   "legacy.error.490b5cd41129c88f": {
     "other": "Failed to query approval delegation"
   },
@@ -2746,6 +2749,9 @@
   },
   "legacy.error.5efc308bfda54903": {
     "other": "Failed to revoke all sessions"
+  },
+  "legacy.error.5f1dce8b24fec9be": {
+    "other": "Cross-tenant BI queries require full project authorization for the default tenant"
   },
   "legacy.error.5f2bea1131b1e985": {
     "other": "Message action parameter key name is too long"
@@ -5384,6 +5390,9 @@
   "legacy.error.e744b6ce7a8acf92": {
     "other": "Failed to send AI assistant message"
   },
+  "legacy.error.e7640d7fb85510a3": {
+    "other": "The custom translation cannot be empty"
+  },
   "legacy.error.e7c3fa9643b03f00": {
     "other": "Failed to delete the OAuth login provider"
   },
@@ -5560,6 +5569,9 @@
   },
   "legacy.error.f0c321fa54e7e4ed": {
     "other": "Failed to query login policy detail"
+  },
+  "legacy.error.f0f9e1744f2f4d0c": {
+    "other": "The custom translation contains an invalid placeholder"
   },
   "legacy.error.f107a75fa6afd927": {
     "other": "This client cannot use these plugins. Continue from the original client"
@@ -8614,5 +8626,20 @@
   },
   "openapi.admin.bi_source.project_column": {
     "other": "Project isolation column, required for project-scoped queries"
+  },
+  "system.base.tenant.notification.title": {
+    "other": "Tenant created"
+  },
+  "system.base.tenant.notification.content": {
+    "other": "Tenant {tenant} was approved. Administrator: {username}. Initial password: {password}. Change it immediately after signing in."
+  },
+  "system.base.script.error.execution_failed": {
+    "other": "Script execution failed"
+  },
+  "system.workflow.script.error.execution_failed": {
+    "other": "Workflow script execution failed"
+  },
+  "system.workflow.script.error.lease_expired": {
+    "other": "The execution lease expired and all automatic retries were exhausted. Please retry manually."
   }
 }

@@ -10,7 +10,7 @@
         <el-descriptions-item :label="t('system.base.script.log.field.version')">{{ detail.version }}</el-descriptions-item>
         <el-descriptions-item :label="t('system.base.script.log.field.duration')">{{ detail.duration_ms }}ms</el-descriptions-item>
       </el-descriptions>
-      <el-alert v-if="!detail.success" class="mt-4" type="error" :title="t('system.base.script.test.failed')" :description="detail.error" show-icon />
+      <el-alert v-if="!detail.success" class="mt-4" type="error" :title="t('system.base.script.test.failed')" :description="resolvePersistedMessage(detail.error)" show-icon />
     </ProDrawer>
   </div>
 </template>
@@ -25,6 +25,7 @@ import DictLabel from "@liujitcn/kratos-admin-core/components/Dict/DictLabel.vue
 import type { ColumnProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import { buildPageRequest } from "@liujitcn/kratos-admin-core/table";
 import { t } from "@liujitcn/kratos-admin-core";
+import { resolvePersistedMessage } from "../../../utils/persisted-message";
 import { defBaseScriptLogService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_script_log";
 import type { BaseScriptLog, PageBaseScriptLogRequest } from "@liujitcn/kratos-admin-system/rpc/system/admin/v1/base_script_log";
 import { BaseScriptLanguage } from "@liujitcn/kratos-admin-system/rpc/system/admin/v1/base_script";

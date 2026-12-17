@@ -19,7 +19,7 @@
     <TreeFilter
       label="name"
       :title="t('core.demo.tree.title.dept_tree')"
-      :data="demoDeptTree"
+      :data="deptTree"
       :default-value="deptFilterValue"
       @change="handleDeptChange"
     >
@@ -51,19 +51,19 @@
 
 <script setup lang="ts">
 import { confirmAction } from "@/utils";
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { CirclePlus, Delete, EditPen, View } from "@element-plus/icons-vue";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@/components/ProTable/interface";
 import ProTable from "@/components/ProTable";
 import TreeFilter from "@/components/TreeFilter/index.vue";
 import type { ProFormOption } from "@/components/ProForm/interface";
-import { getCurrentLocale, t } from "@/locales";
+import { getCurrentLocale, t, useLocaleStore } from "@/locales";
 
 import DemoFormDialog from "../components/DemoFormDialog.vue";
 import DemoDetailDrawer from "../components/DemoDetailDrawer.vue";
 import type { DemoDetailModel, DemoDeptNode, DemoEmployee } from "../demo-data";
-import { STATUS_DISABLE, STATUS_ENABLE, demoDeptTree, demoEmployees } from "../demo-data";
+import { STATUS_DISABLE, STATUS_ENABLE, getDemoDeptTree, getDemoEmployees } from "../demo-data";
 
 defineOptions({
   name: "DemoTreeTable",
@@ -86,13 +86,23 @@ const detailModel = ref<DemoDetailModel | null>(null);
  * 员工本地数据副本：删除/状态切换直接改这份副本。
  * 真实项目中这里不需要副本，直接调用 RPC 后刷新表格即可。
  */
-const employeeList = ref<DemoEmployee[]>([...demoEmployees]);
+const employeeList = ref<DemoEmployee[]>(getDemoEmployees());
+const { locale } = useLocaleStore();
+const deptTree = computed(() => getDemoDeptTree());
 
 /** 状态枚举选项：搜索下拉与表单回填共用。 */
-const statusOptions: ProFormOption[] = [
+const statusOptions = computed<ProFormOption[]>(() => [
   { label: t("common.status.enabled"), value: STATUS_ENABLE },
   { label: t("common.status.disabled"), value: STATUS_DISABLE }
-];
+]);
+
+watch(locale, () => {
+  const localized = new Map(getDemoEmployees().map(row => [row.id, row]));
+  employeeList.value = employeeList.value.map(row => {
+    const source = localized.get(row.id);
+    return source ? { ...row, name: source.name, avatar: source.avatar } : row;
+  });
+});
 
 /** 表格列配置：演示 radio 单选列、图片列、金额列、状态开关列与搜索项。 */
 const columns = computed<ColumnProps[]>(() => [
@@ -123,7 +133,7 @@ const columns = computed<ColumnProps[]>(() => [
     prop: "status",
     label: t("common.field.status"),
     minWidth: 100,
-    search: { el: "select", enum: statusOptions, order: 2 },
+    search: { el: "select", enum: statusOptions.value, order: 2 },
     cellType: "status",
     statusProps: {
       activeValue: STATUS_ENABLE,
@@ -325,7 +335,7 @@ function handleDelete(row: DemoEmployee) {
 
 /** 根据部门 ID 在静态树中查找部门名称（两级即可覆盖 Demo 数据）。 */
 function findDeptName(deptId: number): string {
-  for (const dept of demoDeptTree as DemoDeptNode[]) {
+  for (const dept of deptTree.value as DemoDeptNode[]) {
     if (Number(dept.id) === deptId) return dept.name;
     for (const child of dept.children ?? []) {
       if (Number(child.id) === deptId) return `${dept.name} / ${child.name}`;

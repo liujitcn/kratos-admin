@@ -2012,7 +2012,7 @@ func (c *WorkflowInstanceCase) recordScriptAttempt(ctx context.Context, run *mod
 	run.LastError = ""
 	if executionErr != nil {
 		run.Status = scriptFailed
-		run.LastError = executionErr.Error()
+		run.LastError = admini18n.EncodeMessage("system.workflow.script.error.execution_failed", map[string]string{"detail": executionErr.Error()})
 		run.NextRetryAt = new(time.Now().Add(time.Minute * time.Duration(1<<min(run.Attempts-1, 8))))
 	}
 	if err := c.saveScriptRun(ctx, run); err != nil {
@@ -2165,7 +2165,7 @@ func (c *WorkflowInstanceCase) executeTerminalScript(ctx context.Context, run *m
 		if !manual && run.Attempts >= scriptMaxAttempts {
 			if run.Status == scriptRunning {
 				run.Status = scriptFailed
-				run.LastError = "执行租约已过期，自动重试次数已耗尽，请人工重试"
+				run.LastError = admini18n.EncodeMessage("system.workflow.script.error.lease_expired", nil)
 				return c.saveScriptRun(ctx, run)
 			}
 			return nil
@@ -2210,7 +2210,7 @@ func (c *WorkflowInstanceCase) executeTerminalScript(ctx context.Context, run *m
 	run.LastError = ""
 	if executionErr != nil {
 		run.Status = scriptFailed
-		run.LastError = executionErr.Error()
+		run.LastError = admini18n.EncodeMessage("system.workflow.script.error.execution_failed", map[string]string{"detail": executionErr.Error()})
 		run.NextRetryAt = new(time.Now().Add(time.Minute * time.Duration(1<<min(run.Attempts-1, 8))))
 	}
 	// 请求或动作超时后仍需释放租约并记录失败，使用独立持久化上下文。
@@ -2437,7 +2437,7 @@ func (c *WorkflowInstanceCase) resumeWorkflowStart(ctx context.Context, run *mod
 			return nil
 		}
 		run.Status = scriptFailed
-		run.LastError = executionErr.Error()
+		run.LastError = admini18n.EncodeMessage("system.workflow.script.error.execution_failed", map[string]string{"detail": executionErr.Error()})
 		run.Attempts++
 		run.NextRetryAt = new(time.Now().Add(time.Minute * time.Duration(1<<min(run.Attempts-1, 8))))
 		return c.saveScriptRun(ctx, run)

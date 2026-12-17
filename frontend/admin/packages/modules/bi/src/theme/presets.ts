@@ -12,6 +12,7 @@
  */
 
 import type { BiResolvedTheme } from "./index";
+import { getCurrentLocale, getLocaleText, type SupportedLocale } from "@liujitcn/kratos-admin-core";
 import { resolveTheme } from "./index";
 
 /**
@@ -276,4 +277,11 @@ export function resolveDashboardTheme(
     theme: preset.palette ? { ...base, palette: preset.palette } : base,
     preset,
   };
+}
+
+/** 按当前语言返回仪表盘主题的展示名称。 */
+export function getBiThemePresetName(key: string, locale?: SupportedLocale): string {
+  const preset = BI_DASHBOARD_THEMES[key];
+  if (!preset) return key;
+  return getLocaleText(locale ?? getCurrentLocale(), `bi.dashboard.theme.${key}`) || preset.nameEn;
 }

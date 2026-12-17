@@ -2,43 +2,44 @@
   <div v-if="active">
     <template v-if="componentId === 'ECharts'">
       <el-radio-group v-model="chartType" size="small">
-        <el-radio-button value="bar">柱状图</el-radio-button>
-        <el-radio-button value="line">折线图</el-radio-button>
+        <el-radio-button value="bar">{{ t('core.demo.example.6b30b45238') }}</el-radio-button>
+        <el-radio-button value="line">{{ t('core.demo.example.f9d1df16ec') }}</el-radio-button>
       </el-radio-group>
       <div class="chart-example">
         <ECharts
           :key="globalStore.isDark ? 'dark' : 'light'"
           :theme="globalStore.isDark ? 'dark' : undefined"
           :option="option"
-          :on-click="event => (selected = `${event.name}：${event.value}`)"
+          :on-click="event => (selected = t('core.demo.example.sample.chart_selection', { name: String(event.name ?? ''), value: String(event.value ?? '') }))"
         />
       </div>
-      <el-text tag="p" class="example-tip" role="status">{{ selected || "点击图表数据查看回调结果。" }}</el-text>
+      <el-text tag="p" class="example-tip" role="status">{{ selected || t('core.demo.example.4cc8c33364') }}</el-text>
     </template>
-    <DataPanelCard v-else-if="componentId === 'DataPanelCard'" title="本月访问" description="最近四周的本地示例数据" primary>
-      <template #extra><el-button size="small" @click="visits += 120">模拟新增</el-button></template>
-      <div class="data-number">{{ visits.toLocaleString(getCurrentLocale()) }}<span>次访问</span></div>
+    <DataPanelCard v-else-if="componentId === 'DataPanelCard'" :title="t("core.demo.example.e11fa29222")" :description="t("core.demo.example.4d5a6a9c83")" primary>
+      <template #extra><el-button size="small" @click="visits += 120">{{ t('core.demo.example.extra011') }}</el-button></template>
+      <div class="data-number">{{ visits.toLocaleString(getCurrentLocale()) }}<span>{{ t('core.demo.example.extra012') }}</span></div>
       <div class="card-chart">
         <ECharts :key="globalStore.isDark ? 'dark' : 'light'" :theme="globalStore.isDark ? 'dark' : undefined" :option="option" />
       </div>
     </DataPanelCard>
     <template v-else>
-      <el-switch v-model="collapsed" active-text="折叠为一行" />
+      <el-switch v-model="collapsed" :active-text="t("core.demo.example.c9c52ba0d9")" />
       <Grid class="grid-example" :cols="{ xs: 1, sm: 2, md: 2, lg: 3, xl: 3 }" :gap="16" :collapsed="collapsed">
         <GridItem v-for="(item, index) in gridItems" :key="item.title" :index="index" :span="item.span" :xs="{ span: 1 }">
           <div class="grid-cell">
             <el-text tag="strong">{{ item.title }}</el-text>
-            ><span>{{ item.description }}</span>
+            <span>{{ item.description }}</span>
           </div>
         </GridItem>
       </Grid>
-      <el-text tag="p" class="example-tip">调整窗口宽度可观察响应式列数，最后一项跨两列。</el-text>
+      <el-text tag="p" class="example-tip">{{ t('core.demo.example.extra013') }}</el-text>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref } from "vue";
+import { t, useLocaleStore } from "@/locales";
+import { computed, defineAsyncComponent, ref, watch } from "vue";
 import DataPanelCard from "@/components/Card/DataPanelCard.vue";
 import Grid from "@/components/Grid/index.vue";
 import GridItem from "@/components/Grid/components/GridItem.vue";
@@ -53,19 +54,23 @@ const ECharts = defineAsyncComponent(() => import("@/components/ECharts/index.vu
 const globalStore = useGlobalStore();
 const chartType = ref<"bar" | "line">("bar");
 const selected = ref("");
+const { locale } = useLocaleStore();
+watch(locale, () => {
+  selected.value = "";
+});
 const visits = ref(12860);
 const collapsed = ref(false);
-const gridItems = [
-  { title: "项目概览", description: "占一列", span: 1 },
-  { title: "待办事项", description: "占一列", span: 1 },
-  { title: "运行状态", description: "占一列", span: 1 },
-  { title: "最近活动", description: "占两列，窄屏时占一列", span: 2 }
-];
+const gridItems = computed(() => [
+  { title: t("core.demo.example.4a3b2f039a"), description: t("core.demo.example.8c0fec088b"), span: 1 },
+  { title: t("core.demo.example.23f017bf57"), description: t("core.demo.example.8c0fec088b"), span: 1 },
+  { title: t("core.demo.example.2a4080ad9f"), description: t("core.demo.example.8c0fec088b"), span: 1 },
+  { title: t("core.demo.example.8764fbcf8d"), description: t("core.demo.example.5828e30273"), span: 2 }
+]);
 const option = computed<ECOption>(() => ({
   backgroundColor: "transparent",
   tooltip: { trigger: "axis" },
   grid: { top: 25, right: 20, bottom: 30, left: 45 },
-  xAxis: { type: "category", data: ["第一周", "第二周", "第三周", "第四周"] },
+  xAxis: { type: "category", data: [t("core.demo.example.c01fb6c3d4"), t("core.demo.example.15b500e641"), t("core.demo.example.7f1a6873a1"), t("core.demo.example.6b623dd584")] },
   yAxis: { type: "value" },
   series: [{ type: chartType.value, data: [1860, 2450, 3200, 5350], barMaxWidth: 42 }]
 }));

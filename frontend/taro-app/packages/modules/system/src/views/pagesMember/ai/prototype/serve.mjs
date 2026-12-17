@@ -38,6 +38,7 @@ assert(css.includes('font-size: 0.8rem'), '导航字号必须经过 Taro 尺寸�
 const routes = new Map([
   ['/', ['text/html; charset=utf-8', readFileSync(resolve(prototypeDir, 'index.html'))]],
   ['/preview.css', ['text/css; charset=utf-8', css]],
+  ['/messages.mjs', ['text/javascript; charset=utf-8', readFileSync(resolve(prototypeDir, 'messages.mjs'))]],
   ['/app.mjs', ['text/javascript; charset=utf-8', readFileSync(resolve(prototypeDir, 'app.mjs'))]],
   ['/demo-data.mjs', ['text/javascript; charset=utf-8', readFileSync(resolve(prototypeDir, 'demo-data.mjs'))]],
   ['/uniicons.ttf', ['font/ttf', readFileSync(resolve(workspaceDir, 'packages/ui/src/static/fonts/uniicons.ttf'))]],
