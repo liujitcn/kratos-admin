@@ -12,6 +12,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Literal
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT_VERSION_FILE = ROOT / "backend/internal/const/project.go"
@@ -40,6 +41,9 @@ API_MODULE_VERSION_RE = re.compile(
     rf"(?m)^([ \t]*(?:require[ \t]+)?{re.escape(API_MODULE)}[ \t]+)v[^\s]+([ \t]*(?://.*)?$)"
 )
 NPM_WORKFLOW = "publish-npm.yml"
+REMOTE_TAGS = "refs/kratos-release/origin/tags/"
+API_COMMIT_PREFIX = "chore(release): 发布 backend/api "
+RELEASE_COMMIT_PREFIX = "chore(release): 统一升级 "
 
 
 def run(
@@ -104,29 +108,55 @@ def detect_remote_branch() -> str:
 
 
 def fetch_remote(branch: str) -> None:
-    """刷新远程分支和 tag。"""
-    run(["git", "fetch", "origin", branch, "--tags", "--prune"])
+    """刷新远端分支和发布用标签快照，保留本地标签。"""
+    run([
+        "git", "fetch", "--no-tags", "--prune", "--no-prune-tags", "--refmap=", "origin",
+        f"+refs/heads/{branch}:refs/remotes/origin/{branch}",
+        f"+refs/tags/*:{REMOTE_TAGS}*",
+    ])
 
 
-def ensure_release_branch(branch: str) -> str:
-    """确保当前分支是远程默认分支且已同步。"""
+def ensure_release_branch(branch: str) -> tuple[str, str]:
+    """确认当前分支是远程默认分支，并读取两端提交。"""
     current = run(["git", "branch", "--show-current"])
     if current != branch:
         raise RuntimeError(f"发布必须在远程默认分支 {branch} 上执行，当前分支为 {current or '<detached>'}")
 
-    remote_ref = f"refs/remotes/origin/{branch}"
-    remote_head = run(["git", "rev-parse", "--verify", remote_ref], check=False)
-    if not remote_head:
-        raise RuntimeError(f"远程分支不存在: origin/{branch}")
-    local_head = run(["git", "rev-parse", "HEAD"])
-    if local_head != remote_head:
-        raise RuntimeError("当前分支未与 origin 同步，请先提交并推送代码后再发布")
-    return remote_ref
+    remote_head = run(["git", "rev-parse", "--verify", f"refs/remotes/origin/{branch}"])
+    return run(["git", "rev-parse", "HEAD"]), remote_head
+
+
+def release_commit_at_head(
+    head: str, remote_head: str
+) -> tuple[tuple[int, int, int], Literal["api", "final"]] | None:
+    """识别可续跑的 API 或最终版本提交，拒绝未同步的普通提交。"""
+    unsynced = "当前分支未与 origin 同步，请先提交并推送代码后再发布"
+    if head == remote_head:
+        subjects = [run(["git", "show", "-s", "--format=%s", head])]
+    else:
+        if run(["git", "merge-base", head, remote_head], check=False) != remote_head:
+            raise RuntimeError(unsynced)
+        subjects = run(["git", "log", "-3", "--format=%s", f"{remote_head}..{head}"]).splitlines()
+
+    subject = subjects[0]
+    if subject.startswith(RELEASE_COMMIT_PREFIX):
+        version = subject.removeprefix(RELEASE_COMMIT_PREFIX)
+        if TAG_RE.fullmatch(version) and (len(subjects) == 1 or subjects[1:] == [API_COMMIT_PREFIX + version]):
+            return parse_version(version), "final"
+    if len(subjects) == 1 and subject.startswith(API_COMMIT_PREFIX):
+        version = subject.removeprefix(API_COMMIT_PREFIX)
+        if TAG_RE.fullmatch(version):
+            return parse_version(version), "api"
+
+    if head != remote_head:
+        raise RuntimeError(unsynced)
+    return None
 
 
 def latest_tag(prefix: str, *, pattern: str | None = None) -> tuple[tuple[int, int, int], str] | None:
-    """读取指定前缀下最大的语义化版本 tag。"""
-    tags = run(["git", "tag", "--list", pattern or f"{prefix}v*"]).splitlines()
+    """读取远端指定前缀下最大的语义化版本 tag。"""
+    refs = run(["git", "for-each-ref", "--format=%(refname)", REMOTE_TAGS + (pattern or f"{prefix}v*")])
+    tags = [ref.removeprefix(REMOTE_TAGS) for ref in refs.splitlines()]
     parsed: list[tuple[tuple[int, int, int], str]] = []
     for tag in tags:
         if not tag.startswith(prefix):
@@ -171,24 +201,9 @@ def resolve_version(requested: str | None) -> tuple[int, int, int]:
     return next_version(latest)
 
 
-def tag_exists_locally(tag: str) -> bool:
-    """判断本地 tag 是否存在。"""
-    return bool(run(["git", "rev-parse", "--verify", f"refs/tags/{tag}"], check=False))
-
-
-def tag_exists_remotely(tag: str) -> bool:
-    """判断远程 tag 是否存在。"""
-    return subprocess.run(
-        ["git", "ls-remote", "--exit-code", "--tags", "origin", f"refs/tags/{tag}"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-    ).returncode == 0
-
-
 def tag_commit(tag: str) -> str:
-    """读取 tag 指向的提交。"""
-    return run(["git", "rev-list", "-n", "1", tag], check=False)
+    """读取远端 tag 指向的提交，兼容附注标签。"""
+    return run(["git", "rev-parse", "--verify", "--quiet", f"{REMOTE_TAGS}{tag}^{{commit}}"], check=False)
 
 
 def release_tags(version: tuple[int, int, int]) -> tuple[str, ...]:
@@ -203,43 +218,16 @@ def release_tags(version: tuple[int, int, int]) -> tuple[str, ...]:
     )
 
 
-def resolve_release_tags(version: tuple[int, int, int]) -> tuple[str, ...]:
-    """检查并返回发布末尾需要推送的 tag，API tag 单独处理。"""
-    tags = release_tags(version)[1:]
-    for tag in tags:
-        if tag_exists_locally(tag) or tag_exists_remotely(tag):
-            raise RuntimeError(f"tag 已存在，拒绝覆盖: {tag}")
-    return tags
-
-
-def release_version_at_head() -> tuple[int, int, int] | None:
-    """工作区无改动且最新根 tag 指向 HEAD 时返回已发布版本。"""
-    if run(["git", "status", "--porcelain"]):
-        return None
-
-    root_latest = latest_tag("")
-    if root_latest is None:
-        return None
-
-    head = run(["git", "rev-parse", "HEAD"])
-    if tag_commit(root_latest[1]) != head:
-        return None
-
-    for prefix in ("backend/api/", "backend/client/"):
-        component_latest = latest_tag(prefix)
-        if component_latest and component_latest[0] > root_latest[0]:
-            if tag_commit(component_latest[1]) == head:
-                return None
-            raise RuntimeError(
-                f"{prefix.rstrip('/')} 最新 tag {component_latest[1]} 高于根目录 {root_latest[1]}，请先修复版本线"
-            )
-    for prefix, pattern in (("backend/", "backend/v*"), ("npm/", None)):
-        component_latest = latest_tag(prefix, pattern=pattern)
-        if component_latest and component_latest[0] > root_latest[0]:
-            raise RuntimeError(
-                f"{prefix.rstrip('/')} 最新 tag {component_latest[1]} 高于根目录 {root_latest[1]}，请先修复版本线"
-            )
-    return root_latest[0]
+def resolve_release_tags(version: tuple[int, int, int], commit: str | None = None) -> tuple[str, ...]:
+    """检查所有目标标签，返回尚未推送的最终标签。"""
+    missing = []
+    for tag in release_tags(version)[1:]:
+        current = tag_commit(tag)
+        if current and current != commit:
+            raise RuntimeError(f"远端 tag {tag} 已指向其他提交，拒绝覆盖")
+        if not current:
+            missing.append(tag)
+    return tuple(missing)
 
 
 def update_package_versions(version: tuple[int, int, int]) -> list[Path]:
@@ -320,7 +308,7 @@ def commit_api_changes(version: tuple[int, int, int]) -> None:
             "--only",
             "backend/api",
             "-m",
-            f"chore(release): 发布 backend/api v{version_text(version)}",
+            API_COMMIT_PREFIX + tag_text(version),
         ]
     )
 
@@ -331,7 +319,7 @@ def commit_all_changes(version: tuple[int, int, int]) -> None:
     if not status:
         return
     run(["git", "add", "-A"])
-    run(["git", "commit", "-m", f"chore(release): 统一升级 v{version_text(version)}"])
+    run(["git", "commit", "-m", RELEASE_COMMIT_PREFIX + tag_text(version)])
 
 
 def run_frontend_package() -> None:
@@ -339,16 +327,21 @@ def run_frontend_package() -> None:
     run_stream(["make", "-C", "frontend", "package"])
 
 
-def push_branch(branch: str) -> None:
-    """推送版本提交到默认分支。"""
-    run(["git", "push", "origin", branch])
+def push_branch(branch: str, commit: str) -> None:
+    """推送已校验的版本提交到默认分支。"""
+    run(["git", "push", "--no-follow-tags", "origin", f"{commit}:refs/heads/{branch}"])
 
 
-def push_tag(tag: str) -> None:
-    """创建并推送单个 tag。"""
-    run(["git", "tag", tag])
-    run(["git", "push", "origin", tag])
+def push_tag(tag: str, commit: str) -> None:
+    """从指定提交推送新标签，避免使用同名本地标签。"""
+    ref = f"refs/tags/{tag}"
+    run(["git", "push", "--no-follow-tags", "origin", f"{commit}:{ref}"])
     print(f"已推送 tag: {tag}")
+    if not run(["git", "rev-parse", "--verify", "--quiet", ref], check=False):
+        try:
+            run(["git", "update-ref", ref, commit, ""])
+        except RuntimeError as err:
+            print(f"远端标签已推送，本地标签同步失败: {err}", file=sys.stderr)
 
 
 def ensure_api_tag(version: tuple[int, int, int], commit: str) -> None:
@@ -361,38 +354,10 @@ def ensure_api_tag(version: tuple[int, int, int], commit: str) -> None:
         ).splitlines()
         if tagged_tree != release_tree:
             raise RuntimeError(f"tag {tag} 与当前提交的 API 内容不同，拒绝覆盖，请指定新的 VERSION")
-    if not current:
-        run(["git", "tag", tag, commit])
-    if tag_exists_remotely(tag):
+    if current:
         print(f"已存在 tag: {tag}")
         return
-    run(["git", "push", "origin", tag])
-    print(f"已推送 tag: {tag}")
-
-
-def ensure_release_tags(version: tuple[int, int, int], commit: str) -> None:
-    """复用当前版本 tag，并补推中断时缺失的同版本 tag。"""
-    api_tag = release_tags(version)[0]
-    for tag in release_tags(version):
-        current = tag_commit(tag)
-        if tag == api_tag:
-            if not current:
-                raise RuntimeError(f"缺少 API tag: {tag}，无法恢复发布")
-            if tag_exists_remotely(tag):
-                print(f"已存在 tag: {tag}")
-                continue
-            run(["git", "push", "origin", tag])
-            print(f"已补推 tag: {tag}")
-            continue
-        if current and current != commit:
-            raise RuntimeError(f"tag {tag} 已指向其他提交，拒绝覆盖")
-        if not current:
-            run(["git", "tag", tag, commit])
-        if tag_exists_remotely(tag):
-            print(f"已存在 tag: {tag}")
-            continue
-        run(["git", "push", "origin", tag])
-        print(f"已补推 tag: {tag}")
+    push_tag(tag, commit)
 
 
 def ensure_github_cli() -> None:
@@ -494,31 +459,58 @@ def main() -> int:
     try:
         branch = detect_remote_branch()
         fetch_remote(branch)
-        ensure_release_branch(branch)
-        existing_version = release_version_at_head()
-        if existing_version is not None:
-            if args.version and parse_version(args.version) != existing_version:
-                raise RuntimeError(
-                    f"当前提交已发布为 {tag_text(existing_version)}，没有新改动，拒绝创建新版本 {args.version}"
-                )
-            commit = run(["git", "rev-parse", "HEAD"])
-            print(f"当前提交已发布为 {tag_text(existing_version)}，不升级版本。")
-            if args.dry_run:
-                print("dry-run：未补推 tag、未重跑或等待 npm workflow。")
-                return 0
-            ensure_github_cli()
-            ensure_release_tags(existing_version, commit)
-            resume_npm_workflow(commit)
-            return 0
+        head, remote_head = ensure_release_branch(branch)
+        release_commit = release_commit_at_head(head, remote_head)
+        dirty = bool(run(["git", "status", "--porcelain"]))
+        requested = parse_version(args.version) if args.version else None
+        if release_commit is None and not dirty:
+            latest = latest_tag("")
+            if latest and tag_commit(latest[1]) == head:
+                release_commit = latest[0], "final"
 
-        version = resolve_version(args.version)
+        if release_commit and release_commit[1] == "final":
+            version = release_commit[0]
+            tags = resolve_release_tags(version, head)
+            if not dirty or tags or head != remote_head:
+                if dirty:
+                    raise RuntimeError(f"{tag_text(version)} 发布待续跑，工作区有新改动，请先保存后重试")
+                if requested is not None and requested != version:
+                    raise RuntimeError(f"当前提交对应 {tag_text(version)}，无法发布为 {args.version}")
+                print(f"继续检查发布 {tag_text(version)}，待补推标签: {', '.join(tags) or '无'}")
+                if args.dry_run:
+                    print("dry-run：未推送分支或 tag，未启动 npm workflow。")
+                    return 0
+                ensure_github_cli()
+                if not tag_commit(release_tags(version)[0]):
+                    raise RuntimeError(f"远端缺少 API tag: {release_tags(version)[0]}，无法恢复发布")
+                ensure_api_tag(version, head)
+                if head != remote_head:
+                    run_backend_tests()
+                    run_frontend_package()
+                    push_branch(branch, head)
+                for tag in tags:
+                    push_tag(tag, head)
+                resume_npm_workflow(head)
+                return 0
+
+        if release_commit and release_commit[1] == "api":
+            version = release_commit[0]
+            if requested is not None and requested != version:
+                raise RuntimeError(f"当前 API 提交待续跑 {tag_text(version)}，无法发布为 {args.version}")
+        else:
+            version = resolve_version(args.version)
         tags = resolve_release_tags(version)
-        target = version_text(version)
-        print(f"发布版本: {target}")
+        if run(["git", "status", "--porcelain", "--", "backend/api"]):
+            api_tag = release_tags(version)[0]
+            if tag_commit(api_tag):
+                raise RuntimeError(f"远端已有 {api_tag}，工作区的 API 有新改动，请指定新的 VERSION")
+            if head != remote_head:
+                raise RuntimeError("当前 API 提交待续跑，请先保存工作区的 API 新改动后重试")
+        print(f"发布版本: {version_text(version)}")
         print(
             "发布顺序: 提交 backend/api 改动（如有） -> backend/api tag "
-            "-> 更新 backend/client 与 backend API 依赖 "
-            f"-> 提交 -> frontend package -> 推送分支 -> {' -> '.join(tags)}"
+            "-> 更新 backend/client 与 backend API 依赖 -> 后端测试 -> 前端打包 "
+            f"-> 提交并推送分支 -> {' -> '.join(tags)}"
         )
 
         if args.dry_run:
@@ -533,12 +525,12 @@ def main() -> int:
         update_project_version(version)
         update_package_versions(version)
         run_backend_tests()
-        commit_all_changes(version)
         run_frontend_package()
-        push_branch(branch)
+        commit_all_changes(version)
         commit = run(["git", "rev-parse", "HEAD"])
+        push_branch(branch, commit)
         for tag in tags:
-            push_tag(tag)
+            push_tag(tag, commit)
         wait_npm_workflow(commit)
         return 0
     except RuntimeError as err:
