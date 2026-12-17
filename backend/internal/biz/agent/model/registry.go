@@ -124,6 +124,17 @@ func (r *Registry) DefaultAssistantClient() *AssistantClient {
 	return r.models[0].client
 }
 
+// DefaultChatClient 从同一快照中获取默认模型和用于业务记录的原始模型名。
+func (r *Registry) DefaultChatClient() *ChatClient {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if len(r.models) == 0 {
+		return nil
+	}
+	item := r.models[0]
+	return &ChatClient{AgenticModel: item.client.AgenticModel, name: item.option.ModelName}
+}
+
 // HasEnabledAssistantClient 判断当前快照中是否存在可用模型。
 func (r *Registry) HasEnabledAssistantClient() bool {
 	if r == nil {

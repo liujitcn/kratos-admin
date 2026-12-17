@@ -2,7 +2,6 @@ package biz
 
 import (
 	"github.com/google/wire"
-	"github.com/liujitcn/kratos-admin/backend/internal/biz/agent/model"
 	biz "github.com/liujitcn/kratos-admin/backend/internal/biz/base"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/ai"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/bi/admin"
@@ -13,7 +12,6 @@ import (
 
 // ProviderSet 汇总 Admin 各业务目录的依赖注入提供者。
 var ProviderSet = wire.NewSet(
-	model.ProviderSet,
 	ai.ProviderSet,
 	biz.ProviderSet,
 	adminBiz.ProviderSet,
