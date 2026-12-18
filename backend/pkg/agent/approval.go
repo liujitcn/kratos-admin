@@ -24,6 +24,9 @@ func (r *Runtime) Resume(ctx context.Context, checkpointID string, state RunStat
 	if err != nil {
 		return nil, err
 	}
+	if err = validateServerToolState(client, state); err != nil {
+		return nil, err
+	}
 	if r.checkPointStore == nil || len(calls) == 0 {
 		return nil, fmt.Errorf("agent approval state is unavailable")
 	}
@@ -52,7 +55,11 @@ func (r *Runtime) Resume(ctx context.Context, checkpointID string, state RunStat
 	recorder := &callback.Recorder{}
 	runner := adk.NewRunner(adk.Config{Model: client.AgenticModel, Name: "admin_ai", ServerTools: state.ServerTools, CheckPointStore: r.checkPointStore})
 	var result *adk.Result
-	result, err = runner.Run(ctx, adk.Request{ModelOptions: []model.Option{componentsModel.WithMaxTokens(client.MaxOutputTokens)}, ContextWindow: client.ContextWindow, MaxOutputTokens: client.MaxOutputTokens, CheckPointID: checkpointID, Decisions: decisions, Tools: r.runnerTools(ctx, input, selected), ToolInfos: selected, DynamicTools: true, ResolveToolInfos: func(callCtx context.Context) []*tool.Info { return r.enabledToolInfos(callCtx, input, selected) }, Recorder: recorder, LocalizeMessage: r.localizeMessage})
+	modelOptions := []model.Option{componentsModel.WithMaxTokens(client.MaxOutputTokens)}
+	if client.SupportsResponsesServerTools() {
+		modelOptions = append(modelOptions, client.ResponsesReasoningOptions()...)
+	}
+	result, err = runner.Run(ctx, adk.Request{ModelOptions: modelOptions, ContextWindow: client.ContextWindow, MaxInputTokens: client.MaxInputTokens, MaxOutputTokens: client.MaxOutputTokens, CheckPointID: checkpointID, Decisions: decisions, Tools: r.runnerTools(ctx, input, selected), ToolInfos: selected, DynamicTools: true, ResolveToolInfos: func(callCtx context.Context) []*tool.Info { return r.enabledToolInfos(callCtx, input, selected) }, Recorder: recorder, LocalizeMessage: r.localizeMessage})
 	if err != nil {
 		return &Response{Token: tokenFromCallback(recorder.TotalToken()), Tools: toolsFromRecorder(recorder)}, err
 	}
@@ -70,7 +77,7 @@ func (r *Runtime) responseFromRun(ctx context.Context, input RuntimeInput, clien
 		names = append(names, info.Name)
 	}
 	response.Content = ""
-	response.Pending = &PendingApproval{Calls: result.Pending, State: RunState{Terminal: input.Terminal, ProviderID: input.ProviderID, ModelName: input.ModelName, ToolNames: names, ToolRevision: r.requestToolPool(ctx, input.Terminal).Revision, ServerTools: client.SupportsResponsesServerTools() && !internalToolMatched}}
+	response.Pending = &PendingApproval{Calls: result.Pending, State: RunState{Terminal: input.Terminal, ProviderID: input.ProviderID, ModelName: input.ModelName, ToolNames: names, ToolRevision: r.requestToolPool(ctx, input.Terminal).Revision, ServerTools: client.SupportsResponsesServerTools() && client.WebSearchEnabled() && !internalToolMatched}}
 	return response
 }
 
@@ -81,11 +88,26 @@ func (r *Runtime) ValidateApproval(ctx context.Context, state RunState, calls []
 		return fmt.Errorf("agent tool configuration changed")
 	}
 	input := RuntimeInput{Terminal: state.Terminal, ProviderID: state.ProviderID, ModelName: state.ModelName}
+	client, err := r.resolveAssistantClient(input)
+	if err != nil {
+		return err
+	}
+	if err = validateServerToolState(client, state); err != nil {
+		return err
+	}
 	infos := r.enabledToolInfos(ctx, input, r.allToolInfos(ctx, input))
 	for _, call := range calls {
 		if !slices.Contains(state.ToolNames, call.Name) || !tool.HasInfo(infos, call.Name) {
 			return fmt.Errorf("pending agent tool is no longer authorized")
 		}
+	}
+	return nil
+}
+
+// validateServerToolState 校验审批快照中的 Responses 服务端工具仍符合当前模型能力。
+func validateServerToolState(client *model.AssistantClient, state RunState) error {
+	if state.ServerTools && (client == nil || !client.SupportsResponsesServerTools() || !client.WebSearchEnabled()) {
+		return fmt.Errorf("Responses 服务端工具配置已变化，请重新发起请求")
 	}
 	return nil
 }

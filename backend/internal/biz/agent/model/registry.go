@@ -19,6 +19,12 @@ type ProviderModel struct {
 	Config *model.ModelConfig
 	// ContextWindow 是模型声明的上下文容量。
 	ContextWindow int
+	// MaxInputTokens 是模型单次请求最大输入 Token 数，0 表示不设置应用侧输入上限。
+	MaxInputTokens int
+	// Reasoning 是 Responses 模型的思考配置。
+	Reasoning ReasoningConfig
+	// WebSearchEnabled 是 Responses 模型是否允许使用联网搜索。
+	WebSearchEnabled bool
 }
 
 // ModelOption 表示可以提供给聊天前端的供应商和模型名称。
@@ -65,11 +71,11 @@ func (r *Registry) Replace(values []ProviderModel) {
 		}
 		name := value.ProviderName + " / " + value.Config.ModelName
 		client := NewAssistantClientWithName(value.Config, name)
+		client.MaxInputTokens = value.MaxInputTokens
+		client.reasoning = value.Reasoning
+		client.webSearchEnabled = value.WebSearchEnabled
 		if value.ContextWindow > 0 {
 			client.ContextWindow = value.ContextWindow
-			if value.Config.MaxTokens == 0 {
-				client.MaxOutputTokens = min(4096, value.ContextWindow/4)
-			}
 		}
 		if !client.Enabled() {
 			continue

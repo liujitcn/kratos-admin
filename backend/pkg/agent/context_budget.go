@@ -38,7 +38,7 @@ func (r *Runtime) prepareContext(ctx context.Context, input RuntimeInput, client
 	usage := TokenUsage{}
 	cached := input.ContextSummary
 	input.ContextSummary = nil
-	budget := client.ContextWindow - client.MaxOutputTokens - 1024
+	budget := client.InputBudget()
 	if budget < 1024 {
 		return input, usage, errors.New("模型上下文容量不足，请调整上下文容量或最大输出Token数")
 	}

@@ -24,7 +24,11 @@
 
   <YamlEditor v-else-if="field.component === 'yaml-editor'" v-model="fieldValue" v-bind="fieldProps" />
 
-  <el-input-number v-else-if="field.component === 'input-number'" v-model="fieldValue" v-bind="fieldProps" />
+  <el-input-number v-else-if="field.component === 'input-number'" v-model="fieldValue" v-bind="fieldProps">
+    <template v-if="field.suffixSlotName" #suffix>
+      <slot :name="field.suffixSlotName" :field="field" :model="model" />
+    </template>
+  </el-input-number>
 
   <el-color-picker v-else-if="field.component === 'color-picker'" v-model="fieldValue" v-bind="fieldProps" />
 

@@ -40,6 +40,10 @@ const (
 // aiModelCategories 汇总全部合法的模型分类。
 var aiModelCategories = []adminv1.AiModelCategory{aiModelCategoryChat, aiModelCategoryEmbedding, aiModelCategoryRerank, aiModelCategoryImage, aiModelCategoryVideo, aiModelCategoryAudio, aiModelCategoryTranslation}
 
+var aiReasoningEfforts = []string{"", "none", "minimal", "low", "medium", "high", "xhigh", "max"}
+
+var aiReasoningSummaries = []string{"", "off", "auto", "concise", "detailed"}
+
 // AiModelCase 维护AI模型持久化并管理运行时聊天模型快照；模型随AI供应商表单一并保存。
 type AiModelCase struct {
 	*biz.BaseCase
@@ -100,7 +104,19 @@ func (c *AiModelCase) RefreshModels(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		values = append(values, model.ProviderModel{ProviderID: provider.ID, ProviderName: provider.Name, DisplayName: item.DisplayName, Config: modelConfig, ContextWindow: int(chatConfig.ContextWindow)})
+		values = append(values, model.ProviderModel{
+			ProviderID:     provider.ID,
+			ProviderName:   provider.Name,
+			DisplayName:    item.DisplayName,
+			Config:         modelConfig,
+			ContextWindow:  int(chatConfig.ContextWindow),
+			MaxInputTokens: int(chatConfig.MaxInputTokens),
+			Reasoning: model.ReasoningConfig{
+				Effort:  chatConfig.ReasoningEffort,
+				Summary: chatConfig.ReasoningSummary,
+			},
+			WebSearchEnabled: chatConfig.WebSearchEnabled,
+		})
 	}
 	c.modelRegistry.Replace(values)
 	return nil
@@ -337,14 +353,13 @@ func parseAiModelChatConfig(raw string) (*dto.AiModelChatConfig, error) {
 	if value.APIType != "CHAT_COMPLETIONS" && value.APIType != "RESPONSES" {
 		return nil, errors.New("api_type 必须是 CHAT_COMPLETIONS 或 RESPONSES")
 	}
-	window := value.ContextWindow
-	if window == 0 {
-		window = 32768
+	if !slices.Contains(aiReasoningEfforts, value.ReasoningEffort) {
+		return nil, errors.New("reasoning_effort 配置无效")
 	}
-	if window < 4096 || window > 10000000 || value.MaxTokens >= window-1024 {
-		return nil, errors.New("context_window 必须为4096到10000000，且至少为输入预留1024 Token")
+	if !slices.Contains(aiReasoningSummaries, value.ReasoningSummary) {
+		return nil, errors.New("reasoning_summary 配置无效")
 	}
-	if value.Temperature < 0 || value.Temperature > 2 || value.MaxTokens < 0 || value.MaxTokens > 200000 || value.TimeoutSeconds < 0 || value.TimeoutSeconds > 600 || value.MaxRetries < 0 || value.MaxRetries > 10 {
+	if value.ContextWindow < 0 || value.MaxInputTokens < 0 || value.MaxTokens < 0 || value.Temperature < 0 || value.Temperature > 2 || value.TimeoutSeconds < 0 || value.TimeoutSeconds > 600 || value.MaxRetries < 0 || value.MaxRetries > 10 {
 		return nil, errors.New("聊天模型请求参数超出范围")
 	}
 	return &value, nil

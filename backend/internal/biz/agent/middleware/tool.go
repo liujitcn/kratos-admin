@@ -18,6 +18,8 @@ import (
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/agent/message"
 )
 
+const toolResultCompactionMarker = "\n[工具结果已压缩，已省略后续内容；如需完整数据请缩小查询范围或重新调用工具]"
+
 // ToolTitleResolver 根据工具名返回展示标题。
 type ToolTitleResolver func(name string) string
 
@@ -26,6 +28,8 @@ type ToolFilterHandler struct {
 	// ContextWindow 和 MaxOutputTokens 限制包括工具结果在内的每次模型请求。
 	ContextWindow   int
 	MaxOutputTokens int
+	// MaxInputTokens 是模型单次请求最大输入 Token 数，0 表示不设置应用侧输入上限。
+	MaxInputTokens int
 	*adk.TypedBaseChatModelAgentMiddleware[*schema.AgenticMessage]
 	// BeforeModel 在模型调用前核实后台执行状态。
 	BeforeModel func(context.Context) error
@@ -97,15 +101,31 @@ func (h *ToolFilterHandler) BeforeModelRewriteState(
 		mc.Tools = state.ToolInfos
 	}
 	window := h.ContextWindow
-	if window == 0 {
-		window = 32768
-	}
 	output := h.MaxOutputTokens
-	if output == 0 {
-		output = min(4096, window/4)
-	}
 	infos := append(append([]*schema.ToolInfo(nil), state.ToolInfos...), state.DeferredToolInfos...)
-	if message.EstimateTokens(state.Messages, infos) > window-output-1024 {
+	budget := h.MaxInputTokens
+	if budget <= 0 {
+		if window > 0 {
+			if output > 0 && window > output+1024 {
+				budget = window - output - 1024
+			} else {
+				budget = window
+			}
+		} else {
+			budget = int(^uint(0) >> 1)
+		}
+	}
+	if message.EstimateTokens(state.Messages, infos) > budget {
+		var compacted []*schema.AgenticMessage
+		var compactedOK bool
+		compacted, compactedOK = compactToolResultMessages(state.Messages, infos, budget)
+		if compactedOK {
+			state.Messages = compacted
+		} else {
+			return ctx, state, fmt.Errorf("模型输入（含工具结果）超过上下文预算，已停止后续执行；请缩短输入或选择更大模型")
+		}
+	}
+	if message.EstimateTokens(state.Messages, infos) > budget {
 		return ctx, state, fmt.Errorf("模型输入（含工具结果）超过上下文预算，已停止后续执行；请缩短输入或选择更大模型")
 	}
 	return ctx, state, nil
@@ -395,4 +415,116 @@ func toolActivityID(tCtx *adk.ToolContext, name string) string {
 		return tCtx.CallID
 	}
 	return "tool:" + name
+}
+
+// compactToolResultMessages 在不改变用户正文的前提下，按模型预算压缩工具结果文本。
+func compactToolResultMessages(messages []*schema.AgenticMessage, tools []*schema.ToolInfo, budget int) ([]*schema.AgenticMessage, bool) {
+	maxRunes := maxToolResultRunes(messages)
+	if budget <= 0 || maxRunes == 0 {
+		return messages, false
+	}
+	low, high := 0, maxRunes
+	var best []*schema.AgenticMessage
+	for low <= high {
+		limit := (low + high) / 2
+		candidate, changed := cloneToolResultMessages(messages, limit)
+		if !changed {
+			high = limit - 1
+			continue
+		}
+		if message.EstimateTokens(candidate, tools) <= budget {
+			best = candidate
+			low = limit + 1
+			continue
+		}
+		high = limit - 1
+	}
+	if best == nil {
+		return messages, false
+	}
+	return best, true
+}
+
+// maxToolResultRunes 返回当前消息中最长文本工具结果的字符数。
+func maxToolResultRunes(messages []*schema.AgenticMessage) int {
+	maxRunes := 0
+	for _, item := range messages {
+		if item == nil {
+			continue
+		}
+		for _, block := range item.ContentBlocks {
+			if block == nil || block.FunctionToolResult == nil {
+				continue
+			}
+			for _, content := range block.FunctionToolResult.Content {
+				if content == nil || content.Text == nil {
+					continue
+				}
+				maxRunes = max(maxRunes, len([]rune(content.Text.Text)))
+			}
+		}
+	}
+	return maxRunes
+}
+
+// cloneToolResultMessages 复制并限制文本工具结果，保留调用编号和非文本媒体块。
+func cloneToolResultMessages(messages []*schema.AgenticMessage, maxRunes int) ([]*schema.AgenticMessage, bool) {
+	candidate := append([]*schema.AgenticMessage(nil), messages...)
+	changed := false
+	for messageIndex, item := range messages {
+		if item == nil {
+			continue
+		}
+		blocks := append([]*schema.ContentBlock(nil), item.ContentBlocks...)
+		messageChanged := false
+		for blockIndex, block := range item.ContentBlocks {
+			if block == nil || block.FunctionToolResult == nil {
+				continue
+			}
+			var resultCopy *schema.FunctionToolResult
+			for contentIndex, content := range block.FunctionToolResult.Content {
+				if content == nil || content.Text == nil || len([]rune(content.Text.Text)) <= maxRunes {
+					continue
+				}
+				if resultCopy == nil {
+					value := *block.FunctionToolResult
+					value.Content = append([]*schema.FunctionToolResultContentBlock(nil), block.FunctionToolResult.Content...)
+					resultCopy = &value
+				}
+				contentCopy := *content
+				textCopy := *content.Text
+				textCopy.Text = compactToolResultText(textCopy.Text, maxRunes)
+				contentCopy.Text = &textCopy
+				resultCopy.Content[contentIndex] = &contentCopy
+			}
+			if resultCopy == nil {
+				continue
+			}
+			blockCopy := *block
+			blockCopy.FunctionToolResult = resultCopy
+			blocks[blockIndex] = &blockCopy
+			messageChanged = true
+		}
+		if !messageChanged {
+			continue
+		}
+		messageCopy := *item
+		messageCopy.ContentBlocks = blocks
+		candidate[messageIndex] = &messageCopy
+		changed = true
+	}
+	return candidate, changed
+}
+
+// compactToolResultText 截断工具结果文本并保留明确的压缩提示。
+func compactToolResultText(content string, maxRunes int) string {
+	contentRunes := []rune(content)
+	if len(contentRunes) <= maxRunes {
+		return content
+	}
+	markerRunes := []rune(toolResultCompactionMarker)
+	if maxRunes <= len(markerRunes) {
+		return toolResultCompactionMarker
+	}
+	return string(contentRunes[:maxRunes-len(markerRunes)]) + toolResultCompactionMarker
 }

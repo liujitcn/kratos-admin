@@ -13,9 +13,15 @@ func TestChatModelContextWindow(t *testing.T) {
 	}{
 		{name: "small_model", raw: `{"api_type":"CHAT_COMPLETIONS","context_window":8192,"max_tokens":1024}`, valid: true},
 		{name: "legacy_default", raw: `{"api_type":"RESPONSES","max_tokens":1024}`, valid: true},
+		{name: "reasoning_summary", raw: `{"api_type":"RESPONSES","reasoning_effort":"low","reasoning_summary":"detailed"}`, valid: true},
+		{name: "reasoning_disabled", raw: `{"api_type":"RESPONSES","reasoning_effort":"none","reasoning_summary":"off"}`, valid: true},
+		{name: "web_search_enabled", raw: `{"api_type":"RESPONSES","web_search_enabled":true}`, valid: true},
+		{name: "explicit_input_budget", raw: `{"api_type":"RESPONSES","context_window":8192,"max_input_tokens":4096,"max_tokens":2048}`, valid: true},
+		{name: "input_output_budget_exhausts_window", raw: `{"api_type":"RESPONSES","context_window":8192,"max_input_tokens":4096,"max_tokens":4096}`, valid: true},
+		{name: "reasoning_effort_invalid", raw: `{"api_type":"RESPONSES","reasoning_effort":"invalid"}`, valid: false},
 		{name: "negative", raw: `{"api_type":"CHAT_COMPLETIONS","context_window":-1}`, valid: false},
-		{name: "output_exhausts_window", raw: `{"api_type":"CHAT_COMPLETIONS","context_window":8192,"max_tokens":8192}`, valid: false},
-		{name: "oversized", raw: `{"api_type":"CHAT_COMPLETIONS","context_window":20000000}`, valid: false},
+		{name: "output_exhausts_window", raw: `{"api_type":"CHAT_COMPLETIONS","context_window":8192,"max_tokens":8192}`, valid: true},
+		{name: "oversized", raw: `{"api_type":"CHAT_COMPLETIONS","context_window":20000000}`, valid: true},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			_, err := parseAiModelChatConfig(scenario.raw)

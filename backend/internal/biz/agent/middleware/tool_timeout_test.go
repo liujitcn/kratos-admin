@@ -77,6 +77,42 @@ func TestContextBudgetIncludesToolResult(t *testing.T) {
 	}
 }
 
+// TestContextBudgetCompactsToolResult 验证超大的工具结果会在模型调用前压缩，而不会让后续会话永久失败。
+func TestContextBudgetCompactsToolResult(t *testing.T) {
+	handler := NewToolFilterHandler(nil)
+	handler.ContextWindow = 8192
+	handler.MaxOutputTokens = 1024
+	state := &adk.TypedChatModelAgentState[*schema.AgenticMessage]{
+		Messages: []*schema.AgenticMessage{
+			message.FunctionToolResultMessage("call-1", "query", strings.Repeat("长", 10000)),
+		},
+	}
+	_, _, err := handler.BeforeModelRewriteState(t.Context(), state, nil)
+	if err != nil {
+		t.Fatalf("大工具结果未按预算压缩: %v", err)
+	}
+	result := state.Messages[0].ContentBlocks[0].FunctionToolResult
+	if result == nil || len(result.Content) != 1 || result.Content[0].Text == nil {
+		t.Fatal("工具结果压缩后结构损坏")
+	}
+	if len([]rune(result.Content[0].Text.Text)) >= 10000 || !strings.Contains(result.Content[0].Text.Text, "已压缩") {
+		t.Fatalf("工具结果未压缩或缺少提示: %d", len([]rune(result.Content[0].Text.Text)))
+	}
+}
+
+// TestContextBudgetUsesExplicitInputBudget 验证显式输入预算优先于上下文容量的推导值。
+func TestContextBudgetUsesExplicitInputBudget(t *testing.T) {
+	handler := NewToolFilterHandler(nil)
+	handler.ContextWindow = 32768
+	handler.MaxOutputTokens = 4096
+	handler.MaxInputTokens = 2048
+	state := &adk.TypedChatModelAgentState[*schema.AgenticMessage]{Messages: []*schema.AgenticMessage{message.UserText(strings.Repeat("长", 1500))}}
+	_, _, err := handler.BeforeModelRewriteState(t.Context(), state, nil)
+	if err == nil {
+		t.Fatal("显式输入预算未生效")
+	}
+}
+
 // TestContextBudgetUsesCurrentToolDefinitions 验证旧模型上下文不膨胀预算，已加载和服务端延迟定义仍计入预算。
 func TestContextBudgetUsesCurrentToolDefinitions(t *testing.T) {
 	search := &schema.ToolInfo{Name: "tool_search"}

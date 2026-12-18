@@ -70,8 +70,8 @@ func NewAssistantClient(modelCfg *modelconfig.ModelConfig) *AssistantClient {
 // NewAssistantClientWithName 创建带展示名称的 AI 助手模型客户端。
 func NewAssistantClientWithName(modelCfg *modelconfig.ModelConfig, name string) *AssistantClient {
 	client := &AssistantClient{apiType: resolveAssistantAPIType(modelCfg)}
-	client.ContextWindow = 32768
-	client.MaxOutputTokens = 4096
+	client.ContextWindow = 0
+	client.MaxOutputTokens = 0
 	if modelCfg != nil && modelCfg.MaxTokens > 0 {
 		client.MaxOutputTokens = int(modelCfg.MaxTokens)
 	}
@@ -118,13 +118,17 @@ func NewAssistantClientWithName(modelCfg *modelconfig.ModelConfig, name string) 
 // AssistantClient 表示 AI 助手专用模型客户端，按配置选择 Chat Completions 或 Responses 协议。
 type AssistantClient struct {
 	model.AgenticModel
-	// ContextWindow 是模型上下文总容量；没有声明时按32768保守处理。
+	// ContextWindow 是模型上下文总容量；0 表示不设置应用侧上下文上限。
 	ContextWindow int
 	// MaxOutputTokens 是预算中预留的模型输出上限。
 	MaxOutputTokens int
-	name            string
-	apiType         modelconfig.APIType
-	fileClient      *openai.Client
+	// MaxInputTokens 是模型单次请求最大输入 Token 数，0 表示不设置应用侧输入上限。
+	MaxInputTokens   int
+	name             string
+	apiType          modelconfig.APIType
+	reasoning        ReasoningConfig
+	webSearchEnabled bool
+	fileClient       *openai.Client
 	// DisableStreaming 表示该供应商是否禁用流式输出；聚合网关存在流式协议兼容
 	// 问题（双发、混组）时置 true，改为非流式调用并整段透传。默认零值即启用流式。
 	DisableStreaming bool
@@ -154,6 +158,36 @@ func (c *AssistantClient) APIType() modelconfig.APIType {
 // SupportsResponsesServerTools 判断当前协议是否支持 Responses 服务端工具。
 func (c *AssistantClient) SupportsResponsesServerTools() bool {
 	return c != nil && c.apiType == modelconfig.APITypeResponses
+}
+
+// WebSearchEnabled 判断当前模型是否允许使用 Responses 联网搜索。
+func (c *AssistantClient) WebSearchEnabled() bool {
+	return c != nil && c.webSearchEnabled
+}
+
+// InputBudget 返回当前模型单次请求可使用的输入预算。
+func (c *AssistantClient) InputBudget() int {
+	if c == nil {
+		return 0
+	}
+	if c.MaxInputTokens > 0 {
+		return c.MaxInputTokens
+	}
+	if c.ContextWindow > 0 {
+		if c.MaxOutputTokens > 0 && c.ContextWindow > c.MaxOutputTokens+1024 {
+			return c.ContextWindow - c.MaxOutputTokens - 1024
+		}
+		return c.ContextWindow
+	}
+	return int(^uint(0) >> 1)
+}
+
+// ResponsesReasoningOptions 返回当前模型配置的 Responses 思考选项。
+func (c *AssistantClient) ResponsesReasoningOptions() []Option {
+	if c == nil {
+		return nil
+	}
+	return ResponsesReasoningOptions(c.reasoning)
 }
 
 // UnavailableProviderStatus 返回模型供应商可切换的 HTTP 错误码，业务校验和工具错误由调用侧处理。

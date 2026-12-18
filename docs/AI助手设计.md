@@ -122,7 +122,7 @@ embedding 必须使用真实 embedding 模型（如 `text-embedding-3-small`、`
 
 ## 上下文预算与可恢复进度
 
-聊天模型 JSON 配置支持 `context_window`（4096–10000000，0/未声明按32768），`max_tokens` 是同一容量内的输出预留；未声明输出上限时默认4096，小窗口按四分之一缩小。显式设置的输出上限必须至少留下1024输入余量。预算同时覆盖系统提示、当前问题/附件、历史及实际工具定义，每次模型调用（包括审批恢复后的工具结果）重新检查；不把供应商默认“最大输出”当作上下文容量。
+聊天模型 JSON 配置支持 `context_window`、`max_input_tokens` 和 `max_tokens`；管理端按整数 K Token 展示，任一限制为0表示不设置应用侧限制，由供应商模型自行约束。Responses 模型另支持 `reasoning_effort`（none、minimal、low、medium、high、xhigh、max）、`reasoning_summary`（off、auto、concise、detailed）和 `web_search_enabled`，默认关闭思考摘要与联网搜索；管理端只在 Responses 协议下展示这些字段。预算同时覆盖系统提示、当前问题/附件、历史及实际工具定义，每次模型调用（包括审批恢复后的工具结果）重新检查；超限时优先压缩文本工具结果并保留压缩提示，不把供应商默认“最大输出”当作上下文容量。
 
 当前使用保守估算而非供应商精确分词：ASCII按约3字符/Token，非ASCII按2 Token/字符，另留安全余量；图像按每张8192预算，不能保证覆盖所有供应商的高分辨率视觉成本。超过预算会明确终止，不自动丢弃当前问题或原文。接入新供应商时应填写真实上下文窗口，并在需要时接入其精确计数能力。
 

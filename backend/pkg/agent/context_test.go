@@ -126,6 +126,16 @@ func TestApprovalScopeInvalidation(t *testing.T) {
 	}
 }
 
+// TestApprovalServerToolConfigurationInvalidation 验证联网搜索关闭或协议变化后不能沿用旧审批。
+func TestApprovalServerToolConfigurationInvalidation(t *testing.T) {
+	runtime := &Runtime{client: &model.AssistantClient{AgenticModel: &summaryTestModel{}}}
+	state := RunState{Terminal: "admin", ToolRevision: "v1", ServerTools: true}
+	ctx := ContextWithToolPool(t.Context(), ToolPool{Revision: "v1"})
+	if err := runtime.ValidateApproval(ctx, state, nil); err == nil {
+		t.Fatal("Responses 服务端工具能力变化后仍能恢复审批")
+	}
+}
+
 // TestSummaryHonorsExecutionStop 验证摘要请求也遵守自动化停止闸门，不能绕过正式模型请求的边界。
 func TestSummaryHonorsExecutionStop(t *testing.T) {
 	fake := &summaryTestModel{}

@@ -7,6 +7,14 @@ import (
 	"github.com/openai/openai-go/v3/responses"
 )
 
+// ReasoningConfig 表示 Responses 模型的思考请求配置。
+type ReasoningConfig struct {
+	// Effort 是思考强度，空值表示沿用供应商默认值。
+	Effort string
+	// Summary 是思考摘要级别，off 或空值表示不返回思考摘要。
+	Summary string
+}
+
 // WithTools 构造携带工具定义的模型调用选项。
 func WithTools(toolInfos []*schema.ToolInfo) Option {
 	return model.WithTools(toolInfos)
@@ -26,12 +34,25 @@ func ResponsesServerToolOptions() []Option {
 	}
 }
 
-// ResponsesReasoningOptions 构造仅返回推理摘要的 Responses 请求选项。
-func ResponsesReasoningOptions() []Option {
-	return []Option{
-		agenticopenai.WithResponsesReasoning(&responses.ReasoningParam{
-			Effort:  responses.ReasoningEffortLow,
-			Summary: responses.ReasoningSummaryDetailed,
-		}),
+// ResponsesReasoningOptions 根据模型级配置构造 Responses 思考请求选项。
+func ResponsesReasoningOptions(config ReasoningConfig) []Option {
+	if config.Effort == "" && (config.Summary == "" || config.Summary == "off") {
+		return nil
 	}
+	param := &responses.ReasoningParam{}
+	if config.Effort != "" && config.Effort != "none" {
+		param.Effort = responses.ReasoningEffort(config.Effort)
+	}
+	switch config.Summary {
+	case "auto":
+		param.Summary = responses.ReasoningSummaryAuto
+	case "concise":
+		param.Summary = responses.ReasoningSummaryConcise
+	case "detailed":
+		param.Summary = responses.ReasoningSummaryDetailed
+	}
+	if param.Effort == "" && param.Summary == "" {
+		return nil
+	}
+	return []Option{agenticopenai.WithResponsesReasoning(param)}
 }

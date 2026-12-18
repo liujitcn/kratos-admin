@@ -90,7 +90,7 @@ Runtime 也会通过 `agent.ContextWithAssistantClient` 传递本轮已解析的
 
 ## 上下文预算与摘要
 
-`AssistantClient.ContextWindow` 默认32768，`MaxOutputTokens` 默认4096；数据库模型可通过 `context_window` / `max_tokens` 配置。每次模型调用前检查提示词、正文、工具定义和结果的估算预算，并显式限制输出；估算不是供应商精确分词，图片按每张8192 Token预留，超大输入明确失败而不静默截断当前问题。
+数据库模型可通过 `context_window`、`max_input_tokens` / `max_tokens` 配置，管理端按整数 K Token 展示并在提交时换算为实际 Token；任一限制为0时不设置应用侧限制，由供应商模型自行约束。Responses 模型的思考由 `reasoning_effort` / `reasoning_summary` 配置，联网搜索由 `web_search_enabled` 配置，默认均不额外开启；空值或 `reasoning_summary=off` 不注入思考摘要选项。每次模型调用前检查提示词、正文、工具定义和结果的估算预算；超出预算时优先压缩文本工具结果并保留明确提示，仍无法容纳时才失败，不静默截断当前问题。估算不是供应商精确分词，图片按每张8192 Token预留。
 
 动态发现首轮只计入实际暴露的 `tool_search` 定义与目录提示，不把完整授权工具定义误计入输入；后续加载的工具定义和结果仍在每次模型调用前检查预算。摘要来源指纹始终绑定完整有效授权定义，与预算范围分开。
 

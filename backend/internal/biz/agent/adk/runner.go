@@ -59,6 +59,8 @@ type Request struct {
 	ContextWindow int
 	// MaxOutputTokens 是每次模型调用预留的输出上限。
 	MaxOutputTokens int
+	// MaxInputTokens 是模型单次请求最大输入 Token 数，0 表示不设置应用侧输入上限。
+	MaxInputTokens int
 	// MaxIterations 是本轮模型与工具循环次数上限，0 沿用 defaultMaxIterations。
 	MaxIterations int
 	// CheckPointID 是由业务层分配的运行编号。
@@ -213,6 +215,7 @@ func (r *Runner) newAgent(ctx context.Context, request Request) (*adk.TypedChatM
 	filter.BeforeModel = agenttool.CheckModelExecution
 	filter.ContextWindow = request.ContextWindow
 	filter.MaxOutputTokens = request.MaxOutputTokens
+	filter.MaxInputTokens = request.MaxInputTokens
 	filter.ResolveToolInfos = request.ResolveToolInfos
 	filter.AllowToolSearch = request.DynamicTools && len(request.Tools) > 0
 	handlers = append(handlers, filter, middleware.NewToolMetricsHandler(toolTitleResolver(infos), request.LocalizeMessage))

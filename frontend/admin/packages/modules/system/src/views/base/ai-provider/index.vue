@@ -52,7 +52,9 @@
                   <template v-if="model.category === AiModelCategory.AI_MODEL_CATEGORY_CHAT">
                     <span>{{ t("system.base.ai.model.field.api_type") }}: {{ apiTypeLabel(model.api_type) }}</span>
                     <span>{{ t("system.base.ai.model.field.temperature") }}: {{ model.temperature }}</span>
-                    <span>{{ t("system.base.ai.model.field.max_tokens") }}: {{ model.max_tokens }}</span>
+                    <span>{{ t("system.base.ai.model.field.context_window_k") }}: {{ model.context_window_k }}K</span>
+                    <span>{{ t("system.base.ai.model.field.max_input_tokens_k") }}: {{ model.max_input_tokens_k > 0 ? `${model.max_input_tokens_k}K` : t("system.base.ai.model.value.auto") }}</span>
+                    <span>{{ t("system.base.ai.model.field.max_tokens_k") }}: {{ model.max_tokens_k }}K</span>
                   </template>
                   <span v-if="model.category === AiModelCategory.AI_MODEL_CATEGORY_EMBEDDING && model.dimensions > 0">
                     {{ t("system.base.ai.model.field.dimensions") }}: {{ model.dimensions }}
@@ -95,14 +97,18 @@
       v-model="modelDialog.visible"
       ref="modelDialogRef"
       :title="t(modelDialog.editing ? 'system.base.ai_provider.model.edit' : 'system.base.ai_provider.model.add')"
-      width="min(720px, calc(100vw - 32px))"
+      width="min(980px, calc(100vw - 32px))"
       label-width="10em"
       :model="modelForm"
       :fields="modelFields"
       :rules="modelRules"
       @confirm="saveModel"
       @close="resetModelDialog"
-    />
+    >
+      <template #kTokenUnit>
+        <span class="model-form__unit">K</span>
+      </template>
+    </FormDialog>
   </div>
 </template>
 
@@ -135,6 +141,8 @@ import { Status } from "@liujitcn/kratos-admin-system/rpc/common/v1/enum";
 
 defineOptions({ name: "AiProvider", inheritAttrs: false });
 
+const TOKEN_K = 1024;
+
 /** Provider个性化配置编辑项。 */
 interface ConfigItem {
   key: string;
@@ -145,8 +153,18 @@ interface ConfigItem {
 interface ModelFormState extends Omit<AiProviderModelForm, "config"> {
   api_type: string;
   temperature: number;
-  max_tokens: number;
-  context_window: number;
+  /** Responses 模型的思考强度。 */
+  reasoning_effort: string;
+  /** Responses 模型是否返回思考摘要。 */
+  reasoning_summary: string;
+  /** Responses 模型是否允许联网搜索。 */
+  web_search_enabled: boolean;
+  /** 上下文容量，页面按 K Token 展示，提交时换算为 Token。 */
+  context_window_k: number;
+  /** 最大输入，页面按 K Token 展示，0 表示自动计算。 */
+  max_input_tokens_k: number;
+  /** 最大输出，页面按 K Token 展示，提交时换算为 Token。 */
+  max_tokens_k: number;
   dimensions: number;
   duration: number;
   size: string;
@@ -209,6 +227,23 @@ const apiTypeOptions = computed<ProFormOption[]>(() => [
   { label: t("system.base.ai.model.api_type.responses"), value: "RESPONSES" }
 ]);
 
+const reasoningEffortOptions = computed<ProFormOption[]>(() => [
+  { label: t("system.base.ai.model.reasoning_effort.none"), value: "none" },
+  { label: t("system.base.ai.model.reasoning_effort.minimal"), value: "minimal" },
+  { label: t("system.base.ai.model.reasoning_effort.low"), value: "low" },
+  { label: t("system.base.ai.model.reasoning_effort.medium"), value: "medium" },
+  { label: t("system.base.ai.model.reasoning_effort.high"), value: "high" },
+  { label: t("system.base.ai.model.reasoning_effort.xhigh"), value: "xhigh" },
+  { label: t("system.base.ai.model.reasoning_effort.max"), value: "max" }
+]);
+
+const reasoningSummaryOptions = computed<ProFormOption[]>(() => [
+  { label: t("system.base.ai.model.reasoning_summary.off"), value: "off" },
+  { label: t("system.base.ai.model.reasoning_summary.auto"), value: "auto" },
+  { label: t("system.base.ai.model.reasoning_summary.concise"), value: "concise" },
+  { label: t("system.base.ai.model.reasoning_summary.detailed"), value: "detailed" }
+]);
+
 const taskOptions = computed<ProFormOption[]>(() => [
   { label: t("system.base.ai.model.task.tts"), value: "tts" },
   { label: t("system.base.ai.model.task.asr"), value: "asr" }
@@ -216,7 +251,7 @@ const taskOptions = computed<ProFormOption[]>(() => [
 
 /** 分类个性化配置的表单字段，按分类过滤展示。 */
 const categoryConfigFields: Partial<Record<AiModelCategory, string[]>> = {
-  [AiModelCategory.AI_MODEL_CATEGORY_CHAT]: ["api_type", "temperature", "context_window", "max_tokens", "timeout_seconds", "max_retries"],
+  [AiModelCategory.AI_MODEL_CATEGORY_CHAT]: ["api_type", "temperature", "reasoning_effort", "reasoning_summary", "web_search_enabled", "context_window_k", "max_input_tokens_k", "max_tokens_k", "timeout_seconds", "max_retries"],
   [AiModelCategory.AI_MODEL_CATEGORY_EMBEDDING]: ["dimensions", "timeout_seconds", "max_retries"],
   [AiModelCategory.AI_MODEL_CATEGORY_RERANK]: ["timeout_seconds", "max_retries"],
   [AiModelCategory.AI_MODEL_CATEGORY_IMAGE]: ["size", "quality", "timeout_seconds", "max_retries"],
@@ -228,9 +263,13 @@ const categoryConfigFields: Partial<Record<AiModelCategory, string[]>> = {
 /** 全部配置字段的表单项定义。 */
 const configFieldMap: Record<string, ProFormField> = {
   api_type: { prop: "api_type", label: t("system.base.ai.model.field.api_type"), component: "select", colSpan: 12, options: apiTypeOptions.value },
-  temperature: { prop: "temperature", label: t("system.base.ai.model.field.temperature"), component: "input-number", colSpan: 12, props: { min: 0, max: 2, precision: 2, step: 0.1, controlsPosition: "right" } },
-  context_window: { prop: "context_window", label: t("system.base.ai.model.field.context_window"), component: "input-number", colSpan: 12, props: { min: 0, max: 10000000, precision: 0, controlsPosition: "right" } },
-  max_tokens: { prop: "max_tokens", label: t("system.base.ai.model.field.max_tokens"), component: "input-number", colSpan: 12, props: { min: 0, max: 200000, precision: 0, controlsPosition: "right" } },
+  temperature: { prop: "temperature", label: t("system.base.ai.model.field.temperature"), labelTooltip: t("system.base.ai.model.field.temperature_tip"), component: "input-number", colSpan: 12, props: { min: 0, max: 2, precision: 2, step: 0.1, controlsPosition: "right" } },
+  reasoning_effort: { prop: "reasoning_effort", label: t("system.base.ai.model.field.reasoning_effort"), labelTooltip: t("system.base.ai.model.field.reasoning_effort_tip"), component: "select", colSpan: 12, options: reasoningEffortOptions.value },
+  reasoning_summary: { prop: "reasoning_summary", label: t("system.base.ai.model.field.reasoning_summary"), labelTooltip: t("system.base.ai.model.field.reasoning_summary_tip"), component: "select", colSpan: 12, options: reasoningSummaryOptions.value },
+  web_search_enabled: { prop: "web_search_enabled", label: t("system.base.ai.model.field.web_search_enabled"), labelTooltip: t("system.base.ai.model.field.web_search_enabled_tip"), component: "switch", colSpan: 12 },
+  context_window_k: { prop: "context_window_k", label: t("system.base.ai.model.field.context_window_k"), labelTooltip: t("system.base.ai.model.field.context_window_tip"), suffixSlotName: "kTokenUnit", component: "input-number", colSpan: 12, props: { min: 0, precision: 0, step: 1, controlsPosition: "right" } },
+  max_input_tokens_k: { prop: "max_input_tokens_k", label: t("system.base.ai.model.field.max_input_tokens_k"), labelTooltip: t("system.base.ai.model.field.max_input_tokens_tip"), suffixSlotName: "kTokenUnit", component: "input-number", colSpan: 12, props: { min: 0, precision: 0, step: 1, controlsPosition: "right" } },
+  max_tokens_k: { prop: "max_tokens_k", label: t("system.base.ai.model.field.max_tokens_k"), labelTooltip: t("system.base.ai.model.field.max_tokens_tip"), suffixSlotName: "kTokenUnit", component: "input-number", colSpan: 12, props: { min: 0, precision: 0, step: 1, controlsPosition: "right" } },
   dimensions: { prop: "dimensions", label: t("system.base.ai.model.field.dimensions"), component: "input-number", colSpan: 12, props: { min: 0, max: 8192, precision: 0, controlsPosition: "right", placeholder: t("system.base.ai.model.placeholder.dimensions") } },
   duration: { prop: "duration", label: t("system.base.ai.model.field.duration"), component: "input-number", colSpan: 12, props: { min: 0, precision: 0, controlsPosition: "right" } },
   size: { prop: "size", label: t("system.base.ai.model.field.size"), component: "input", colSpan: 12, props: { maxlength: 50, placeholder: "1024x1024" } },
@@ -256,14 +295,16 @@ const fields = computed<ProFormField[]>(() => [
 
 const modelFields = computed<ProFormField[]>(() => {
   const category = modelForm.category;
-  const configFields = (categoryConfigFields[category] ?? []).map(key => configFieldMap[key]);
+  const configFields = (categoryConfigFields[category] ?? [])
+    .map(key => configFieldMap[key])
+    .filter(field => !["reasoning_effort", "reasoning_summary", "web_search_enabled"].includes(field.prop) || modelForm.api_type === "RESPONSES");
   return [
     { prop: "model_name", label: t("system.base.ai.model.field.model_name"), component: "input", colSpan: 12, props: { maxlength: 200, autocomplete: "off" } },
     { prop: "display_name", label: t("system.base.ai.model.field.display_name"), component: "input", colSpan: 12, props: { maxlength: 100, autocomplete: "off", placeholder: t("system.base.ai.model.placeholder.display_name") } },
     { prop: "category", label: t("system.base.ai.model.field.category"), component: "select", colSpan: 12, options: categoryOptions.value },
+    ...configFields,
     { prop: "sort", label: t("common.field.sort"), component: "input-number", colSpan: 12, props: { min: 0, precision: 0 } },
-    { prop: "status", label: t("common.field.status"), component: "radio-group", colSpan: 12, options: statusOptions.value },
-    ...configFields
+    { prop: "status", label: t("common.field.status"), component: "radio-group", colSpan: 12, options: statusOptions.value }
   ];
 });
 
@@ -362,8 +403,12 @@ function defaultModelForm(): ModelFormState {
     status: Status.STATUS_ENABLE,
     api_type: "CHAT_COMPLETIONS",
     temperature: 0.2,
-    context_window: 32768,
-    max_tokens: 1024,
+    reasoning_effort: "none",
+    reasoning_summary: "off",
+    web_search_enabled: false,
+    context_window_k: 0,
+    max_input_tokens_k: 0,
+    max_tokens_k: 0,
     dimensions: 0,
     duration: 0,
     size: "",
@@ -468,8 +513,22 @@ function buildModelPayload(model: ModelFormState): AiProviderModelForm {
   const category = model.category;
   const config: Record<string, unknown> = {};
   for (const key of categoryConfigFields[category] ?? []) {
+    if (category === AiModelCategory.AI_MODEL_CATEGORY_CHAT && model.api_type !== "RESPONSES" && ["reasoning_effort", "reasoning_summary", "web_search_enabled"].includes(key)) continue;
     const value = model[key as keyof ModelFormState];
-    if (value !== undefined && value !== "") config[key] = value;
+    if (value === undefined || value === "") continue;
+    if (key === "context_window_k") {
+      config.context_window = kTokensToTokens(Number(value));
+      continue;
+    }
+    if (key === "max_input_tokens_k") {
+      config.max_input_tokens = kTokensToTokens(Number(value));
+      continue;
+    }
+    if (key === "max_tokens_k") {
+      config.max_tokens = kTokensToTokens(Number(value));
+      continue;
+    }
+    config[key] = value;
   }
   return {
     id: model.id,
@@ -486,9 +545,33 @@ function buildModelPayload(model: ModelFormState): AiProviderModelForm {
 function flattenModel(model: AiProviderModelForm): ModelFormState {
   const state = { ...defaultModelForm(), ...model, config: undefined } as unknown as ModelFormState;
   for (const [key, value] of Object.entries(model.config ?? {})) {
+    if (key === "context_window") {
+      state.context_window_k = tokensToKTokens(Number(value));
+      continue;
+    }
+    if (key === "max_input_tokens") {
+      state.max_input_tokens_k = tokensToKTokens(Number(value));
+      continue;
+    }
+    if (key === "max_tokens") {
+      state.max_tokens_k = tokensToKTokens(Number(value));
+      continue;
+    }
     if (key in state) (state as unknown as Record<string, unknown>)[key] = value;
   }
   return state;
+}
+
+/** 将页面使用的 K Token 数换算为后端 Token 数。 */
+function kTokensToTokens(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  return Math.round(value * TOKEN_K);
+}
+
+/** 将后端 Token 数换算为页面展示的 K Token 数。 */
+function tokensToKTokens(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  return Math.round(value / TOKEN_K);
 }
 
 /** 重置供应商表单。 */
@@ -663,5 +746,11 @@ async function handleSetStatus(row: AiProvider) {
 .provider-models__actions {
   display: flex;
   flex-shrink: 0;
+}
+.model-form__unit {
+  flex-shrink: 0;
+  color: var(--el-text-color-secondary);
+  line-height: 32px;
+  white-space: nowrap;
 }
 </style>

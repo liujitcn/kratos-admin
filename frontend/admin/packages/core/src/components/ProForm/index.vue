@@ -40,7 +40,7 @@
                 </ProFormItem>
               </div>
               <slot
-                v-if="field.suffixSlotName && field.component !== 'input'"
+                v-if="field.suffixSlotName && field.component !== 'input' && field.component !== 'input-number'"
                 :name="field.suffixSlotName"
                 :model="model"
                 :field="field"

@@ -299,7 +299,7 @@ func (r *Runtime) runADK(
 	ctx = ContextWithAssistantClient(ctx, client)
 	recorder := &callback.Recorder{}
 	// Responses 协议才支持服务端工具（联网搜索等），聊天补全协议使用同名 function 工具替代。
-	serverTools := client.SupportsResponsesServerTools() && !internalToolMatched
+	serverTools := client.SupportsResponsesServerTools() && client.WebSearchEnabled() && !internalToolMatched
 	description := r.localizePrompt(ctx, "base.ai.prompt.assistant_description", nil, "Admin AI assistant for conversation, internal tools, and web search.")
 	runner := adk.NewRunner(adk.Config{
 		CheckPointStore: r.checkPointStore,
@@ -310,10 +310,11 @@ func (r *Runtime) runADK(
 	})
 	modelOptions := []model.Option{componentsModel.WithMaxTokens(client.MaxOutputTokens)}
 	if client.SupportsResponsesServerTools() {
-		modelOptions = append(modelOptions, model.ResponsesReasoningOptions()...)
+		modelOptions = append(modelOptions, client.ResponsesReasoningOptions()...)
 	}
 	result, err := runner.Run(ctx, adk.Request{
 		ContextWindow:    client.ContextWindow,
+		MaxInputTokens:   client.MaxInputTokens,
 		MaxOutputTokens:  client.MaxOutputTokens,
 		CheckPointID:     input.CheckPointID,
 		Messages:         append([]*einoMessage.AgenticMessage(nil), messages...),

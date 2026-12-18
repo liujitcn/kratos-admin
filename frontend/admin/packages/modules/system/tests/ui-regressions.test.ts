@@ -877,10 +877,43 @@ test("AI模型随供应商表单维护，独立模型页已移除", async () => 
   assert.match(providerPage, /slotName: "models"/);
   assert.match(providerPage, /for \(const key of categoryConfigFields\[category\] \?\? \[\]\)/);
   assert.match(providerPage, /models: \w+\.models\.map\(model => buildModelPayload\(model\)\)/);
+  assert.match(providerPage, /context_window_k/);
+  assert.match(providerPage, /max_tokens_k/);
+  assert.match(providerPage, /reasoning_effort/);
+  assert.match(providerPage, /reasoning_summary/);
+  assert.match(providerPage, /web_search_enabled/);
+  assert.match(providerPage, /max_input_tokens_k/);
+  assert.match(providerPage, /kTokensToTokens/);
+  assert.match(providerPage, /tokensToKTokens/);
   assert.doesNotMatch(providerPage, /models_json|parseModelConfigs/);
 
   const requiredKeys = [
     "system.base.ai.model.field.category",
+    "system.base.ai.model.field.context_window_k",
+    "system.base.ai.model.field.max_tokens_k",
+    "system.base.ai.model.field.context_window_tip",
+    "system.base.ai.model.field.max_tokens_tip",
+    "system.base.ai.model.field.reasoning_effort",
+    "system.base.ai.model.field.reasoning_summary",
+    "system.base.ai.model.field.reasoning_effort_tip",
+    "system.base.ai.model.field.reasoning_summary_tip",
+    "system.base.ai.model.field.temperature_tip",
+    "system.base.ai.model.field.web_search_enabled",
+    "system.base.ai.model.field.web_search_enabled_tip",
+    "system.base.ai.model.field.max_input_tokens_k",
+    "system.base.ai.model.field.max_input_tokens_tip",
+    "system.base.ai.model.value.auto",
+    "system.base.ai.model.reasoning_effort.none",
+    "system.base.ai.model.reasoning_effort.minimal",
+    "system.base.ai.model.reasoning_effort.low",
+    "system.base.ai.model.reasoning_effort.medium",
+    "system.base.ai.model.reasoning_effort.high",
+    "system.base.ai.model.reasoning_effort.xhigh",
+    "system.base.ai.model.reasoning_effort.max",
+    "system.base.ai.model.reasoning_summary.off",
+    "system.base.ai.model.reasoning_summary.auto",
+    "system.base.ai.model.reasoning_summary.concise",
+    "system.base.ai.model.reasoning_summary.detailed",
     "system.base.ai.model.category.chat",
     "system.base.ai.model.category.embedding",
     "system.base.ai.model.category.rerank",
