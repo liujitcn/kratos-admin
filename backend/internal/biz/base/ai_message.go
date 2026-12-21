@@ -45,6 +45,7 @@ import (
 	"gorm.io/gen"
 	"gorm.io/gen/field"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const (
@@ -1856,7 +1857,7 @@ func (c *AiMessageCase) createAiMemoryJob(ctx context.Context, session *models.A
 		CreatedAt:     now,
 		UpdatedAt:     now,
 	}
-	if err := c.aiMemoryJobRepo.Create(ctx, job); err != nil && !errorsx.IsDuplicateKey(err) {
+	if err := c.aiMemoryJobRepo.Query(ctx).AiMemoryJob.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(job); err != nil {
 		return err
 	}
 	return nil

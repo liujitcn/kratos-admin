@@ -416,6 +416,59 @@ func TestAiEventTerminalRequiresCommit(t *testing.T) {
 	}
 }
 
+// TestCreateAiMemoryJobIsIdempotent 验证同一成功消息重复入队时只保留一条任务。
+func TestCreateAiMemoryJobIsIdempotent(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open("file:"+t.Name()+"?mode=memory&cache=shared"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = db.AutoMigrate(&models.AiMemoryJob{}); err != nil {
+		t.Fatal(err)
+	}
+	var sqlDB *sql.DB
+	sqlDB, err = db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if closeErr := sqlDB.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	var store *gendata.Data
+	store, err = gendata.NewData(map[string]*databasegorm.Client{databasegorm.DefaultClientName: {DB: db}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &AiMessageCase{aiMemoryJobRepo: gendata.NewAiMemoryJobRepository(store)}
+	ctx := t.Context()
+	session := &models.AiSession{ID: 101, TenantID: 7, UserID: 3}
+	message := &models.AiMessage{
+		ID:           201,
+		TenantID:     session.TenantID,
+		UserID:       session.UserID,
+		SessionID:    session.ID,
+		InputContent: ai.MarshalInputContentPayload(ai.InputContentPayload{Content: "记住我喜欢喝茶"}),
+		Status:       int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_SUCCESS),
+	}
+	if err = c.createAiMemoryJob(ctx, session, message); err != nil {
+		t.Fatal(err)
+	}
+	if err = c.createAiMemoryJob(ctx, session, message); err != nil {
+		t.Fatal(err)
+	}
+	query := c.aiMemoryJobRepo.Query(ctx).AiMemoryJob
+	items, err := query.WithContext(ctx).
+		Where(query.MessageID.Eq(message.ID), query.JobType.Eq(aiMemoryJobTypeExtract)).
+		Find()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 {
+		t.Fatalf("重复入队后任务数 = %d，期望 1", len(items))
+	}
+}
+
 // TestAiEventPaginationAndDeletion 验证分页无遗漏、非法游标拒绝以及删除同步清理所有内部事件。
 func TestAiEventPaginationAndDeletion(t *testing.T) {
 	for _, deleteSession := range []bool{false, true} {
