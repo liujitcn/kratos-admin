@@ -705,7 +705,7 @@ INSERT IGNORE INTO `ai_plugin_installation` (`tenant_id`, `plugin_id`, `enabled`
 
 -- AI 记忆接口权限兼容已初始化数据库，重复执行不会重复追加 API。
 UPDATE `base_menu` SET `api` = JSON_ARRAY_APPEND(`api`, '$', '/base.v1.AiMemoryService/CreateAiMemory') WHERE `id` IN (90990000, 90991000) AND NOT JSON_CONTAINS(`api`, JSON_QUOTE('/base.v1.AiMemoryService/CreateAiMemory'));
-UPDATE `base_menu` SET `api` = JSON_ARRAY_APPEND(`api`, '$', '/base.v1.AiMemoryService/PageAiMemoryJob', '/base.v1.AiMemoryService/RetryAiMemoryJob') WHERE `id` = 90160000 AND NOT JSON_CONTAINS(`api`, JSON_QUOTE('/base.v1.AiMemoryService/PageAiMemoryJob'));
+UPDATE `base_menu` SET `api` = JSON_ARRAY_APPEND(`api`, '$', '/base.v1.AiMemoryService/PageAiMemoryJob', '$', '/base.v1.AiMemoryService/RetryAiMemoryJob') WHERE `id` = 90160000 AND NOT JSON_CONTAINS(`api`, JSON_QUOTE('/base.v1.AiMemoryService/PageAiMemoryJob'));
 UPDATE `base_job` SET `args` = '[{"key":"max_attempts","value":"4"},{"key":"lease","value":"5m"},{"key":"retry_1","value":"1m"},{"key":"retry_2","value":"5m"},{"key":"retry_3","value":"30m"},{"key":"retry_4","value":"2h"}]' WHERE `id` = 1009;
 
 SET FOREIGN_KEY_CHECKS = @old_foreign_key_checks;
