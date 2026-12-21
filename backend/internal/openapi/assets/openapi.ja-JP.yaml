@@ -11677,7 +11677,7 @@ components:
             properties:
                 id:
                     type: string
-                    description: 记忆ID
+                    description: メモリーID
                 tenant_id:
                     type: string
                     description: テナント ID
@@ -11695,7 +11695,7 @@ components:
                     format: enum
                 scope_id:
                     type: string
-                    description: 作用域ID
+                    description: スコープID
                 memory_type:
                     enum:
                         - AI_MEMORY_TYPE_UNSPECIFIED
@@ -11708,7 +11708,7 @@ components:
                     format: enum
                 memory_key:
                     type: string
-                    description: 稳定语义键
+                    description: 安定したセマンティックキー
                 content_json:
                     type: string
                     description: 構造化记忆内容JSON
@@ -11728,11 +11728,11 @@ components:
                     format: enum
                 confidence:
                     type: number
-                    description: 提取置信度
+                    description: 抽出の信頼度
                     format: float
                 importance:
                     type: integer
-                    description: 重要程度，0至100
+                    description: 重要度、0～100
                     format: int32
                 source_session_id:
                     type: string
@@ -11758,16 +11758,16 @@ components:
                     type: string
                     description: 更新時刻
                     format: date-time
-            description: AI 记忆。
+            description: AIメモリー。
         base.v1.AiMemoryAudit:
             type: object
             properties:
                 id:
                     type: string
-                    description: 审计ID
+                    description: 監査 ID
                 memory_id:
                     type: string
-                    description: 记忆ID
+                    description: メモリーID
                 action:
                     enum:
                         - AI_MEMORY_AUDIT_ACTION_UNSPECIFIED
@@ -11793,7 +11793,7 @@ components:
                     format: enum
                 actor_id:
                     type: string
-                    description: 操作者ID
+                    description: オペレーターID
                 reason:
                     type: string
                     description: 变更理由
@@ -12474,7 +12474,7 @@ components:
                     format: enum
                 scope_id:
                     type: string
-                    description: 作用域ID
+                    description: スコープID
                 reason:
                     type: string
                     description: 清空理由
@@ -12612,7 +12612,7 @@ components:
                     format: enum
                 scope_id:
                     type: string
-                    description: 作用域ID
+                    description: スコープID
                 memory_type:
                     enum:
                         - AI_MEMORY_TYPE_UNSPECIFIED
@@ -12625,7 +12625,7 @@ components:
                     format: enum
                 memory_key:
                     type: string
-                    description: 稳定语义键
+                    description: 安定したセマンティックキー
                 content_json:
                     type: string
                     description: 構造化记忆内容JSON
@@ -12634,7 +12634,7 @@ components:
                     description: 面向ユーザー表示の内容
                 importance:
                     type: integer
-                    description: 重要程度，0至100
+                    description: 重要度、0～100
                     format: int32
                 expires_at:
                     type: string
@@ -12850,7 +12850,7 @@ components:
             properties:
                 id:
                     type: string
-                    description: 记忆ID
+                    description: メモリーID
                 version:
                     type: string
                     description: 現在のバージョン
@@ -14039,7 +14039,7 @@ components:
             properties:
                 id:
                     type: string
-                    description: 记忆ID
+                    description: メモリーID
                 version:
                     type: string
                     description: 現在のバージョン
@@ -14051,7 +14051,7 @@ components:
                     description: 面向ユーザー表示の内容
                 importance:
                     type: integer
-                    description: 重要程度，0至100
+                    description: 重要度、0～100
                     format: int32
                 expires_at:
                     type: string

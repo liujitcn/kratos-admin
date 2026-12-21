@@ -627,6 +627,7 @@
   "system.base.job.result.i18n_translator_disabled": "機器翻譯功能未啟用",
   "system.base.job.result.log_fallback_replayed": "日誌回退入庫 {Count} 筆",
   "system.base.job.result.message_dispatch_recovered": "復原訊息投遞任務 {Count} 筆，清理過期收件 {Cleaned} 筆",
+  "system.base.job.result.ai_memory_completed": "AI 記憶提取完成，共處理 {Count} 筆",
   "system.base.job.title.log": "【{name}】任務執行日誌",
   "system.base.job.validation.arg_key_required": "所有引數必須填寫 key",
   "system.base.language.action.create": "新增語言",

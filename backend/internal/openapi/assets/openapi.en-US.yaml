@@ -7053,7 +7053,7 @@ paths:
         post:
             tags:
                 - BiQueryService
-            description: "BI 自然language问count tool: 对current item item私有data进line statistics、计count、分组、trendor排name分析；直接业务 API 无法return aggregation result when优先usage current tool."
+            description: "BI natural-language data query tool: Use it to analyze private data in the current project through statistics, counts, grouping, trends, or rankings; when a direct business API cannot return an aggregate result, prefer this tool."
             operationId: BiQueryService_AskBiQuery
             requestBody:
                 content:
@@ -7072,7 +7072,7 @@ paths:
         post:
             tags:
                 - BiQueryService
-            description: 仅Preview already经由frontend configuration好of complete BI 语义Query 计划；自然language statistics问题应usage Ask Bi Query, 不得缺少 query call current tool.
+            description: Only preview a complete BI semantic query plan already configured by the frontend; for natural-language statistical questions, use AskBiQuery and do not call this tool without a query.
             operationId: BiQueryService_PreviewBiQuery
             requestBody:
                 content:
@@ -9426,7 +9426,7 @@ paths:
         get:
             tags:
                 - AiMemoryService
-            description: Paginated query for current user available见of  AI 记忆.
+            description: Paginated query of AI memories visible to the current user.
             operationId: AiMemoryService_PageAiMemory
             parameters:
                 - name: page_num
@@ -9484,7 +9484,7 @@ paths:
         post:
             tags:
                 - AiMemoryService
-            description: Create user明确要求记住of  AI 记忆.
+            description: Create an AI memory that the user explicitly asks to remember.
             operationId: AiMemoryService_CreateAiMemory
             requestBody:
                 content:
@@ -9503,7 +9503,7 @@ paths:
         post:
             tags:
                 - AiMemoryService
-            description: 清空current user specified作用域下of  AI 记忆.
+            description: Clear AI memory in the scope specified by the current user.
             operationId: AiMemoryService_ClearAiMemory
             requestBody:
                 content:
@@ -9522,7 +9522,7 @@ paths:
         get:
             tags:
                 - AiMemoryService
-            description: Paginated query for currenttenantof  AI 记忆提取task.
+            description: Paginated query of AI memory extraction jobs for the current tenant.
             operationId: AiMemoryService_PageAiMemoryJob
             parameters:
                 - name: status
@@ -9556,7 +9556,7 @@ paths:
         post:
             tags:
                 - AiMemoryService
-            description: 重new delivery一条already进入死信statusof  AI 记忆提取task.
+            description: Redeliver an AI memory extraction job that has entered dead-letter status.
             operationId: AiMemoryService_RetryAiMemoryJob
             parameters:
                 - name: id
@@ -9581,7 +9581,7 @@ paths:
         get:
             tags:
                 - AiMemoryService
-            description: Query 单条 AI 记忆.
+            description: Query a single AI memory.
             operationId: AiMemoryService_GetAiMemory
             parameters:
                 - name: id
@@ -9599,7 +9599,7 @@ paths:
         put:
             tags:
                 - AiMemoryService
-            description: Update already Confirm of  AI 记忆.
+            description: Update a confirmed AI memory.
             operationId: AiMemoryService_UpdateAiMemory
             parameters:
                 - name: id
@@ -9623,7 +9623,7 @@ paths:
         delete:
             tags:
                 - AiMemoryService
-            description: Delete 单条 AI 记忆.
+            description: Delete a single AI memory.
             operationId: AiMemoryService_DeleteAiMemory
             parameters:
                 - name: id
@@ -9650,7 +9650,7 @@ paths:
         post:
             tags:
                 - AiMemoryService
-            description: Confirm or拒绝candidate记忆.
+            description: Accept or reject a candidate memory.
             operationId: AiMemoryService_DecideAiMemory
             parameters:
                 - name: id
@@ -9675,7 +9675,7 @@ paths:
         get:
             tags:
                 - AiMemoryService
-            description: Paginated query for 单条记忆of audit record.
+            description: Paginated query of audit records for a single memory.
             operationId: AiMemoryService_PageAiMemoryAudit
             parameters:
                 - name: memory_id
@@ -11677,7 +11677,7 @@ components:
             properties:
                 id:
                     type: string
-                    description: 记忆ID
+                    description: Memory ID
                 tenant_id:
                     type: string
                     description: tenant ID
@@ -11695,7 +11695,7 @@ components:
                     format: enum
                 scope_id:
                     type: string
-                    description: 作用域ID
+                    description: Scope ID
                 memory_type:
                     enum:
                         - AI_MEMORY_TYPE_UNSPECIFIED
@@ -11704,17 +11704,17 @@ components:
                         - AI_MEMORY_TYPE_PROJECT_CONTEXT
                         - AI_MEMORY_TYPE_RULE
                     type: string
-                    description: "记忆type: enum【Ai Memory Type】"
+                    description: "Memory type: enum [AiMemoryType]"
                     format: enum
                 memory_key:
                     type: string
-                    description: 稳定语义key
+                    description: Stable semantic key
                 content_json:
                     type: string
-                    description: structured记忆content JSON
+                    description: Structured memory content JSON
                 display_content:
                     type: string
-                    description: 面向userdisplayof content
+                    description: Content displayed to users
                 status:
                     enum:
                         - AI_MEMORY_STATUS_UNSPECIFIED
@@ -11728,11 +11728,11 @@ components:
                     format: enum
                 confidence:
                     type: number
-                    description: 提取置信度
+                    description: Extraction confidence
                     format: float
                 importance:
                     type: integer
-                    description: 重要程度, 0至100
+                    description: Importance, 0 to 100
                     format: int32
                 source_session_id:
                     type: string
@@ -11742,7 +11742,7 @@ components:
                     description: source message ID
                 supersedes_id:
                     type: string
-                    description: 被替换of 旧记忆ID
+                    description: ID of the old memory being replaced
                 expires_at:
                     type: string
                     description: expiration time
@@ -11758,16 +11758,16 @@ components:
                     type: string
                     description: Update time
                     format: date-time
-            description: AI 记忆.
+            description: AI memory.
         base.v1.AiMemoryAudit:
             type: object
             properties:
                 id:
                     type: string
-                    description: 审计ID
+                    description: Audit ID
                 memory_id:
                     type: string
-                    description: 记忆ID
+                    description: Memory ID
                 action:
                     enum:
                         - AI_MEMORY_AUDIT_ACTION_UNSPECIFIED
@@ -11780,7 +11780,7 @@ components:
                         - AI_MEMORY_AUDIT_ACTION_SUPERSEDE
                         - AI_MEMORY_AUDIT_ACTION_CLEAR
                     type: string
-                    description: "审计action: enum【Ai Memory Audit Action】"
+                    description: "Audit action: enum [AiMemoryAuditAction]"
                     format: enum
                 actor_type:
                     enum:
@@ -11789,11 +11789,11 @@ components:
                         - AI_MEMORY_ACTOR_TYPE_SYSTEM
                         - AI_MEMORY_ACTOR_TYPE_ADMIN
                     type: string
-                    description: "操作sender type: enum【Ai Memory Actor Type】"
+                    description: "Actor type: enum [AiMemoryActorType]"
                     format: enum
                 actor_id:
                     type: string
-                    description: 操作sender ID
+                    description: Actor ID
                 reason:
                     type: string
                     description: change reason
@@ -11813,7 +11813,7 @@ components:
                 source_message_id:
                     type: string
                     description: source message ID
-            description: AI 记忆audit record.
+            description: AI memory audit record.
         base.v1.AiMemoryJob:
             type: object
             properties:
@@ -11856,15 +11856,15 @@ components:
                     format: int32
                 next_attempt_at:
                     type: string
-                    description: 下一次尝试time
+                    description: Next attempt time
                     format: date-time
                 locked_until:
                     type: string
-                    description: 租约cutoff time
+                    description: Lease expiration time
                     format: date-time
                 last_error:
                     type: string
-                    description: recent一次错误
+                    description: Most recent error
                 created_at:
                     type: string
                     description: Create time
@@ -11873,7 +11873,7 @@ components:
                     type: string
                     description: Update time
                     format: date-time
-            description: AI 记忆提取task.
+            description: AI memory extraction job.
         base.v1.AiMessage:
             type: object
             properties:
@@ -12474,19 +12474,19 @@ components:
                     format: enum
                 scope_id:
                     type: string
-                    description: 作用域ID
+                    description: Scope ID
                 reason:
                     type: string
-                    description: 清空reason
-            description: 清空 AI 记忆request.
+                    description: Clear reason
+            description: Clear AI memory request.
         base.v1.ClearAiMemoryResponse:
             type: object
             properties:
                 count:
                     type: integer
-                    description: 清空count
+                    description: Cleared count
                     format: int32
-            description: 清空 AI 记忆response.
+            description: Clear AI memory response.
         base.v1.ConfigItem:
             type: object
             properties:
@@ -12612,7 +12612,7 @@ components:
                     format: enum
                 scope_id:
                     type: string
-                    description: 作用域ID
+                    description: Scope ID
                 memory_type:
                     enum:
                         - AI_MEMORY_TYPE_UNSPECIFIED
@@ -12621,20 +12621,20 @@ components:
                         - AI_MEMORY_TYPE_PROJECT_CONTEXT
                         - AI_MEMORY_TYPE_RULE
                     type: string
-                    description: "记忆type: enum【Ai Memory Type】"
+                    description: "Memory type: enum [AiMemoryType]"
                     format: enum
                 memory_key:
                     type: string
-                    description: 稳定语义key
+                    description: Stable semantic key
                 content_json:
                     type: string
-                    description: structured记忆content JSON
+                    description: Structured memory content JSON
                 display_content:
                     type: string
-                    description: 面向userdisplayof content
+                    description: Content displayed to users
                 importance:
                     type: integer
-                    description: 重要程度, 0至100
+                    description: Importance, 0 to 100
                     format: int32
                 expires_at:
                     type: string
@@ -12646,13 +12646,13 @@ components:
                 source_message_id:
                     type: string
                     description: source message ID
-            description: Create  AI 记忆request.
+            description: Create AI memory request.
         base.v1.CreateAiMemoryResponse:
             type: object
             properties:
                 memory:
                     $ref: '#/components/schemas/base.v1.AiMemory'
-            description: Create  AI 记忆response.
+            description: Create AI memory response.
         base.v1.CreateAiPluginConnectionRequest:
             type: object
             properties:
@@ -12850,7 +12850,7 @@ components:
             properties:
                 id:
                     type: string
-                    description: 记忆ID
+                    description: Memory ID
                 version:
                     type: string
                     description: current version
@@ -12865,13 +12865,13 @@ components:
                 reason:
                     type: string
                     description: decision reason
-            description: AI 记忆candidate decision request.
+            description: AI memory candidate decision request.
         base.v1.DecideAiMemoryResponse:
             type: object
             properties:
                 memory:
                     $ref: '#/components/schemas/base.v1.AiMemory'
-            description: AI 记忆candidate decision response.
+            description: AI memory candidate decision response.
         base.v1.DecideAiToolApprovalRequest:
             type: object
             properties:
@@ -12891,7 +12891,7 @@ components:
         base.v1.DeleteAiMemoryResponse:
             type: object
             properties: {}
-            description: Delete  AI 记忆response.
+            description: Delete AI memory response.
         base.v1.DeleteAiMessageResponse:
             type: object
             properties: {}
@@ -12989,7 +12989,7 @@ components:
             properties:
                 memory:
                     $ref: '#/components/schemas/base.v1.AiMemory'
-            description: Query 单条 AI 记忆response.
+            description: Query single AI memory response.
         base.v1.GetConfigResponse:
             type: object
             properties:
@@ -13616,7 +13616,7 @@ components:
                     type: integer
                     description: total count
                     format: int32
-            description: AI 记忆审计Paginated query for response.
+            description: Paginated AI memory audit query response.
         base.v1.PageAiMemoryJobResponse:
             type: object
             properties:
@@ -13629,7 +13629,7 @@ components:
                     type: integer
                     description: total count
                     format: int32
-            description: AI 记忆提取task Paginated query for response.
+            description: Paginated AI memory extraction job query response.
         base.v1.PageAiMemoryResponse:
             type: object
             properties:
@@ -13637,12 +13637,12 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/base.v1.AiMemory'
-                    description: 记忆list
+                    description: Memory list
                 total:
                     type: integer
                     description: total count
                     format: int32
-            description: AI 记忆Paginated query for response.
+            description: Paginated AI memory query response.
         base.v1.PageNotificationResponse:
             type: object
             properties:
@@ -13786,13 +13786,13 @@ components:
                 reason:
                     type: string
                     description: Retry reason
-            description: AI 记忆提取task Retry request.
+            description: AI memory extraction job retry request.
         base.v1.RetryAiMemoryJobResponse:
             type: object
             properties:
                 job:
                     $ref: '#/components/schemas/base.v1.AiMemoryJob'
-            description: AI 记忆提取task Retry response.
+            description: AI memory extraction job retry response.
         base.v1.RetryAiUserMessageRequest:
             type: object
             properties:
@@ -14039,31 +14039,31 @@ components:
             properties:
                 id:
                     type: string
-                    description: 记忆ID
+                    description: Memory ID
                 version:
                     type: string
                     description: current version
                 content_json:
                     type: string
-                    description: structured记忆content JSON
+                    description: Structured memory content JSON
                 display_content:
                     type: string
-                    description: 面向userdisplayof content
+                    description: Content displayed to users
                 importance:
                     type: integer
-                    description: 重要程度, 0至100
+                    description: Importance, 0 to 100
                     format: int32
                 expires_at:
                     type: string
                     description: expiration time
                     format: date-time
-            description: Update  AI 记忆request.
+            description: Update AI memory request.
         base.v1.UpdateAiMemoryResponse:
             type: object
             properties:
                 memory:
                     $ref: '#/components/schemas/base.v1.AiMemory'
-            description: Update  AI 记忆response.
+            description: Update AI memory response.
         base.v1.UpdateAiMessageRequest:
             type: object
             properties:
@@ -15306,14 +15306,14 @@ components:
             properties:
                 id:
                     type: string
-                    description: failure问count record ID
+                    description: Failed query record ID
                 provider_id:
                     type: string
                     description: Selected provider ID; uses the first available model when omitted
                 model_name:
                     type: string
                     description: Selected model name
-            description: Retry 智能问count request.
+            description: Retry BI query request.
         bi.admin.v1.SaveBiCardRequest:
             type: object
             properties:
@@ -24087,7 +24087,7 @@ tags:
     - name: AiKnowledgeService
       description: AI knowledge base options service.
     - name: AiMemoryService
-      description: Base AI assistant长期记忆service.
+      description: Base AI long-term memory service.
     - name: AiMessageService
       description: Base AI assistant message service
     - name: AiModelService

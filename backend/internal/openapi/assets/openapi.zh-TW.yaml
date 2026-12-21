@@ -7053,7 +7053,7 @@ paths:
         post:
             tags:
                 - BiQueryService
-            description: BI 自然語言問數工具：對當前專案私有資料進行統計、計數、分組、趨勢或排名分析；直接業務 API 無法返回聚合結果時優先使用本工具。
+            description: BI 自然語言問數工具：對目前專案私有資料進行統計、計數、分組、趨勢或排名分析；直接業務 API 無法回傳聚合結果時優先使用本工具。
             operationId: BiQueryService_AskBiQuery
             requestBody:
                 content:
@@ -7072,7 +7072,7 @@ paths:
         post:
             tags:
                 - BiQueryService
-            description: 僅預覽已經由前端配置好的完整 BI 語義查詢計劃；自然語言統計問題應使用 AskBiQuery，不得缺少 query 呼叫本工具。
+            description: 僅預覽已由前端設定完成的完整 BI 語義查詢計畫；自然語言統計問題應使用 AskBiQuery，不得缺少 query 呼叫本工具。
             operationId: BiQueryService_PreviewBiQuery
             requestBody:
                 content:
@@ -9426,7 +9426,7 @@ paths:
         get:
             tags:
                 - AiMemoryService
-            description: 分頁查詢當前使用者可見的 AI 記憶。
+            description: 分頁查詢目前使用者可見的 AI 記憶。
             operationId: AiMemoryService_PageAiMemory
             parameters:
                 - name: page_num
@@ -9503,7 +9503,7 @@ paths:
         post:
             tags:
                 - AiMemoryService
-            description: 清空當前使用者指定作用域下的 AI 記憶。
+            description: 清空目前使用者指定作用域下的 AI 記憶。
             operationId: AiMemoryService_ClearAiMemory
             requestBody:
                 content:
@@ -9522,7 +9522,7 @@ paths:
         get:
             tags:
                 - AiMemoryService
-            description: 分頁查詢當前租戶的 AI 記憶提取任務。
+            description: 分頁查詢目前租戶的 AI 記憶提取任務。
             operationId: AiMemoryService_PageAiMemoryJob
             parameters:
                 - name: status
@@ -9556,7 +9556,7 @@ paths:
         post:
             tags:
                 - AiMemoryService
-            description: 重新投遞一條已進入死信狀態的 AI 記憶提取任務。
+            description: 重新投遞一筆已進入死信狀態的 AI 記憶提取任務。
             operationId: AiMemoryService_RetryAiMemoryJob
             parameters:
                 - name: id
@@ -9581,7 +9581,7 @@ paths:
         get:
             tags:
                 - AiMemoryService
-            description: 查詢單條 AI 記憶。
+            description: 查詢單筆 AI 記憶。
             operationId: AiMemoryService_GetAiMemory
             parameters:
                 - name: id
@@ -9623,7 +9623,7 @@ paths:
         delete:
             tags:
                 - AiMemoryService
-            description: 刪除單條 AI 記憶。
+            description: 刪除單筆 AI 記憶。
             operationId: AiMemoryService_DeleteAiMemory
             parameters:
                 - name: id
@@ -9675,7 +9675,7 @@ paths:
         get:
             tags:
                 - AiMemoryService
-            description: 分頁查詢單條記憶的審計記錄。
+            description: 分頁查詢單筆記憶的稽核記錄。
             operationId: AiMemoryService_PageAiMemoryAudit
             parameters:
                 - name: memory_id
@@ -11704,17 +11704,17 @@ components:
                         - AI_MEMORY_TYPE_PROJECT_CONTEXT
                         - AI_MEMORY_TYPE_RULE
                     type: string
-                    description: 記憶型別：列舉【AiMemoryType】
+                    description: 記憶類型：列舉【AiMemoryType】
                     format: enum
                 memory_key:
                     type: string
                     description: 穩定語義鍵
                 content_json:
                     type: string
-                    description: 結構化記憶內容JSON
+                    description: 結構化記憶內容 JSON
                 display_content:
                     type: string
-                    description: 面向使用者展示的內容
+                    description: 面向使用者顯示的內容
                 status:
                     enum:
                         - AI_MEMORY_STATUS_UNSPECIFIED
@@ -11732,7 +11732,7 @@ components:
                     format: float
                 importance:
                     type: integer
-                    description: 重要程度，0至100
+                    description: 重要程度，0 至 100
                     format: int32
                 source_session_id:
                     type: string
@@ -11742,7 +11742,7 @@ components:
                     description: 來源訊息ID
                 supersedes_id:
                     type: string
-                    description: 被替換的舊記憶ID
+                    description: 被替換的舊記憶 ID
                 expires_at:
                     type: string
                     description: 過期時間
@@ -11780,7 +11780,7 @@ components:
                         - AI_MEMORY_AUDIT_ACTION_SUPERSEDE
                         - AI_MEMORY_AUDIT_ACTION_CLEAR
                     type: string
-                    description: 審計動作：列舉【AiMemoryAuditAction】
+                    description: 稽核動作：列舉【AiMemoryAuditAction】
                     format: enum
                 actor_type:
                     enum:
@@ -11789,11 +11789,11 @@ components:
                         - AI_MEMORY_ACTOR_TYPE_SYSTEM
                         - AI_MEMORY_ACTOR_TYPE_ADMIN
                     type: string
-                    description: 操作者型別：列舉【AiMemoryActorType】
+                    description: 操作者類型：列舉【AiMemoryActorType】
                     format: enum
                 actor_id:
                     type: string
-                    description: 操作者ID
+                    description: 操作者 ID
                 reason:
                     type: string
                     description: 變更原因
@@ -11813,7 +11813,7 @@ components:
                 source_message_id:
                     type: string
                     description: 來源訊息ID
-            description: AI 記憶審計記錄。
+            description: AI 記憶稽核記錄。
         base.v1.AiMemoryJob:
             type: object
             properties:
@@ -12486,7 +12486,7 @@ components:
                     type: integer
                     description: 清空數量
                     format: int32
-            description: 清空 AI 記憶響應。
+            description: 清空 AI 記憶回應。
         base.v1.ConfigItem:
             type: object
             properties:
@@ -12621,20 +12621,20 @@ components:
                         - AI_MEMORY_TYPE_PROJECT_CONTEXT
                         - AI_MEMORY_TYPE_RULE
                     type: string
-                    description: 記憶型別：列舉【AiMemoryType】
+                    description: 記憶類型：列舉【AiMemoryType】
                     format: enum
                 memory_key:
                     type: string
                     description: 穩定語義鍵
                 content_json:
                     type: string
-                    description: 結構化記憶內容JSON
+                    description: 結構化記憶內容 JSON
                 display_content:
                     type: string
-                    description: 面向使用者展示的內容
+                    description: 面向使用者顯示的內容
                 importance:
                     type: integer
-                    description: 重要程度，0至100
+                    description: 重要程度，0 至 100
                     format: int32
                 expires_at:
                     type: string
@@ -12652,7 +12652,7 @@ components:
             properties:
                 memory:
                     $ref: '#/components/schemas/base.v1.AiMemory'
-            description: 建立 AI 記憶響應。
+            description: 建立 AI 記憶回應。
         base.v1.CreateAiPluginConnectionRequest:
             type: object
             properties:
@@ -12871,7 +12871,7 @@ components:
             properties:
                 memory:
                     $ref: '#/components/schemas/base.v1.AiMemory'
-            description: AI 記憶候選決策響應。
+            description: AI 記憶候選決策回應。
         base.v1.DecideAiToolApprovalRequest:
             type: object
             properties:
@@ -12891,7 +12891,7 @@ components:
         base.v1.DeleteAiMemoryResponse:
             type: object
             properties: {}
-            description: 刪除 AI 記憶響應。
+            description: 刪除 AI 記憶回應。
         base.v1.DeleteAiMessageResponse:
             type: object
             properties: {}
@@ -12989,7 +12989,7 @@ components:
             properties:
                 memory:
                     $ref: '#/components/schemas/base.v1.AiMemory'
-            description: 查詢單條 AI 記憶響應。
+            description: 查詢單筆 AI 記憶回應。
         base.v1.GetConfigResponse:
             type: object
             properties:
@@ -13616,7 +13616,7 @@ components:
                     type: integer
                     description: 總數
                     format: int32
-            description: AI 記憶審計分頁查詢響應。
+            description: AI 記憶稽核分頁查詢回應。
         base.v1.PageAiMemoryJobResponse:
             type: object
             properties:
@@ -13629,7 +13629,7 @@ components:
                     type: integer
                     description: 總數
                     format: int32
-            description: AI 記憶提取任務分頁查詢響應。
+            description: AI 記憶提取任務分頁查詢回應。
         base.v1.PageAiMemoryResponse:
             type: object
             properties:
@@ -13637,12 +13637,12 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/base.v1.AiMemory'
-                    description: 記憶列表
+                    description: 記憶清單
                 total:
                     type: integer
                     description: 總數
                     format: int32
-            description: AI 記憶分頁查詢響應。
+            description: AI 記憶分頁查詢回應。
         base.v1.PageNotificationResponse:
             type: object
             properties:
@@ -13792,7 +13792,7 @@ components:
             properties:
                 job:
                     $ref: '#/components/schemas/base.v1.AiMemoryJob'
-            description: AI 記憶提取任務重試響應。
+            description: AI 記憶提取任務重試回應。
         base.v1.RetryAiUserMessageRequest:
             type: object
             properties:
@@ -14045,13 +14045,13 @@ components:
                     description: 當前版本
                 content_json:
                     type: string
-                    description: 結構化記憶內容JSON
+                    description: 結構化記憶內容 JSON
                 display_content:
                     type: string
-                    description: 面向使用者展示的內容
+                    description: 面向使用者顯示的內容
                 importance:
                     type: integer
-                    description: 重要程度，0至100
+                    description: 重要程度，0 至 100
                     format: int32
                 expires_at:
                     type: string
@@ -14063,7 +14063,7 @@ components:
             properties:
                 memory:
                     $ref: '#/components/schemas/base.v1.AiMemory'
-            description: 更新 AI 記憶響應。
+            description: 更新 AI 記憶回應。
         base.v1.UpdateAiMessageRequest:
             type: object
             properties:
@@ -15306,7 +15306,7 @@ components:
             properties:
                 id:
                     type: string
-                    description: 失敗問數記錄ID
+                    description: 失敗問數記錄 ID
                 provider_id:
                     type: string
                     description: 所選供應商ID；留空時使用首個可用模型

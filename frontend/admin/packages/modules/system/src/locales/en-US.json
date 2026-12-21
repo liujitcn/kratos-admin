@@ -627,6 +627,7 @@
   "system.base.job.result.i18n_translator_disabled": "Machine translation is not enabled",
   "system.base.job.result.log_fallback_replayed": "Replayed {Count} log entries into the database",
   "system.base.job.result.message_dispatch_recovered": "Recovered {Count} message deliveries and cleaned up {Cleaned} expired inbox entries",
+  "system.base.job.result.ai_memory_completed": "AI memory extraction completed; processed {Count} items",
   "system.base.job.title.log": "Job execution logs for {name}",
   "system.base.job.validation.arg_key_required": "Every parameter must have a key",
   "system.base.language.action.create": "Create language",

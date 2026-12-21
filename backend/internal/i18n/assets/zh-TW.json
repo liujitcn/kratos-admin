@@ -5903,6 +5903,194 @@
   "legacy.error.ffafce2187883a17": {
     "other": "查詢資料庫索引失敗"
   },
+  "legacy.error.020c735b404038ec": {
+    "other": "記憶不存在"
+  },
+  "legacy.error.02c359b5c92a71dc": {
+    "other": "查詢 AI 記憶任務失敗"
+  },
+  "legacy.error.04282dacef353a25": {
+    "other": "目前使用者無權檢視 AI 記憶任務"
+  },
+  "legacy.error.0ba4e4f6d59d7a1a": {
+    "other": "記憶決策不能為空"
+  },
+  "legacy.error.1a4ddc4f2c62b156": {
+    "other": "重試 AI 記憶任務失敗"
+  },
+  "legacy.error.1b9343d4a7e75f3a": {
+    "other": "刪除 AI 記憶失敗"
+  },
+  "legacy.error.1c8fceb9c8c732b6": {
+    "other": "AI 記憶任務不存在"
+  },
+  "legacy.error.20df822e69cbacc0": {
+    "other": "AI 記憶稽核儲存庫未設定"
+  },
+  "legacy.error.319ab2f65fbace35": {
+    "other": "更新 AI 記憶失敗"
+  },
+  "legacy.error.3a38c9f7a1bbbc91": {
+    "other": "查詢 AI 記憶稽核失敗"
+  },
+  "legacy.error.421550e2ec3b0cfb": {
+    "other": "查詢 AI 記憶詳情失敗"
+  },
+  "legacy.error.421fd348baed6d6e": {
+    "other": "目前使用者無權存取專案記憶"
+  },
+  "legacy.error.468b94d56221e17f": {
+    "other": "記憶編號不合法"
+  },
+  "legacy.error.4a87c57cb17ab541": {
+    "other": "記憶已被其他操作更新，請重新整理後再試"
+  },
+  "legacy.error.525e0e847003f4d2": {
+    "other": "只有死信狀態的 AI 記憶任務可以重試"
+  },
+  "legacy.error.540aee941250e43c": {
+    "other": "目前使用者無權操作租戶記憶"
+  },
+  "legacy.error.573d30ce4674429d": {
+    "other": "候選記憶狀態已變更，請重新整理後再試"
+  },
+  "legacy.error.575a06422bfdb013": {
+    "other": "記憶來源訊息不合法"
+  },
+  "legacy.error.5995beefd530b51e": {
+    "other": "記憶類型不能為空"
+  },
+  "legacy.error.60c75172ad0cbe43": {
+    "other": "不能操作其他使用者的記憶"
+  },
+  "legacy.error.65226f96430b0ec9": {
+    "other": "只有已生效的記憶可以修改"
+  },
+  "legacy.error.69e4227890587213": {
+    "other": "目前使用者無權重試 AI 記憶任務"
+  },
+  "legacy.error.74539effc59d6d3e": {
+    "other": "目前使用者無權操作專案記憶"
+  },
+  "legacy.error.7579d960fd8a09e6": {
+    "other": "清空 AI 記憶失敗"
+  },
+  "legacy.error.9cd86930fcf3df08": {
+    "other": "記憶作用域類型不合法"
+  },
+  "legacy.error.9d8450b15e96a3d8": {
+    "other": "候選記憶已被其他操作更新，請重新整理後再試"
+  },
+  "legacy.error.a3bc246f644c6745": {
+    "other": "查詢 AI 記憶失敗"
+  },
+  "legacy.error.b182ad0ed604a92a": {
+    "other": "舊記憶已被其他操作更新，請重新整理後再試"
+  },
+  "legacy.error.e1e98bd723c5abf5": {
+    "other": "記憶來源訊息不存在"
+  },
+  "legacy.error.eb7fe7145e28fc00": {
+    "other": "記憶作用域編號不合法"
+  },
+  "legacy.error.ed35fc9c714a06b7": {
+    "other": "AI 記憶任務狀態已變更，請重新整理後再試"
+  },
+  "legacy.error.f32fbc1820ae590c": {
+    "other": "記憶內容必須是 JSON 物件"
+  },
+  "legacy.error.f6d39e3eb7594224": {
+    "other": "處理 AI 記憶候選失敗"
+  },
+  "base.ai.memory.get.id.positive": {
+    "other": "記憶編號不合法"
+  },
+  "base.ai.memory.create.source_session_id.positive": {
+    "other": "來源工作階段編號不合法"
+  },
+  "base.ai.memory.create.source_message_id.positive": {
+    "other": "來源訊息編號不合法"
+  },
+  "base.ai.memory.update.id.positive": {
+    "other": "記憶編號不合法"
+  },
+  "base.ai.memory.decide.id.positive": {
+    "other": "記憶編號不合法"
+  },
+  "base.ai.memory.delete.id.positive": {
+    "other": "記憶編號不合法"
+  },
+  "base.ai.memory.audit.memory_id.positive": {
+    "other": "記憶編號不合法"
+  },
+  "base.ai.memory.job.retry.id.positive": {
+    "other": "任務編號不合法"
+  },
+  "openapi.ai.memory.9e4f18e8152b23de": {
+    "other": "分頁查詢目前租戶的 AI 記憶提取任務。"
+  },
+  "openapi.bi.081f48da68531fbe": {
+    "other": "BI 自然語言問數工具：對目前專案私有資料進行統計、計數、分組、趨勢或排名分析；直接業務 API 無法回傳聚合結果時優先使用本工具。"
+  },
+  "openapi.bi.9391383b331818cc": {
+    "other": "僅預覽已由前端設定完成的完整 BI 語義查詢計畫；自然語言統計問題應使用 AskBiQuery，不得缺少 query 呼叫本工具。"
+  },
+  "legacy.error.6c55cdaf40e31851": {
+    "other": "建立 AI 記憶失敗"
+  },
+  "openapi.ai.memory.f977be381396c962": {
+    "other": "分頁查詢目前使用者可見的 AI 記憶。"
+  },
+  "openapi.ai.memory.c307f542396d00a5": {
+    "other": "建立使用者明確要求記住的 AI 記憶。"
+  },
+  "openapi.ai.memory.9e348b1f9f80efb0": {
+    "other": "清空目前使用者指定作用域下的 AI 記憶。"
+  },
+  "openapi.ai.memory.986ac62955b92e6b": { "other": "重新投遞一筆已進入死信狀態的 AI 記憶提取任務。" },
+  "openapi.ai.memory.9dcb917a6e4402b7": { "other": "查詢單筆 AI 記憶。" },
+  "openapi.ai.memory.62b7c727c9d5e064": { "other": "更新已確認的 AI 記憶。" },
+  "openapi.ai.memory.6c826ad1516f3208": { "other": "刪除單筆 AI 記憶。" },
+  "openapi.ai.memory.a7248efac3ffce24": { "other": "確認或拒絕候選記憶。" },
+  "openapi.ai.memory.7b368903acc82e29": { "other": "分頁查詢單筆記憶的稽核記錄。" },
+  "openapi.ai.memory.1b67e849502fd855": { "other": "記憶類型：列舉【AiMemoryType】" },
+  "openapi.ai.memory.eff6a95ce8d3dad9": { "other": "穩定語義鍵" },
+  "openapi.ai.memory.8b447f5b3943b42b": { "other": "結構化記憶內容 JSON" },
+  "openapi.ai.memory.6f4c2072ab0387ef": { "other": "面向使用者顯示的內容" },
+  "openapi.ai.memory.555d4947dfba579e": { "other": "重要程度，0 至 100" },
+  "openapi.ai.memory.3bf7933ba0bbe1d4": { "other": "被替換的舊記憶 ID" },
+  "openapi.ai.memory.92c3f51ddae90f29": { "other": "AI 記憶。" },
+  "openapi.ai.memory.3e644f2795b06249": { "other": "稽核動作：列舉【AiMemoryAuditAction】" },
+  "openapi.ai.memory.64229e1aa73c1ed9": { "other": "操作者類型：列舉【AiMemoryActorType】" },
+  "openapi.ai.memory.4c9beb87c227bfcc": { "other": "操作者 ID" },
+  "openapi.ai.memory.b6782909323f4a26": { "other": "AI 記憶稽核記錄。" },
+  "openapi.ai.memory.5ffb6903a54e53e0": { "other": "下一次嘗試時間" },
+  "openapi.ai.memory.a753051072becbfb": { "other": "租約截止時間" },
+  "openapi.ai.memory.53babe1f11bf27f6": { "other": "最近一次錯誤" },
+  "openapi.ai.memory.a2600e7e2486ed69": { "other": "AI 記憶提取任務。" },
+  "openapi.ai.memory.8c60d20fad52c154": { "other": "清空原因" },
+  "openapi.ai.memory.2af8b917107083ec": { "other": "清空 AI 記憶請求。" },
+  "openapi.ai.memory.282762d61923ba5b": { "other": "清空數量" },
+  "openapi.ai.memory.a17ca803bcadbc84": { "other": "清空 AI 記憶回應。" },
+  "openapi.ai.memory.1699613bf082a9be": { "other": "建立 AI 記憶請求。" },
+  "openapi.ai.memory.1e59c3d324de5500": { "other": "建立 AI 記憶回應。" },
+  "openapi.ai.memory.ebb732dda00b69ee": { "other": "AI 記憶候選決策請求。" },
+  "openapi.ai.memory.774bb4bf9cb512a9": { "other": "AI 記憶候選決策回應。" },
+  "openapi.ai.memory.cf55a6f8dee67126": { "other": "刪除 AI 記憶回應。" },
+  "openapi.ai.memory.1e8c94549b492d75": { "other": "查詢單筆 AI 記憶回應。" },
+  "openapi.ai.memory.0d07122292942d02": { "other": "AI 記憶稽核分頁查詢回應。" },
+  "openapi.ai.memory.58a4265e3271258b": { "other": "AI 記憶提取任務分頁查詢回應。" },
+  "openapi.ai.memory.ca8af524ba6268cd": { "other": "記憶清單" },
+  "openapi.ai.memory.1d76a3e0ffb79a8a": { "other": "AI 記憶分頁查詢回應。" },
+  "openapi.ai.memory.b2ea811a4a356fde": { "other": "AI 記憶提取任務重試請求。" },
+  "openapi.ai.memory.3e2b24f42f280e3a": { "other": "AI 記憶提取任務重試回應。" },
+  "openapi.ai.memory.55c8a2b6637d3415": { "other": "更新 AI 記憶請求。" },
+  "openapi.ai.memory.c4991a8ae10596bd": { "other": "更新 AI 記憶回應。" },
+  "openapi.bi.023852abcd1d1465": { "other": "失敗問數記錄 ID" },
+  "openapi.bi.04f49c10aa9a569a": { "other": "重試智慧問數請求。" },
+  "openapi.admin.service.ai_memory": {
+    "other": "Base AI 助手長期記憶服務。"
+  },
   "openapi.admin.service.ai_message": {
     "other": "Base AI 助手訊息服務"
   },

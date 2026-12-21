@@ -627,6 +627,7 @@
   "system.base.job.result.i18n_translator_disabled": "机器翻译功能未启用",
   "system.base.job.result.log_fallback_replayed": "日志入库回退 {Count} 条",
   "system.base.job.result.message_dispatch_recovered": "恢复消息投递任务 {Count} 条，清理过期收件 {Cleaned} 条",
+  "system.base.job.result.ai_memory_completed": "AI 记忆提取完成，共处理 {Count} 条",
   "system.base.job.title.log": "【{name}】任务执行日志",
   "system.base.job.validation.arg_key_required": "所有参数必须填写 key",
   "system.base.language.action.create": "新增语言",

@@ -5903,6 +5903,194 @@
   "legacy.error.ffafce2187883a17": {
     "other": "Failed to query database indexes"
   },
+  "legacy.error.020c735b404038ec": {
+    "other": "Memory does not exist"
+  },
+  "legacy.error.02c359b5c92a71dc": {
+    "other": "Failed to query AI memory jobs"
+  },
+  "legacy.error.04282dacef353a25": {
+    "other": "You are not allowed to view AI memory jobs"
+  },
+  "legacy.error.0ba4e4f6d59d7a1a": {
+    "other": "Memory decision cannot be empty"
+  },
+  "legacy.error.1a4ddc4f2c62b156": {
+    "other": "Failed to retry AI memory job"
+  },
+  "legacy.error.1b9343d4a7e75f3a": {
+    "other": "Failed to delete AI memory"
+  },
+  "legacy.error.1c8fceb9c8c732b6": {
+    "other": "AI memory job does not exist"
+  },
+  "legacy.error.20df822e69cbacc0": {
+    "other": "AI memory audit repository is not configured"
+  },
+  "legacy.error.319ab2f65fbace35": {
+    "other": "Failed to update AI memory"
+  },
+  "legacy.error.3a38c9f7a1bbbc91": {
+    "other": "Failed to query AI memory audit"
+  },
+  "legacy.error.421550e2ec3b0cfb": {
+    "other": "Failed to query AI memory details"
+  },
+  "legacy.error.421fd348baed6d6e": {
+    "other": "You are not allowed to access project memory"
+  },
+  "legacy.error.468b94d56221e17f": {
+    "other": "Memory ID is invalid"
+  },
+  "legacy.error.4a87c57cb17ab541": {
+    "other": "The memory was updated by another operation. Refresh and try again"
+  },
+  "legacy.error.525e0e847003f4d2": {
+    "other": "Only AI memory jobs in dead-letter status can be retried"
+  },
+  "legacy.error.540aee941250e43c": {
+    "other": "You are not allowed to operate on tenant memory"
+  },
+  "legacy.error.573d30ce4674429d": {
+    "other": "The candidate memory status changed. Refresh and try again"
+  },
+  "legacy.error.575a06422bfdb013": {
+    "other": "The memory source message is invalid"
+  },
+  "legacy.error.5995beefd530b51e": {
+    "other": "Memory type cannot be empty"
+  },
+  "legacy.error.60c75172ad0cbe43": {
+    "other": "You cannot operate on another user's memory"
+  },
+  "legacy.error.65226f96430b0ec9": {
+    "other": "Only active memories can be modified"
+  },
+  "legacy.error.69e4227890587213": {
+    "other": "You are not allowed to retry AI memory jobs"
+  },
+  "legacy.error.74539effc59d6d3e": {
+    "other": "You are not allowed to operate on project memory"
+  },
+  "legacy.error.7579d960fd8a09e6": {
+    "other": "Failed to clear AI memory"
+  },
+  "legacy.error.9cd86930fcf3df08": {
+    "other": "Memory scope type is invalid"
+  },
+  "legacy.error.9d8450b15e96a3d8": {
+    "other": "The candidate memory was updated by another operation. Refresh and try again"
+  },
+  "legacy.error.a3bc246f644c6745": {
+    "other": "Failed to query AI memory"
+  },
+  "legacy.error.b182ad0ed604a92a": {
+    "other": "The old memory was updated by another operation. Refresh and try again"
+  },
+  "legacy.error.e1e98bd723c5abf5": {
+    "other": "The memory source message does not exist"
+  },
+  "legacy.error.eb7fe7145e28fc00": {
+    "other": "Memory scope ID is invalid"
+  },
+  "legacy.error.ed35fc9c714a06b7": {
+    "other": "AI memory job status changed. Refresh and try again"
+  },
+  "legacy.error.f32fbc1820ae590c": {
+    "other": "Memory content must be a JSON object"
+  },
+  "legacy.error.f6d39e3eb7594224": {
+    "other": "Failed to process AI memory candidate"
+  },
+  "base.ai.memory.get.id.positive": {
+    "other": "Memory ID is invalid"
+  },
+  "base.ai.memory.create.source_session_id.positive": {
+    "other": "Source session ID is invalid"
+  },
+  "base.ai.memory.create.source_message_id.positive": {
+    "other": "Source message ID is invalid"
+  },
+  "base.ai.memory.update.id.positive": {
+    "other": "Memory ID is invalid"
+  },
+  "base.ai.memory.decide.id.positive": {
+    "other": "Memory ID is invalid"
+  },
+  "base.ai.memory.delete.id.positive": {
+    "other": "Memory ID is invalid"
+  },
+  "base.ai.memory.audit.memory_id.positive": {
+    "other": "Memory ID is invalid"
+  },
+  "base.ai.memory.job.retry.id.positive": {
+    "other": "Job ID is invalid"
+  },
+  "openapi.ai.memory.9e4f18e8152b23de": {
+    "other": "Paginated query of AI memory extraction jobs for the current tenant."
+  },
+  "openapi.bi.081f48da68531fbe": {
+    "other": "BI natural-language data query tool: Use it to analyze private data in the current project through statistics, counts, grouping, trends, or rankings; when a direct business API cannot return an aggregate result, prefer this tool."
+  },
+  "openapi.bi.9391383b331818cc": {
+    "other": "Only preview a complete BI semantic query plan already configured by the frontend; for natural-language statistical questions, use AskBiQuery and do not call this tool without a query."
+  },
+  "legacy.error.6c55cdaf40e31851": {
+    "other": "Failed to create AI memory"
+  },
+  "openapi.ai.memory.f977be381396c962": {
+    "other": "Paginated query of AI memories visible to the current user."
+  },
+  "openapi.ai.memory.c307f542396d00a5": {
+    "other": "Create an AI memory that the user explicitly asks to remember."
+  },
+  "openapi.ai.memory.9e348b1f9f80efb0": {
+    "other": "Clear AI memory in the scope specified by the current user."
+  },
+  "openapi.ai.memory.986ac62955b92e6b": { "other": "Redeliver an AI memory extraction job that has entered dead-letter status." },
+  "openapi.ai.memory.9dcb917a6e4402b7": { "other": "Query a single AI memory." },
+  "openapi.ai.memory.62b7c727c9d5e064": { "other": "Update a confirmed AI memory." },
+  "openapi.ai.memory.6c826ad1516f3208": { "other": "Delete a single AI memory." },
+  "openapi.ai.memory.a7248efac3ffce24": { "other": "Accept or reject a candidate memory." },
+  "openapi.ai.memory.7b368903acc82e29": { "other": "Paginated query of audit records for a single memory." },
+  "openapi.ai.memory.1b67e849502fd855": { "other": "Memory type: enum [AiMemoryType]" },
+  "openapi.ai.memory.eff6a95ce8d3dad9": { "other": "Stable semantic key" },
+  "openapi.ai.memory.8b447f5b3943b42b": { "other": "Structured memory content JSON" },
+  "openapi.ai.memory.6f4c2072ab0387ef": { "other": "Content displayed to users" },
+  "openapi.ai.memory.555d4947dfba579e": { "other": "Importance, 0 to 100" },
+  "openapi.ai.memory.3bf7933ba0bbe1d4": { "other": "ID of the old memory being replaced" },
+  "openapi.ai.memory.92c3f51ddae90f29": { "other": "AI memory." },
+  "openapi.ai.memory.3e644f2795b06249": { "other": "Audit action: enum [AiMemoryAuditAction]" },
+  "openapi.ai.memory.64229e1aa73c1ed9": { "other": "Actor type: enum [AiMemoryActorType]" },
+  "openapi.ai.memory.4c9beb87c227bfcc": { "other": "Actor ID" },
+  "openapi.ai.memory.b6782909323f4a26": { "other": "AI memory audit record." },
+  "openapi.ai.memory.5ffb6903a54e53e0": { "other": "Next attempt time" },
+  "openapi.ai.memory.a753051072becbfb": { "other": "Lease expiration time" },
+  "openapi.ai.memory.53babe1f11bf27f6": { "other": "Most recent error" },
+  "openapi.ai.memory.a2600e7e2486ed69": { "other": "AI memory extraction job." },
+  "openapi.ai.memory.8c60d20fad52c154": { "other": "Clear reason" },
+  "openapi.ai.memory.2af8b917107083ec": { "other": "Clear AI memory request." },
+  "openapi.ai.memory.282762d61923ba5b": { "other": "Cleared count" },
+  "openapi.ai.memory.a17ca803bcadbc84": { "other": "Clear AI memory response." },
+  "openapi.ai.memory.1699613bf082a9be": { "other": "Create AI memory request." },
+  "openapi.ai.memory.1e59c3d324de5500": { "other": "Create AI memory response." },
+  "openapi.ai.memory.ebb732dda00b69ee": { "other": "AI memory candidate decision request." },
+  "openapi.ai.memory.774bb4bf9cb512a9": { "other": "AI memory candidate decision response." },
+  "openapi.ai.memory.cf55a6f8dee67126": { "other": "Delete AI memory response." },
+  "openapi.ai.memory.1e8c94549b492d75": { "other": "Query single AI memory response." },
+  "openapi.ai.memory.0d07122292942d02": { "other": "Paginated AI memory audit query response." },
+  "openapi.ai.memory.58a4265e3271258b": { "other": "Paginated AI memory extraction job query response." },
+  "openapi.ai.memory.ca8af524ba6268cd": { "other": "Memory list" },
+  "openapi.ai.memory.1d76a3e0ffb79a8a": { "other": "Paginated AI memory query response." },
+  "openapi.ai.memory.b2ea811a4a356fde": { "other": "AI memory extraction job retry request." },
+  "openapi.ai.memory.3e2b24f42f280e3a": { "other": "AI memory extraction job retry response." },
+  "openapi.ai.memory.55c8a2b6637d3415": { "other": "Update AI memory request." },
+  "openapi.ai.memory.c4991a8ae10596bd": { "other": "Update AI memory response." },
+  "openapi.bi.023852abcd1d1465": { "other": "Failed query record ID" },
+  "openapi.bi.04f49c10aa9a569a": { "other": "Retry BI query request." },
+  "openapi.admin.service.ai_memory": {
+    "other": "Base AI long-term memory service."
+  },
   "openapi.admin.service.ai_message": {
     "other": "Base AI assistant message service"
   },

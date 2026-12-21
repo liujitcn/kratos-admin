@@ -627,6 +627,7 @@
   "system.base.job.result.i18n_translator_disabled": "機械翻訳が有効になっていません",
   "system.base.job.result.log_fallback_replayed": "ログを{Count}件データベースに再登録しました",
   "system.base.job.result.message_dispatch_recovered": "メッセージ配信を{Count}件復旧し、期限切れ受信項目を{Cleaned}件削除しました",
+  "system.base.job.result.ai_memory_completed": "AIメモリの抽出が完了しました。{Count}件を処理しました",
   "system.base.job.title.log": "【{name}】ジョブ実行ログ",
   "system.base.job.validation.arg_key_required": "すべてのパラメータはキーに入力する必要があります",
   "system.base.language.action.create": "新しい言語",
