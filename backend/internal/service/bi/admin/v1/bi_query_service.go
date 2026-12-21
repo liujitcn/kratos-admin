@@ -51,6 +51,16 @@ func (s *BiQueryService) AskBiQuery(ctx context.Context, req *adminv1.AskBiQuery
 	return result, nil
 }
 
+// RetryBiQuery 重试当前用户失败的自然语言问数，并更新原记录。
+func (s *BiQueryService) RetryBiQuery(ctx context.Context, req *adminv1.RetryBiQueryRequest) (*adminv1.AskBiQueryResponse, error) {
+	result, err := s.biQueryCase.RetryBiQuery(ctx, req)
+	if err != nil {
+		log.Error(fmt.Sprintf("RetryBiQuery %v", err))
+		return nil, errorsx.WrapInternal(err, "BI 智能问数失败")
+	}
+	return result, nil
+}
+
 // RefineBiQuery 调整已执行的问数结果并返回新的来源记录。
 func (s *BiQueryService) RefineBiQuery(ctx context.Context, req *adminv1.RefineBiQueryRequest) (*adminv1.AskBiQueryResponse, error) {
 	result, err := s.biQueryCase.RefineBiQuery(ctx, req)

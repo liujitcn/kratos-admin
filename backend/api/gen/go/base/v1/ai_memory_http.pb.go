@@ -55,6 +55,7 @@ type AiMemoryServiceHTTPServer interface {
 func RegisterAiMemoryServiceHTTPServer(s *http.Server, srv AiMemoryServiceHTTPServer) {
 	r := s.Route("/")
 	r.Handle("GET", "/api/v1/base/ai/memory", _AiMemoryService_PageAiMemory0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/base/ai/memory/job", _AiMemoryService_PageAiMemoryJob0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/base/ai/memory/{id}", _AiMemoryService_GetAiMemory0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/base/ai/memory", _AiMemoryService_CreateAiMemory0_HTTP_Handler(srv))
 	r.Handle("PUT", "/api/v1/base/ai/memory/{id}", _AiMemoryService_UpdateAiMemory0_HTTP_Handler(srv))
@@ -62,7 +63,6 @@ func RegisterAiMemoryServiceHTTPServer(s *http.Server, srv AiMemoryServiceHTTPSe
 	r.Handle("DELETE", "/api/v1/base/ai/memory/{id}", _AiMemoryService_DeleteAiMemory0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/base/ai/memory/clear", _AiMemoryService_ClearAiMemory0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/base/ai/memory/{memory_id}/audit", _AiMemoryService_PageAiMemoryAudit0_HTTP_Handler(srv))
-	r.Handle("GET", "/api/v1/base/ai/memory/job", _AiMemoryService_PageAiMemoryJob0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/base/ai/memory/job/{id}/retry", _AiMemoryService_RetryAiMemoryJob0_HTTP_Handler(srv))
 }
 
@@ -81,6 +81,25 @@ func _AiMemoryService_PageAiMemory0_HTTP_Handler(srv AiMemoryServiceHTTPServer) 
 			return err
 		}
 		reply := out.(*PageAiMemoryResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AiMemoryService_PageAiMemoryJob0_HTTP_Handler(srv AiMemoryServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in PageAiMemoryJobRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAiMemoryServicePageAiMemoryJob)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.PageAiMemoryJob(ctx, req.(*PageAiMemoryJobRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*PageAiMemoryJobResponse)
 		return ctx.Result(200, reply)
 	}
 }
@@ -229,25 +248,6 @@ func _AiMemoryService_PageAiMemoryAudit0_HTTP_Handler(srv AiMemoryServiceHTTPSer
 			return err
 		}
 		reply := out.(*PageAiMemoryAuditResponse)
-		return ctx.Result(200, reply)
-	}
-}
-
-func _AiMemoryService_PageAiMemoryJob0_HTTP_Handler(srv AiMemoryServiceHTTPServer) func(ctx http.Context) error {
-	return func(ctx http.Context) error {
-		var in PageAiMemoryJobRequest
-		if err := ctx.BindQuery(&in); err != nil {
-			return err
-		}
-		http.SetOperation(ctx, OperationAiMemoryServicePageAiMemoryJob)
-		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
-			return srv.PageAiMemoryJob(ctx, req.(*PageAiMemoryJobRequest))
-		})
-		out, err := h(ctx, &in)
-		if err != nil {
-			return err
-		}
-		reply := out.(*PageAiMemoryJobResponse)
 		return ctx.Result(200, reply)
 	}
 }

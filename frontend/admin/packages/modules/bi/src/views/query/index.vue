@@ -24,7 +24,20 @@
       />
       <section class="bi-query-chat" :aria-label="t('bi.query.title')">
         <div class="bi-query-messages" aria-live="polite">
-          <div v-if="submittedQuestion" class="bi-query-bubble">{{ submittedQuestion }}</div>
+          <div v-if="submittedQuestion" class="bi-query-question">
+            <div class="bi-query-bubble">{{ submittedQuestion }}</div>
+            <el-button
+              v-if="error"
+              class="bi-query-question__retry"
+              link
+              type="primary"
+              :disabled="loading"
+              :aria-label="t('bi.query.retry')"
+              @click="retryAsk"
+            >
+              {{ t("bi.query.retry") }}
+            </el-button>
+          </div>
           <el-skeleton v-if="loading" :rows="5" animated /><el-alert
             v-else-if="error"
             :title="error"
@@ -296,6 +309,7 @@ async function ask() {
   submittedQuestion.value = question.value;
   question.value = "";
   response.value = undefined;
+  activeRecord.value = "";
   error.value = "";
   loading.value = true;
   showTable.value = false;
@@ -304,6 +318,35 @@ async function ask() {
     if (current !== request) return;
     response.value = result;
     activeRecord.value = String(result.result?.query_record_id || "");
+    await loadHistory();
+  } catch (cause) {
+    if (current === request) {
+      error.value = resolveAskError(cause);
+      await loadHistory();
+      if (current === request) {
+        const failedRecord = records.value.find(
+          item => item.question === submittedQuestion.value && Boolean(item.error_msg)
+        );
+        activeRecord.value = failedRecord ? String(failedRecord.id) : "";
+      }
+    }
+  } finally {
+    if (current === request) loading.value = false;
+  }
+}
+/** 重试当前失败的问数并更新原记录。 */
+async function retryAsk() {
+  if (!submittedQuestion.value || !activeRecord.value || loading.value || loadingModels.value) return;
+  const current = ++request;
+  stopRecord();
+  loading.value = true;
+  error.value = "";
+  response.value = undefined;
+  showTable.value = false;
+  try {
+    const result = await defBiQueryService.RetryBiQuery({ id: Number(activeRecord.value), ...selectedModel.value });
+    if (current !== request) return;
+    response.value = result;
     await loadHistory();
   } catch (cause) {
     if (current === request) error.value = resolveAskError(cause);
@@ -512,10 +555,34 @@ onBeforeUnmount(() => {
   font-size: 14px;
 }
 .bi-query-bubble {
+  flex: 1 1 auto;
+  min-width: 0;
   padding: 12px 15px;
   border-radius: var(--admin-page-radius);
   background: var(--el-fill-color-light);
+}
+.bi-query-question {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
   margin-bottom: 22px;
+}
+.bi-query-question__retry {
+  flex: 0 0 auto;
+  margin-top: 8px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .bi-query-question__retry {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .bi-query-question:hover .bi-query-question__retry,
+  .bi-query-question:focus-within .bi-query-question__retry {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 .bi-query-assistant {
   font-size: 12px;

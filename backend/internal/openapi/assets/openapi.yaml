@@ -7053,7 +7053,7 @@ paths:
         post:
             tags:
                 - BiQueryService
-            description: 自然语言生成语义查询并返回预览结果。
+            description: BI 自然语言问数工具：对当前项目私有数据进行统计、计数、分组、趋势或排名分析；直接业务 API 无法返回聚合结果时优先使用本工具。
             operationId: BiQueryService_AskBiQuery
             requestBody:
                 content:
@@ -7072,7 +7072,7 @@ paths:
         post:
             tags:
                 - BiQueryService
-            description: 预览一个已经由前端配置的语义查询。
+            description: 仅预览已经由前端配置好的完整 BI 语义查询计划；自然语言统计问题应使用 AskBiQuery，不得缺少 query 调用本工具。
             operationId: BiQueryService_PreviewBiQuery
             requestBody:
                 content:
@@ -7098,6 +7098,31 @@ paths:
                     application/json:
                         schema:
                             $ref: '#/components/schemas/bi.admin.v1.RefineBiQueryRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/bi.admin.v1.AskBiQueryResponse'
+    /api/v1/admin/bi/query/{id}/retry:
+        post:
+            tags:
+                - BiQueryService
+            description: 重试当前用户失败的自然语言问数，并更新原记录。
+            operationId: BiQueryService_RetryBiQuery
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/bi.admin.v1.RetryBiQueryRequest'
                 required: true
             responses:
                 "200":
@@ -9493,6 +9518,65 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/base.v1.ClearAiMemoryResponse'
+    /api/v1/base/ai/memory/job:
+        get:
+            tags:
+                - AiMemoryService
+            description: 分页查询当前租户的 AI 记忆提取任务。
+            operationId: AiMemoryService_PageAiMemoryJob
+            parameters:
+                - name: status
+                  in: query
+                  schema:
+                    enum:
+                        - AI_MEMORY_JOB_STATUS_UNSPECIFIED
+                        - AI_MEMORY_JOB_STATUS_PENDING
+                        - AI_MEMORY_JOB_STATUS_RUNNING
+                        - AI_MEMORY_JOB_STATUS_SUCCEEDED
+                        - AI_MEMORY_JOB_STATUS_FAILED
+                        - AI_MEMORY_JOB_STATUS_DEAD
+                    type: string
+                    format: enum
+                - name: page_num
+                  in: query
+                  schema:
+                    type: string
+                - name: page_size
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/base.v1.PageAiMemoryJobResponse'
+    /api/v1/base/ai/memory/job/{id}/retry:
+        post:
+            tags:
+                - AiMemoryService
+            description: 重新投递一条已进入死信状态的 AI 记忆提取任务。
+            operationId: AiMemoryService_RetryAiMemoryJob
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/base.v1.RetryAiMemoryJobRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/base.v1.RetryAiMemoryJobResponse'
     /api/v1/base/ai/memory/{id}:
         get:
             tags:
@@ -11730,6 +11814,66 @@ components:
                     type: string
                     description: 来源消息ID
             description: AI 记忆审计记录。
+        base.v1.AiMemoryJob:
+            type: object
+            properties:
+                id:
+                    type: string
+                    description: 任务ID
+                tenant_id:
+                    type: string
+                    description: 租户ID
+                user_id:
+                    type: string
+                    description: 所属用户ID
+                session_id:
+                    type: string
+                    description: 来源会话ID
+                message_id:
+                    type: string
+                    description: 来源消息ID
+                job_type:
+                    enum:
+                        - AI_MEMORY_JOB_TYPE_UNSPECIFIED
+                        - AI_MEMORY_JOB_TYPE_EXTRACT
+                    type: string
+                    description: 任务类型：枚举【AiMemoryJobType】
+                    format: enum
+                status:
+                    enum:
+                        - AI_MEMORY_JOB_STATUS_UNSPECIFIED
+                        - AI_MEMORY_JOB_STATUS_PENDING
+                        - AI_MEMORY_JOB_STATUS_RUNNING
+                        - AI_MEMORY_JOB_STATUS_SUCCEEDED
+                        - AI_MEMORY_JOB_STATUS_FAILED
+                        - AI_MEMORY_JOB_STATUS_DEAD
+                    type: string
+                    description: 任务状态：枚举【AiMemoryJobStatus】
+                    format: enum
+                attempts:
+                    type: integer
+                    description: 已尝试次数
+                    format: int32
+                next_attempt_at:
+                    type: string
+                    description: 下一次尝试时间
+                    format: date-time
+                locked_until:
+                    type: string
+                    description: 租约截止时间
+                    format: date-time
+                last_error:
+                    type: string
+                    description: 最近一次错误
+                created_at:
+                    type: string
+                    description: 创建时间
+                    format: date-time
+                updated_at:
+                    type: string
+                    description: 更新时间
+                    format: date-time
+            description: AI 记忆提取任务。
         base.v1.AiMessage:
             type: object
             properties:
@@ -12496,6 +12640,12 @@ components:
                     type: string
                     description: 过期时间
                     format: date-time
+                source_session_id:
+                    type: string
+                    description: 来源会话ID
+                source_message_id:
+                    type: string
+                    description: 来源消息ID
             description: 创建 AI 记忆请求。
         base.v1.CreateAiMemoryResponse:
             type: object
@@ -13467,6 +13617,19 @@ components:
                     description: 总数
                     format: int32
             description: AI 记忆审计分页查询响应。
+        base.v1.PageAiMemoryJobResponse:
+            type: object
+            properties:
+                jobs:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/base.v1.AiMemoryJob'
+                    description: 任务列表
+                total:
+                    type: integer
+                    description: 总数
+                    format: int32
+            description: AI 记忆提取任务分页查询响应。
         base.v1.PageAiMemoryResponse:
             type: object
             properties:
@@ -13614,6 +13777,22 @@ components:
                     type: string
                     description: 投递ID
             description: 恢复归档消息请求。
+        base.v1.RetryAiMemoryJobRequest:
+            type: object
+            properties:
+                id:
+                    type: string
+                    description: 任务ID
+                reason:
+                    type: string
+                    description: 重试原因
+            description: AI 记忆提取任务重试请求。
+        base.v1.RetryAiMemoryJobResponse:
+            type: object
+            properties:
+                job:
+                    $ref: '#/components/schemas/base.v1.AiMemoryJob'
+            description: AI 记忆提取任务重试响应。
         base.v1.RetryAiUserMessageRequest:
             type: object
             properties:
@@ -15122,6 +15301,19 @@ components:
                 time_range:
                     $ref: '#/components/schemas/bi.admin.v1.BiTimeRangeSpec'
             description: 调整本人问数结果，保留原数据源、指标和业务过滤。
+        bi.admin.v1.RetryBiQueryRequest:
+            type: object
+            properties:
+                id:
+                    type: string
+                    description: 失败问数记录ID
+                provider_id:
+                    type: string
+                    description: 所选供应商ID；留空时使用首个可用模型
+                model_name:
+                    type: string
+                    description: 所选模型名称
+            description: 重试智能问数请求。
         bi.admin.v1.SaveBiCardRequest:
             type: object
             properties:

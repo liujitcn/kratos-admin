@@ -2345,15 +2345,15 @@ const file_base_v1_ai_memory_proto_rawDesc = "" +
 	"\x1bAI_MEMORY_ACTOR_TYPE_SYSTEM\x10\x02\x12\x1e\n" +
 	"\x1aAI_MEMORY_ACTOR_TYPE_ADMIN\x10\x032\xe9\t\n" +
 	"\x0fAiMemoryService\x12k\n" +
-	"\fPageAiMemory\x12\x1c.base.v1.PageAiMemoryRequest\x1a\x1d.base.v1.PageAiMemoryResponse\"\x1e\x82\xd3\xe4\x93\x02\x18\x12\x16/api/v1/base/ai/memory\x12m\n" +
+	"\fPageAiMemory\x12\x1c.base.v1.PageAiMemoryRequest\x1a\x1d.base.v1.PageAiMemoryResponse\"\x1e\x82\xd3\xe4\x93\x02\x18\x12\x16/api/v1/base/ai/memory\x12x\n" +
+	"\x0fPageAiMemoryJob\x12\x1f.base.v1.PageAiMemoryJobRequest\x1a .base.v1.PageAiMemoryJobResponse\"\"\x82\xd3\xe4\x93\x02\x1c\x12\x1a/api/v1/base/ai/memory/job\x12m\n" +
 	"\vGetAiMemory\x12\x1b.base.v1.GetAiMemoryRequest\x1a\x1c.base.v1.GetAiMemoryResponse\"#\x82\xd3\xe4\x93\x02\x1d\x12\x1b/api/v1/base/ai/memory/{id}\x12t\n" +
 	"\x0eCreateAiMemory\x12\x1e.base.v1.CreateAiMemoryRequest\x1a\x1f.base.v1.CreateAiMemoryResponse\"!\x82\xd3\xe4\x93\x02\x1b:\x01*\"\x16/api/v1/base/ai/memory\x12y\n" +
 	"\x0eUpdateAiMemory\x12\x1e.base.v1.UpdateAiMemoryRequest\x1a\x1f.base.v1.UpdateAiMemoryResponse\"&\x82\xd3\xe4\x93\x02 :\x01*\x1a\x1b/api/v1/base/ai/memory/{id}\x12\x82\x01\n" +
 	"\x0eDecideAiMemory\x12\x1e.base.v1.DecideAiMemoryRequest\x1a\x1f.base.v1.DecideAiMemoryResponse\"/\x82\xd3\xe4\x93\x02):\x01*\"$/api/v1/base/ai/memory/{id}/decision\x12v\n" +
 	"\x0eDeleteAiMemory\x12\x1e.base.v1.DeleteAiMemoryRequest\x1a\x1f.base.v1.DeleteAiMemoryResponse\"#\x82\xd3\xe4\x93\x02\x1d*\x1b/api/v1/base/ai/memory/{id}\x12w\n" +
 	"\rClearAiMemory\x12\x1d.base.v1.ClearAiMemoryRequest\x1a\x1e.base.v1.ClearAiMemoryResponse\"'\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/api/v1/base/ai/memory/clear\x12\x8c\x01\n" +
-	"\x11PageAiMemoryAudit\x12!.base.v1.PageAiMemoryAuditRequest\x1a\".base.v1.PageAiMemoryAuditResponse\"0\x82\xd3\xe4\x93\x02*\x12(/api/v1/base/ai/memory/{memory_id}/audit\x12x\n" +
-	"\x0fPageAiMemoryJob\x12\x1f.base.v1.PageAiMemoryJobRequest\x1a .base.v1.PageAiMemoryJobResponse\"\"\x82\xd3\xe4\x93\x02\x1c\x12\x1a/api/v1/base/ai/memory/job\x12\x89\x01\n" +
+	"\x11PageAiMemoryAudit\x12!.base.v1.PageAiMemoryAuditRequest\x1a\".base.v1.PageAiMemoryAuditResponse\"0\x82\xd3\xe4\x93\x02*\x12(/api/v1/base/ai/memory/{memory_id}/audit\x12\x89\x01\n" +
 	"\x10RetryAiMemoryJob\x12 .base.v1.RetryAiMemoryJobRequest\x1a!.base.v1.RetryAiMemoryJobResponse\"0\x82\xd3\xe4\x93\x02*:\x01*\"%/api/v1/base/ai/memory/job/{id}/retryB\x9d\x01\n" +
 	"\vcom.base.v1B\rAiMemoryProtoP\x01ZBgithub.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1;basev1\xa2\x02\x03BXX\xaa\x02\aBase.V1\xca\x02\aBase\\V1\xe2\x02\x13Base\\V1\\GPBMetadata\xea\x02\bBase::V1b\x06proto3"
 
@@ -2440,24 +2440,24 @@ var file_base_v1_ai_memory_proto_depIdxs = []int32{
 	26, // 31: base.v1.PageAiMemoryJobResponse.jobs:type_name -> base.v1.AiMemoryJob
 	26, // 32: base.v1.RetryAiMemoryJobResponse.job:type_name -> base.v1.AiMemoryJob
 	9,  // 33: base.v1.AiMemoryService.PageAiMemory:input_type -> base.v1.PageAiMemoryRequest
-	11, // 34: base.v1.AiMemoryService.GetAiMemory:input_type -> base.v1.GetAiMemoryRequest
-	13, // 35: base.v1.AiMemoryService.CreateAiMemory:input_type -> base.v1.CreateAiMemoryRequest
-	15, // 36: base.v1.AiMemoryService.UpdateAiMemory:input_type -> base.v1.UpdateAiMemoryRequest
-	17, // 37: base.v1.AiMemoryService.DecideAiMemory:input_type -> base.v1.DecideAiMemoryRequest
-	19, // 38: base.v1.AiMemoryService.DeleteAiMemory:input_type -> base.v1.DeleteAiMemoryRequest
-	21, // 39: base.v1.AiMemoryService.ClearAiMemory:input_type -> base.v1.ClearAiMemoryRequest
-	24, // 40: base.v1.AiMemoryService.PageAiMemoryAudit:input_type -> base.v1.PageAiMemoryAuditRequest
-	27, // 41: base.v1.AiMemoryService.PageAiMemoryJob:input_type -> base.v1.PageAiMemoryJobRequest
+	27, // 34: base.v1.AiMemoryService.PageAiMemoryJob:input_type -> base.v1.PageAiMemoryJobRequest
+	11, // 35: base.v1.AiMemoryService.GetAiMemory:input_type -> base.v1.GetAiMemoryRequest
+	13, // 36: base.v1.AiMemoryService.CreateAiMemory:input_type -> base.v1.CreateAiMemoryRequest
+	15, // 37: base.v1.AiMemoryService.UpdateAiMemory:input_type -> base.v1.UpdateAiMemoryRequest
+	17, // 38: base.v1.AiMemoryService.DecideAiMemory:input_type -> base.v1.DecideAiMemoryRequest
+	19, // 39: base.v1.AiMemoryService.DeleteAiMemory:input_type -> base.v1.DeleteAiMemoryRequest
+	21, // 40: base.v1.AiMemoryService.ClearAiMemory:input_type -> base.v1.ClearAiMemoryRequest
+	24, // 41: base.v1.AiMemoryService.PageAiMemoryAudit:input_type -> base.v1.PageAiMemoryAuditRequest
 	29, // 42: base.v1.AiMemoryService.RetryAiMemoryJob:input_type -> base.v1.RetryAiMemoryJobRequest
 	10, // 43: base.v1.AiMemoryService.PageAiMemory:output_type -> base.v1.PageAiMemoryResponse
-	12, // 44: base.v1.AiMemoryService.GetAiMemory:output_type -> base.v1.GetAiMemoryResponse
-	14, // 45: base.v1.AiMemoryService.CreateAiMemory:output_type -> base.v1.CreateAiMemoryResponse
-	16, // 46: base.v1.AiMemoryService.UpdateAiMemory:output_type -> base.v1.UpdateAiMemoryResponse
-	18, // 47: base.v1.AiMemoryService.DecideAiMemory:output_type -> base.v1.DecideAiMemoryResponse
-	20, // 48: base.v1.AiMemoryService.DeleteAiMemory:output_type -> base.v1.DeleteAiMemoryResponse
-	22, // 49: base.v1.AiMemoryService.ClearAiMemory:output_type -> base.v1.ClearAiMemoryResponse
-	25, // 50: base.v1.AiMemoryService.PageAiMemoryAudit:output_type -> base.v1.PageAiMemoryAuditResponse
-	28, // 51: base.v1.AiMemoryService.PageAiMemoryJob:output_type -> base.v1.PageAiMemoryJobResponse
+	28, // 44: base.v1.AiMemoryService.PageAiMemoryJob:output_type -> base.v1.PageAiMemoryJobResponse
+	12, // 45: base.v1.AiMemoryService.GetAiMemory:output_type -> base.v1.GetAiMemoryResponse
+	14, // 46: base.v1.AiMemoryService.CreateAiMemory:output_type -> base.v1.CreateAiMemoryResponse
+	16, // 47: base.v1.AiMemoryService.UpdateAiMemory:output_type -> base.v1.UpdateAiMemoryResponse
+	18, // 48: base.v1.AiMemoryService.DecideAiMemory:output_type -> base.v1.DecideAiMemoryResponse
+	20, // 49: base.v1.AiMemoryService.DeleteAiMemory:output_type -> base.v1.DeleteAiMemoryResponse
+	22, // 50: base.v1.AiMemoryService.ClearAiMemory:output_type -> base.v1.ClearAiMemoryResponse
+	25, // 51: base.v1.AiMemoryService.PageAiMemoryAudit:output_type -> base.v1.PageAiMemoryAuditResponse
 	30, // 52: base.v1.AiMemoryService.RetryAiMemoryJob:output_type -> base.v1.RetryAiMemoryJobResponse
 	43, // [43:53] is the sub-list for method output_type
 	33, // [33:43] is the sub-list for method input_type

@@ -1150,6 +1150,67 @@ func (x *AskBiQueryRequest) GetModelName() string {
 	return ""
 }
 
+// 重试智能问数请求。
+type RetryBiQueryRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`                                   // 失败问数记录ID
+	ProviderId    int64                  `protobuf:"varint,2,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"` // 所选供应商ID；留空时使用首个可用模型
+	ModelName     string                 `protobuf:"bytes,3,opt,name=model_name,json=modelName,proto3" json:"model_name,omitempty"`     // 所选模型名称
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RetryBiQueryRequest) Reset() {
+	*x = RetryBiQueryRequest{}
+	mi := &file_bi_admin_v1_bi_query_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetryBiQueryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetryBiQueryRequest) ProtoMessage() {}
+
+func (x *RetryBiQueryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bi_admin_v1_bi_query_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RetryBiQueryRequest.ProtoReflect.Descriptor instead.
+func (*RetryBiQueryRequest) Descriptor() ([]byte, []int) {
+	return file_bi_admin_v1_bi_query_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *RetryBiQueryRequest) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *RetryBiQueryRequest) GetProviderId() int64 {
+	if x != nil {
+		return x.ProviderId
+	}
+	return 0
+}
+
+func (x *RetryBiQueryRequest) GetModelName() string {
+	if x != nil {
+		return x.ModelName
+	}
+	return ""
+}
+
 // BI 自然语言问数响应。
 type AskBiQueryResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1163,7 +1224,7 @@ type AskBiQueryResponse struct {
 
 func (x *AskBiQueryResponse) Reset() {
 	*x = AskBiQueryResponse{}
-	mi := &file_bi_admin_v1_bi_query_proto_msgTypes[17]
+	mi := &file_bi_admin_v1_bi_query_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1175,7 +1236,7 @@ func (x *AskBiQueryResponse) String() string {
 func (*AskBiQueryResponse) ProtoMessage() {}
 
 func (x *AskBiQueryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bi_admin_v1_bi_query_proto_msgTypes[17]
+	mi := &file_bi_admin_v1_bi_query_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1188,7 +1249,7 @@ func (x *AskBiQueryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskBiQueryResponse.ProtoReflect.Descriptor instead.
 func (*AskBiQueryResponse) Descriptor() ([]byte, []int) {
-	return file_bi_admin_v1_bi_query_proto_rawDescGZIP(), []int{17}
+	return file_bi_admin_v1_bi_query_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *AskBiQueryResponse) GetQuery() *BiQuerySpec {
@@ -1321,18 +1382,25 @@ const file_bi_admin_v1_bi_query_proto_rawDesc = "" +
 	"\vprovider_id\x18\x02 \x01(\x03BB\xbaG8\x92\x025所选供应商ID；留空时使用首个可用模型\xbaH\x04\"\x02(\x00R\n" +
 	"providerId\x127\n" +
 	"\n" +
+	"model_name\x18\x03 \x01(\tB\x18\xbaG\x15\x92\x02\x12所选模型名称R\tmodelName\"\xe6\x01\n" +
+	"\x13RetryBiQueryRequest\x121\n" +
+	"\x02id\x18\x01 \x01(\x03B!\xbaG\x17\x92\x02\x14失败问数记录ID\xbaH\x04\"\x02 \x00R\x02id\x12c\n" +
+	"\vprovider_id\x18\x02 \x01(\x03BB\xbaG8\x92\x025所选供应商ID；留空时使用首个可用模型\xbaH\x04\"\x02(\x00R\n" +
+	"providerId\x127\n" +
+	"\n" +
 	"model_name\x18\x03 \x01(\tB\x18\xbaG\x15\x92\x02\x12所选模型名称R\tmodelName\"\xa4\x02\n" +
 	"\x12AskBiQueryResponse\x12]\n" +
 	"\x05query\x18\x01 \x01(\v2\x18.bi.admin.v1.BiQuerySpecB-\xbaG*\x92\x02'模型生成并校验后的查询计划R\x05query\x12F\n" +
 	"\x06result\x18\x02 \x01(\v2\x1a.bi.admin.v1.BiQueryResultB\x12\xbaG\x0f\x92\x02\f查询结果R\x06result\x127\n" +
 	"\n" +
 	"chart_type\x18\x03 \x01(\tB\x18\xbaG\x15\x92\x02\x12建议图表类型R\tchartType\x12.\n" +
-	"\x05title\x18\x04 \x01(\tB\x18\xbaG\x15\x92\x02\x12建议图表标题R\x05title2\xfc\x03\n" +
+	"\x05title\x18\x04 \x01(\tB\x18\xbaG\x15\x92\x02\x12建议图表标题R\x05title2\xfd\x04\n" +
 	"\x0eBiQueryService\x12x\n" +
 	"\rListBiSources\x12!.bi.admin.v1.ListBiSourcesRequest\x1a\".bi.admin.v1.ListBiSourcesResponse\" \x82\xd3\xe4\x93\x02\x1a\x12\x18/api/v1/admin/bi/sources\x12{\n" +
 	"\x0ePreviewBiQuery\x12\".bi.admin.v1.PreviewBiQueryRequest\x1a\x1a.bi.admin.v1.BiQueryResult\")\x82\xd3\xe4\x93\x02#:\x01*\"\x1e/api/v1/admin/bi/query/preview\x12t\n" +
 	"\n" +
-	"AskBiQuery\x12\x1e.bi.admin.v1.AskBiQueryRequest\x1a\x1f.bi.admin.v1.AskBiQueryResponse\"%\x82\xd3\xe4\x93\x02\x1f:\x01*\"\x1a/api/v1/admin/bi/query/ask\x12}\n" +
+	"AskBiQuery\x12\x1e.bi.admin.v1.AskBiQueryRequest\x1a\x1f.bi.admin.v1.AskBiQueryResponse\"%\x82\xd3\xe4\x93\x02\x1f:\x01*\"\x1a/api/v1/admin/bi/query/ask\x12\x7f\n" +
+	"\fRetryBiQuery\x12 .bi.admin.v1.RetryBiQueryRequest\x1a\x1f.bi.admin.v1.AskBiQueryResponse\",\x82\xd3\xe4\x93\x02&:\x01*\"!/api/v1/admin/bi/query/{id}/retry\x12}\n" +
 	"\rRefineBiQuery\x12!.bi.admin.v1.RefineBiQueryRequest\x1a\x1f.bi.admin.v1.AskBiQueryResponse\"(\x82\xd3\xe4\x93\x02\":\x01*\"\x1d/api/v1/admin/bi/query/refineB\xb6\x01\n" +
 	"\x0fcom.bi.admin.v1B\fBiQueryProtoP\x01ZGgithub.com/liujitcn/kratos-admin/backend/api/gen/go/bi/admin/v1;adminv1\xa2\x02\x03BAX\xaa\x02\vBi.Admin.V1\xca\x02\vBi\\Admin\\V1\xe2\x02\x17Bi\\Admin\\V1\\GPBMetadata\xea\x02\rBi::Admin::V1b\x06proto3"
 
@@ -1348,7 +1416,7 @@ func file_bi_admin_v1_bi_query_proto_rawDescGZIP() []byte {
 	return file_bi_admin_v1_bi_query_proto_rawDescData
 }
 
-var file_bi_admin_v1_bi_query_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_bi_admin_v1_bi_query_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_bi_admin_v1_bi_query_proto_goTypes = []any{
 	(*ListBiSourcesRequest)(nil),  // 0: bi.admin.v1.ListBiSourcesRequest
 	(*ListBiSourcesResponse)(nil), // 1: bi.admin.v1.ListBiSourcesResponse
@@ -1367,7 +1435,8 @@ var file_bi_admin_v1_bi_query_proto_goTypes = []any{
 	(*BiResultColumn)(nil),        // 14: bi.admin.v1.BiResultColumn
 	(*BiResultRow)(nil),           // 15: bi.admin.v1.BiResultRow
 	(*AskBiQueryRequest)(nil),     // 16: bi.admin.v1.AskBiQueryRequest
-	(*AskBiQueryResponse)(nil),    // 17: bi.admin.v1.AskBiQueryResponse
+	(*RetryBiQueryRequest)(nil),   // 17: bi.admin.v1.RetryBiQueryRequest
+	(*AskBiQueryResponse)(nil),    // 18: bi.admin.v1.AskBiQueryResponse
 }
 var file_bi_admin_v1_bi_query_proto_depIdxs = []int32{
 	2,  // 0: bi.admin.v1.ListBiSourcesResponse.sources:type_name -> bi.admin.v1.BiSourceDescriptor
@@ -1388,13 +1457,15 @@ var file_bi_admin_v1_bi_query_proto_depIdxs = []int32{
 	0,  // 15: bi.admin.v1.BiQueryService.ListBiSources:input_type -> bi.admin.v1.ListBiSourcesRequest
 	5,  // 16: bi.admin.v1.BiQueryService.PreviewBiQuery:input_type -> bi.admin.v1.PreviewBiQueryRequest
 	16, // 17: bi.admin.v1.BiQueryService.AskBiQuery:input_type -> bi.admin.v1.AskBiQueryRequest
-	8,  // 18: bi.admin.v1.BiQueryService.RefineBiQuery:input_type -> bi.admin.v1.RefineBiQueryRequest
-	1,  // 19: bi.admin.v1.BiQueryService.ListBiSources:output_type -> bi.admin.v1.ListBiSourcesResponse
-	13, // 20: bi.admin.v1.BiQueryService.PreviewBiQuery:output_type -> bi.admin.v1.BiQueryResult
-	17, // 21: bi.admin.v1.BiQueryService.AskBiQuery:output_type -> bi.admin.v1.AskBiQueryResponse
-	17, // 22: bi.admin.v1.BiQueryService.RefineBiQuery:output_type -> bi.admin.v1.AskBiQueryResponse
-	19, // [19:23] is the sub-list for method output_type
-	15, // [15:19] is the sub-list for method input_type
+	17, // 18: bi.admin.v1.BiQueryService.RetryBiQuery:input_type -> bi.admin.v1.RetryBiQueryRequest
+	8,  // 19: bi.admin.v1.BiQueryService.RefineBiQuery:input_type -> bi.admin.v1.RefineBiQueryRequest
+	1,  // 20: bi.admin.v1.BiQueryService.ListBiSources:output_type -> bi.admin.v1.ListBiSourcesResponse
+	13, // 21: bi.admin.v1.BiQueryService.PreviewBiQuery:output_type -> bi.admin.v1.BiQueryResult
+	18, // 22: bi.admin.v1.BiQueryService.AskBiQuery:output_type -> bi.admin.v1.AskBiQueryResponse
+	18, // 23: bi.admin.v1.BiQueryService.RetryBiQuery:output_type -> bi.admin.v1.AskBiQueryResponse
+	18, // 24: bi.admin.v1.BiQueryService.RefineBiQuery:output_type -> bi.admin.v1.AskBiQueryResponse
+	20, // [20:25] is the sub-list for method output_type
+	15, // [15:20] is the sub-list for method input_type
 	15, // [15:15] is the sub-list for extension type_name
 	15, // [15:15] is the sub-list for extension extendee
 	0,  // [0:15] is the sub-list for field type_name
@@ -1411,7 +1482,7 @@ func file_bi_admin_v1_bi_query_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_bi_admin_v1_bi_query_proto_rawDesc), len(file_bi_admin_v1_bi_query_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   18,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

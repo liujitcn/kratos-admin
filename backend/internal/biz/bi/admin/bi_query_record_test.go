@@ -148,6 +148,59 @@ func TestAskBiQueryPersistsRecords(t *testing.T) {
 	}
 }
 
+// TestRetryBiQueryUpdatesRecord 验证重试会更新原失败记录而不是新增记录。
+func TestRetryBiQueryUpdatesRecord(t *testing.T) {
+	store := newBiQueryRecordTestStore(t)
+	ctx := biCardTestContext(1, 10, 42)
+	registry := bi.NewRegistry()
+	err := registry.Register(biQueryRecordTestSource{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	securityRuntimeConfig := securityconfig.Current()
+	securityRuntimeConfig.AIAllowedCIDRs = []string{"127.0.0.1/32"}
+	securityconfig.Set(securityRuntimeConfig)
+	t.Cleanup(func() { securityconfig.Set(securityconfig.Default()) })
+	modelStatus := http.StatusBadRequest
+	modelOutput := ""
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(modelStatus)
+		if encodeErr := json.NewEncoder(w).Encode(map[string]any{
+			"choices": []any{map[string]any{"message": map[string]any{"role": "assistant", "content": modelOutput}, "finish_reason": "stop"}},
+		}); encodeErr != nil {
+			t.Error(encodeErr)
+		}
+	}))
+	t.Cleanup(server.Close)
+	modelStore := model.NewRegistry()
+	modelStore.Replace([]model.ProviderModel{{Config: &modelconfig.ModelConfig{Provider: modelconfig.ProviderOpenAICompatible, ModelName: "test", APIKey: "test", BaseURL: server.URL, MaxRetries: 0}}})
+	baseCase := &biz.BaseCase{}
+	sourceCase := NewBiSourceCase(baseCase, store, data.NewBiSourceRepository(store), registry, nil, data.NewBiCardRepository(store), data.NewBiDashboardRepository(store), data.NewBiDashboardVersionRepository(store), nil)
+	queryRepo := data.NewBiQueryRepository(store)
+	queries := NewBiQueryCase(baseCase, sourceCase, modelStore, queryRepo)
+	answer, err := queries.AskBiQuery(ctx, &adminv1.AskBiQueryRequest{Question: "统计用户数量"})
+	if err == nil || answer != nil {
+		t.Fatalf("首次问数应失败: answer=%v err=%v", answer, err)
+	}
+	records := NewBiQueryRecordCase(baseCase, queryRepo, data.NewBiCardRepository(store), data.NewBaseUserRepository(store))
+	page, err := records.PageBiQuery(ctx, &adminv1.PageBiQueryRequest{PageNum: 1, PageSize: 10})
+	if err != nil || page.Total != 1 || len(page.Queries) != 1 {
+		t.Fatalf("失败记录未保存: page=%v err=%v", page, err)
+	}
+	recordID := page.Queries[0].Id
+	modelStatus = http.StatusOK
+	modelOutput = `{"query":{"source_code":"test","measures":[{"code":"count"}]},"chart_type":"metric","title":"用户数量"}`
+	answer, err = queries.RetryBiQuery(ctx, &adminv1.RetryBiQueryRequest{Id: recordID})
+	if err != nil || answer == nil || answer.Result.GetQueryRecordId() != recordID {
+		t.Fatalf("重试未更新原记录: answer=%v err=%v", answer, err)
+	}
+	page, err = records.PageBiQuery(ctx, &adminv1.PageBiQueryRequest{PageNum: 1, PageSize: 10})
+	if err != nil || page.Total != 1 || len(page.Queries) != 1 || page.Queries[0].Id != recordID || page.Queries[0].Status != adminv1.BiQueryStatus_BI_QUERY_STATUS_SUCCESS {
+		t.Fatalf("重试生成了新记录或状态未更新: page=%v err=%v", page, err)
+	}
+}
+
 // TestBiExecutionsUseQueryRecords 验证预览和仪表盘执行共用查询表，并保留上下文、失败和截断信息。
 func TestBiExecutionsUseQueryRecords(t *testing.T) {
 	tests := []struct {

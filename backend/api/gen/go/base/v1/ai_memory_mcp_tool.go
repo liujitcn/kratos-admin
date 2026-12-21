@@ -16,6 +16,7 @@ import (
 // RegisterAiMemoryServiceMCPTools 注册Base AI 助手长期记忆服务的 MCP Tool。
 func RegisterAiMemoryServiceMCPTools(mcpServer *server.MCPServer, aiMemoryServiceServer AiMemoryServiceServer) {
 	RegisterAiMemoryServicePageAiMemoryMCPTool(mcpServer, aiMemoryServiceServer)
+	RegisterAiMemoryServicePageAiMemoryJobMCPTool(mcpServer, aiMemoryServiceServer)
 	RegisterAiMemoryServiceGetAiMemoryMCPTool(mcpServer, aiMemoryServiceServer)
 	RegisterAiMemoryServiceCreateAiMemoryMCPTool(mcpServer, aiMemoryServiceServer)
 	RegisterAiMemoryServiceUpdateAiMemoryMCPTool(mcpServer, aiMemoryServiceServer)
@@ -23,7 +24,6 @@ func RegisterAiMemoryServiceMCPTools(mcpServer *server.MCPServer, aiMemoryServic
 	RegisterAiMemoryServiceDeleteAiMemoryMCPTool(mcpServer, aiMemoryServiceServer)
 	RegisterAiMemoryServiceClearAiMemoryMCPTool(mcpServer, aiMemoryServiceServer)
 	RegisterAiMemoryServicePageAiMemoryAuditMCPTool(mcpServer, aiMemoryServiceServer)
-	RegisterAiMemoryServicePageAiMemoryJobMCPTool(mcpServer, aiMemoryServiceServer)
 	RegisterAiMemoryServiceRetryAiMemoryJobMCPTool(mcpServer, aiMemoryServiceServer)
 }
 
@@ -43,6 +43,30 @@ func RegisterAiMemoryServicePageAiMemoryMCPTool(mcpServer *server.MCPServer, aiM
 			}
 			var reply *PageAiMemoryResponse
 			reply, err = aiMemoryServiceServer.PageAiMemory(ctx, req)
+			if err != nil {
+				return mcp.NewToolResultError(err.Error()), nil
+			}
+			return mcp.NewToolResultJSON(reply)
+		},
+	)
+}
+
+// RegisterAiMemoryServicePageAiMemoryJobMCPTool 注册分页查询当前租户的 AI 记忆提取任务的 MCP Tool。
+func RegisterAiMemoryServicePageAiMemoryJobMCPTool(mcpServer *server.MCPServer, aiMemoryServiceServer AiMemoryServiceServer) {
+	mcpServer.AddTool(
+		mcp.NewTool("base_v1_ai_memory_service_page_ai_memory_job",
+			mcp.WithDescription("分页查询当前租户的 AI 记忆提取任务。"),
+			mcp.WithInputSchema[*PageAiMemoryJobRequest](),
+			mcp.WithOutputSchema[*PageAiMemoryJobResponse](),
+		),
+		func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			req := &PageAiMemoryJobRequest{}
+			err := request.BindArguments(req)
+			if err != nil {
+				return nil, err
+			}
+			var reply *PageAiMemoryJobResponse
+			reply, err = aiMemoryServiceServer.PageAiMemoryJob(ctx, req)
 			if err != nil {
 				return mcp.NewToolResultError(err.Error()), nil
 			}
@@ -211,30 +235,6 @@ func RegisterAiMemoryServicePageAiMemoryAuditMCPTool(mcpServer *server.MCPServer
 			}
 			var reply *PageAiMemoryAuditResponse
 			reply, err = aiMemoryServiceServer.PageAiMemoryAudit(ctx, req)
-			if err != nil {
-				return mcp.NewToolResultError(err.Error()), nil
-			}
-			return mcp.NewToolResultJSON(reply)
-		},
-	)
-}
-
-// RegisterAiMemoryServicePageAiMemoryJobMCPTool 注册分页查询当前租户的 AI 记忆提取任务的 MCP Tool。
-func RegisterAiMemoryServicePageAiMemoryJobMCPTool(mcpServer *server.MCPServer, aiMemoryServiceServer AiMemoryServiceServer) {
-	mcpServer.AddTool(
-		mcp.NewTool("base_v1_ai_memory_service_page_ai_memory_job",
-			mcp.WithDescription("分页查询当前租户的 AI 记忆提取任务。"),
-			mcp.WithInputSchema[*PageAiMemoryJobRequest](),
-			mcp.WithOutputSchema[*PageAiMemoryJobResponse](),
-		),
-		func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			req := &PageAiMemoryJobRequest{}
-			err := request.BindArguments(req)
-			if err != nil {
-				return nil, err
-			}
-			var reply *PageAiMemoryJobResponse
-			reply, err = aiMemoryServiceServer.PageAiMemoryJob(ctx, req)
 			if err != nil {
 				return mcp.NewToolResultError(err.Error()), nil
 			}

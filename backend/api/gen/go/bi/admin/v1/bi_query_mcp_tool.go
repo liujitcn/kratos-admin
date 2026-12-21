@@ -18,6 +18,7 @@ func RegisterBiQueryServiceMCPTools(mcpServer *server.MCPServer, biQueryServiceS
 	RegisterBiQueryServiceListBiSourcesMCPTool(mcpServer, biQueryServiceServer)
 	RegisterBiQueryServicePreviewBiQueryMCPTool(mcpServer, biQueryServiceServer)
 	RegisterBiQueryServiceAskBiQueryMCPTool(mcpServer, biQueryServiceServer)
+	RegisterBiQueryServiceRetryBiQueryMCPTool(mcpServer, biQueryServiceServer)
 	RegisterBiQueryServiceRefineBiQueryMCPTool(mcpServer, biQueryServiceServer)
 }
 
@@ -45,11 +46,11 @@ func RegisterBiQueryServiceListBiSourcesMCPTool(mcpServer *server.MCPServer, biQ
 	)
 }
 
-// RegisterBiQueryServicePreviewBiQueryMCPTool 注册预览一个已经由前端配置的语义查询的 MCP Tool。
+// RegisterBiQueryServicePreviewBiQueryMCPTool 注册仅预览已经由前端配置好的完整 BI 语义查询计划；自然语言统计问题应使用 AskBiQuery，不得缺少 query 调用本工具的 MCP Tool。
 func RegisterBiQueryServicePreviewBiQueryMCPTool(mcpServer *server.MCPServer, biQueryServiceServer BiQueryServiceServer) {
 	mcpServer.AddTool(
 		mcp.NewTool("bi_admin_v1_bi_query_service_preview_bi_query",
-			mcp.WithDescription("预览一个已经由前端配置的语义查询。"),
+			mcp.WithDescription("仅预览已经由前端配置好的完整 BI 语义查询计划；自然语言统计问题应使用 AskBiQuery，不得缺少 query 调用本工具。"),
 			mcp.WithInputSchema[*PreviewBiQueryRequest](),
 			mcp.WithOutputSchema[*BiQueryResult](),
 		),
@@ -69,11 +70,11 @@ func RegisterBiQueryServicePreviewBiQueryMCPTool(mcpServer *server.MCPServer, bi
 	)
 }
 
-// RegisterBiQueryServiceAskBiQueryMCPTool 注册自然语言生成语义查询并返回预览结果的 MCP Tool。
+// RegisterBiQueryServiceAskBiQueryMCPTool 注册BI 自然语言问数工具：对当前项目私有数据进行统计、计数、分组、趋势或排名分析；直接业务 API 无法返回聚合结果时优先使用本工具的 MCP Tool。
 func RegisterBiQueryServiceAskBiQueryMCPTool(mcpServer *server.MCPServer, biQueryServiceServer BiQueryServiceServer) {
 	mcpServer.AddTool(
 		mcp.NewTool("bi_admin_v1_bi_query_service_ask_bi_query",
-			mcp.WithDescription("自然语言生成语义查询并返回预览结果。"),
+			mcp.WithDescription("BI 自然语言问数工具：对当前项目私有数据进行统计、计数、分组、趋势或排名分析；直接业务 API 无法返回聚合结果时优先使用本工具。"),
 			mcp.WithInputSchema[*AskBiQueryRequest](),
 			mcp.WithOutputSchema[*AskBiQueryResponse](),
 		),
@@ -85,6 +86,30 @@ func RegisterBiQueryServiceAskBiQueryMCPTool(mcpServer *server.MCPServer, biQuer
 			}
 			var reply *AskBiQueryResponse
 			reply, err = biQueryServiceServer.AskBiQuery(ctx, req)
+			if err != nil {
+				return mcp.NewToolResultError(err.Error()), nil
+			}
+			return mcp.NewToolResultJSON(reply)
+		},
+	)
+}
+
+// RegisterBiQueryServiceRetryBiQueryMCPTool 注册重试当前用户失败的自然语言问数，并更新原记录的 MCP Tool。
+func RegisterBiQueryServiceRetryBiQueryMCPTool(mcpServer *server.MCPServer, biQueryServiceServer BiQueryServiceServer) {
+	mcpServer.AddTool(
+		mcp.NewTool("bi_admin_v1_bi_query_service_retry_bi_query",
+			mcp.WithDescription("重试当前用户失败的自然语言问数，并更新原记录。"),
+			mcp.WithInputSchema[*RetryBiQueryRequest](),
+			mcp.WithOutputSchema[*AskBiQueryResponse](),
+		),
+		func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			req := &RetryBiQueryRequest{}
+			err := request.BindArguments(req)
+			if err != nil {
+				return nil, err
+			}
+			var reply *AskBiQueryResponse
+			reply, err = biQueryServiceServer.RetryBiQuery(ctx, req)
 			if err != nil {
 				return mcp.NewToolResultError(err.Error()), nil
 			}

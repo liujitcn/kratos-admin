@@ -119,6 +119,12 @@
             <span v-else class="bi-assistant-workbench__toolbox-badge is-warning">{{ automationTotal }}</span>
             {{ t("bi.workbench.tool.automations") }}
           </el-button>
+          <el-button @click="openWorkbenchTool('memory')">
+            <span class="bi-assistant-workbench__toolbox-icon"
+              ><el-icon><CollectionTag /></el-icon
+            ></span>
+            {{ t("bi.workbench.tool.memory") }}
+          </el-button>
           <el-button @click="openWorkbenchTool('plugins')">
             <span class="bi-assistant-workbench__toolbox-icon is-plugin"
               ><el-icon><Grid /></el-icon
@@ -272,6 +278,7 @@
             @session="openDiscussion"
           />
           <FilePanel v-if="workbenchView === 'files'" />
+          <MemoryPanel v-if="workbenchView === 'memory'" />
           <PluginPanel
             v-if="workbenchView === 'plugins'"
             :plugins="plugins"
@@ -361,6 +368,7 @@ import { ElMessage, ElMessageBox } from "element-plus";
 import {
   ArrowDown,
   Close,
+  CollectionTag,
   CopyDocument,
   DArrowLeft,
   DArrowRight,
@@ -400,6 +408,7 @@ import AiFlowBlocks from "@liujitcn/kratos-admin-system/components/ai/AiFlowBloc
 import ChatPanel from "@liujitcn/kratos-admin-system/components/ai/ChatPanel.vue";
 import AutomationPanel from "@liujitcn/kratos-admin-system/components/ai/workspace/AutomationPanel.vue";
 import FilePanel from "@liujitcn/kratos-admin-system/components/ai/workspace/FilePanel.vue";
+import MemoryPanel from "@liujitcn/kratos-admin-system/components/ai/workspace/MemoryPanel.vue";
 import PluginPanel from "@liujitcn/kratos-admin-system/components/ai/workspace/PluginPanel.vue";
 import {
   createLocalUserMessage,
@@ -469,7 +478,7 @@ const compact = useMediaQuery("(max-width: 1280px)");
 const sessionKeyword = ref("");
 const sessionMenuOpen = ref(false);
 const toolboxOpen = ref(false);
-const workbenchView = ref<"chat" | "files" | "automations" | "plugins">("chat");
+const workbenchView = ref<"chat" | "files" | "automations" | "memory" | "plugins">("chat");
 const pendingAutomationCount = ref(0);
 /** 工具箱「自动化」角标：本人非归档任务总数。 */
 const automationTotal = ref(0);
@@ -563,6 +572,7 @@ const workbenchViewTitle = computed(() => {
   const titles = {
     files: t("bi.workbench.tool.files"),
     automations: t("bi.workbench.tool.automations"),
+    memory: t("bi.workbench.tool.memory"),
     plugins: t("bi.workbench.tool.plugins")
   } as const;
   return workbenchView.value === "chat" ? "" : titles[workbenchView.value];
@@ -636,7 +646,7 @@ function toggleToolbox() {
 }
 
 /** 打开工作台工具面板，内容直接内嵌展示，不再跳转 AI 对话页。 */
-function openWorkbenchTool(view: "files" | "automations" | "plugins") {
+function openWorkbenchTool(view: "files" | "automations" | "memory" | "plugins") {
   toolboxOpen.value = false;
   sessionMenuOpen.value = false;
   // 紧凑布局下先收起浮层卡片，避免遮挡工具面板
@@ -1206,9 +1216,23 @@ async function handleMessageAction(payload: { action: ChatMessageAction; item: C
 async function editMessage(payload: ChatMessageEditPayload) {
   const id = activeSessionID.value;
   if (!id || activeSession.value?.read_only || payload.item.role !== "user" || payload.item.localOnly) return;
+  const messageID = String(payload.item.id);
+  const updatedUserMessages = (messages.value[id] ?? []).map<ChatMessageItem>(message => {
+    if (String(message.id) !== messageID || message.role !== "user") return message;
+    return {
+      ...message,
+      content: payload.content,
+      input_content: {
+        kind: message.input_content?.kind || "text",
+        content: payload.content
+      },
+      sendError: undefined
+    };
+  });
+  messages.value[id] = markAIMessageRegenerating(updatedUserMessages, id, messageID);
   await runMessageCommand(id, () => defAiMessageService.UpdateAiMessage({
     session_id: id,
-    message_id: String(payload.item.id),
+    message_id: messageID,
     content: payload.content
   }), t("system.ai.chat.message.update_failed"));
 }
@@ -1500,7 +1524,7 @@ onBeforeUnmount(() => document.removeEventListener("click", closeTopbarPopovers)
   top: 100%;
   left: 0;
   box-sizing: border-box;
-  width: min(288px, calc(100% - 20px));
+  width: min(392px, calc(100% - 20px));
   padding: 12px;
   border-radius: 8px;
 }
@@ -1511,7 +1535,7 @@ onBeforeUnmount(() => document.removeEventListener("click", closeTopbarPopovers)
 }
 .bi-assistant-workbench__toolbox-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
 .bi-assistant-workbench__toolbox-grid button {

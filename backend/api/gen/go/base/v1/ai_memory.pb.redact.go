@@ -64,6 +64,17 @@ func (s *redactedAiMemoryServiceServer) PageAiMemory(ctx context.Context, in *Pa
 	return res, err
 }
 
+// PageAiMemoryJob is the redacted wrapper for the actual AiMemoryServiceServer.PageAiMemoryJob method
+// Unary RPC
+func (s *redactedAiMemoryServiceServer) PageAiMemoryJob(ctx context.Context, in *PageAiMemoryJobRequest) (*PageAiMemoryJobResponse, error) {
+	res, err := s.srv.PageAiMemoryJob(ctx, in)
+	if !s.bypass.CheckInternal(ctx) {
+		// Apply redaction to the response
+		redact.ApplyWith(redact.WithDirection(redact.WithOperation(ctx, "/base.v1.AiMemoryService/PageAiMemoryJob"), redact.DirectionResponse), nil, res)
+	}
+	return res, err
+}
+
 // GetAiMemory is the redacted wrapper for the actual AiMemoryServiceServer.GetAiMemory method
 // Unary RPC
 func (s *redactedAiMemoryServiceServer) GetAiMemory(ctx context.Context, in *GetAiMemoryRequest) (*GetAiMemoryResponse, error) {
@@ -137,17 +148,6 @@ func (s *redactedAiMemoryServiceServer) PageAiMemoryAudit(ctx context.Context, i
 	if !s.bypass.CheckInternal(ctx) {
 		// Apply redaction to the response
 		redact.ApplyWith(redact.WithDirection(redact.WithOperation(ctx, "/base.v1.AiMemoryService/PageAiMemoryAudit"), redact.DirectionResponse), nil, res)
-	}
-	return res, err
-}
-
-// PageAiMemoryJob is the redacted wrapper for the actual AiMemoryServiceServer.PageAiMemoryJob method
-// Unary RPC
-func (s *redactedAiMemoryServiceServer) PageAiMemoryJob(ctx context.Context, in *PageAiMemoryJobRequest) (*PageAiMemoryJobResponse, error) {
-	res, err := s.srv.PageAiMemoryJob(ctx, in)
-	if !s.bypass.CheckInternal(ctx) {
-		// Apply redaction to the response
-		redact.ApplyWith(redact.WithDirection(redact.WithOperation(ctx, "/base.v1.AiMemoryService/PageAiMemoryJob"), redact.DirectionResponse), nil, res)
 	}
 	return res, err
 }

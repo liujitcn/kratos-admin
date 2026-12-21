@@ -200,6 +200,16 @@ export interface AskBiQueryRequest {
   model_name: string;
 }
 
+/** 重试智能问数请求。 */
+export interface RetryBiQueryRequest {
+  /** 失败问数记录ID */
+  id: number;
+  /** 所选供应商ID；留空时使用首个可用模型 */
+  provider_id: number;
+  /** 所选模型名称 */
+  model_name: string;
+}
+
 /** BI 自然语言问数响应。 */
 export interface AskBiQueryResponse {
   /** 模型生成并校验后的查询计划 */
@@ -220,10 +230,12 @@ export interface AskBiQueryResponse {
 export interface BiQueryService {
   /** 查询当前用户可用的数据源目录。 */
   ListBiSources(request: ListBiSourcesRequest): Promise<ListBiSourcesResponse>;
-  /** 预览一个已经由前端配置的语义查询。 */
+  /** 仅预览已经由前端配置好的完整 BI 语义查询计划；自然语言统计问题应使用 AskBiQuery，不得缺少 query 调用本工具。 */
   PreviewBiQuery(request: PreviewBiQueryRequest): Promise<BiQueryResult>;
-  /** 自然语言生成语义查询并返回预览结果。 */
+  /** BI 自然语言问数工具：对当前项目私有数据进行统计、计数、分组、趋势或排名分析；直接业务 API 无法返回聚合结果时优先使用本工具。 */
   AskBiQuery(request: AskBiQueryRequest): Promise<AskBiQueryResponse>;
+  /** 重试当前用户失败的自然语言问数，并更新原记录。 */
+  RetryBiQuery(request: RetryBiQueryRequest): Promise<AskBiQueryResponse>;
   /** 基于本人成功的问数记录调整分组和时间范围。 */
   RefineBiQuery(request: RefineBiQueryRequest): Promise<AskBiQueryResponse>;
 }

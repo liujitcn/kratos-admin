@@ -173,6 +173,7 @@
                 <div class="source-model__field-list-title">
                   <el-text tag="strong">{{ t('bi.source.model.field.dimensions') }}</el-text>
                   <el-text size="small" type="info">{{ t('bi.source.model.hint.dimension') }}</el-text>
+                  <el-text size="small" type="info" class="source-model__filter-hint">{{ t('bi.source.model.hint.filterable') }}</el-text>
                 </div>
                 <el-text size="small" type="info" v-if="model.dimensions.length">{{ t('bi.source.model.field.item_count', { count: model.dimensions.length }) }}</el-text>
               </header>
@@ -193,22 +194,38 @@
                   <div class="source-model__filter-cell">
                     <el-switch v-model="row.filterable" size="small" />
                     <span>{{ t('bi.source.model.field.filterable') }}</span>
-                    <el-tooltip :content="t('bi.source.model.hint.filterable')" placement="top">
-                      <el-icon class="source-model__filter-help"><QuestionFilled /></el-icon>
-                    </el-tooltip>
                   </div>
+                  <el-popover
+                    v-if="row.hierarchy || hierarchyParentFields(row).length"
+                    placement="bottom-start"
+                    :width="360"
+                    trigger="click"
+                  >
+                    <template #reference>
+                      <el-button
+                        text
+                        size="small"
+                        class="source-model__hierarchy-trigger"
+                        :class="{'is-configured': row.hierarchy}"
+                        :title="t('bi.refine.parent_column')"
+                        :aria-label="t('bi.refine.parent_column')"
+                      >
+                        <el-icon><Operation /></el-icon>
+                      </el-button>
+                    </template>
+                    <el-form label-position="top" size="small" class="source-model__hierarchy">
+                      <el-form-item :label="t('bi.refine.parent_column')">
+                        <el-select :model-value="row.hierarchy?.parent_column" clearable :placeholder="t('bi.refine.no_hierarchy')" :aria-label="t('bi.refine.parent_column')" @change="setHierarchyParent(row, String($event ?? ''))">
+                          <el-option v-for="column in hierarchyParentFields(row)" :key="column.name" :label="schemaLabel(column)" :value="column.name" />
+                        </el-select>
+                      </el-form-item>
+                      <el-form-item v-if="row.hierarchy" :label="t('bi.refine.root_id')">
+                        <el-input v-model="row.hierarchy.root_id" maxlength="20" placeholder="NULL" :aria-label="t('bi.refine.root_id')" />
+                      </el-form-item>
+                    </el-form>
+                  </el-popover>
                   <el-button text type="danger" size="small" :icon="Delete" :aria-label="t('bi.source.model.action.remove_field')" @click="model.dimensions.splice(index, 1)" />
                 </div>
-                  <el-form v-if="row.hierarchy || hierarchyParentFields(row).length" inline size="small" class="source-model__hierarchy">
-                    <el-form-item :label="t('bi.refine.parent_column')">
-                      <el-select :model-value="row.hierarchy?.parent_column" clearable :placeholder="t('bi.refine.no_hierarchy')" :aria-label="t('bi.refine.parent_column')" @change="setHierarchyParent(row, String($event ?? ''))">
-                        <el-option v-for="column in hierarchyParentFields(row)" :key="column.name" :label="schemaLabel(column)" :value="column.name" />
-                      </el-select>
-                    </el-form-item>
-                    <el-form-item v-if="row.hierarchy" :label="t('bi.refine.root_id')">
-                      <el-input v-model="row.hierarchy.root_id" maxlength="20" placeholder="NULL" :aria-label="t('bi.refine.root_id')" />
-                    </el-form-item>
-                  </el-form>
                 </div>
               </div>
             </div>
@@ -323,7 +340,7 @@ import type { Connection, Edge, EdgeMouseEvent, Node, NodeDragEvent } from "@vue
 import { Background } from "@vue-flow/background";
 import { Controls } from "@vue-flow/controls";
 import { MiniMap } from "@vue-flow/minimap";
-import { DataAnalysis, Delete, MagicStick, QuestionFilled, Search, View } from "@element-plus/icons-vue";
+import { DataAnalysis, Delete, MagicStick, Operation, Search, View } from "@element-plus/icons-vue";
 import { t } from "@liujitcn/kratos-admin-core";
 import CodeEditor from "@liujitcn/kratos-admin-core/components/CodeEditor/index.vue";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
@@ -544,7 +561,7 @@ function readStoredModel(value: string): BiSourceModel {
   }
 }
 
-/** 候选父编号与左连接目标使用同一种整数类型。 */
+/** 仅为明确具有父子含义的整数列提供层级配置入口。 */
 function hierarchyParentFields(dimension: BiSourceDimension): BiSourceSchemaColumn[] {
   if (dimension.type !== "string" || props.source?.driver === "doris") return [];
   const relation = model.value.relations.find(item =>
@@ -553,7 +570,7 @@ function hierarchyParentFields(dimension: BiSourceDimension): BiSourceSchemaColu
   const table = tableFor(dimension.table);
   const id = table?.columns.find(column => column.name === relation?.right_column);
   if (!id || !id.data_type.toLowerCase().includes("int")) return [];
-  return (table?.columns ?? []).filter(column => column.name !== id.name && column.data_type === id.data_type);
+  return (table?.columns ?? []).filter(column => column.name !== id.name && column.data_type === id.data_type && (/(^|_)parent(_|$)/i.test(column.name) || column.comment.includes("父")));
 }
 
 /** 清除父列关闭层级。常见的 parent_id 使用 0 作为顶层父编号。 */
@@ -957,6 +974,7 @@ function isCurrentSession(currentSession: number, sourceID: number): boolean {
 <style scoped lang="scss">
 .source-model {
   display: flex;
+  box-sizing: border-box;
   height: 100%;
   flex-direction: column;
   padding-top: 4px;
@@ -1044,6 +1062,7 @@ function isCurrentSession(currentSession: number, sourceID: number): boolean {
 }
 
 .source-model__relations :deep(.vue-flow) {
+  box-sizing: border-box;
   overflow: hidden;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: var(--admin-page-radius, 6px);
@@ -1150,10 +1169,33 @@ function isCurrentSession(currentSession: number, sourceID: number): boolean {
 }
 
 .source-model__relation-panel {
+  box-sizing: border-box;
   min-width: 0;
   padding: 14px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: var(--admin-page-radius, 6px);
+}
+
+.source-model__relation-panel :deep(.el-form-item) {
+  display: block;
+}
+
+.source-model__relation-panel :deep(.el-form-item__label) {
+  display: block;
+  width: auto;
+  height: auto;
+  min-height: 32px;
+  padding: 0;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.source-model__relation-panel :deep(.el-form-item__content),
+.source-model__relation-panel :deep(.el-select) {
+  min-width: 0;
+  width: 100%;
 }
 
 .source-model__relation-heading {
@@ -1302,13 +1344,42 @@ function isCurrentSession(currentSession: number, sourceID: number): boolean {
   gap: 8px;
 }
 
+.source-model__filter-hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .source-model__field-list-head strong,
 .source-model__preview header strong {
   font-weight: 600;
 }
 
-.source-model__hierarchy { padding: 0 8px; }
-.source-model__hierarchy :deep(.el-select) { min-width: 150px; }
+.source-model__hierarchy {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+
+.source-model__hierarchy :deep(.el-form-item) {
+  margin: 0;
+}
+
+.source-model__hierarchy :deep(.el-input),
+.source-model__hierarchy :deep(.el-select) {
+  width: 100%;
+}
+
+.source-model__hierarchy-trigger {
+  flex-shrink: 0;
+  padding: 4px;
+}
+
+.source-model__hierarchy-trigger.is-configured {
+  color: var(--el-color-primary);
+}
+
 .source-model__field-rows {
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 0 0 var(--admin-page-radius, 6px) var(--admin-page-radius, 6px);
@@ -1376,11 +1447,6 @@ function isCurrentSession(currentSession: number, sourceID: number): boolean {
   flex-shrink: 0;
   font-size: 12px;
   color: var(--el-text-color-regular);
-}
-
-.source-model__filter-help {
-  color: var(--el-text-color-placeholder);
-  cursor: help;
 }
 
 .source-model__list-empty {

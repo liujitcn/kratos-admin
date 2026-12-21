@@ -22,16 +22,19 @@ const OperationBiQueryServiceAskBiQuery = "/bi.admin.v1.BiQueryService/AskBiQuer
 const OperationBiQueryServiceListBiSources = "/bi.admin.v1.BiQueryService/ListBiSources"
 const OperationBiQueryServicePreviewBiQuery = "/bi.admin.v1.BiQueryService/PreviewBiQuery"
 const OperationBiQueryServiceRefineBiQuery = "/bi.admin.v1.BiQueryService/RefineBiQuery"
+const OperationBiQueryServiceRetryBiQuery = "/bi.admin.v1.BiQueryService/RetryBiQuery"
 
 type BiQueryServiceHTTPServer interface {
-	// AskBiQuery 自然语言生成语义查询并返回预览结果。
+	// AskBiQuery BI 自然语言问数工具：对当前项目私有数据进行统计、计数、分组、趋势或排名分析；直接业务 API 无法返回聚合结果时优先使用本工具。
 	AskBiQuery(context.Context, *AskBiQueryRequest) (*AskBiQueryResponse, error)
 	// ListBiSources 查询当前用户可用的数据源目录。
 	ListBiSources(context.Context, *ListBiSourcesRequest) (*ListBiSourcesResponse, error)
-	// PreviewBiQuery 预览一个已经由前端配置的语义查询。
+	// PreviewBiQuery 仅预览已经由前端配置好的完整 BI 语义查询计划；自然语言统计问题应使用 AskBiQuery，不得缺少 query 调用本工具。
 	PreviewBiQuery(context.Context, *PreviewBiQueryRequest) (*BiQueryResult, error)
 	// RefineBiQuery 基于本人成功的问数记录调整分组和时间范围。
 	RefineBiQuery(context.Context, *RefineBiQueryRequest) (*AskBiQueryResponse, error)
+	// RetryBiQuery 重试当前用户失败的自然语言问数，并更新原记录。
+	RetryBiQuery(context.Context, *RetryBiQueryRequest) (*AskBiQueryResponse, error)
 }
 
 func RegisterBiQueryServiceHTTPServer(s *http.Server, srv BiQueryServiceHTTPServer) {
@@ -39,6 +42,7 @@ func RegisterBiQueryServiceHTTPServer(s *http.Server, srv BiQueryServiceHTTPServ
 	r.Handle("GET", "/api/v1/admin/bi/sources", _BiQueryService_ListBiSources0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/admin/bi/query/preview", _BiQueryService_PreviewBiQuery0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/admin/bi/query/ask", _BiQueryService_AskBiQuery0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/admin/bi/query/{id}/retry", _BiQueryService_RetryBiQuery0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/admin/bi/query/refine", _BiQueryService_RefineBiQuery0_HTTP_Handler(srv))
 }
 
@@ -99,6 +103,28 @@ func _BiQueryService_AskBiQuery0_HTTP_Handler(srv BiQueryServiceHTTPServer) func
 	}
 }
 
+func _BiQueryService_RetryBiQuery0_HTTP_Handler(srv BiQueryServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in RetryBiQueryRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationBiQueryServiceRetryBiQuery)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.RetryBiQuery(ctx, req.(*RetryBiQueryRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*AskBiQueryResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _BiQueryService_RefineBiQuery0_HTTP_Handler(srv BiQueryServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in RefineBiQueryRequest
@@ -119,14 +145,16 @@ func _BiQueryService_RefineBiQuery0_HTTP_Handler(srv BiQueryServiceHTTPServer) f
 }
 
 type BiQueryServiceHTTPClient interface {
-	// AskBiQuery 自然语言生成语义查询并返回预览结果。
+	// AskBiQuery BI 自然语言问数工具：对当前项目私有数据进行统计、计数、分组、趋势或排名分析；直接业务 API 无法返回聚合结果时优先使用本工具。
 	AskBiQuery(ctx context.Context, req *AskBiQueryRequest, opts ...http.CallOption) (rsp *AskBiQueryResponse, err error)
 	// ListBiSources 查询当前用户可用的数据源目录。
 	ListBiSources(ctx context.Context, req *ListBiSourcesRequest, opts ...http.CallOption) (rsp *ListBiSourcesResponse, err error)
-	// PreviewBiQuery 预览一个已经由前端配置的语义查询。
+	// PreviewBiQuery 仅预览已经由前端配置好的完整 BI 语义查询计划；自然语言统计问题应使用 AskBiQuery，不得缺少 query 调用本工具。
 	PreviewBiQuery(ctx context.Context, req *PreviewBiQueryRequest, opts ...http.CallOption) (rsp *BiQueryResult, err error)
 	// RefineBiQuery 基于本人成功的问数记录调整分组和时间范围。
 	RefineBiQuery(ctx context.Context, req *RefineBiQueryRequest, opts ...http.CallOption) (rsp *AskBiQueryResponse, err error)
+	// RetryBiQuery 重试当前用户失败的自然语言问数，并更新原记录。
+	RetryBiQuery(ctx context.Context, req *RetryBiQueryRequest, opts ...http.CallOption) (rsp *AskBiQueryResponse, err error)
 }
 
 type BiQueryServiceHTTPClientImpl struct {
@@ -137,7 +165,7 @@ func NewBiQueryServiceHTTPClient(client *http.Client) BiQueryServiceHTTPClient {
 	return &BiQueryServiceHTTPClientImpl{client}
 }
 
-// AskBiQuery 自然语言生成语义查询并返回预览结果。
+// AskBiQuery BI 自然语言问数工具：对当前项目私有数据进行统计、计数、分组、趋势或排名分析；直接业务 API 无法返回聚合结果时优先使用本工具。
 func (c *BiQueryServiceHTTPClientImpl) AskBiQuery(ctx context.Context, in *AskBiQueryRequest, opts ...http.CallOption) (*AskBiQueryResponse, error) {
 	var out AskBiQueryResponse
 	pattern := "/api/v1/admin/bi/query/ask"
@@ -172,7 +200,7 @@ func (c *BiQueryServiceHTTPClientImpl) ListBiSources(ctx context.Context, in *Li
 	return &out, nil
 }
 
-// PreviewBiQuery 预览一个已经由前端配置的语义查询。
+// PreviewBiQuery 仅预览已经由前端配置好的完整 BI 语义查询计划；自然语言统计问题应使用 AskBiQuery，不得缺少 query 调用本工具。
 func (c *BiQueryServiceHTTPClientImpl) PreviewBiQuery(ctx context.Context, in *PreviewBiQueryRequest, opts ...http.CallOption) (*BiQueryResult, error) {
 	var out BiQueryResult
 	pattern := "/api/v1/admin/bi/query/preview"
@@ -199,6 +227,24 @@ func (c *BiQueryServiceHTTPClientImpl) RefineBiQuery(ctx context.Context, in *Re
 		http.Accept("application/protojson"),
 		http.ContentType("application/protojson"),
 		http.Operation(OperationBiQueryServiceRefineBiQuery),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// RetryBiQuery 重试当前用户失败的自然语言问数，并更新原记录。
+func (c *BiQueryServiceHTTPClientImpl) RetryBiQuery(ctx context.Context, in *RetryBiQueryRequest, opts ...http.CallOption) (*AskBiQueryResponse, error) {
+	var out AskBiQueryResponse
+	pattern := "/api/v1/admin/bi/query/{id}/retry"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationBiQueryServiceRetryBiQuery),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)

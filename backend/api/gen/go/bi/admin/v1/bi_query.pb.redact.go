@@ -84,6 +84,17 @@ func (s *redactedBiQueryServiceServer) AskBiQuery(ctx context.Context, in *AskBi
 	return res, err
 }
 
+// RetryBiQuery is the redacted wrapper for the actual BiQueryServiceServer.RetryBiQuery method
+// Unary RPC
+func (s *redactedBiQueryServiceServer) RetryBiQuery(ctx context.Context, in *RetryBiQueryRequest) (*AskBiQueryResponse, error) {
+	res, err := s.srv.RetryBiQuery(ctx, in)
+	if !s.bypass.CheckInternal(ctx) {
+		// Apply redaction to the response
+		redact.ApplyWith(redact.WithDirection(redact.WithOperation(ctx, "/bi.admin.v1.BiQueryService/RetryBiQuery"), redact.DirectionResponse), nil, res)
+	}
+	return res, err
+}
+
 // RefineBiQuery is the redacted wrapper for the actual BiQueryServiceServer.RefineBiQuery method
 // Unary RPC
 func (s *redactedBiQueryServiceServer) RefineBiQuery(ctx context.Context, in *RefineBiQueryRequest) (*AskBiQueryResponse, error) {
@@ -383,6 +394,22 @@ func (x *AskBiQueryRequest) Redact() {
 	}
 
 	// Safe field: Question
+
+	// Safe field: ProviderId
+
+	// Safe field: ModelName
+}
+
+// Ensure RetryBiQueryRequest implements the Redactor interface at compile time.
+var _ redact.Redactor = (*RetryBiQueryRequest)(nil)
+
+// Redact method implementation for RetryBiQueryRequest
+func (x *RetryBiQueryRequest) Redact() {
+	if x == nil {
+		return
+	}
+
+	// Safe field: Id
 
 	// Safe field: ProviderId
 

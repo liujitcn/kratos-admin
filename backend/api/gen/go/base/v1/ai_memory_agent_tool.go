@@ -23,6 +23,12 @@ func NewAiMemoryServiceAgentTools(aiMemoryServiceServer AiMemoryServiceServer) (
 		return nil, err
 	}
 	ts = append(ts, pageAiMemoryTool)
+	var pageAiMemoryJobTool tool.InvokableTool
+	pageAiMemoryJobTool, err = NewAiMemoryServicePageAiMemoryJobAgentTool(aiMemoryServiceServer)
+	if err != nil {
+		return nil, err
+	}
+	ts = append(ts, pageAiMemoryJobTool)
 	var getAiMemoryTool tool.InvokableTool
 	getAiMemoryTool, err = NewAiMemoryServiceGetAiMemoryAgentTool(aiMemoryServiceServer)
 	if err != nil {
@@ -65,12 +71,6 @@ func NewAiMemoryServiceAgentTools(aiMemoryServiceServer AiMemoryServiceServer) (
 		return nil, err
 	}
 	ts = append(ts, pageAiMemoryAuditTool)
-	var pageAiMemoryJobTool tool.InvokableTool
-	pageAiMemoryJobTool, err = NewAiMemoryServicePageAiMemoryJobAgentTool(aiMemoryServiceServer)
-	if err != nil {
-		return nil, err
-	}
-	ts = append(ts, pageAiMemoryJobTool)
 	var retryAiMemoryJobTool tool.InvokableTool
 	retryAiMemoryJobTool, err = NewAiMemoryServiceRetryAiMemoryJobAgentTool(aiMemoryServiceServer)
 	if err != nil {
@@ -90,6 +90,20 @@ func NewAiMemoryServicePageAiMemoryAgentTool(aiMemoryServiceServer AiMemoryServi
 				req = &PageAiMemoryRequest{}
 			}
 			return aiMemoryServiceServer.PageAiMemory(ctx, req)
+		},
+	)
+}
+
+// NewAiMemoryServicePageAiMemoryJobAgentTool 创建分页查询当前租户的 AI 记忆提取任务的 Agent Tool。
+func NewAiMemoryServicePageAiMemoryJobAgentTool(aiMemoryServiceServer AiMemoryServiceServer) (tool.InvokableTool, error) {
+	return utils.InferTool[*PageAiMemoryJobRequest, *PageAiMemoryJobResponse](
+		"base_v1_ai_memory_service_page_ai_memory_job",
+		"分页查询当前租户的 AI 记忆提取任务。",
+		func(ctx context.Context, req *PageAiMemoryJobRequest) (*PageAiMemoryJobResponse, error) {
+			if req == nil {
+				req = &PageAiMemoryJobRequest{}
+			}
+			return aiMemoryServiceServer.PageAiMemoryJob(ctx, req)
 		},
 	)
 }
@@ -188,20 +202,6 @@ func NewAiMemoryServicePageAiMemoryAuditAgentTool(aiMemoryServiceServer AiMemory
 				req = &PageAiMemoryAuditRequest{}
 			}
 			return aiMemoryServiceServer.PageAiMemoryAudit(ctx, req)
-		},
-	)
-}
-
-// NewAiMemoryServicePageAiMemoryJobAgentTool 创建分页查询当前租户的 AI 记忆提取任务的 Agent Tool。
-func NewAiMemoryServicePageAiMemoryJobAgentTool(aiMemoryServiceServer AiMemoryServiceServer) (tool.InvokableTool, error) {
-	return utils.InferTool[*PageAiMemoryJobRequest, *PageAiMemoryJobResponse](
-		"base_v1_ai_memory_service_page_ai_memory_job",
-		"分页查询当前租户的 AI 记忆提取任务。",
-		func(ctx context.Context, req *PageAiMemoryJobRequest) (*PageAiMemoryJobResponse, error) {
-			if req == nil {
-				req = &PageAiMemoryJobRequest{}
-			}
-			return aiMemoryServiceServer.PageAiMemoryJob(ctx, req)
 		},
 	)
 }

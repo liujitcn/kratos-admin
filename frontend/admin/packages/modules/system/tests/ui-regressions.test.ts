@@ -94,6 +94,7 @@ test("AI聊天重试清理生成错误与当前草稿", async () => {
   assert.match(chat, /messages\.value\[sessionID\] = \(messages\.value\[sessionID\] \?\? \[\]\)\.filter\(message => message\.key !== item\.key\);[\s\S]*?delete drafts\.value\[sessionID\];/);
   assert.match(chat, /if \(item\.role === "user"\) delete drafts\.value\[sessionID\];/);
   assert.match(bi, /if \(item\.role === "ai"\) messages\.value\[id\] = markAIMessageRegenerating\(/);
+  assert.match(bi, /const updatedUserMessages = \(messages\.value\[id\] \?\? \[\]\)\.map<ChatMessageItem>\([\s\S]*?sendError: undefined[\s\S]*?messages\.value\[id\] = markAIMessageRegenerating\(updatedUserMessages, id, messageID\);/);
   assert.match(bi, /if \(accepted\) \{[\s\S]*?delete drafts\.value\[id\];/);
   assert.match(bi, /if \(succeeded && item\.role === "user"\) delete drafts\.value\[id\];/);
 });

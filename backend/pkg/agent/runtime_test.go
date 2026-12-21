@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/cloudwego/eino/components/tool/utils"
@@ -51,6 +52,17 @@ func TestRuntimeReusesInitialToolConfigs(t *testing.T) {
 	}
 	if checker.configs != 2 {
 		t.Fatalf("同一轮初始化重复查询工具配置: got=%d, want=2", checker.configs)
+	}
+}
+
+// TestResolvePromptRoutesUnmatchedPrivateMetricsToBI 验证未命中直接接口时优先提示自然语言问数工具。
+func TestResolvePromptRoutesUnmatchedPrivateMetricsToBI(t *testing.T) {
+	prompt := (&Runtime{}).resolvePrompt(t.Context(), RuntimeInput{Terminal: "admin"})
+	if !strings.Contains(prompt, "bi_query_service_ask_bi_query") {
+		t.Fatalf("AI 路由提示缺少自然语言问数工具: %s", prompt)
+	}
+	if !strings.Contains(prompt, "preview_bi_query") {
+		t.Fatalf("AI 路由提示缺少预览工具边界: %s", prompt)
 	}
 }
 

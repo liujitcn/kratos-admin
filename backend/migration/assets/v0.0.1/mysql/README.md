@@ -30,7 +30,7 @@ AI 对话沿用管理菜单 `90990000` 与移动菜单 `99101000`，BI 智能问
 
 AI 助手下的快捷入口菜单为 `90150000`，按钮为 `90150001` 至 `90150004`。启用模型自动迁移时创建 `ai_shortcut` 表，既有环境按上方规则同步菜单和角色授权。
 
-`default_data.up.sql` 为 BI 智能问数工作台 `90991000` 授予 Agent 调用的 `/bi.admin.v1.BiQueryService/AskBiQuery`。工作台 `90991000` 和智能问数菜单 `91020000` 均预置 `RefineBiQuery` 权限。
+`default_data.up.sql` 为 BI 智能问数工作台 `90991000` 授予 Agent 调用的 `/bi.admin.v1.BiQueryService/AskBiQuery`。工作台 `90991000` 和智能问数菜单 `91020000` 均预置 `RetryBiQuery`、`RefineBiQuery` 权限。
 
 Models 自动创建 AI 插件、自动化和 AI 文件表；`default_data.up.sql` 维护内置、Xberg、Gotenberg、MarkItDown 插件种子及默认租户安装。AI 文件对象存储目录继续复用 `ai/`，不与 `base_file` 双写；当前没有存量 AI 文件，不包含历史数据迁移。三个 MCP 端点使用 `192.168.60.83` 私网白名单和 `allow_private` 配置，Gotenberg Bearer Token 需在连接页面录入。`default_data.up.sql` 登记唯一 `base_job`：ID `1008`、`base.AiAutomationDispatch`、秒级 cron `0 * * * * *`；用户计划不逐条登记系统任务。调度读取持久化计划、租约和状态，浏览器无需保持在线。
 
@@ -45,4 +45,4 @@ BI 卡片 SQL 改造由生成 Model 维护 `bi_card.execution_json/version/valid
 
 AI 执行事件表 `ai_message_event` 由生成的 Models 自动迁移，不添加建表增量脚本。事件按租户、用户、会话、消息隔离，`id` 为补读游标，`run_id` 关联单次执行；内部 `context_summary` / `run_start` 不对外暴露。删除消息或会话清理对应事件，分支不复制旧事件或摘要。`default_data.up.sql` 为管理对话 `90990000`、BI 工作台 `90991000` 和移动入口 `99101000` 授权 `/base.v1.AiMessageService/ListAiMessageEvent`，HTTP 为 `GET /api/v1/base/ai/session/{session_id}/message/{message_id}/event`。已初始化的数据库可通过菜单管理补齐缺失的授权。
 
-AI 长期记忆使用 `ai_memory`、`ai_memory_job` 和 `ai_memory_audit` 三张表。表结构由开发库真实 MySQL 表通过 GORM 生成，字段注释中的 `枚举【AiMemory...】` 与 `base/v1/ai_memory.proto` 保持一致；`ai_memory_job` 记录每条成功消息的提取租约、重试和错误，调度定义复用 `base_job` 的 `base.AiMemoryExtract`，可通过任务参数 `max_attempts`、`lease`、`retry_1` 至 `retry_4` 调整策略，管理端可查看并重新投递死信任务。记忆提取默认只生成当前用户的候选记忆，确认后参与跨会话召回；项目和租户作用域仍由服务端按当前授权校验。存量数据库不会因修改本文件自动重放，需要启用模型迁移或按开发环境流程补齐新表、定时任务和菜单权限。
+AI 长期记忆使用 `ai_memory`、`ai_memory_job` 和 `ai_memory_audit` 三张表。表结构由开发库真实 MySQL 表通过 GORM 生成，字段注释中的 `枚举【AiMemory...】` 与 `base/v1/ai_memory.proto` 保持一致；`ai_memory_job` 记录每条成功消息的提取租约、重试和错误，调度定义复用 `base_job` 的 `base.AiMemoryExtract`，可通过任务参数 `max_attempts`、`lease`、`retry_1` 至 `retry_4` 调整策略，管理端可查看并重新投递死信任务。记忆提取默认只生成当前用户的候选记忆，确认后参与跨会话召回；项目和租户作用域仍由服务端按当前授权校验。AI 记忆管理通过 AI 工作台工具箱打开，`90160000` 仅保留为隐藏权限菜单，不作为 AI 助手下的可见菜单。存量数据库不会因修改本文件自动重放，需要启用模型迁移或按开发环境流程补齐新表、定时任务和隐藏工作台权限。

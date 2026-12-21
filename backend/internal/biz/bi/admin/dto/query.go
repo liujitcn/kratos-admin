@@ -12,6 +12,8 @@ import (
 
 // BiQueryRecordContext 保存一次查询的提问和仪表盘执行上下文。
 type BiQueryRecordContext struct {
+	// RecordID 标识需要更新的已有问数记录，零值表示新建记录。
+	RecordID int64
 	// Kind 标识问数、预览或保存资产执行。
 	Kind int32
 	// RangeDays 是受控周期覆盖，只影响执行参数。

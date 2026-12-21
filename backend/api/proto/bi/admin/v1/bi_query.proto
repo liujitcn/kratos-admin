@@ -15,7 +15,7 @@ service BiQueryService {
     };
   }
 
-  // 预览一个已经由前端配置的语义查询。
+  // 仅预览已经由前端配置好的完整 BI 语义查询计划；自然语言统计问题应使用 AskBiQuery，不得缺少 query 调用本工具。
   rpc PreviewBiQuery(PreviewBiQueryRequest) returns (BiQueryResult) {
     option (google.api.http) = {
       post: "/api/v1/admin/bi/query/preview"
@@ -23,10 +23,17 @@ service BiQueryService {
     };
   }
 
-  // 自然语言生成语义查询并返回预览结果。
+  // BI 自然语言问数工具：对当前项目私有数据进行统计、计数、分组、趋势或排名分析；直接业务 API 无法返回聚合结果时优先使用本工具。
   rpc AskBiQuery(AskBiQueryRequest) returns (AskBiQueryResponse) {
     option (google.api.http) = {
       post: "/api/v1/admin/bi/query/ask"
+      body: "*"
+    };
+  }
+  // 重试当前用户失败的自然语言问数，并更新原记录。
+  rpc RetryBiQuery(RetryBiQueryRequest) returns (AskBiQueryResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/admin/bi/query/{id}/retry"
       body: "*"
     };
   }
@@ -328,6 +335,23 @@ message AskBiQueryRequest {
     (gnostic.openapi.v3.property) = {description: "自然语言问题"},
     (buf.validate.field).string = {min_len: 1, max_len: 500}
   ]; // 自然语言问题
+
+  int64 provider_id = 2 [
+    (gnostic.openapi.v3.property) = {description: "所选供应商ID；留空时使用首个可用模型"},
+    (buf.validate.field).int64 = {gte: 0}
+  ]; // 所选供应商ID；留空时使用首个可用模型
+
+  string model_name = 3 [
+    (gnostic.openapi.v3.property) = {description: "所选模型名称"}
+  ]; // 所选模型名称
+}
+
+// 重试智能问数请求。
+message RetryBiQueryRequest {
+  int64 id = 1 [
+    (gnostic.openapi.v3.property) = {description: "失败问数记录ID"},
+    (buf.validate.field).int64 = {gt: 0}
+  ]; // 失败问数记录ID
 
   int64 provider_id = 2 [
     (gnostic.openapi.v3.property) = {description: "所选供应商ID；留空时使用首个可用模型"},

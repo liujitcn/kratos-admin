@@ -6,13 +6,27 @@
       v-model="dialog.visible"
       ref="formDialogRef"
       :title="t(dialog.editing ? 'common.action.edit' : 'common.action.create')"
-      width="min(760px, calc(100vw - 32px))"
+      width="min(1400px, calc(100vw - 32px))"
+      top="3vh"
       :model="formData"
       :fields="formFields"
       :rules="rules"
       @confirm="handleSubmit"
       @close="handleClose"
-    />
+    >
+      <template #displayContent>
+        <MarkdownEditor
+          v-model="formData.display_content"
+          :is-dark="globalStore.isDark"
+          :max-length="2000"
+          height="440px"
+          :placeholder="t('system.ai.memory.placeholder.display_content')"
+        />
+      </template>
+      <template #jsonContent>
+        <CodeEditor v-model="formData.content_json" language="json" height="400px" />
+      </template>
+    </FormDialog>
 
     <el-drawer v-model="audit.visible" :title="t('system.ai.memory.audit.title')" size="min(720px, 100vw)">
       <el-skeleton v-if="audit.loading" :rows="6" animated />
@@ -59,17 +73,21 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { CirclePlus, Delete, EditPen, Check, Close, Clock, DeleteFilled, Refresh } from "@element-plus/icons-vue";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
 import FormDialog from "@liujitcn/kratos-admin-core/components/Dialog/FormDialog.vue";
+import MarkdownEditor from "@liujitcn/kratos-admin-core/components/MarkdownEditor/index.vue";
+import CodeEditor from "@liujitcn/kratos-admin-core/components/CodeEditor/index.vue";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import type { ProFormField, ProFormOption } from "@liujitcn/kratos-admin-core/components/ProForm/interface";
 import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { buildPageRequest } from "@liujitcn/kratos-admin-core/table";
+import { useGlobalStore, useUserStore } from "@liujitcn/kratos-admin-core/stores/runtime";
 import { t } from "@liujitcn/kratos-admin-core";
 import { defAiMemoryService } from "@liujitcn/kratos-admin-system/api/base/v1/ai_memory";
+import { defBaseTenantProjectService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_tenant_project";
 import {
   AiMemoryScopeType,
   AiMemoryStatus,
@@ -95,8 +113,11 @@ interface MemoryForm extends Omit<CreateAiMemoryRequest, "expires_at"> {
 
 const proTable = ref<ProTableInstance>();
 const formDialogRef = ref<InstanceType<typeof FormDialog>>();
+const globalStore = useGlobalStore();
+const userStore = useUserStore();
 const dialog = reactive({ visible: false, editing: false });
 const formData = reactive<MemoryForm>(defaultForm());
+const projectOptions = ref<ProFormOption[]>([]);
 const audit = reactive<{ visible: boolean; loading: boolean; rows: AiMemoryAudit[] }>({
   visible: false,
   loading: false,
@@ -128,7 +149,24 @@ const statusOptions = computed<ProFormOption[]>(() => [
 const rules = computed(() => ({
   memory_key: [{ required: true, message: t("system.ai.memory.validation.memory_key"), trigger: "blur" }],
   display_content: [{ required: true, message: t("system.ai.memory.validation.display_content"), trigger: "blur" }],
-  content_json: [{ required: true, message: t("system.ai.memory.validation.content_json"), trigger: "blur" }]
+  content_json: [
+    { required: true, message: t("system.ai.memory.validation.content_json"), trigger: "blur" },
+    {
+      validator: (_rule: unknown, value: string, callback: (error?: Error) => void) => {
+        try {
+          const parsed = JSON.parse(value);
+          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+            callback(new Error(t("system.ai.memory.validation.content_json_object")));
+            return;
+          }
+          callback();
+        } catch {
+          callback(new Error(t("system.ai.memory.validation.content_json_invalid")));
+        }
+      },
+      trigger: "blur"
+    }
+  ]
 }));
 
 const formFields = computed<ProFormField[]>(() => [
@@ -137,46 +175,65 @@ const formFields = computed<ProFormField[]>(() => [
     label: t("system.ai.memory.field.scope_type"),
     component: "select",
     options: scopeOptions.value,
+    colSpan: formData.scope_type === AiMemoryScopeType.AI_MEMORY_SCOPE_TYPE_PROJECT ? 12 : 24,
     props: { disabled: dialog.editing }
   },
-  { prop: "scope_id", label: t("system.ai.memory.field.scope_id"), component: "input", props: { disabled: dialog.editing } },
+  {
+    prop: "scope_id",
+    label: t("system.ai.memory.field.scope_id"),
+    component: formData.scope_type === AiMemoryScopeType.AI_MEMORY_SCOPE_TYPE_PROJECT ? "select" : "input",
+    options: projectOptions.value,
+    colSpan: 12,
+    visible: () => formData.scope_type === AiMemoryScopeType.AI_MEMORY_SCOPE_TYPE_PROJECT,
+    props: {
+      disabled: dialog.editing || formData.scope_type !== AiMemoryScopeType.AI_MEMORY_SCOPE_TYPE_PROJECT,
+      placeholder:
+        formData.scope_type === AiMemoryScopeType.AI_MEMORY_SCOPE_TYPE_PROJECT
+          ? t("system.ai.memory.placeholder.scope_project")
+          : t("system.ai.memory.placeholder.scope_auto")
+    }
+  },
   {
     prop: "memory_type",
     label: t("system.ai.memory.field.memory_type"),
     component: "select",
     options: typeOptions.value,
+    colSpan: 12,
     props: { disabled: dialog.editing }
   },
   {
     prop: "memory_key",
     label: t("system.ai.memory.field.memory_key"),
     component: "input",
+    colSpan: 12,
     props: { disabled: dialog.editing, maxlength: 128 }
   },
   {
     prop: "display_content",
     label: t("system.ai.memory.field.display_content"),
-    component: "input",
-    colSpan: 24,
-    props: { type: "textarea", rows: 3, maxlength: 2000 }
+    component: "slot",
+    slotName: "displayContent",
+    colSpan: 24
   },
   {
     prop: "content_json",
     label: t("system.ai.memory.field.content_json"),
-    component: "input",
-    colSpan: 24,
-    props: { type: "textarea", rows: 5, maxlength: 16000 }
+    component: "slot",
+    slotName: "jsonContent",
+    colSpan: 24
   },
   {
     prop: "importance",
     label: t("system.ai.memory.field.importance"),
     component: "input-number",
+    colSpan: 12,
     props: { min: 0, max: 100, precision: 0 }
   },
   {
     prop: "expires_at",
     label: t("system.ai.memory.field.expires_at"),
     component: "date-picker",
+    colSpan: 12,
     props: { type: "datetime", valueFormat: "x", clearable: true }
   }
 ]);
@@ -255,12 +312,45 @@ const headerActions = computed<HeaderActionProps[]>(() => [
   { label: t("system.ai.memory.job.title"), icon: Refresh, onClick: openJobs }
 ]);
 
+const currentTenantId = computed(() => Number(userStore.userInfo.tenant_id || 0));
+
+/** 根据记忆作用域自动回填作用域编号。 */
+function syncScopeId(scopeType: AiMemoryScopeType) {
+  if (scopeType === AiMemoryScopeType.AI_MEMORY_SCOPE_TYPE_USER) {
+    formData.scope_id = String(userStore.userInfo.user_id || "");
+    return;
+  }
+  if (scopeType === AiMemoryScopeType.AI_MEMORY_SCOPE_TYPE_TENANT) {
+    formData.scope_id = String(userStore.userInfo.tenant_id || "");
+    return;
+  }
+  formData.scope_id = "";
+}
+
+/** 加载当前租户可用的项目选项。 */
+async function loadProjectOptions() {
+  if (!currentTenantId.value) {
+    projectOptions.value = [];
+    return;
+  }
+  const data = await defBaseTenantProjectService.OptionBaseTenantProject({ tenant_id: currentTenantId.value });
+  projectOptions.value = (data.list ?? []).map(item => ({ label: item.label, value: item.value }));
+}
+
+watch(
+  () => formData.scope_type,
+  scopeType => {
+    if (!dialog.editing) syncScopeId(scopeType);
+    if (scopeType === AiMemoryScopeType.AI_MEMORY_SCOPE_TYPE_PROJECT) void loadProjectOptions();
+  }
+);
+
 function defaultForm(): MemoryForm {
   return {
     id: "",
     version: 0,
     scope_type: AiMemoryScopeType.AI_MEMORY_SCOPE_TYPE_USER,
-    scope_id: "",
+    scope_id: String(userStore.userInfo.user_id || ""),
     memory_type: AiMemoryType.AI_MEMORY_TYPE_PREFERENCE,
     memory_key: "",
     content_json: "{}",
@@ -286,6 +376,8 @@ async function openDialog(row?: AiMemory) {
     row ? { ...row, scope_id: row.scope_id, expires_at: toDatePickerValue(row.expires_at) } : {}
   );
   dialog.editing = Boolean(row);
+  if (!dialog.editing) syncScopeId(formData.scope_type);
+  if (formData.scope_type === AiMemoryScopeType.AI_MEMORY_SCOPE_TYPE_PROJECT) await loadProjectOptions();
   dialog.visible = true;
 }
 

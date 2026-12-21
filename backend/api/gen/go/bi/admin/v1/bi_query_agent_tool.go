@@ -35,6 +35,12 @@ func NewBiQueryServiceAgentTools(biQueryServiceServer BiQueryServiceServer) ([]t
 		return nil, err
 	}
 	ts = append(ts, askBiQueryTool)
+	var retryBiQueryTool tool.InvokableTool
+	retryBiQueryTool, err = NewBiQueryServiceRetryBiQueryAgentTool(biQueryServiceServer)
+	if err != nil {
+		return nil, err
+	}
+	ts = append(ts, retryBiQueryTool)
 	var refineBiQueryTool tool.InvokableTool
 	refineBiQueryTool, err = NewBiQueryServiceRefineBiQueryAgentTool(biQueryServiceServer)
 	if err != nil {
@@ -58,11 +64,11 @@ func NewBiQueryServiceListBiSourcesAgentTool(biQueryServiceServer BiQueryService
 	)
 }
 
-// NewBiQueryServicePreviewBiQueryAgentTool 创建预览一个已经由前端配置的语义查询的 Agent Tool。
+// NewBiQueryServicePreviewBiQueryAgentTool 创建仅预览已经由前端配置好的完整 BI 语义查询计划；自然语言统计问题应使用 AskBiQuery，不得缺少 query 调用本工具的 Agent Tool。
 func NewBiQueryServicePreviewBiQueryAgentTool(biQueryServiceServer BiQueryServiceServer) (tool.InvokableTool, error) {
 	return utils.InferTool[*PreviewBiQueryRequest, *BiQueryResult](
 		"bi_admin_v1_bi_query_service_preview_bi_query",
-		"预览一个已经由前端配置的语义查询。",
+		"仅预览已经由前端配置好的完整 BI 语义查询计划；自然语言统计问题应使用 AskBiQuery，不得缺少 query 调用本工具。",
 		func(ctx context.Context, req *PreviewBiQueryRequest) (*BiQueryResult, error) {
 			if req == nil {
 				req = &PreviewBiQueryRequest{}
@@ -72,16 +78,30 @@ func NewBiQueryServicePreviewBiQueryAgentTool(biQueryServiceServer BiQueryServic
 	)
 }
 
-// NewBiQueryServiceAskBiQueryAgentTool 创建自然语言生成语义查询并返回预览结果的 Agent Tool。
+// NewBiQueryServiceAskBiQueryAgentTool 创建BI 自然语言问数工具：对当前项目私有数据进行统计、计数、分组、趋势或排名分析；直接业务 API 无法返回聚合结果时优先使用本工具的 Agent Tool。
 func NewBiQueryServiceAskBiQueryAgentTool(biQueryServiceServer BiQueryServiceServer) (tool.InvokableTool, error) {
 	return utils.InferTool[*AskBiQueryRequest, *AskBiQueryResponse](
 		"bi_admin_v1_bi_query_service_ask_bi_query",
-		"自然语言生成语义查询并返回预览结果。",
+		"BI 自然语言问数工具：对当前项目私有数据进行统计、计数、分组、趋势或排名分析；直接业务 API 无法返回聚合结果时优先使用本工具。",
 		func(ctx context.Context, req *AskBiQueryRequest) (*AskBiQueryResponse, error) {
 			if req == nil {
 				req = &AskBiQueryRequest{}
 			}
 			return biQueryServiceServer.AskBiQuery(ctx, req)
+		},
+	)
+}
+
+// NewBiQueryServiceRetryBiQueryAgentTool 创建重试当前用户失败的自然语言问数，并更新原记录的 Agent Tool。
+func NewBiQueryServiceRetryBiQueryAgentTool(biQueryServiceServer BiQueryServiceServer) (tool.InvokableTool, error) {
+	return utils.InferTool[*RetryBiQueryRequest, *AskBiQueryResponse](
+		"bi_admin_v1_bi_query_service_retry_bi_query",
+		"重试当前用户失败的自然语言问数，并更新原记录。",
+		func(ctx context.Context, req *RetryBiQueryRequest) (*AskBiQueryResponse, error) {
+			if req == nil {
+				req = &RetryBiQueryRequest{}
+			}
+			return biQueryServiceServer.RetryBiQuery(ctx, req)
 		},
 	)
 }

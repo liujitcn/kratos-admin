@@ -21,6 +21,7 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	AiMemoryService_PageAiMemory_FullMethodName      = "/base.v1.AiMemoryService/PageAiMemory"
+	AiMemoryService_PageAiMemoryJob_FullMethodName   = "/base.v1.AiMemoryService/PageAiMemoryJob"
 	AiMemoryService_GetAiMemory_FullMethodName       = "/base.v1.AiMemoryService/GetAiMemory"
 	AiMemoryService_CreateAiMemory_FullMethodName    = "/base.v1.AiMemoryService/CreateAiMemory"
 	AiMemoryService_UpdateAiMemory_FullMethodName    = "/base.v1.AiMemoryService/UpdateAiMemory"
@@ -28,7 +29,6 @@ const (
 	AiMemoryService_DeleteAiMemory_FullMethodName    = "/base.v1.AiMemoryService/DeleteAiMemory"
 	AiMemoryService_ClearAiMemory_FullMethodName     = "/base.v1.AiMemoryService/ClearAiMemory"
 	AiMemoryService_PageAiMemoryAudit_FullMethodName = "/base.v1.AiMemoryService/PageAiMemoryAudit"
-	AiMemoryService_PageAiMemoryJob_FullMethodName   = "/base.v1.AiMemoryService/PageAiMemoryJob"
 	AiMemoryService_RetryAiMemoryJob_FullMethodName  = "/base.v1.AiMemoryService/RetryAiMemoryJob"
 )
 
@@ -40,6 +40,8 @@ const (
 type AiMemoryServiceClient interface {
 	// 分页查询当前用户可见的 AI 记忆。
 	PageAiMemory(ctx context.Context, in *PageAiMemoryRequest, opts ...grpc.CallOption) (*PageAiMemoryResponse, error)
+	// 分页查询当前租户的 AI 记忆提取任务。
+	PageAiMemoryJob(ctx context.Context, in *PageAiMemoryJobRequest, opts ...grpc.CallOption) (*PageAiMemoryJobResponse, error)
 	// 查询单条 AI 记忆。
 	GetAiMemory(ctx context.Context, in *GetAiMemoryRequest, opts ...grpc.CallOption) (*GetAiMemoryResponse, error)
 	// 创建用户明确要求记住的 AI 记忆。
@@ -54,8 +56,6 @@ type AiMemoryServiceClient interface {
 	ClearAiMemory(ctx context.Context, in *ClearAiMemoryRequest, opts ...grpc.CallOption) (*ClearAiMemoryResponse, error)
 	// 分页查询单条记忆的审计记录。
 	PageAiMemoryAudit(ctx context.Context, in *PageAiMemoryAuditRequest, opts ...grpc.CallOption) (*PageAiMemoryAuditResponse, error)
-	// 分页查询当前租户的 AI 记忆提取任务。
-	PageAiMemoryJob(ctx context.Context, in *PageAiMemoryJobRequest, opts ...grpc.CallOption) (*PageAiMemoryJobResponse, error)
 	// 重新投递一条已进入死信状态的 AI 记忆提取任务。
 	RetryAiMemoryJob(ctx context.Context, in *RetryAiMemoryJobRequest, opts ...grpc.CallOption) (*RetryAiMemoryJobResponse, error)
 }
@@ -72,6 +72,16 @@ func (c *aiMemoryServiceClient) PageAiMemory(ctx context.Context, in *PageAiMemo
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(PageAiMemoryResponse)
 	err := c.cc.Invoke(ctx, AiMemoryService_PageAiMemory_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *aiMemoryServiceClient) PageAiMemoryJob(ctx context.Context, in *PageAiMemoryJobRequest, opts ...grpc.CallOption) (*PageAiMemoryJobResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PageAiMemoryJobResponse)
+	err := c.cc.Invoke(ctx, AiMemoryService_PageAiMemoryJob_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -148,16 +158,6 @@ func (c *aiMemoryServiceClient) PageAiMemoryAudit(ctx context.Context, in *PageA
 	return out, nil
 }
 
-func (c *aiMemoryServiceClient) PageAiMemoryJob(ctx context.Context, in *PageAiMemoryJobRequest, opts ...grpc.CallOption) (*PageAiMemoryJobResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(PageAiMemoryJobResponse)
-	err := c.cc.Invoke(ctx, AiMemoryService_PageAiMemoryJob_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 func (c *aiMemoryServiceClient) RetryAiMemoryJob(ctx context.Context, in *RetryAiMemoryJobRequest, opts ...grpc.CallOption) (*RetryAiMemoryJobResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RetryAiMemoryJobResponse)
@@ -176,6 +176,8 @@ func (c *aiMemoryServiceClient) RetryAiMemoryJob(ctx context.Context, in *RetryA
 type AiMemoryServiceServer interface {
 	// 分页查询当前用户可见的 AI 记忆。
 	PageAiMemory(context.Context, *PageAiMemoryRequest) (*PageAiMemoryResponse, error)
+	// 分页查询当前租户的 AI 记忆提取任务。
+	PageAiMemoryJob(context.Context, *PageAiMemoryJobRequest) (*PageAiMemoryJobResponse, error)
 	// 查询单条 AI 记忆。
 	GetAiMemory(context.Context, *GetAiMemoryRequest) (*GetAiMemoryResponse, error)
 	// 创建用户明确要求记住的 AI 记忆。
@@ -190,8 +192,6 @@ type AiMemoryServiceServer interface {
 	ClearAiMemory(context.Context, *ClearAiMemoryRequest) (*ClearAiMemoryResponse, error)
 	// 分页查询单条记忆的审计记录。
 	PageAiMemoryAudit(context.Context, *PageAiMemoryAuditRequest) (*PageAiMemoryAuditResponse, error)
-	// 分页查询当前租户的 AI 记忆提取任务。
-	PageAiMemoryJob(context.Context, *PageAiMemoryJobRequest) (*PageAiMemoryJobResponse, error)
 	// 重新投递一条已进入死信状态的 AI 记忆提取任务。
 	RetryAiMemoryJob(context.Context, *RetryAiMemoryJobRequest) (*RetryAiMemoryJobResponse, error)
 	mustEmbedUnimplementedAiMemoryServiceServer()
@@ -206,6 +206,9 @@ type UnimplementedAiMemoryServiceServer struct{}
 
 func (UnimplementedAiMemoryServiceServer) PageAiMemory(context.Context, *PageAiMemoryRequest) (*PageAiMemoryResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PageAiMemory not implemented")
+}
+func (UnimplementedAiMemoryServiceServer) PageAiMemoryJob(context.Context, *PageAiMemoryJobRequest) (*PageAiMemoryJobResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PageAiMemoryJob not implemented")
 }
 func (UnimplementedAiMemoryServiceServer) GetAiMemory(context.Context, *GetAiMemoryRequest) (*GetAiMemoryResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetAiMemory not implemented")
@@ -227,9 +230,6 @@ func (UnimplementedAiMemoryServiceServer) ClearAiMemory(context.Context, *ClearA
 }
 func (UnimplementedAiMemoryServiceServer) PageAiMemoryAudit(context.Context, *PageAiMemoryAuditRequest) (*PageAiMemoryAuditResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PageAiMemoryAudit not implemented")
-}
-func (UnimplementedAiMemoryServiceServer) PageAiMemoryJob(context.Context, *PageAiMemoryJobRequest) (*PageAiMemoryJobResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method PageAiMemoryJob not implemented")
 }
 func (UnimplementedAiMemoryServiceServer) RetryAiMemoryJob(context.Context, *RetryAiMemoryJobRequest) (*RetryAiMemoryJobResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RetryAiMemoryJob not implemented")
@@ -269,6 +269,24 @@ func _AiMemoryService_PageAiMemory_Handler(srv interface{}, ctx context.Context,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AiMemoryServiceServer).PageAiMemory(ctx, req.(*PageAiMemoryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AiMemoryService_PageAiMemoryJob_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PageAiMemoryJobRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AiMemoryServiceServer).PageAiMemoryJob(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AiMemoryService_PageAiMemoryJob_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AiMemoryServiceServer).PageAiMemoryJob(ctx, req.(*PageAiMemoryJobRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -399,24 +417,6 @@ func _AiMemoryService_PageAiMemoryAudit_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
-func _AiMemoryService_PageAiMemoryJob_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(PageAiMemoryJobRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(AiMemoryServiceServer).PageAiMemoryJob(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: AiMemoryService_PageAiMemoryJob_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(AiMemoryServiceServer).PageAiMemoryJob(ctx, req.(*PageAiMemoryJobRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _AiMemoryService_RetryAiMemoryJob_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(RetryAiMemoryJobRequest)
 	if err := dec(in); err != nil {
@@ -447,6 +447,10 @@ var AiMemoryService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _AiMemoryService_PageAiMemory_Handler,
 		},
 		{
+			MethodName: "PageAiMemoryJob",
+			Handler:    _AiMemoryService_PageAiMemoryJob_Handler,
+		},
+		{
 			MethodName: "GetAiMemory",
 			Handler:    _AiMemoryService_GetAiMemory_Handler,
 		},
@@ -473,10 +477,6 @@ var AiMemoryService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PageAiMemoryAudit",
 			Handler:    _AiMemoryService_PageAiMemoryAudit_Handler,
-		},
-		{
-			MethodName: "PageAiMemoryJob",
-			Handler:    _AiMemoryService_PageAiMemoryJob_Handler,
 		},
 		{
 			MethodName: "RetryAiMemoryJob",

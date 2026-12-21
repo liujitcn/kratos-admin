@@ -23,6 +23,7 @@ const (
 	BiQueryService_ListBiSources_FullMethodName  = "/bi.admin.v1.BiQueryService/ListBiSources"
 	BiQueryService_PreviewBiQuery_FullMethodName = "/bi.admin.v1.BiQueryService/PreviewBiQuery"
 	BiQueryService_AskBiQuery_FullMethodName     = "/bi.admin.v1.BiQueryService/AskBiQuery"
+	BiQueryService_RetryBiQuery_FullMethodName   = "/bi.admin.v1.BiQueryService/RetryBiQuery"
 	BiQueryService_RefineBiQuery_FullMethodName  = "/bi.admin.v1.BiQueryService/RefineBiQuery"
 )
 
@@ -34,10 +35,12 @@ const (
 type BiQueryServiceClient interface {
 	// 查询当前用户可用的数据源目录。
 	ListBiSources(ctx context.Context, in *ListBiSourcesRequest, opts ...grpc.CallOption) (*ListBiSourcesResponse, error)
-	// 预览一个已经由前端配置的语义查询。
+	// 仅预览已经由前端配置好的完整 BI 语义查询计划；自然语言统计问题应使用 AskBiQuery，不得缺少 query 调用本工具。
 	PreviewBiQuery(ctx context.Context, in *PreviewBiQueryRequest, opts ...grpc.CallOption) (*BiQueryResult, error)
-	// 自然语言生成语义查询并返回预览结果。
+	// BI 自然语言问数工具：对当前项目私有数据进行统计、计数、分组、趋势或排名分析；直接业务 API 无法返回聚合结果时优先使用本工具。
 	AskBiQuery(ctx context.Context, in *AskBiQueryRequest, opts ...grpc.CallOption) (*AskBiQueryResponse, error)
+	// 重试当前用户失败的自然语言问数，并更新原记录。
+	RetryBiQuery(ctx context.Context, in *RetryBiQueryRequest, opts ...grpc.CallOption) (*AskBiQueryResponse, error)
 	// 基于本人成功的问数记录调整分组和时间范围。
 	RefineBiQuery(ctx context.Context, in *RefineBiQueryRequest, opts ...grpc.CallOption) (*AskBiQueryResponse, error)
 }
@@ -80,6 +83,16 @@ func (c *biQueryServiceClient) AskBiQuery(ctx context.Context, in *AskBiQueryReq
 	return out, nil
 }
 
+func (c *biQueryServiceClient) RetryBiQuery(ctx context.Context, in *RetryBiQueryRequest, opts ...grpc.CallOption) (*AskBiQueryResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AskBiQueryResponse)
+	err := c.cc.Invoke(ctx, BiQueryService_RetryBiQuery_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *biQueryServiceClient) RefineBiQuery(ctx context.Context, in *RefineBiQueryRequest, opts ...grpc.CallOption) (*AskBiQueryResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(AskBiQueryResponse)
@@ -98,10 +111,12 @@ func (c *biQueryServiceClient) RefineBiQuery(ctx context.Context, in *RefineBiQu
 type BiQueryServiceServer interface {
 	// 查询当前用户可用的数据源目录。
 	ListBiSources(context.Context, *ListBiSourcesRequest) (*ListBiSourcesResponse, error)
-	// 预览一个已经由前端配置的语义查询。
+	// 仅预览已经由前端配置好的完整 BI 语义查询计划；自然语言统计问题应使用 AskBiQuery，不得缺少 query 调用本工具。
 	PreviewBiQuery(context.Context, *PreviewBiQueryRequest) (*BiQueryResult, error)
-	// 自然语言生成语义查询并返回预览结果。
+	// BI 自然语言问数工具：对当前项目私有数据进行统计、计数、分组、趋势或排名分析；直接业务 API 无法返回聚合结果时优先使用本工具。
 	AskBiQuery(context.Context, *AskBiQueryRequest) (*AskBiQueryResponse, error)
+	// 重试当前用户失败的自然语言问数，并更新原记录。
+	RetryBiQuery(context.Context, *RetryBiQueryRequest) (*AskBiQueryResponse, error)
 	// 基于本人成功的问数记录调整分组和时间范围。
 	RefineBiQuery(context.Context, *RefineBiQueryRequest) (*AskBiQueryResponse, error)
 	mustEmbedUnimplementedBiQueryServiceServer()
@@ -122,6 +137,9 @@ func (UnimplementedBiQueryServiceServer) PreviewBiQuery(context.Context, *Previe
 }
 func (UnimplementedBiQueryServiceServer) AskBiQuery(context.Context, *AskBiQueryRequest) (*AskBiQueryResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method AskBiQuery not implemented")
+}
+func (UnimplementedBiQueryServiceServer) RetryBiQuery(context.Context, *RetryBiQueryRequest) (*AskBiQueryResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RetryBiQuery not implemented")
 }
 func (UnimplementedBiQueryServiceServer) RefineBiQuery(context.Context, *RefineBiQueryRequest) (*AskBiQueryResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RefineBiQuery not implemented")
@@ -201,6 +219,24 @@ func _BiQueryService_AskBiQuery_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _BiQueryService_RetryBiQuery_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RetryBiQueryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BiQueryServiceServer).RetryBiQuery(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BiQueryService_RetryBiQuery_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BiQueryServiceServer).RetryBiQuery(ctx, req.(*RetryBiQueryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _BiQueryService_RefineBiQuery_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(RefineBiQueryRequest)
 	if err := dec(in); err != nil {
@@ -237,6 +273,10 @@ var BiQueryService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "AskBiQuery",
 			Handler:    _BiQueryService_AskBiQuery_Handler,
+		},
+		{
+			MethodName: "RetryBiQuery",
+			Handler:    _BiQueryService_RetryBiQuery_Handler,
 		},
 		{
 			MethodName: "RefineBiQuery",

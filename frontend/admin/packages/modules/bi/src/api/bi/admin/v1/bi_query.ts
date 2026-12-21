@@ -8,7 +8,8 @@ import type {
   ListBiSourcesRequest,
   ListBiSourcesResponse,
   PreviewBiQueryRequest,
-  RefineBiQueryRequest
+  RefineBiQueryRequest,
+  RetryBiQueryRequest
 } from "../../../../rpc/bi/admin/v1/bi_query";
 
 const BI_QUERY_URL = "/v1/admin/bi";
@@ -43,6 +44,15 @@ export class BiQueryServiceImpl implements BiQueryService {
   AskBiQuery(request: AskBiQueryRequest): Promise<AskBiQueryResponse> {
     return service<AskBiQueryRequest, AskBiQueryResponse>({
       url: `${BI_QUERY_URL}/query/ask`,
+      method: "post",
+      data: request
+    }).then(normalizeAskResponse);
+  }
+
+  /** 重试当前失败的问数并更新原记录。 */
+  RetryBiQuery(request: RetryBiQueryRequest): Promise<AskBiQueryResponse> {
+    return service<RetryBiQueryRequest, AskBiQueryResponse>({
+      url: `${BI_QUERY_URL}/query/${request.id}/retry`,
       method: "post",
       data: request
     }).then(normalizeAskResponse);

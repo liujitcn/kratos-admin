@@ -14,6 +14,11 @@ service AiMemoryService {
     option (google.api.http) = {get: "/api/v1/base/ai/memory"};
   }
 
+  // 分页查询当前租户的 AI 记忆提取任务。
+  rpc PageAiMemoryJob(PageAiMemoryJobRequest) returns (PageAiMemoryJobResponse) {
+    option (google.api.http) = {get: "/api/v1/base/ai/memory/job"};
+  }
+
   // 查询单条 AI 记忆。
   rpc GetAiMemory(GetAiMemoryRequest) returns (GetAiMemoryResponse) {
     option (google.api.http) = {get: "/api/v1/base/ai/memory/{id}"};
@@ -61,11 +66,6 @@ service AiMemoryService {
     option (google.api.http) = {
       get: "/api/v1/base/ai/memory/{memory_id}/audit"
     };
-  }
-
-  // 分页查询当前租户的 AI 记忆提取任务。
-  rpc PageAiMemoryJob(PageAiMemoryJobRequest) returns (PageAiMemoryJobResponse) {
-    option (google.api.http) = {get: "/api/v1/base/ai/memory/job"};
   }
 
   // 重新投递一条已进入死信状态的 AI 记忆提取任务。

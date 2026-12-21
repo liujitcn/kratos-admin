@@ -113,6 +113,28 @@ func (c *BiQueryCase) PreviewBiQuery(ctx context.Context, req *adminv1.PreviewBi
 
 // AskBiQuery 使用所选模型生成语义查询，并记录问数结果或失败原因。
 func (c *BiQueryCase) AskBiQuery(ctx context.Context, req *adminv1.AskBiQueryRequest) (resp *adminv1.AskBiQueryResponse, err error) {
+	return c.askBiQuery(ctx, req, 0)
+}
+
+// RetryBiQuery 重试当前用户失败的自然语言问数，并更新原记录。
+func (c *BiQueryCase) RetryBiQuery(ctx context.Context, req *adminv1.RetryBiQueryRequest) (*adminv1.AskBiQueryResponse, error) {
+	scope, err := c.scope(ctx)
+	if err != nil {
+		return nil, err
+	}
+	record, err := c.findRetryableAskRecord(ctx, scope, req.GetId())
+	if err != nil {
+		return nil, err
+	}
+	return c.askBiQuery(ctx, &adminv1.AskBiQueryRequest{
+		Question:   record.Question,
+		ProviderId: req.GetProviderId(),
+		ModelName:  req.GetModelName(),
+	}, record.ID)
+}
+
+// askBiQuery 执行自然语言问数，recordID 大于零时更新对应失败记录。
+func (c *BiQueryCase) askBiQuery(ctx context.Context, req *adminv1.AskBiQueryRequest, recordID int64) (resp *adminv1.AskBiQueryResponse, err error) {
 	question := strings.TrimSpace(req.GetQuestion())
 	if question == "" {
 		return nil, errorsx.InvalidArgument("BI 问题不能为空")
@@ -122,7 +144,7 @@ func (c *BiQueryCase) AskBiQuery(ctx context.Context, req *adminv1.AskBiQueryReq
 	if err != nil {
 		return nil, err
 	}
-	recordContext := &dto.BiQueryRecordContext{Question: question, StartedAt: time.Now()}
+	recordContext := &dto.BiQueryRecordContext{RecordID: recordID, Question: question, StartedAt: time.Now()}
 	executed := false
 	defer func() {
 		if !executed {
@@ -234,9 +256,11 @@ chart_type 只支持 bar、line、area、pie、donut、scatter、radar、gauge�
 		return nil, err
 	}
 	var reusable *models.BiQuery
-	reusable, err = c.findReusableQueryRecord(ctx, scope, validated)
-	if err != nil {
-		return nil, errorsx.WrapInternal(err, "检查重复问数失败")
+	if recordContext.RecordID == 0 {
+		reusable, err = c.findReusableQueryRecord(ctx, scope, validated)
+		if err != nil {
+			return nil, errorsx.WrapInternal(err, "检查重复问数失败")
+		}
 	}
 	executed = true
 	var result bi.QueryResult
@@ -446,6 +470,38 @@ func (c *BiQueryCase) findOwnedAskRecord(ctx context.Context, scope bi.Scope, id
 	return record, nil
 }
 
+// findRetryableAskRecord 只读取本人当前租户和项目下失败的问数记录。
+func (c *BiQueryCase) findRetryableAskRecord(ctx context.Context, scope bi.Scope, id int64) (*models.BiQuery, error) {
+	query := c.biQueryRepo.Query(ctx).BiQuery
+	opts := []repository.QueryOption{repository.Where(
+		query.ID.Eq(id),
+		query.TenantID.Eq(scope.TenantID),
+		query.UserID.Eq(scope.UserID),
+		query.ProjectID.Eq(scope.ProjectID),
+		query.Status.Eq(int32(adminv1.BiQueryStatus_BI_QUERY_STATUS_FAILED)),
+		query.Question.Neq(""),
+		query.Kind.Eq(dto.QueryKindAsk),
+	)}
+	if key := projectScopeKey(scope); key != "" {
+		opts = append(opts, queryProjectScopeOption(key))
+	}
+	record, err := c.biQueryRepo.Find(ctx, opts...)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, errorsx.ResourceNotFound("智能问数记录不存在")
+	}
+	if err != nil {
+		return nil, err
+	}
+	var metadata dto.BiQueryRecordMetadata
+	if record.ContextJSON != "" {
+		err = json.Unmarshal([]byte(record.ContextJSON), &metadata)
+	}
+	if err != nil || metadata.ProjectScope != projectScopeKey(scope) {
+		return nil, errorsx.PermissionDenied("BI 执行项目范围不匹配")
+	}
+	return record, nil
+}
+
 // recordQuery 保存完整类型化结果，成功记录返回可供卡片引用的编号。
 func (c *BiQueryCase) recordQuery(ctx context.Context, scope bi.Scope, spec bi.QuerySpec, result bi.QueryResult, queryErr error, recordContext *dto.BiQueryRecordContext) int64 {
 	record := &models.BiQuery{
@@ -519,6 +575,49 @@ func (c *BiQueryCase) recordQuery(ctx context.Context, scope bi.Scope, spec bi.Q
 	// 请求取消后仍需保存失败原因，同时限制留痕写入的最长等待时间。
 	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), biQueryTimeout)
 	defer cancel()
+	if recordContext.RecordID > 0 {
+		record.ID = recordContext.RecordID
+		query := c.biQueryRepo.Query(recordCtx).BiQuery
+		opts := []repository.QueryOption{
+			repository.Where(
+				query.ID.Eq(record.ID),
+				query.TenantID.Eq(scope.TenantID),
+				query.UserID.Eq(scope.UserID),
+				query.ProjectID.Eq(scope.ProjectID),
+				query.Kind.Eq(dto.QueryKindAsk),
+				query.Status.Eq(int32(adminv1.BiQueryStatus_BI_QUERY_STATUS_FAILED)),
+			),
+			repository.Select(
+				query.DashboardID,
+				query.DashboardVersion,
+				query.WidgetID,
+				query.Kind,
+				query.CardID,
+				query.SourceCode,
+				query.Question,
+				query.QueryJSON,
+				query.ExecutionJSON,
+				query.ContextJSON,
+				query.AppliedCardID,
+				query.AppliedCardVersion,
+				query.QueryHash,
+				query.Status,
+				query.RowCount,
+				query.Truncated,
+				query.ElapsedMs,
+				query.ErrorMsg,
+				query.ResultSnapshot,
+			),
+		}
+		if key := projectScopeKey(scope); key != "" {
+			opts = append(opts, queryProjectScopeOption(key))
+		}
+		if err = c.biQueryRepo.Update(recordCtx, record, opts...); err != nil {
+			log.Error("更新 BI 查询记录失败", "error", err)
+			return 0
+		}
+		return record.ID
+	}
 	if err = c.biQueryRepo.Create(recordCtx, record); err != nil {
 		log.Error("写入 BI 查询记录失败", "error", err)
 		return 0
