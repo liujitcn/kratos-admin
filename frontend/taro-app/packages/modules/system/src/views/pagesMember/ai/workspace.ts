@@ -4,7 +4,7 @@ import type { AiKnowledgeOption } from '../../../rpc/base/v1/ai_knowledge'
 import type { AiPlugin, AiPluginTool } from '../../../rpc/base/v1/ai_plugin'
 
 /** AI 助手内部工作区，不切换或销毁当前对话。 */
-export type AiWorkspaceView = 'chat' | 'automations' | 'files' | 'plugins'
+export type AiWorkspaceView = 'chat' | 'automations' | 'files' | 'plugins' | 'memory'
 /** 只读工作区向导航栏暴露的返回能力。 */
 export interface AiWorkspaceHandle {
   goBack: () => boolean

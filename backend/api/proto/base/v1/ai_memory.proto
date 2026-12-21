@@ -1,0 +1,375 @@
+syntax = "proto3";
+
+package base.v1;
+
+import "buf/validate/validate.proto";
+import "gnostic/openapi/v3/annotations.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+// Base AI 助手长期记忆服务。
+service AiMemoryService {
+  // 分页查询当前用户可见的 AI 记忆。
+  rpc PageAiMemory(PageAiMemoryRequest) returns (PageAiMemoryResponse) {
+    option (google.api.http) = {get: "/api/v1/base/ai/memory"};
+  }
+
+  // 查询单条 AI 记忆。
+  rpc GetAiMemory(GetAiMemoryRequest) returns (GetAiMemoryResponse) {
+    option (google.api.http) = {get: "/api/v1/base/ai/memory/{id}"};
+  }
+
+  // 创建用户明确要求记住的 AI 记忆。
+  rpc CreateAiMemory(CreateAiMemoryRequest) returns (CreateAiMemoryResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/base/ai/memory"
+      body: "*"
+    };
+  }
+
+  // 更新已确认的 AI 记忆。
+  rpc UpdateAiMemory(UpdateAiMemoryRequest) returns (UpdateAiMemoryResponse) {
+    option (google.api.http) = {
+      put: "/api/v1/base/ai/memory/{id}"
+      body: "*"
+    };
+  }
+
+  // 确认或拒绝候选记忆。
+  rpc DecideAiMemory(DecideAiMemoryRequest) returns (DecideAiMemoryResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/base/ai/memory/{id}/decision"
+      body: "*"
+    };
+  }
+
+  // 删除单条 AI 记忆。
+  rpc DeleteAiMemory(DeleteAiMemoryRequest) returns (DeleteAiMemoryResponse) {
+    option (google.api.http) = {delete: "/api/v1/base/ai/memory/{id}"};
+  }
+
+  // 清空当前用户指定作用域下的 AI 记忆。
+  rpc ClearAiMemory(ClearAiMemoryRequest) returns (ClearAiMemoryResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/base/ai/memory/clear"
+      body: "*"
+    };
+  }
+
+  // 分页查询单条记忆的审计记录。
+  rpc PageAiMemoryAudit(PageAiMemoryAuditRequest) returns (PageAiMemoryAuditResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/base/ai/memory/{memory_id}/audit"
+    };
+  }
+
+  // 分页查询当前租户的 AI 记忆提取任务。
+  rpc PageAiMemoryJob(PageAiMemoryJobRequest) returns (PageAiMemoryJobResponse) {
+    option (google.api.http) = {get: "/api/v1/base/ai/memory/job"};
+  }
+
+  // 重新投递一条已进入死信状态的 AI 记忆提取任务。
+  rpc RetryAiMemoryJob(RetryAiMemoryJobRequest) returns (RetryAiMemoryJobResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/base/ai/memory/job/{id}/retry"
+      body: "*"
+    };
+  }
+}
+
+// AI 记忆作用域类型。
+enum AiMemoryScopeType {
+  // 未指定作用域类型。
+  AI_MEMORY_SCOPE_TYPE_UNSPECIFIED = 0;
+  // 用户个人作用域。
+  AI_MEMORY_SCOPE_TYPE_USER = 1;
+  // 项目作用域。
+  AI_MEMORY_SCOPE_TYPE_PROJECT = 2;
+  // 租户作用域。
+  AI_MEMORY_SCOPE_TYPE_TENANT = 3;
+}
+
+// AI 记忆内容类型。
+enum AiMemoryType {
+  // 未指定记忆类型。
+  AI_MEMORY_TYPE_UNSPECIFIED = 0;
+  // 用户偏好。
+  AI_MEMORY_TYPE_PREFERENCE = 1;
+  // 稳定事实。
+  AI_MEMORY_TYPE_FACT = 2;
+  // 项目背景。
+  AI_MEMORY_TYPE_PROJECT_CONTEXT = 3;
+  // 工作规则。
+  AI_MEMORY_TYPE_RULE = 4;
+}
+
+// AI 记忆状态。
+enum AiMemoryStatus {
+  // 未指定 AI 记忆状态。
+  AI_MEMORY_STATUS_UNSPECIFIED = 0;
+  // 待用户确认的候选记忆。
+  AI_MEMORY_STATUS_CANDIDATE = 1;
+  // 已确认并参与召回的记忆。
+  AI_MEMORY_STATUS_ACTIVE = 2;
+  // 用户拒绝的候选记忆。
+  AI_MEMORY_STATUS_REJECTED = 3;
+  // 被新版本替换的历史记忆。
+  AI_MEMORY_STATUS_SUPERSEDED = 4;
+  // 已过期的记忆。
+  AI_MEMORY_STATUS_EXPIRED = 5;
+}
+
+// AI 记忆候选决策。
+enum AiMemoryDecision {
+  // 未指定决策。
+  AI_MEMORY_DECISION_UNSPECIFIED = 0;
+  // 确认候选记忆。
+  AI_MEMORY_DECISION_CONFIRM = 1;
+  // 拒绝候选记忆。
+  AI_MEMORY_DECISION_REJECT = 2;
+}
+
+// AI 记忆任务类型。
+enum AiMemoryJobType {
+  // 未指定任务类型。
+  AI_MEMORY_JOB_TYPE_UNSPECIFIED = 0;
+  // 从成功消息中提取候选记忆。
+  AI_MEMORY_JOB_TYPE_EXTRACT = 1;
+}
+
+// AI 记忆任务状态。
+enum AiMemoryJobStatus {
+  // 未指定任务状态。
+  AI_MEMORY_JOB_STATUS_UNSPECIFIED = 0;
+  // 等待领取。
+  AI_MEMORY_JOB_STATUS_PENDING = 1;
+  // 正在处理。
+  AI_MEMORY_JOB_STATUS_RUNNING = 2;
+  // 处理成功。
+  AI_MEMORY_JOB_STATUS_SUCCEEDED = 3;
+  // 本次处理失败，等待重试。
+  AI_MEMORY_JOB_STATUS_FAILED = 4;
+  // 超过重试次数，等待人工重试。
+  AI_MEMORY_JOB_STATUS_DEAD = 5;
+}
+
+// AI 记忆审计动作。
+enum AiMemoryAuditAction {
+  // 未指定审计动作。
+  AI_MEMORY_AUDIT_ACTION_UNSPECIFIED = 0;
+  // 创建候选记忆。
+  AI_MEMORY_AUDIT_ACTION_CANDIDATE = 1;
+  // 确认记忆。
+  AI_MEMORY_AUDIT_ACTION_CONFIRM = 2;
+  // 拒绝记忆。
+  AI_MEMORY_AUDIT_ACTION_REJECT = 3;
+  // 更新记忆。
+  AI_MEMORY_AUDIT_ACTION_UPDATE = 4;
+  // 删除记忆。
+  AI_MEMORY_AUDIT_ACTION_DELETE = 5;
+  // 记忆过期。
+  AI_MEMORY_AUDIT_ACTION_EXPIRE = 6;
+  // 记忆被新版本替换。
+  AI_MEMORY_AUDIT_ACTION_SUPERSEDE = 7;
+  // 清空记忆。
+  AI_MEMORY_AUDIT_ACTION_CLEAR = 8;
+}
+
+// AI 记忆操作者类型。
+enum AiMemoryActorType {
+  // 未指定操作者类型。
+  AI_MEMORY_ACTOR_TYPE_UNSPECIFIED = 0;
+  // 普通用户。
+  AI_MEMORY_ACTOR_TYPE_USER = 1;
+  // 系统自动任务。
+  AI_MEMORY_ACTOR_TYPE_SYSTEM = 2;
+  // 租户或平台管理员。
+  AI_MEMORY_ACTOR_TYPE_ADMIN = 3;
+}
+
+// AI 记忆。
+message AiMemory {
+  string id = 1 [(gnostic.openapi.v3.property) = {description: "记忆ID"}]; // 记忆ID
+  int64 tenant_id = 2 [(gnostic.openapi.v3.property) = {description: "租户ID"}]; // 租户ID
+  int64 user_id = 3 [(gnostic.openapi.v3.property) = {description: "所属用户ID"}]; // 所属用户ID
+  AiMemoryScopeType scope_type = 4 [(gnostic.openapi.v3.property) = {description: "作用域类型：枚举【AiMemoryScopeType】"}]; // 作用域类型：枚举【AiMemoryScopeType】
+  string scope_id = 5 [(gnostic.openapi.v3.property) = {description: "作用域ID"}]; // 作用域ID
+  AiMemoryType memory_type = 6 [(gnostic.openapi.v3.property) = {description: "记忆类型：枚举【AiMemoryType】"}]; // 记忆类型：枚举【AiMemoryType】
+  string memory_key = 7 [(gnostic.openapi.v3.property) = {description: "稳定语义键"}]; // 稳定语义键
+  string content_json = 8 [(gnostic.openapi.v3.property) = {description: "结构化记忆内容JSON"}]; // 结构化记忆内容JSON
+  string display_content = 9 [(gnostic.openapi.v3.property) = {description: "面向用户展示的内容"}]; // 面向用户展示的内容
+  AiMemoryStatus status = 10 [(gnostic.openapi.v3.property) = {description: "状态：枚举【AiMemoryStatus】"}]; // 状态：枚举【AiMemoryStatus】
+  float confidence = 11 [(gnostic.openapi.v3.property) = {description: "提取置信度"}]; // 提取置信度
+  int32 importance = 12 [(gnostic.openapi.v3.property) = {description: "重要程度，0至100"}]; // 重要程度，0至100
+  string source_session_id = 13 [(gnostic.openapi.v3.property) = {description: "来源会话ID"}]; // 来源会话ID
+  string source_message_id = 14 [(gnostic.openapi.v3.property) = {description: "来源消息ID"}]; // 来源消息ID
+  string supersedes_id = 15 [(gnostic.openapi.v3.property) = {description: "被替换的旧记忆ID"}]; // 被替换的旧记忆ID
+  google.protobuf.Timestamp expires_at = 16 [(gnostic.openapi.v3.property) = {description: "过期时间"}]; // 过期时间
+  int64 version = 17 [(gnostic.openapi.v3.property) = {description: "乐观锁版本"}]; // 乐观锁版本
+  google.protobuf.Timestamp created_at = 18 [(gnostic.openapi.v3.property) = {description: "创建时间"}]; // 创建时间
+  google.protobuf.Timestamp updated_at = 19 [(gnostic.openapi.v3.property) = {description: "更新时间"}]; // 更新时间
+}
+
+// AI 记忆分页查询请求。
+message PageAiMemoryRequest {
+  int64 page_num = 101 [(gnostic.openapi.v3.property) = {description: "当前页码", default: {number: 1}}, (buf.validate.field).int64 = {gte: 1, lte: 1000000}]; // 当前页码
+  int64 page_size = 102 [(gnostic.openapi.v3.property) = {description: "每页行数", default: {number: 10}}, (buf.validate.field).int64 = {gte: 1, lte: 100}]; // 每页行数
+  AiMemoryStatus status = 1 [(gnostic.openapi.v3.property) = {description: "状态筛选：枚举【AiMemoryStatus】"}, (buf.validate.field).enum = {defined_only: true}]; // 状态筛选：枚举【AiMemoryStatus】
+  AiMemoryScopeType scope_type = 2 [(gnostic.openapi.v3.property) = {description: "作用域筛选：枚举【AiMemoryScopeType】"}, (buf.validate.field).enum = {defined_only: true}]; // 作用域筛选：枚举【AiMemoryScopeType】
+  AiMemoryType memory_type = 3 [(gnostic.openapi.v3.property) = {description: "记忆类型筛选：枚举【AiMemoryType】"}, (buf.validate.field).enum = {defined_only: true}]; // 记忆类型筛选：枚举【AiMemoryType】
+  string keyword = 4 [(gnostic.openapi.v3.property) = {description: "内容关键词"}]; // 内容关键词
+}
+
+// AI 记忆分页查询响应。
+message PageAiMemoryResponse {
+  repeated AiMemory memories = 1 [(gnostic.openapi.v3.property) = {description: "记忆列表"}]; // 记忆列表
+  int32 total = 2 [(gnostic.openapi.v3.property) = {description: "总数"}]; // 总数
+}
+
+// 查询单条 AI 记忆请求。
+message GetAiMemoryRequest {
+  string id = 1 [(gnostic.openapi.v3.property) = {description: "记忆ID"}, (buf.validate.field).cel = {id: "base.ai.memory.get.id.positive" message: "记忆编号不合法" expression: "this.matches('^[1-9][0-9]*$')"}]; // 记忆ID
+}
+
+// 查询单条 AI 记忆响应。
+message GetAiMemoryResponse {
+  AiMemory memory = 1 [(gnostic.openapi.v3.property) = {description: "记忆"}]; // 记忆
+}
+
+// 创建 AI 记忆请求。
+message CreateAiMemoryRequest {
+  AiMemoryScopeType scope_type = 1 [(gnostic.openapi.v3.property) = {description: "作用域类型：枚举【AiMemoryScopeType】"}, (buf.validate.field).enum = {defined_only: true}]; // 作用域类型：枚举【AiMemoryScopeType】
+  string scope_id = 2 [(gnostic.openapi.v3.property) = {description: "作用域ID"}]; // 作用域ID
+  AiMemoryType memory_type = 3 [(gnostic.openapi.v3.property) = {description: "记忆类型：枚举【AiMemoryType】"}, (buf.validate.field).enum = {defined_only: true}]; // 记忆类型：枚举【AiMemoryType】
+  string memory_key = 4 [(gnostic.openapi.v3.property) = {description: "稳定语义键"}, (buf.validate.field).string = {min_len: 1, max_len: 128}]; // 稳定语义键
+  string content_json = 5 [(gnostic.openapi.v3.property) = {description: "结构化记忆内容JSON"}, (buf.validate.field).string = {min_len: 1, max_len: 16000}]; // 结构化记忆内容JSON
+  string display_content = 6 [(gnostic.openapi.v3.property) = {description: "面向用户展示的内容"}, (buf.validate.field).string = {min_len: 1, max_len: 2000}]; // 面向用户展示的内容
+  int32 importance = 7 [(gnostic.openapi.v3.property) = {description: "重要程度，0至100"}, (buf.validate.field).int32 = {gte: 0, lte: 100}]; // 重要程度，0至100
+  google.protobuf.Timestamp expires_at = 8 [(gnostic.openapi.v3.property) = {description: "过期时间"}]; // 过期时间
+  string source_session_id = 9 [(gnostic.openapi.v3.property) = {description: "来源会话ID"}, (buf.validate.field).cel = {id: "base.ai.memory.create.source_session_id.positive" message: "来源会话编号不合法" expression: "this == '' || this.matches('^[1-9][0-9]*$')"}]; // 来源会话ID
+  string source_message_id = 10 [(gnostic.openapi.v3.property) = {description: "来源消息ID"}, (buf.validate.field).cel = {id: "base.ai.memory.create.source_message_id.positive" message: "来源消息编号不合法" expression: "this == '' || this.matches('^[1-9][0-9]*$')"}]; // 来源消息ID
+}
+
+// 创建 AI 记忆响应。
+message CreateAiMemoryResponse {
+  AiMemory memory = 1 [(gnostic.openapi.v3.property) = {description: "记忆"}]; // 记忆
+}
+
+// 更新 AI 记忆请求。
+message UpdateAiMemoryRequest {
+  string id = 1 [(gnostic.openapi.v3.property) = {description: "记忆ID"}, (buf.validate.field).cel = {id: "base.ai.memory.update.id.positive" message: "记忆编号不合法" expression: "this.matches('^[1-9][0-9]*$')"}]; // 记忆ID
+  int64 version = 2 [(gnostic.openapi.v3.property) = {description: "当前版本"}, (buf.validate.field).int64 = {gt: 0}]; // 当前版本
+  string content_json = 3 [(gnostic.openapi.v3.property) = {description: "结构化记忆内容JSON"}, (buf.validate.field).string = {min_len: 1, max_len: 16000}]; // 结构化记忆内容JSON
+  string display_content = 4 [(gnostic.openapi.v3.property) = {description: "面向用户展示的内容"}, (buf.validate.field).string = {min_len: 1, max_len: 2000}]; // 面向用户展示的内容
+  int32 importance = 5 [(gnostic.openapi.v3.property) = {description: "重要程度，0至100"}, (buf.validate.field).int32 = {gte: 0, lte: 100}]; // 重要程度，0至100
+  google.protobuf.Timestamp expires_at = 6 [(gnostic.openapi.v3.property) = {description: "过期时间"}]; // 过期时间
+}
+
+// 更新 AI 记忆响应。
+message UpdateAiMemoryResponse {
+  AiMemory memory = 1 [(gnostic.openapi.v3.property) = {description: "记忆"}]; // 记忆
+}
+
+// AI 记忆候选决策请求。
+message DecideAiMemoryRequest {
+  string id = 1 [(gnostic.openapi.v3.property) = {description: "记忆ID"}, (buf.validate.field).cel = {id: "base.ai.memory.decide.id.positive" message: "记忆编号不合法" expression: "this.matches('^[1-9][0-9]*$')"}]; // 记忆ID
+  int64 version = 2 [(gnostic.openapi.v3.property) = {description: "当前版本"}, (buf.validate.field).int64 = {gt: 0}]; // 当前版本
+  AiMemoryDecision decision = 3 [(gnostic.openapi.v3.property) = {description: "决策：枚举【AiMemoryDecision】"}, (buf.validate.field).enum = {defined_only: true}]; // 决策：枚举【AiMemoryDecision】
+  string reason = 4 [(gnostic.openapi.v3.property) = {description: "决策原因"}, (buf.validate.field).string = {max_len: 500}]; // 决策原因
+}
+
+// AI 记忆候选决策响应。
+message DecideAiMemoryResponse {
+  AiMemory memory = 1 [(gnostic.openapi.v3.property) = {description: "记忆"}]; // 记忆
+}
+
+// 删除 AI 记忆请求。
+message DeleteAiMemoryRequest {
+  string id = 1 [(gnostic.openapi.v3.property) = {description: "记忆ID"}, (buf.validate.field).cel = {id: "base.ai.memory.delete.id.positive" message: "记忆编号不合法" expression: "this.matches('^[1-9][0-9]*$')"}]; // 记忆ID
+  int64 version = 2 [(gnostic.openapi.v3.property) = {description: "当前版本"}, (buf.validate.field).int64 = {gt: 0}]; // 当前版本
+  string reason = 3 [(gnostic.openapi.v3.property) = {description: "删除原因"}, (buf.validate.field).string = {max_len: 500}]; // 删除原因
+}
+
+// 删除 AI 记忆响应。
+message DeleteAiMemoryResponse {}
+
+// 清空 AI 记忆请求。
+message ClearAiMemoryRequest {
+  AiMemoryScopeType scope_type = 1 [(gnostic.openapi.v3.property) = {description: "作用域类型：枚举【AiMemoryScopeType】"}, (buf.validate.field).enum = {defined_only: true}]; // 作用域类型：枚举【AiMemoryScopeType】
+  string scope_id = 2 [(gnostic.openapi.v3.property) = {description: "作用域ID"}]; // 作用域ID
+  string reason = 3 [(gnostic.openapi.v3.property) = {description: "清空原因"}, (buf.validate.field).string = {max_len: 500}]; // 清空原因
+}
+
+// 清空 AI 记忆响应。
+message ClearAiMemoryResponse {
+  int32 count = 1 [(gnostic.openapi.v3.property) = {description: "清空数量"}]; // 清空数量
+}
+
+// AI 记忆审计记录。
+message AiMemoryAudit {
+  string id = 1 [(gnostic.openapi.v3.property) = {description: "审计ID"}]; // 审计ID
+  string memory_id = 2 [(gnostic.openapi.v3.property) = {description: "记忆ID"}]; // 记忆ID
+  AiMemoryAuditAction action = 3 [(gnostic.openapi.v3.property) = {description: "审计动作：枚举【AiMemoryAuditAction】"}]; // 审计动作：枚举【AiMemoryAuditAction】
+  AiMemoryActorType actor_type = 4 [(gnostic.openapi.v3.property) = {description: "操作者类型：枚举【AiMemoryActorType】"}]; // 操作者类型：枚举【AiMemoryActorType】
+  int64 actor_id = 5 [(gnostic.openapi.v3.property) = {description: "操作者ID"}]; // 操作者ID
+  string reason = 6 [(gnostic.openapi.v3.property) = {description: "变更原因"}]; // 变更原因
+  google.protobuf.Timestamp created_at = 7 [(gnostic.openapi.v3.property) = {description: "创建时间"}]; // 创建时间
+  string before_json = 8 [(gnostic.openapi.v3.property) = {description: "变更前内容JSON"}]; // 变更前内容JSON
+  string after_json = 9 [(gnostic.openapi.v3.property) = {description: "变更后内容JSON"}]; // 变更后内容JSON
+  string source_session_id = 10 [(gnostic.openapi.v3.property) = {description: "来源会话ID"}]; // 来源会话ID
+  string source_message_id = 11 [(gnostic.openapi.v3.property) = {description: "来源消息ID"}]; // 来源消息ID
+}
+
+// AI 记忆审计分页查询请求。
+message PageAiMemoryAuditRequest {
+  string memory_id = 1 [(gnostic.openapi.v3.property) = {description: "记忆ID"}, (buf.validate.field).cel = {id: "base.ai.memory.audit.memory_id.positive" message: "记忆编号不合法" expression: "this.matches('^[1-9][0-9]*$')"}]; // 记忆ID
+  int64 page_num = 101 [(gnostic.openapi.v3.property) = {description: "当前页码", default: {number: 1}}, (buf.validate.field).int64 = {gte: 1, lte: 1000000}]; // 当前页码
+  int64 page_size = 102 [(gnostic.openapi.v3.property) = {description: "每页行数", default: {number: 10}}, (buf.validate.field).int64 = {gte: 1, lte: 100}]; // 每页行数
+}
+
+// AI 记忆审计分页查询响应。
+message PageAiMemoryAuditResponse {
+  repeated AiMemoryAudit audits = 1 [(gnostic.openapi.v3.property) = {description: "审计记录列表"}]; // 审计记录列表
+  int32 total = 2 [(gnostic.openapi.v3.property) = {description: "总数"}]; // 总数
+}
+
+// AI 记忆提取任务。
+message AiMemoryJob {
+  string id = 1 [(gnostic.openapi.v3.property) = {description: "任务ID"}]; // 任务ID
+  int64 tenant_id = 2 [(gnostic.openapi.v3.property) = {description: "租户ID"}]; // 租户ID
+  int64 user_id = 3 [(gnostic.openapi.v3.property) = {description: "所属用户ID"}]; // 所属用户ID
+  string session_id = 4 [(gnostic.openapi.v3.property) = {description: "来源会话ID"}]; // 来源会话ID
+  string message_id = 5 [(gnostic.openapi.v3.property) = {description: "来源消息ID"}]; // 来源消息ID
+  AiMemoryJobType job_type = 6 [(gnostic.openapi.v3.property) = {description: "任务类型：枚举【AiMemoryJobType】"}]; // 任务类型：枚举【AiMemoryJobType】
+  AiMemoryJobStatus status = 7 [(gnostic.openapi.v3.property) = {description: "任务状态：枚举【AiMemoryJobStatus】"}]; // 任务状态：枚举【AiMemoryJobStatus】
+  int32 attempts = 8 [(gnostic.openapi.v3.property) = {description: "已尝试次数"}]; // 已尝试次数
+  google.protobuf.Timestamp next_attempt_at = 9 [(gnostic.openapi.v3.property) = {description: "下一次尝试时间"}]; // 下一次尝试时间
+  google.protobuf.Timestamp locked_until = 10 [(gnostic.openapi.v3.property) = {description: "租约截止时间"}]; // 租约截止时间
+  string last_error = 11 [(gnostic.openapi.v3.property) = {description: "最近一次错误"}]; // 最近一次错误
+  google.protobuf.Timestamp created_at = 12 [(gnostic.openapi.v3.property) = {description: "创建时间"}]; // 创建时间
+  google.protobuf.Timestamp updated_at = 13 [(gnostic.openapi.v3.property) = {description: "更新时间"}]; // 更新时间
+}
+
+// AI 记忆提取任务分页查询请求。
+message PageAiMemoryJobRequest {
+  AiMemoryJobStatus status = 1 [(gnostic.openapi.v3.property) = {description: "任务状态：枚举【AiMemoryJobStatus】"}, (buf.validate.field).enum = {defined_only: true}]; // 任务状态：枚举【AiMemoryJobStatus】
+  int64 page_num = 101 [(gnostic.openapi.v3.property) = {description: "当前页码", default: {number: 1}}, (buf.validate.field).int64 = {gte: 1, lte: 1000000}]; // 当前页码
+  int64 page_size = 102 [(gnostic.openapi.v3.property) = {description: "每页行数", default: {number: 20}}, (buf.validate.field).int64 = {gte: 1, lte: 100}]; // 每页行数
+}
+
+// AI 记忆提取任务分页查询响应。
+message PageAiMemoryJobResponse {
+  repeated AiMemoryJob jobs = 1 [(gnostic.openapi.v3.property) = {description: "任务列表"}]; // 任务列表
+  int32 total = 2 [(gnostic.openapi.v3.property) = {description: "总数"}]; // 总数
+}
+
+// AI 记忆提取任务重试请求。
+message RetryAiMemoryJobRequest {
+  string id = 1 [(gnostic.openapi.v3.property) = {description: "任务ID"}, (buf.validate.field).cel = {id: "base.ai.memory.job.retry.id.positive" message: "任务编号不合法" expression: "this.matches('^[1-9][0-9]*$')"}]; // 任务ID
+  string reason = 2 [(gnostic.openapi.v3.property) = {description: "重试原因"}, (buf.validate.field).string = {max_len: 500}]; // 重试原因
+}
+
+// AI 记忆提取任务重试响应。
+message RetryAiMemoryJobResponse {
+  AiMemoryJob job = 1 [(gnostic.openapi.v3.property) = {description: "任务"}]; // 任务
+}

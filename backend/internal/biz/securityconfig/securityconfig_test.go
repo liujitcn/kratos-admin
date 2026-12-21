@@ -40,6 +40,22 @@ func TestLiveAIHTTPClientAppliesRevocation(t *testing.T) {
 	}
 }
 
+// TestAIHTTPClientZeroTimeoutUsesDefault 验证0超时使用安全默认时限。
+func TestAIHTTPClientZeroTimeoutUsesDefault(t *testing.T) {
+	client := NewLiveAIHTTPClient(0)
+	if client.Timeout != defaultAIHTTPTimeout {
+		t.Fatalf("AI客户端超时时间 = %s，预期 %s", client.Timeout, defaultAIHTTPTimeout)
+	}
+
+	client, err := Current().AIHTTPClient(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if client.Timeout != defaultAIHTTPTimeout {
+		t.Fatalf("安全策略客户端超时时间 = %s，预期 %s", client.Timeout, defaultAIHTTPTimeout)
+	}
+}
+
 // TestSecurityConfiguredClientAllowsExplicitPrivateCIDR 验证显式授权的私网 CIDR 可访问。
 func TestSecurityConfiguredClientAllowsExplicitPrivateCIDR(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

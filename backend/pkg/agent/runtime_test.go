@@ -4,10 +4,55 @@ import (
 	"context"
 	"testing"
 
+	"github.com/cloudwego/eino/components/tool/utils"
+	"github.com/cloudwego/eino/schema"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/agent/message"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/agent/model"
 	modelconfig "github.com/liujitcn/kratos-kit/ai/model"
 )
+
+// countingToolChecker 记录工具配置查询次数，模拟每次查询都需要重新核验权限的检查器。
+type countingToolChecker struct {
+	configs int
+}
+
+// ToolConfigs 返回启用的工具配置并记录查询次数。
+func (c *countingToolChecker) ToolConfigs(_ context.Context, _ string, names []string) (map[string]ToolConfig, error) {
+	c.configs++
+	result := make(map[string]ToolConfig, len(names))
+	for _, name := range names {
+		result[name] = ToolConfig{Enabled: true}
+	}
+	return result, nil
+}
+
+// PrepareToolCall 保留真实执行前的权限复核边界。
+func (*countingToolChecker) PrepareToolCall(_ context.Context, _ string, _ string, arguments string) (string, bool, error) {
+	return arguments, false, nil
+}
+
+// TestRuntimeReusesInitialToolConfigs 验证一次对话准备阶段只查询一次工具配置，并保留模型调用前的动态复核。
+func TestRuntimeReusesInitialToolConfigs(t *testing.T) {
+	checker := &countingToolChecker{}
+	model := &contextBudgetModel{}
+	client := &AssistantClient{AgenticModel: model, ContextWindow: 8192, MaxOutputTokens: 1024, DisableStreaming: true}
+	info := &schema.ToolInfo{Name: "private_tool", Desc: "只读工具"}
+	runtime := NewRuntime(RuntimeConfig{
+		Client:  client,
+		Checker: checker,
+		AdminTools: []Tool{utils.NewTool(info, func(context.Context, map[string]any) (string, error) {
+			return "{}", nil
+		})},
+	})
+
+	response, err := runtime.RunStream(t.Context(), RuntimeInput{Terminal: "admin", Content: "你好"}, func(string) {})
+	if err != nil || response == nil || response.Content != "你好" {
+		t.Fatalf("运行结果异常: response=%+v err=%v", response, err)
+	}
+	if checker.configs != 2 {
+		t.Fatalf("同一轮初始化重复查询工具配置: got=%d, want=2", checker.configs)
+	}
+}
 
 // TestBuildUserMessageKeepsCheckpointPDF 验证审批检查点模式仍将 PDF 内容作为可恢复的文件输入发送。
 func TestBuildUserMessageKeepsCheckpointPDF(t *testing.T) {

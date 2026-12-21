@@ -46,7 +46,7 @@ func (r *Runtime) prepareContext(ctx context.Context, input RuntimeInput, client
 	if err != nil {
 		return input, usage, err
 	}
-	messages := append(r.buildMessages(ctx, input, client), initial.Messages...)
+	messages := append(r.buildMessages(ctx, input, client, infos), initial.Messages...)
 	if len(input.History) <= 24 && message.EstimateTokens(messages, initial.ToolInfos) <= budget {
 		return input, usage, nil
 	}
@@ -56,7 +56,7 @@ func (r *Runtime) prepareContext(ctx context.Context, input RuntimeInput, client
 	}
 	base := input
 	base.History = input.History[cut:]
-	if cut == 0 || message.EstimateTokens(append(r.buildMessages(ctx, base, client), initial.Messages...), initial.ToolInfos) > budget-512 {
+	if cut == 0 || message.EstimateTokens(append(r.buildMessages(ctx, base, client, infos), initial.Messages...), initial.ToolInfos) > budget-512 {
 		return input, usage, errors.New("当前问题、附件或近期完整对话超过模型输入预算，请缩短输入或使用更大上下文模型")
 	}
 	var definitions []byte
@@ -134,7 +134,7 @@ func (r *Runtime) prepareContext(ctx context.Context, input RuntimeInput, client
 		}
 	}
 	base.ContextSummary = &memory
-	if message.EstimateTokens(append(r.buildMessages(ctx, base, client), initial.Messages...), initial.ToolInfos) > budget {
+	if message.EstimateTokens(append(r.buildMessages(ctx, base, client, infos), initial.Messages...), initial.ToolInfos) > budget {
 		return input, usage, errors.New("压缩后的上下文仍超过模型预算，请缩短输入或切换模型")
 	}
 	return base, usage, nil

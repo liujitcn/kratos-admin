@@ -14,6 +14,7 @@ type Services struct {
 	AiAutomation *base.AiAutomationService
 	AiFile       *base.AiFileService
 	AiSession    *base.AiSessionService
+	AiMemory     *base.AiMemoryService
 	AiModel      *base.AiModelService
 	AiPlugin     *base.AiPluginService
 	AiTool       *base.AiToolService
@@ -39,6 +40,7 @@ func (s Services) RegisterGRPC(srv grpc.ServiceRegistrar) {
 	basev1.RegisterAiAutomationServiceServer(srv, basev1.RedactedAiAutomationServiceServer(s.AiAutomation))
 	basev1.RegisterAiFileServiceServer(srv, basev1.RedactedAiFileServiceServer(s.AiFile))
 	basev1.RegisterAiSessionServiceServer(srv, basev1.RedactedAiSessionServiceServer(s.AiSession))
+	basev1.RegisterAiMemoryServiceServer(srv, basev1.RedactedAiMemoryServiceServer(s.AiMemory))
 	basev1.RegisterAiModelServiceServer(srv, basev1.RedactedAiModelServiceServer(s.AiModel))
 	basev1.RegisterAiPluginServiceServer(srv, basev1.RedactedAiPluginServiceServer(s.AiPlugin))
 	basev1.RegisterAiToolServiceServer(srv, basev1.RedactedAiToolServiceServer(s.AiTool))
@@ -64,6 +66,7 @@ func (s Services) RegisterHTTP(srv *http.Server) {
 	basev1.RegisterAiAutomationServiceHTTPServer(srv, basev1.RedactedAiAutomationServiceServer(s.AiAutomation))
 	basev1.RegisterAiFileServiceHTTPServer(srv, basev1.RedactedAiFileServiceServer(s.AiFile))
 	basev1.RegisterAiSessionServiceHTTPServer(srv, basev1.RedactedAiSessionServiceServer(s.AiSession))
+	basev1.RegisterAiMemoryServiceHTTPServer(srv, basev1.RedactedAiMemoryServiceServer(s.AiMemory))
 	basev1.RegisterAiModelServiceHTTPServer(srv, basev1.RedactedAiModelServiceServer(s.AiModel))
 	basev1.RegisterAiPluginServiceHTTPServer(srv, basev1.RedactedAiPluginServiceServer(s.AiPlugin))
 	basev1.RegisterAiToolServiceHTTPServer(srv, basev1.RedactedAiToolServiceServer(s.AiTool))
@@ -93,6 +96,7 @@ func (s Services) RegisterMCP(server *mcp.Server) {
 	s.Mcp.RegisterMCP(server)
 	mcpSrv := server.MCPServer()
 	basev1.RegisterAiSessionServiceMCPTools(mcpSrv, s.AiSession)
+	basev1.RegisterAiMemoryServiceMCPTools(mcpSrv, s.AiMemory)
 	basev1.RegisterAiFileServiceMCPTools(mcpSrv, s.AiFile)
 	basev1.RegisterAiModelServiceMCPTools(mcpSrv, s.AiModel)
 	basev1.RegisterAiToolServiceMCPTools(mcpSrv, s.AiTool)

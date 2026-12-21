@@ -269,7 +269,7 @@ const formFields = computed<ProFormField[]>(() => [
       props: { label: "label", children: "children" },
       multiple: true,
       showCheckbox: true,
-      checkStrictly: true,
+      checkStrictly: false,
       defaultExpandAll: true,
       style: { width: "100%" },
       onCheck: handleCheck

@@ -22,6 +22,8 @@ func TestChatModelContextWindow(t *testing.T) {
 		{name: "negative", raw: `{"api_type":"CHAT_COMPLETIONS","context_window":-1}`, valid: false},
 		{name: "output_exhausts_window", raw: `{"api_type":"CHAT_COMPLETIONS","context_window":8192,"max_tokens":8192}`, valid: true},
 		{name: "oversized", raw: `{"api_type":"CHAT_COMPLETIONS","context_window":20000000}`, valid: true},
+		{name: "unlimited_timeout", raw: `{"api_type":"CHAT_COMPLETIONS","timeout_seconds":0}`, valid: true},
+		{name: "timeout_above_600", raw: `{"api_type":"CHAT_COMPLETIONS","timeout_seconds":3600}`, valid: false},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			_, err := parseAiModelChatConfig(scenario.raw)

@@ -105,9 +105,9 @@ function render() {
   const selection = focused?.id === 'workspace-search' ? focused.selectionStart : null
   const isChat = state.view === 'chat'
   $('#content').classList.toggle('is-workspace', !isChat)
-  $('#page-title').textContent = isChat ? t("AI 助手") : state.view === 'files' ? t("文件") : state.view === 'plugins' ? t("插件") : state.page === 'runs' ? t("执行记录") : state.page === 'run' ? t("执行详情") : t("定时任务")
+  $('#page-title').textContent = isChat ? t("AI 助手") : state.view === 'files' ? t("文件") : state.view === 'memory' ? t("记忆") : state.view === 'plugins' ? t("插件") : state.page === 'runs' ? t("执行记录") : state.page === 'run' ? t("执行详情") : t("定时任务")
   $('#composer').hidden = !isChat || Boolean(currentSession()?.readOnly)
-  $('#content').innerHTML = isChat ? renderChat() : state.view === 'automations' ? renderAutomations() : state.view === 'files' ? renderFiles() : renderPlugins()
+  $('#content').innerHTML = isChat ? renderChat() : state.view === 'automations' ? renderAutomations() : state.view === 'files' ? renderFiles() : state.view === 'memory' ? renderMemory() : renderPlugins()
   document.querySelectorAll('[data-view]').forEach(item => item.classList.toggle('is-active', item.dataset.view === state.view))
   renderSessions()
   if (isChat && currentSession()) {
@@ -153,6 +153,11 @@ function renderFiles() {
   const totals = { all: data.files.filter(file => !file.trashed).length, uploaded: data.files.filter(file => !file.trashed && file.source === 'uploaded').length, generated: data.files.filter(file => !file.trashed && file.source === 'generated').length, trash: data.files.filter(file => file.trashed).length }
   const files = data.files.filter(file => state.fileTab === 'trash' ? file.trashed : !file.trashed && (state.fileTab === 'all' || file.source === state.fileTab)).filter(file => file.name.includes(state.search)).sort((left, right) => right.createdAt - left.createdAt)
   return html`<div class="preview-management">${tabs([['all', html`全部 ${totals.all}`], ['uploaded', html`上传 ${totals.uploaded}`], ['generated', html`生成 ${totals.generated}`], ['trash', html`回收站 ${totals.trash}`]], 'file-tab', state.fileTab)}${search(t("搜索文件"))}<div class="preview-list">${files.map(file => html`<article class="session-item"><div class="preview-file-icon">${icon('files', 23)}</div><div class="session-content"><button type="button" class="session-title preview-file-title" data-action="file-preview" data-id="${file.id}">${escape(file.name)}</button><div class="session-summary">${escape(size(file.size))} · ${labels[file.source]}</div><div class="preview-meta">${time(file.createdAt)} · 个人空间</div></div><button class="session-more" type="button" aria-label="查看${escape(file.name)}" data-action="file-preview" data-id="${file.id}">${icon('arrow', 20)}</button></article>`).join('') || empty(state.fileTab === 'trash' ? t("回收站为空") : t("没有找到文件"))}</div></div>`
+}
+
+function renderMemory() {
+  const memories = data.memories.filter(memory => html`${memory.key} ${memory.content}`.includes(state.search))
+  return html`<div class="preview-management">${search(t("搜索记忆"))}<div class="preview-list">${memories.map(memory => html`<article class="session-item workspace-record"><div class="preview-record-head"><strong>${escape(memory.content)}</strong>${badge('active', t("已生效"))}</div><div class="preview-meta">${escape(memory.key)} · ${escape(memory.type)}</div><div class="preview-meta">最近更新：${time(memory.updatedAt)}</div></article>`).join('') || empty(t("暂无记忆"))}</div></div>`
 }
 
 function renderPlugins() {
@@ -448,6 +453,6 @@ $('#upload-input').addEventListener('change', event => {
 document.querySelectorAll('[data-view]').forEach(item => item.addEventListener('click', () => navigate(item.dataset.view)))
 document.querySelectorAll('[data-theme]').forEach(item => item.addEventListener('click', () => setTheme(item.dataset.theme)))
 setTheme(query.get('theme') || 'light')
-if (['automations', 'files', 'plugins'].includes(query.get('view'))) state.view = query.get('view')
+if (['automations', 'files', 'memory', 'plugins'].includes(query.get('view'))) state.view = query.get('view')
 render()
 if (query.get('drawer') === '1') setDrawer(true)

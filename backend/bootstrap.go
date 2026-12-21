@@ -228,13 +228,14 @@ func NewModules(
 
 // NewTasks 创建 Backend 提供给 Core 调度器的定时任务集合。
 func NewTasks(
+	models *StructuredModels,
 	dispatcher *aiautomation.Dispatcher,
 	databases map[string]*gorm.Client,
 	baseCase *biz.BaseCase,
 	catalog *i18n.I18n,
 	sseRuntime *sse.SSE,
 ) (AdminTasks, func(), error) {
-	tasks, cleanup, err := adminModule.BuildTasks(dispatcher, databases, baseCase, catalog, sseRuntime)
+	tasks, cleanup, err := adminModule.BuildTasks(models.registry, dispatcher, databases, baseCase, catalog, sseRuntime)
 	return AdminTasks(tasks), cleanup, err
 }
 

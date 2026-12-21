@@ -18,6 +18,21 @@ func (*AiFile) TableComment() string {
 }
 
 // TableComment 返回表注释。
+func (*AiMemory) TableComment() string {
+	return "AI长期记忆"
+}
+
+// TableComment 返回表注释。
+func (*AiMemoryAudit) TableComment() string {
+	return "AI长期记忆审计"
+}
+
+// TableComment 返回表注释。
+func (*AiMemoryJob) TableComment() string {
+	return "AI长期记忆提取任务"
+}
+
+// TableComment 返回表注释。
 func (*AiMessage) TableComment() string {
 	return "AI助手消息"
 }

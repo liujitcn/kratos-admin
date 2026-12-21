@@ -9,12 +9,14 @@ import {
   openAiWorkspaceFile,
 } from '../../../../api/base/v1/ai_file'
 import { defAiPluginService } from '../../../../api/base/v1/ai_plugin'
+import { defAiMemoryService } from '../../../../api/base/v1/ai_memory'
 import { AiFileView, type AiFile } from '../../../../rpc/base/v1/ai_file'
 import { Terminal } from '../../../../rpc/base/v1/ai_tool'
 import type { AiAutomation, AiAutomationRun } from '../../../../rpc/base/v1/ai_automation'
 import type { AiPlugin, AiPluginConnection, AiPluginTool } from '../../../../rpc/base/v1/ai_plugin'
 import type { AiKnowledgeOption } from '../../../../rpc/base/v1/ai_knowledge'
 import type { AiProviderModelOption } from '../../../../rpc/base/v1/ai_provider'
+import { AiMemoryDecision, AiMemoryScopeType, type AiMemory } from '../../../../rpc/base/v1/ai_memory'
 import { resolveModelDisplayName } from '../modelDisplay'
 import {
   type AiWorkspaceHandle,
@@ -50,6 +52,7 @@ type WorkspaceState = {
   loading: boolean
   error: string
   tasks: AiAutomation[]
+  memories: AiMemory[]
   runs: AiAutomationRun[]
   files: AiFile[]
   plugins: AiPlugin[]
@@ -137,6 +140,7 @@ const WorkspacePanel = forwardRef<AiWorkspaceHandle, WorkspacePanelProps>(functi
     loading: true,
     error: '',
     tasks: [],
+    memories: [],
     runs: [],
     files: [],
     plugins: [],
@@ -183,7 +187,20 @@ const WorkspacePanel = forwardRef<AiWorkspaceHandle, WorkspacePanelProps>(functi
   )
 
   const load = useCallback(async () => {
-    if (view === 'automations') {
+    if (view === 'memory') {
+      await request(
+        () =>
+          defAiMemoryService.PageAiMemory({
+            page_num: 1,
+            page_size: 50,
+            status: 0,
+            scope_type: AiMemoryScopeType.AI_MEMORY_SCOPE_TYPE_USER,
+            memory_type: 0,
+            keyword,
+          }),
+        (value) => patch({ memories: value.memories || [] }),
+      )
+    } else if (view === 'automations') {
       if (recordsTask)
         await request(
           () =>
@@ -374,6 +391,22 @@ const WorkspacePanel = forwardRef<AiWorkspaceHandle, WorkspacePanelProps>(functi
     closeDetails()
     patch({ recordsTask: task, run: undefined, runs: [], keyword: '' })
   }
+  const decideMemory = async (item: AiMemory, decision: AiMemoryDecision) => {
+    await defAiMemoryService.DecideAiMemory({ id: item.id, version: item.version, decision, reason: '' })
+    await load()
+  }
+  const deleteMemory = async (item: AiMemory) => {
+    await defAiMemoryService.DeleteAiMemory({ id: item.id, version: item.version, reason: t('system.ai.memory.delete_reason') })
+    await load()
+  }
+  const clearMemories = async () => {
+    await defAiMemoryService.ClearAiMemory({
+      scope_type: AiMemoryScopeType.AI_MEMORY_SCOPE_TYPE_USER,
+      scope_id: '',
+      reason: t('system.ai.memory.clear_reason'),
+    })
+    await load()
+  }
   const openPluginTab = (tab: string, id: string) => {
     closeDetails()
     patch({ pluginTab: tab, pluginFilter: id, keyword: '' })
@@ -467,6 +500,38 @@ const WorkspacePanel = forwardRef<AiWorkspaceHandle, WorkspacePanelProps>(functi
             </View>
           ) : null}
           {state.loading ? <Meta>{t('system.ai.workspace.loading')}</Meta> : null}
+          {view === 'memory' ? (
+            <>
+              <View className='ai-workspace-actions'>
+                <Action primary disabled={state.loading} onClick={() => void clearMemories()}>
+                  {t('system.ai.memory.clear')}
+                </Action>
+              </View>
+              {state.memories.map((item) => (
+                <View className='ai-workspace-card' key={item.id}>
+                  <View className='ai-workspace-head'>
+                    <View className='ai-workspace-title'>{item.display_content}</View>
+                    {tag(item.status === 1 ? 'candidate' : item.status === 2 ? 'active' : 'other')}
+                  </View>
+                  <Meta>{item.memory_key}</Meta>
+                  <View className='ai-workspace-actions'>
+                    {item.status === 1 ? (
+                      <Action primary onClick={() => void decideMemory(item, AiMemoryDecision.AI_MEMORY_DECISION_CONFIRM)}>
+                        {t('system.ai.memory.confirm')}
+                      </Action>
+                    ) : null}
+                    {item.status === 1 ? (
+                      <Action onClick={() => void decideMemory(item, AiMemoryDecision.AI_MEMORY_DECISION_REJECT)}>
+                        {t('system.ai.memory.reject')}
+                      </Action>
+                    ) : null}
+                    <Action onClick={() => void deleteMemory(item)}>{t('common.action.delete')}</Action>
+                  </View>
+                </View>
+              ))}
+              {noItems(!state.memories.length, 'no_memories')}
+            </>
+          ) : null}
           {view === 'automations' ? (
             state.run ? (
               <View className='ai-workspace-card'>

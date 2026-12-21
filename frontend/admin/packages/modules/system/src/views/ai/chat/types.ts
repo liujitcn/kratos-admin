@@ -5,7 +5,7 @@ import type { AiAttachment, AiMessage, AiSession } from "@liujitcn/kratos-admin-
 export type SessionAction = "rename" | "delete";
 
 /** 聊天消息操作类型。 */
-export type ChatMessageAction = "retry" | "copy" | "delete" | "branch" | "speak" | "edit";
+export type ChatMessageAction = "retry" | "copy" | "delete" | "branch" | "speak" | "edit" | "remember";
 
 /** 聊天消息文本编辑提交内容。 */
 export type ChatMessageEditPayload = {

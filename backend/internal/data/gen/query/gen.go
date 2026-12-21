@@ -19,6 +19,9 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		AiAutomation:            newAiAutomation(db, opts...),
 		AiAutomationRun:         newAiAutomationRun(db, opts...),
 		AiFile:                  newAiFile(db, opts...),
+		AiMemory:                newAiMemory(db, opts...),
+		AiMemoryAudit:           newAiMemoryAudit(db, opts...),
+		AiMemoryJob:             newAiMemoryJob(db, opts...),
 		AiMessage:               newAiMessage(db, opts...),
 		AiMessageEvent:          newAiMessageEvent(db, opts...),
 		AiModel:                 newAiModel(db, opts...),
@@ -114,6 +117,9 @@ type Query struct {
 	AiAutomation            aiAutomation
 	AiAutomationRun         aiAutomationRun
 	AiFile                  aiFile
+	AiMemory                aiMemory
+	AiMemoryAudit           aiMemoryAudit
+	AiMemoryJob             aiMemoryJob
 	AiMessage               aiMessage
 	AiMessageEvent          aiMessageEvent
 	AiModel                 aiModel
@@ -211,6 +217,9 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		AiAutomation:            q.AiAutomation.clone(db),
 		AiAutomationRun:         q.AiAutomationRun.clone(db),
 		AiFile:                  q.AiFile.clone(db),
+		AiMemory:                q.AiMemory.clone(db),
+		AiMemoryAudit:           q.AiMemoryAudit.clone(db),
+		AiMemoryJob:             q.AiMemoryJob.clone(db),
 		AiMessage:               q.AiMessage.clone(db),
 		AiMessageEvent:          q.AiMessageEvent.clone(db),
 		AiModel:                 q.AiModel.clone(db),
@@ -315,6 +324,9 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		AiAutomation:            q.AiAutomation.replaceDB(db),
 		AiAutomationRun:         q.AiAutomationRun.replaceDB(db),
 		AiFile:                  q.AiFile.replaceDB(db),
+		AiMemory:                q.AiMemory.replaceDB(db),
+		AiMemoryAudit:           q.AiMemoryAudit.replaceDB(db),
+		AiMemoryJob:             q.AiMemoryJob.replaceDB(db),
 		AiMessage:               q.AiMessage.replaceDB(db),
 		AiMessageEvent:          q.AiMessageEvent.replaceDB(db),
 		AiModel:                 q.AiModel.replaceDB(db),
@@ -409,6 +421,9 @@ type queryCtx struct {
 	AiAutomation            *aiAutomationDo
 	AiAutomationRun         *aiAutomationRunDo
 	AiFile                  *aiFileDo
+	AiMemory                *aiMemoryDo
+	AiMemoryAudit           *aiMemoryAuditDo
+	AiMemoryJob             *aiMemoryJobDo
 	AiMessage               *aiMessageDo
 	AiMessageEvent          *aiMessageEventDo
 	AiModel                 *aiModelDo
@@ -503,6 +518,9 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		AiAutomation:            q.AiAutomation.WithContext(ctx),
 		AiAutomationRun:         q.AiAutomationRun.WithContext(ctx),
 		AiFile:                  q.AiFile.WithContext(ctx),
+		AiMemory:                q.AiMemory.WithContext(ctx),
+		AiMemoryAudit:           q.AiMemoryAudit.WithContext(ctx),
+		AiMemoryJob:             q.AiMemoryJob.WithContext(ctx),
 		AiMessage:               q.AiMessage.WithContext(ctx),
 		AiMessageEvent:          q.AiMessageEvent.WithContext(ctx),
 		AiModel:                 q.AiModel.WithContext(ctx),

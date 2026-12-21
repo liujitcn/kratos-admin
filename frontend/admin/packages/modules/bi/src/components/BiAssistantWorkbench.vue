@@ -381,12 +381,15 @@ import { defAiFileService } from "@liujitcn/kratos-admin-system/api/base/v1/ai_f
 import { AiFileView } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_file";
 import { defAiAutomationService } from "@liujitcn/kratos-admin-system/api/base/v1/ai_automation";
 import { defAiKnowledgeService } from "@liujitcn/kratos-admin-system/api/base/v1/ai_knowledge";
+import { defAiMemoryService } from "@liujitcn/kratos-admin-system/api/base/v1/ai_memory";
+import { serializeRememberedContent } from "@liujitcn/kratos-admin-system/components/ai/memory";
 import { defAiMessageService } from "@liujitcn/kratos-admin-system/api/base/v1/ai_message";
 import { defAiModelService } from "@liujitcn/kratos-admin-system/api/base/v1/ai_provider";
 import { defAiPluginService } from "@liujitcn/kratos-admin-system/api/base/v1/ai_plugin";
 import { defAiSessionService } from "@liujitcn/kratos-admin-system/api/base/v1/ai_session";
 import { defAiToolService } from "@liujitcn/kratos-admin-system/api/base/v1/ai_tool";
 import { AiMessageStatus } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_session";
+import { AiMemoryScopeType, AiMemoryType } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_memory";
 import type { AiSession } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_session";
 import { Terminal } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_tool";
 import type { AiAction, SendAiMessageResponse } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_message";
@@ -401,6 +404,7 @@ import PluginPanel from "@liujitcn/kratos-admin-system/components/ai/workspace/P
 import {
   createLocalUserMessage,
   createThinkingMessage,
+  markAIMessageRegenerating,
   normalizeMessageList,
   normalizeSession,
   normalizeSessionList,
@@ -1132,6 +1136,28 @@ async function handleMessageAction(payload: { action: ChatMessageAction; item: C
       window.speechSynthesis.speak(new SpeechSynthesisUtterance(item.content));
       return;
     }
+    if (action === "remember") {
+      if (item.role !== "ai" || !item.content || item.localOnly || !/^[1-9]\d*$/.test(String(item.id))) return;
+      try {
+        await confirmAction(t("system.ai.memory.confirm.remember"));
+      } catch {
+        return;
+      }
+      await defAiMemoryService.CreateAiMemory({
+        scope_type: AiMemoryScopeType.AI_MEMORY_SCOPE_TYPE_USER,
+        scope_id: "",
+        memory_type: AiMemoryType.AI_MEMORY_TYPE_FACT,
+        memory_key: `assistant_message_${item.id}`.slice(0, 128),
+        content_json: serializeRememberedContent(item.content, String(item.id)),
+        display_content: item.content.slice(0, 2000),
+        importance: 50,
+        expires_at: undefined,
+        source_session_id: id,
+        source_message_id: String(item.id)
+      });
+      ElMessage.success(t("system.ai.memory.message.remembered"));
+      return;
+    }
     if (isSessionSending(id) || historyRequests.has(id) || activeSession.value?.read_only) return;
     if (action === "delete") {
       if (!item.localOnly) await defAiMessageService.DeleteAiMessage({ session_id: id, message_id: String(item.id) });
@@ -1156,14 +1182,19 @@ async function handleMessageAction(payload: { action: ChatMessageAction; item: C
     if (item.localOnly) {
       if (item.role !== "user") return;
       const accepted = await sendMessage({ text: item.content, attachments: item.attachments ?? [], action: item.localAction });
-      if (accepted) messages.value[id] = (messages.value[id] ?? []).filter(message => message.key !== item.key);
+      if (accepted) {
+        messages.value[id] = (messages.value[id] ?? []).filter(message => message.key !== item.key);
+        delete drafts.value[id];
+      }
       return;
     }
     if (item.role === "user" && item.status !== AiMessageStatus.AI_MESSAGE_STATUS_FAILED) return;
+    if (item.role === "ai") messages.value[id] = markAIMessageRegenerating(messages.value[id] ?? [], id, String(item.id));
     const request = { session_id: id, message_id: String(item.id) };
-    await runMessageCommand(id, () => item.role === "user"
+    const succeeded = await runMessageCommand(id, () => item.role === "user"
       ? defAiMessageService.RetryAiUserMessage(request)
       : defAiMessageService.RegenerateAiMessage(request), t("system.ai.chat.message.regenerate_failed"));
+    if (succeeded && item.role === "user") delete drafts.value[id];
   } catch (cause) {
     ElMessage.error(resolveRequestErrorMessage(cause instanceof Error ? cause.message : cause, t(
       action === "copy" ? "system.ai.chat.message.copy_unsupported" : "system.ai.chat.message.operation_failed"
@@ -1197,19 +1228,20 @@ async function decideApproval(item: ChatMessageItem, approved: boolean) {
 
 /** 同一会话串行执行回复操作，服务端结果未知时先恢复该会话的历史。 */
 async function runMessageCommand(id: string, execute: () => Promise<SendAiMessageResponse>, failureMessage: string) {
-  if (isSessionSending(id) || historyRequests.has(id)) return;
+  if (isSessionSending(id) || historyRequests.has(id)) return false;
   setSessionSending(id, true);
   try {
     const result = await execute();
     messages.value[id] = replacePendingMessages(messages.value[id] ?? [], normalizeMessageList(result.messages));
     if (result.session) upsertSession(normalizeSession(result.session));
-    return;
+    return true;
   } catch (cause) {
     ElMessage.error(resolveRequestErrorMessage(cause instanceof Error ? cause.message : cause, failureMessage));
   } finally {
     setSessionSending(id, false);
   }
   await selectSession(id);
+  return false;
 }
 
 onMounted(async () => {

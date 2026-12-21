@@ -71,6 +71,13 @@ export default function SessionDrawer(props: SessionDrawerProps) {
             <Text className='session-workspace__label'>{t('system.ai.workspace.files')}</Text>
           </Button>
           <Button
+            className={`session-workspace${props.view === 'memory' ? ' is-active' : ''}`}
+            onClick={() => props.onWorkspace('memory')}
+          >
+            <UniIcon type='flag-filled' size={22} color={mutedIconColor} />
+            <Text className='session-workspace__label'>{t('system.ai.workspace.memory')}</Text>
+          </Button>
+          <Button
             className={`session-workspace${props.view === 'plugins' ? ' is-active' : ''}`}
             onClick={() => props.onWorkspace('plugins')}
           >

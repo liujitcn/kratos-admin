@@ -36,6 +36,7 @@ MCP 服务端和生成的工具注册代码统一使用 `github.com/mark3labs/mc
   - 存量环境升级时，将菜单中的 `BaseTableSourceService` 授权替换为 `DatabaseService` 的同名方法授权，`TestBiSource` 替换为 `DatabaseService/TestConnection`，`ListCodeGenDatabaseColumn` 替换为 `DatabaseService/ListTableColumns`。已执行的 `v0.0.1` 初始化脚本不会自动重放。
   - 为代码生成的字段配置（`97501000`）、Proto 配置（`97501500`）和页面预览（`97502000`）菜单授予 `/system.admin.v1.DatabaseService/OptionBaseTable`；新增（`97500501`）和编辑（`97500502`）表配置仍需保留 `/system.admin.v1.CodeGenTableService/ListCodeGenDatabaseTable`。完成授权调整后同步权限。
 - AI 会话、流式消息、附件、工具调用、重试、再生成和分支会话。
+- AI 长期记忆完整闭环：`ai_memory` 保存记忆版本，`ai_memory_job` 负责可靠提取任务，`ai_memory_audit` 保留变更审计，定时触发复用 `base_job`；支持候选确认、跨会话召回、冲突替换、过期和遗忘。详见 [AI 助手设计](docs/AI助手设计.md)。
 - 管理端 AI 工作区提供插件和账号、定时自动化及文件管理。可配置 Gotenberg MCP 作为文档转换工具，符合转存条件的产物登记到文件工作区。
 - 宿主结构化任务可在每次执行时调用 `backend.StructuredModels.DefaultRunner()`，使用与 AI 助手共享的首个可用聊天模型。无可用模型时，`Enabled()` 返回 `false`。
 - AI 供应商与模型管理：供应商弹窗内维护模型子列表、`chat` 到 `audio` 分类枚举、模型连通性测试；AI 知识库可使用独立 PostgreSQL 数据源，支持文档上传、切片、embedding 入库与检索增强对话。

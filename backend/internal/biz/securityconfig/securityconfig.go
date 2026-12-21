@@ -82,7 +82,7 @@ func Set(value Config) {
 	}
 }
 
-// NewLiveAIHTTPClient 创建长生命周期客户端，每次发送和重定向都使用当前进程的安全策略。
+// NewLiveAIHTTPClient 创建长生命周期客户端，每次发送和重定向都使用当前进程的安全策略；超时时间为0时不限制请求时长。
 func NewLiveAIHTTPClient(timeout time.Duration) *http.Client {
 	if timeout <= 0 {
 		timeout = defaultAIHTTPTimeout

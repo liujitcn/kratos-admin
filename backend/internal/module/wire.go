@@ -76,6 +76,7 @@ func BuildModules(
 
 // BuildTasks 通过最小依赖集合装配 Admin 定时任务。
 func BuildTasks(
+	registry *model.Registry,
 	dispatcher *aiautomation.Dispatcher,
 	databases map[string]*gorm.Client,
 	baseCase *coreBiz.BaseCase,

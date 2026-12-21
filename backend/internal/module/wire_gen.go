@@ -435,6 +435,10 @@ func BuildModules(registry *model.Registry, dispatcher *aiautomation.Dispatcher,
 	aiRuntime := ai.NewRuntime(registry, mcpCase, adminTools, appTools, catalog, aiCheckPointStore)
 	aiPluginCase := biz2.NewAiPluginCase(baseCase, transaction, aiPluginRepository, aiPluginInstallationRepository, aiPluginToolRepository, aiPluginToolPolicyRepository, aiPluginConnectionRepository, baseTenantRepository, aiRuntime, mcpCase)
 	bizAiSessionCase := biz2.NewAiSessionCase(baseCase, transaction, aiSessionRepository, aiMessageRepository, aiToolApprovalRepository, catalog, aiPluginCase, aiAutomationRunRepository)
+	aiMemoryJobRepository := data2.NewAiMemoryJobRepository(dataData)
+	aiMemoryRepository := data2.NewAiMemoryRepository(dataData)
+	aiMemoryAuditRepository := data2.NewAiMemoryAuditRepository(dataData)
+	aiMemoryCase := biz2.NewAiMemoryCase(baseCase, transaction, aiMemoryRepository, aiMemoryAuditRepository, aiMessageRepository, aiMemoryJobRepository)
 	baseUserCase2 := biz2.NewBaseUserCase(baseCase, baseUserRepository)
 	data5, err := data4.NewData(databases)
 	if err != nil {
@@ -445,7 +449,7 @@ func BuildModules(registry *model.Registry, dispatcher *aiautomation.Dispatcher,
 	aiFileCase := biz2.NewAiFileCase(baseCase, aiFileRepository)
 	aiShortcutRepository := data2.NewAiShortcutRepository(dataData)
 	aiToolCase := biz2.NewAiToolCase(baseCase, aiRuntime, aiShortcutRepository, mcpCase)
-	aiMessageCase := biz2.NewAiMessageCase(baseCase, transaction, aiMessageRepository, aiToolApprovalRepository, bizAiSessionCase, baseUserCase2, aiRuntime, knowledgeEngine, aiPluginCase, aiFileCase, aiToolCase)
+	aiMessageCase := biz2.NewAiMessageCase(baseCase, transaction, aiMessageRepository, aiMemoryJobRepository, aiToolApprovalRepository, bizAiSessionCase, aiMemoryCase, baseUserCase2, aiRuntime, knowledgeEngine, aiPluginCase, aiFileCase, aiToolCase)
 	bizBaseDeptCase := biz2.NewBaseDeptCase(baseCase, baseDeptRepository)
 	configCase := biz2.NewConfigCase(baseCase, baseConfigRepository, baseI18NRepository, baseI18NCustomRepository, baseLanguageRepository, baseTenantRepository, modelTranslator)
 	mfa := config.ParseMfaConfig(config2)
@@ -460,6 +464,7 @@ func BuildModules(registry *model.Registry, dispatcher *aiautomation.Dispatcher,
 	aiAutomationService := base.NewAiAutomationService(aiAutomationCase)
 	aiFileService := base.NewAiFileService(aiFileCase)
 	baseAiSessionService := base.NewAiSessionService(bizAiSessionCase, aiMessageCase)
+	aiMemoryService := base.NewAiMemoryService(aiMemoryCase)
 	bizAiModelCase := biz2.NewAiModelCase(baseCase, aiRuntime)
 	aiModelService := base.NewAiModelService(bizAiModelCase)
 	aiPluginService := base.NewAiPluginService(aiPluginCase)
@@ -491,6 +496,7 @@ func BuildModules(registry *model.Registry, dispatcher *aiautomation.Dispatcher,
 		AiAutomation: aiAutomationService,
 		AiFile:       aiFileService,
 		AiSession:    baseAiSessionService,
+		AiMemory:     aiMemoryService,
 		AiModel:      aiModelService,
 		AiPlugin:     aiPluginService,
 		AiTool:       aiToolService,
@@ -637,14 +643,19 @@ func BuildModules(registry *model.Registry, dispatcher *aiautomation.Dispatcher,
 }
 
 // BuildTasks 通过最小依赖集合装配 Admin 定时任务。
-func BuildTasks(dispatcher *aiautomation.Dispatcher, databases map[string]*gorm.Client, baseCase *biz.BaseCase, catalog *i18n.I18n, sseRuntime *sse.SSE) (job.Tasks, func(), error) {
+func BuildTasks(registry *model.Registry, dispatcher *aiautomation.Dispatcher, databases map[string]*gorm.Client, baseCase *biz.BaseCase, catalog *i18n.I18n, sseRuntime *sse.SSE) (job.Tasks, func(), error) {
 	aiAutomationTask := base3.NewAiAutomationTask(dispatcher)
 	dataData, err := data2.NewData(databases)
 	if err != nil {
 		return nil, nil, err
 	}
-	baseI18NRepository := data2.NewBaseI18NRepository(dataData)
 	transaction := data2.NewTransaction(dataData)
+	aiMemoryJobRepository := data2.NewAiMemoryJobRepository(dataData)
+	aiMemoryRepository := data2.NewAiMemoryRepository(dataData)
+	aiMemoryAuditRepository := data2.NewAiMemoryAuditRepository(dataData)
+	aiMessageRepository := data2.NewAiMessageRepository(dataData)
+	aiMemoryTask := base3.NewAiMemoryTask(transaction, aiMemoryJobRepository, aiMemoryRepository, aiMemoryAuditRepository, aiMessageRepository, registry)
+	baseI18NRepository := data2.NewBaseI18NRepository(dataData)
 	baseLanguageRepository := data2.NewBaseLanguageRepository(dataData)
 	baseLanguageCase := biz3.NewBaseLanguageCase(baseCase, transaction, baseLanguageRepository)
 	aiProviderRepository := data2.NewAiProviderRepository(dataData)
@@ -698,7 +709,7 @@ func BuildTasks(dispatcher *aiautomation.Dispatcher, databases map[string]*gorm.
 	workflowInstanceCase := biz3.NewWorkflowInstanceCase(baseCase, catalog, transaction, workflowInstanceRepository, workflowDefinitionRepository, workflowTaskRepository, workflowLogRepository, workflowJoinRepository, workflowDelegationRepository, baseUserRepository, eventRegistry, workflowScriptRunRepository, baseScriptLogRepository, runtime)
 	workflowTimeoutTask := admin6.NewWorkflowTimeoutTask(workflowInstanceCase)
 	workflowScriptRetryTask := admin6.NewWorkflowScriptRetryTask(workflowInstanceCase)
-	tasks := task.NewTask(aiAutomationTask, baseI18nTask, messageDispatchTask, tableArchiveTask, baseLogFallbackTask, tableBackupTask, mqttMessageRetentionTask, workflowTimeoutTask, workflowScriptRetryTask)
+	tasks := task.NewTask(aiAutomationTask, aiMemoryTask, baseI18nTask, messageDispatchTask, tableArchiveTask, baseLogFallbackTask, tableBackupTask, mqttMessageRetentionTask, workflowTimeoutTask, workflowScriptRetryTask)
 	return tasks, func() {
 	}, nil
 }

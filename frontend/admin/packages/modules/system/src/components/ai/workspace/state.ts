@@ -1,11 +1,11 @@
 import type { AiPluginSelection, CompleteAiPluginOAuthRequest } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_plugin";
 
 /** 助手内部功能，不切换宿主路由或销毁聊天状态。 */
-export type AssistantView = "chat" | "files" | "automations" | "plugins";
+export type AssistantView = "chat" | "files" | "automations" | "plugins" | "memory";
 
 /** 判断下拉菜单值是否为助手工作区视图。 */
 export function isAssistantView(value: string): value is AssistantView {
-  return value === "chat" || value === "files" || value === "automations" || value === "plugins";
+  return value === "chat" || value === "files" || value === "automations" || value === "plugins" || value === "memory";
 }
 
 /** 仅桌面且获得配置权限时展示管理操作。 */

@@ -44,3 +44,5 @@ BI 卡片 SQL 改造由生成 Model 维护 `bi_card.execution_json/version/valid
 
 
 AI 执行事件表 `ai_message_event` 由生成的 Models 自动迁移，不添加建表增量脚本。事件按租户、用户、会话、消息隔离，`id` 为补读游标，`run_id` 关联单次执行；内部 `context_summary` / `run_start` 不对外暴露。删除消息或会话清理对应事件，分支不复制旧事件或摘要。`default_data.up.sql` 为管理对话 `90990000`、BI 工作台 `90991000` 和移动入口 `99101000` 授权 `/base.v1.AiMessageService/ListAiMessageEvent`，HTTP 为 `GET /api/v1/base/ai/session/{session_id}/message/{message_id}/event`。已初始化的数据库可通过菜单管理补齐缺失的授权。
+
+AI 长期记忆使用 `ai_memory`、`ai_memory_job` 和 `ai_memory_audit` 三张表。表结构由开发库真实 MySQL 表通过 GORM 生成，字段注释中的 `枚举【AiMemory...】` 与 `base/v1/ai_memory.proto` 保持一致；`ai_memory_job` 记录每条成功消息的提取租约、重试和错误，调度定义复用 `base_job` 的 `base.AiMemoryExtract`，可通过任务参数 `max_attempts`、`lease`、`retry_1` 至 `retry_4` 调整策略，管理端可查看并重新投递死信任务。记忆提取默认只生成当前用户的候选记忆，确认后参与跨会话召回；项目和租户作用域仍由服务端按当前授权校验。存量数据库不会因修改本文件自动重放，需要启用模型迁移或按开发环境流程补齐新表、定时任务和菜单权限。

@@ -12,6 +12,7 @@ var ProviderSet = wire.NewSet(
 	NewAccountCase,
 	sessionregistry.NewLoginLocker,
 	NewAiSessionCase,
+	NewAiMemoryCase,
 	NewAiModelCase,
 	NewAiPluginCase,
 	NewAiAutomationCase,

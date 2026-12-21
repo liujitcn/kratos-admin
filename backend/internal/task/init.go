@@ -11,6 +11,7 @@ import (
 // ProviderSet 统一注册 Backend 全部任务执行器。
 var ProviderSet = wire.NewSet(
 	base.NewAiAutomationTask,
+	base.NewAiMemoryTask,
 	biz.ProviderSet,
 	admin.NewBaseI18nTask,
 	admin.NewMessageDispatchTask,
@@ -24,9 +25,10 @@ var ProviderSet = wire.NewSet(
 )
 
 // NewTask 收集 Backend 全部任务执行器。
-func NewTask(aiAutomationTask *base.AiAutomationTask, baseI18nTask *admin.BaseI18nTask, messageDispatchTask *admin.MessageDispatchTask, tableArchiveTask *admin.TableArchiveTask, baseLogFallbackTask *admin.BaseLogFallbackTask, tableBackupTask *admin.TableBackupTask, mqttMessageRetentionTask *admin.MqttMessageRetentionTask, workflowTimeoutTask *admin.WorkflowTimeoutTask, workflowScriptRetryTask *admin.WorkflowScriptRetryTask) job.Tasks {
+func NewTask(aiAutomationTask *base.AiAutomationTask, aiMemoryTask *base.AiMemoryTask, baseI18nTask *admin.BaseI18nTask, messageDispatchTask *admin.MessageDispatchTask, tableArchiveTask *admin.TableArchiveTask, baseLogFallbackTask *admin.BaseLogFallbackTask, tableBackupTask *admin.TableBackupTask, mqttMessageRetentionTask *admin.MqttMessageRetentionTask, workflowTimeoutTask *admin.WorkflowTimeoutTask, workflowScriptRetryTask *admin.WorkflowScriptRetryTask) job.Tasks {
 	return job.Tasks{
 		{Name: base.AiAutomationTaskName, Exec: aiAutomationTask},
+		{Name: base.AiMemoryTaskName, Exec: aiMemoryTask},
 		{
 			Name: admin.BaseI18nTaskName,
 			Exec: baseI18nTask,

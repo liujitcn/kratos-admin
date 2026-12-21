@@ -9,12 +9,18 @@ import {
   openAiWorkspaceFile,
 } from '../../../../api/base/v1/ai_file'
 import { defAiPluginService } from '../../../../api/base/v1/ai_plugin'
+import { defAiMemoryService } from '../../../../api/base/v1/ai_memory'
 import { AiFileView, type AiFile } from '../../../../rpc/base/v1/ai_file'
 import { Terminal } from '../../../../rpc/base/v1/ai_tool'
 import type { AiAutomation, AiAutomationRun } from '../../../../rpc/base/v1/ai_automation'
 import type { AiPlugin, AiPluginConnection, AiPluginTool } from '../../../../rpc/base/v1/ai_plugin'
 import type { AiKnowledgeOption } from '../../../../rpc/base/v1/ai_knowledge'
 import type { AiProviderModelOption } from '../../../../rpc/base/v1/ai_provider'
+import {
+  AiMemoryDecision,
+  AiMemoryScopeType,
+  type AiMemory,
+} from '../../../../rpc/base/v1/ai_memory'
 import { resolveModelDisplayName } from '../modelDisplay'
 import {
   type AiWorkspaceView,
@@ -49,6 +55,7 @@ const pluginFilter = ref('')
 const loading = ref(true)
 const errorText = ref('')
 const tasks = ref<AiAutomation[]>([])
+const memories = ref<AiMemory[]>([])
 const runs = ref<AiAutomationRun[]>([])
 const files = ref<AiFile[]>([])
 const plugins = ref<AiPlugin[]>([])
@@ -143,7 +150,22 @@ async function request<T>(operation: () => Promise<T>, apply: (value: T) => void
 /** 刷新只读工作区，文件列表页单独维护分页和分类数量。 */
 async function load() {
   clearTimeout(searchTimer)
-  if (props.view === 'automations') {
+  if (props.view === 'memory') {
+    await request(
+      () =>
+        defAiMemoryService.PageAiMemory({
+          page_num: 1,
+          page_size: 50,
+          status: 0,
+          scope_type: AiMemoryScopeType.AI_MEMORY_SCOPE_TYPE_USER,
+          memory_type: 0,
+          keyword: keyword.value,
+        }),
+      (value) => {
+        memories.value = value.memories || []
+      },
+    )
+  } else if (props.view === 'automations') {
     if (recordsTask.value) {
       const id = recordsTask.value.id
       await request(
@@ -267,6 +289,24 @@ async function load() {
       },
     )
   }
+}
+
+/** 处理移动端候选记忆决策。 */
+async function decideMemory(item: AiMemory, decision: AiMemoryDecision) {
+  await defAiMemoryService.DecideAiMemory({ id: item.id, version: item.version, decision, reason: '' })
+  await load()
+}
+
+/** 删除移动端当前可见的记忆。 */
+async function deleteMemory(item: AiMemory) {
+  await defAiMemoryService.DeleteAiMemory({ id: item.id, version: item.version, reason: t('system.ai.memory.delete_reason') })
+  await load()
+}
+
+/** 清空当前用户的个人记忆。 */
+async function clearMemories() {
+  await defAiMemoryService.ClearAiMemory({ scope_type: AiMemoryScopeType.AI_MEMORY_SCOPE_TYPE_USER, scope_id: '', reason: t('system.ai.memory.clear_reason') })
+  await load()
 }
 
 /** 仅在文件列表还有下一页时追加。 */
@@ -457,7 +497,36 @@ defineExpose({ goBack })
           </button></view
         >
         <view v-if="loading" class="ai-workspace-meta">{{ t('system.ai.workspace.loading') }}</view>
-        <template v-if="view === 'automations'">
+        <template v-if="view === 'memory'">
+          <view class="ai-workspace-actions"
+            ><button class="ai-workspace-button is-primary" :disabled="loading" @tap="clearMemories">
+              {{ t('system.ai.memory.clear') }}</button
+            ></view
+          >
+          <view v-for="item in memories" :key="item.id" class="ai-workspace-card">
+            <view class="ai-workspace-head"
+              ><view class="ai-workspace-title">{{ item.display_content }}</view
+              ><text class="ai-workspace-tag">{{ t(`system.ai.memory.status.${item.status === 1 ? 'candidate' : item.status === 2 ? 'active' : 'other'}`) }}</text></view
+            >
+            <view class="ai-workspace-meta">{{ item.memory_key }}</view>
+            <view class="ai-workspace-actions"
+              ><button
+                v-if="item.status === 1"
+                class="ai-workspace-button is-primary"
+                @tap="decideMemory(item, AiMemoryDecision.AI_MEMORY_DECISION_CONFIRM)"
+              >{{ t('system.ai.memory.confirm') }}</button
+              ><button
+                v-if="item.status === 1"
+                class="ai-workspace-button"
+                @tap="decideMemory(item, AiMemoryDecision.AI_MEMORY_DECISION_REJECT)"
+              >{{ t('system.ai.memory.reject') }}</button
+              ><button class="ai-workspace-button" @tap="deleteMemory(item)">{{ t('common.action.delete') }}</button
+            ></view
+            >
+          </view>
+          <view v-if="!loading && !memories.length" class="ai-workspace-empty">{{ t('system.ai.memory.empty') }}</view>
+        </template>
+        <template v-else-if="view === 'automations'">
           <view v-if="selectedRun" class="ai-workspace-card">
             <view class="ai-workspace-head"
               ><view class="ai-workspace-title">{{ selectedRun.configuration?.name }}</view

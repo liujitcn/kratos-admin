@@ -715,6 +715,7 @@ function resolveMessageActions(item: ChatMessageItem): MessageActionOption[] {
     if (!approvalOutcome(item)) actions.push({ key: "branch", label: t("system.ai.chat.action.create_branch"), icon: GitBranch });
     if (item.content) {
       actions.push({ key: "speak", label: t(item.speaking ? "system.ai.chat.action.stop_speaking" : "system.ai.chat.action.speak"), icon: Volume2 });
+      actions.push({ key: "remember", label: t("system.ai.memory.action.remember"), icon: Collection });
     }
   }
   if (item.content) actions.unshift(copy);

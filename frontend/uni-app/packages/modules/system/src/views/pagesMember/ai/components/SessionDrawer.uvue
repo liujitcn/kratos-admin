@@ -85,6 +85,16 @@ function formatSessionTime(session: AiSession) {
       </button>
       <button
         class="session-workspace"
+        :class="{ 'is-active': view === 'memory' }"
+        @tap="emit('workspace', 'memory')"
+      >
+        <uni-icons type="flag-filled" size="22" :color="mutedIconColor" /><text
+          class="session-workspace__label"
+          >{{ t('system.ai.workspace.memory') }}</text
+        >
+      </button>
+      <button
+        class="session-workspace"
         :class="{ 'is-active': view === 'plugins' }"
         @tap="emit('workspace', 'plugins')"
       >

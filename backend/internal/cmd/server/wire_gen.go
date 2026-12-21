@@ -255,7 +255,7 @@ func NewApp(ctx *bootstrap.Context) (*kratos.App, func(), error) {
 		return nil, nil, err
 	}
 	sseSSE, cleanup8 := sse.NewSSE(authenticator, userToken, sseRegistry, sseServer)
-	adminTasks, cleanup9, err := backend.NewTasks(dispatcher, v2, baseCase, i18nI18n, sseSSE)
+	adminTasks, cleanup9, err := backend.NewTasks(structuredModels, dispatcher, v2, baseCase, i18nI18n, sseSSE)
 	if err != nil {
 		cleanup8()
 		cleanup7()

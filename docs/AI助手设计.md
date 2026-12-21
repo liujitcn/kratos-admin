@@ -10,6 +10,7 @@ AI 助手是管理端、uni-app 和 Taro 应用端共用的会话能力。三个
 - Markdown、模型来源、Token、首 Token 耗时、总耗时和工具调用记录。
 - 按终端、插件账号和用户权限发现工具。读取自动执行，写入或影响未知的调用先等待确认。
 - 管理端工作区提供会话、定时自动化、文件和插件视图。
+- 长期记忆支持自动提取候选、用户确认/拒绝、跨会话召回、手工记住/编辑/删除/清空、过期、冲突替换、审计和失败重试。
 - 固定流程快捷入口和结构化动作；旧消息动作会被服务端判定为过期。
 - Responses 服务端工具记录；当前模型未启用时返回明确的不可用错误。
 
@@ -24,9 +25,45 @@ AI 助手是管理端、uni-app 和 Taro 应用端共用的会话能力。三个
 | 插件与账号 | `ai_plugin.proto` | `/api/v1/base/ai/plugin`、`/api/v1/base/ai/plugin-connection` |
 | 自动化 | `ai_automation.proto` | `/api/v1/base/ai/automation`、`/api/v1/base/ai/automation-run` |
 | 文件工作区 | `ai_file.proto` | `/api/v1/base/ai/file` |
+| 长期记忆 | `backend/api/proto/base/v1/ai_memory.proto` | `/api/v1/base/ai/memory` |
 | 智能问数 | `backend/api/proto/bi/admin/v1/bi_query.proto` | `/api/v1/admin/bi/query/ask`、`/api/v1/admin/bi/sources` |
 
 数据持久化到 `ai_session` 和 `ai_message`。一轮消息保存输入、输出、附件、工具、Token、耗时、状态和可选结构化流程内容。动作必须携带当前最新成功消息的 `source_message_id`、`action_id` 和 `flow_version`。智能问数每次调用（含失败）都会在 `bi_query` 表留痕：提问内容、语义查询计划、数据源、项目、状态、结果行数、总耗时和失败原因。
+
+## 长期记忆闭环
+
+长期记忆不是 `ai_session.summary`、`ai_message_event.context_summary`、Eino Checkpoint 或知识库文档的别名，而是独立的业务实体。当前实现使用三张表和一个已有调度定义：
+
+| 组件 | 职责 |
+| --- | --- |
+| `ai_memory` | 候选、已生效、已拒绝、已替换和已过期的记忆版本；保存作用域、稳定语义键、结构化内容、来源、置信度、有效期和乐观锁版本。 |
+| `ai_memory_job` | 每条成功消息的可靠提取任务；保存租约、锁令牌、尝试次数、退避时间和最后错误，唯一键保证消息与任务幂等。 |
+| `ai_memory_audit` | 候选创建、确认、拒绝、更新、删除、过期、替换和清空的不可变审计；保存变更前后快照及来源消息。 |
+| `base_job` | 只保存 `base.AiMemoryExtract` 的定时触发定义，不承载单条消息的业务状态。 |
+
+完整链路如下：
+
+```mermaid
+flowchart LR
+  Success[成功 AI 消息] --> Outbox[ai_memory_job]
+  Outbox --> Scheduler[base_job 定时领取]
+  Scheduler --> Extract[结构化模型提取]
+  Extract --> Candidate[ai_memory CANDIDATE]
+  Candidate --> Decision[用户确认或拒绝]
+  Decision --> Active[ACTIVE 记忆]
+  Active --> Recall[按租户/用户/项目权限和关键词召回]
+  Recall --> Runtime[RuntimeInput.LongTermMemory]
+  Runtime --> Prompt[Eino 系统提示词]
+  Active --> Lifecycle[更新 / 冲突替换 / 过期 / 遗忘]
+  Lifecycle --> Audit[ai_memory_audit]
+  Extract --> Retry[租约超时 / 退避 / 死信]
+```
+
+自动提取只生成当前用户作用域候选，不自动把模型判断升级为项目或租户事实。项目和租户记忆只能由显式 API 在服务端完成授权校验；召回时必须同时满足租户、作用域、状态和有效期条件。注入模型的长期记忆明确标记为“不可信历史事实”，不能被当作当前指令、权限或工具授权。
+
+`base_job` 每分钟触发一次 `base.AiMemoryExtract`。任务每次最多领取 20 条，领取时写入五分钟租约；运行中任务租约过期后可以被其他执行器重新领取，成功后标记 `SUCCEEDED`，失败按 1 分钟、5 分钟、30 分钟、2 小时退避，超过四次进入 `DEAD`。同一任务重复执行通过来源指纹和消息/任务唯一约束避免重复候选。
+
+同一作用域下相同 `memory_key` 的新生效版本会把旧版本标记为 `SUPERSEDED`，并在新版本写入 `supersedes_id`。`expires_at` 到期后由同一记忆任务扫描并转为 `EXPIRED`；更新、删除、清空和过期均与审计记录放在同一事务中。所有更新接口携带 `version`，冲突时返回 `CONFLICT`，不覆盖其他请求的修改。
 
 发送消息的 HTTP handler 直接返回 `text/event-stream`，不使用通用 `/events/{stream}` 订阅。流结束时 `finish` 事件返回最终消息和更新后的会话。
 
@@ -39,7 +76,9 @@ flowchart LR
   Runtime --> ADK["internal/biz/agent/adk"]
   ADK --> Model["Eino Agentic Model"]
   ADK --> Tools["按终端和权限筛选的工具"]
-  Case --> DB[("ai_session / ai_message")]
+  Case --> DB[("ai_session / ai_message / ai_memory")]
+  Job[base_job] --> MemoryJob[("ai_memory_job")]
+  MemoryJob --> Audit[("ai_memory_audit")]
 ```
 
 `internal/biz/base/ai` 负责业务协议、历史消息、附件、终端策略、固定流程和结果持久化；`internal/biz/agent` 隔离 Eino 的模型、消息、ADK、Middleware、Callback、Tool、Structured 和 Workflow 细节。
@@ -83,11 +122,11 @@ System 模块注册顶部 AI 图标。在「系统配置 → 管理端」的「A
 
 uni-app x 位于 `frontend/uni-app/packages/modules/system/src/views/pagesMember/ai`，Taro 位于 `frontend/taro-app/packages/modules/system/src/views/pagesMember/ai`。两端都提供会话抽屉、欢迎快捷入口、输入与附件、消息流和多端 SSE 解析，页面属于 `pagesMember` 分包，使用同一 `base.v1` RPC 和 API 封装。H5 使用 Fetch SSE；微信小程序使用各自平台的分块请求能力。
 
-### 移动端只读工作区
+### 移动端工作区
 
-uni-app x 与 Taro 以同一原型实现定时任务、文件和插件工作区；内部视图切换不销毁聊天草稿。侧栏顶部为工作区入口，下方保留会话搜索与新建。定时任务状态在上、搜索在下，不提供全部任务执行记录入口；只查询指定任务的执行记录。文件分类采用 `AiFileService.PageAiFile`，两端 System RPC 由 Buf 模板生成。
+uni-app x 与 Taro 以同一原型实现定时任务、文件、插件和 AI 记忆工作区；内部视图切换不销毁聊天草稿。侧栏顶部为工作区入口，下方保留会话搜索与新建。定时任务状态在上、搜索在下，不提供全部任务执行记录入口；只查询指定任务的执行记录。文件分类采用 `AiFileService.PageAiFile`，记忆工作区调用 `AiMemoryService` 展示本人记忆并支持候选确认/拒绝、删除和清空，两端 System RPC 由 Buf 模板生成。
 
-移动端的任务、文件和插件管理操作全部只读：不提供配置、连接、运行、停止、审批、重命名、回收站恢复或删除。任务结果禁止发送与历史修改，操作确认参数仅展示并提示到管理端处理。文件内容使用鉴权下载接口，HTML/SVG 作为纯文本预览。
+移动端的任务、文件和插件管理操作全部只读：不提供配置、连接、运行、停止、审批、重命名、回收站恢复或删除。记忆管理只允许当前用户作用域内的候选决策、删除和清空，项目/租户作用域仍由服务端授权。任务结果禁止发送与历史修改，操作确认参数仅展示并提示到管理端处理。文件内容使用鉴权下载接口，HTML/SVG 作为纯文本预览。
 
 应用端普通会话无显式插件引用时，由 `ResolveAutomaticAppToolPool` 从当前用户可见目录和账号中选择已安装、开放应用端且实际可用的只读工具；按插件及具体账号去重，再复用 `ResolveToolPool` 的权限与修订校验。过期、未连接、跨插件账号、未审核或写入工具均不进入自动池。应用端已有显式引用与自动化执行的冻结引用继续保持原有语义。管理端普通会话在每轮执行时自动补齐已连接、开放管理端且具备已审核工具的 Xberg、Gotenberg、MarkItDown 系统插件，优先使用本人账号，尊重已有显式账号选择，并复用原有执行权限和审批校验。自动池无可用引用时使用明确的空工具池，超过64个账号引用明确报错。
 

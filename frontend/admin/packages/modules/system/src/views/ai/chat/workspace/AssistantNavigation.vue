@@ -162,7 +162,7 @@
 </template>
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { Files } from "@element-plus/icons-vue";
+import { Collection, Files } from "@element-plus/icons-vue";
 import { t } from "@liujitcn/kratos-admin-core";
 import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import SessionPanel from "@liujitcn/kratos-admin-system/components/AiSessionPanel/index.vue";
@@ -192,6 +192,7 @@ const functions = computed(() => [
   { key: "chat" as const, label: t("system.ai.workspace.chat"), icon: ChatDotRound },
   { key: "files" as const, label: t("system.ai.workspace.files"), icon: Files },
   { key: "automations" as const, label: t("system.ai.workspace.automations"), icon: Timer },
+  { key: "memory" as const, label: t("system.ai.workspace.memory"), icon: Collection },
   { key: "plugins" as const, label: t("system.ai.workspace.plugins"), icon: Grid }
 ]);
 const currentLabel = computed(() => functions.value.find(item => item.key === props.view)?.label);

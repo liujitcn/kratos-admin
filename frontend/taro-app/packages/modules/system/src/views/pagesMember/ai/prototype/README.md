@@ -1,6 +1,6 @@
 # Taro AI 助手侧栏原型
 
-基于当前 Taro AI 页面的交互原型，在历史会话抽屉顶部增加“定时任务、文件、插件”入口，保留现有导航栏、对话气泡、输入框、底部导航、搜索框和会话卡片。输入框紧贴底部导航上方。
+基于当前 Taro AI 页面的交互原型，在历史会话抽屉顶部增加“定时任务、文件、记忆、插件”入口，保留现有导航栏、对话气泡、输入框、底部导航、搜索框和会话卡片。输入框紧贴底部导航上方。
 
 预览服务直接编译当前仓库的主题和组件 SCSS，并使用 Taro 自带 `postcss-pxtransform` 完成 750px 设计稿到 H5 rem 的转换。示例数据仅存在内存，不接后端，不修改正式组件。
 
@@ -11,7 +11,7 @@ node frontend/taro-app/packages/modules/system/src/views/pagesMember/ai/prototyp
 打开 <http://127.0.0.1:4174/?drawer=1>。保留当前 Taro H5 导航栏右侧的历史按钮，通过该按钮展开左侧抽屉。画布外的评审按钮用于切换明亮/暗黑，属于原型控件。
 
 - `?drawer=1`：默认展开侧栏。
-- `?view=automations`、`?view=files`、`?view=plugins`：预览管理页。
+- `?view=automations`、`?view=files`、`?view=memory`、`?view=plugins`：预览管理页。
 - `?theme=dark`：预览 Taro 暗色主题。
 
 使用 workspace 已安装的 Sass、PostCSS 和 Taro 编译依赖；无需安装其他依赖。修改源样式后重启预览服务。
@@ -23,6 +23,7 @@ node frontend/taro-app/packages/modules/system/src/views/pagesMember/ai/prototyp
 | 定时任务 | 搜索、状态筛选、计划配置、下次执行时间、执行记录、冻结配置详情、只读结果及待确认信息 |
 | 文件 | 全部/上传/生成/回收站分类和数量、搜索、活动文件预览与下载、回收站文件信息 |
 | 插件 | 目录及可见范围筛选、插件详情、启用状态和开放终端、连接账号状态与授权范围、工具参数及现有调用策略 |
+| 记忆 | 查看本人已生效记忆的内容、类型和最近更新时间 |
 
 三个管理区均不提供新增、编辑、删除、上传、恢复、连接、启停、执行、审批等写操作入口，对应处理逻辑一并移除。
 

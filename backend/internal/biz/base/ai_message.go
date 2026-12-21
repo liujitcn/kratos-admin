@@ -58,8 +58,10 @@ type AiMessageCase struct {
 	*biz.BaseCase
 	tx                data.Transaction
 	aiMessageRepo     *data.AiMessageRepository
+	aiMemoryJobRepo   *data.AiMemoryJobRepository
 	aiApprovalRepo    *data.AiToolApprovalRepository
 	aiSessionCase     *AiSessionCase
+	aiMemoryCase      *AiMemoryCase
 	baseUserCase      *BaseUserCase
 	aiRuntime         *ai.Runtime
 	aiPluginCase      *AiPluginCase
@@ -74,8 +76,10 @@ func NewAiMessageCase(
 	baseCase *biz.BaseCase,
 	tx data.Transaction,
 	aiMessageRepo *data.AiMessageRepository,
+	aiMemoryJobRepo *data.AiMemoryJobRepository,
 	aiApprovalRepo *data.AiToolApprovalRepository,
 	aiSessionCase *AiSessionCase,
+	aiMemoryCase *AiMemoryCase,
 	baseUserCase *BaseUserCase,
 	aiRuntime *ai.Runtime,
 	aiKnowledgeEngine *ai.KnowledgeEngine,
@@ -87,8 +91,10 @@ func NewAiMessageCase(
 		BaseCase:          baseCase,
 		tx:                tx,
 		aiMessageRepo:     aiMessageRepo,
+		aiMemoryJobRepo:   aiMemoryJobRepo,
 		aiApprovalRepo:    aiApprovalRepo,
 		aiSessionCase:     aiSessionCase,
+		aiMemoryCase:      aiMemoryCase,
 		baseUserCase:      baseUserCase,
 		aiRuntime:         aiRuntime,
 		aiKnowledgeEngine: aiKnowledgeEngine,
@@ -396,6 +402,9 @@ func (c *AiMessageCase) prepareNewAiMessage(ctx context.Context, req *basev1.Sen
 		ModelName:        selection.ModelName,
 		KnowledgeBaseIDs: req.GetKnowledgeBaseIds(),
 	}
+	if c.aiRuntime != nil && action != nil && c.aiRuntime.IsFixedFlowEntryAction(session.Terminal, action.GetFlow(), action.GetType()) {
+		inputContent.FixedFlow = true
+	}
 	message := &models.AiMessage{
 		TenantID:      session.TenantID,
 		SessionID:     session.ID,
@@ -643,6 +652,12 @@ func (c *AiMessageCase) generateAiReply(
 			ProviderID: providerID, ModelName: modelName, Content: content,
 			History: history, Attachments: aiAttachments,
 		}
+		if c.aiMemoryCase != nil {
+			input.LongTermMemory, err = c.aiMemoryCase.BuildMemoryContext(ctx, content, 0)
+			if err != nil {
+				return nil, err
+			}
+		}
 		var reply *ai.Response
 		reply, err = c.runManagedShortcut(ctx, session, input, storedInput.ShortcutAction, storedInput.ShortcutResult)
 		if err != nil {
@@ -677,6 +692,12 @@ func (c *AiMessageCase) generateAiReply(
 			Content:      content,
 			History:      history,
 			Attachments:  aiAttachments,
+		}
+		if c.aiMemoryCase != nil {
+			input.LongTermMemory, err = c.aiMemoryCase.BuildMemoryContext(ctx, content, 0)
+			if err != nil {
+				return nil, err
+			}
 		}
 		input.ContextSummary, err = c.loadAiContextSummary(ctx, session)
 		if err != nil {
@@ -859,7 +880,10 @@ func (c *AiMessageCase) finishAiMessage(
 		if updateErr != nil {
 			return updateErr
 		}
-		return c.finishAiMessageEvent(txCtx, session, updated)
+		if updateErr = c.finishAiMessageEvent(txCtx, session, updated); updateErr != nil {
+			return updateErr
+		}
+		return c.createAiMemoryJob(txCtx, session, updated)
 	})
 	if err != nil {
 		return err
@@ -1807,6 +1831,34 @@ func (c *AiMessageCase) finishAiMessageEvent(ctx context.Context, session *model
 		return err
 	}
 	execution.TerminalID = strconv.FormatInt(item.ID, 10)
+	return nil
+}
+
+// createAiMemoryJob 为成功消息创建幂等的长期记忆提取任务。
+func (c *AiMessageCase) createAiMemoryJob(ctx context.Context, session *models.AiSession, message *models.AiMessage) error {
+	input := ai.ParseInputContent(message.InputContent)
+	if c.aiMemoryJobRepo == nil || message.Status != int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_SUCCESS) || session.AutomationRunID > 0 || input.FixedFlow || strings.TrimSpace(input.Content) == "" {
+		return nil
+	}
+	now := time.Now()
+	job := &models.AiMemoryJob{
+		ID:            id.GenSnowflakeID(),
+		TenantID:      session.TenantID,
+		UserID:        session.UserID,
+		SessionID:     session.ID,
+		MessageID:     message.ID,
+		JobType:       aiMemoryJobTypeExtract,
+		Status:        aiMemoryJobStatusPending,
+		Attempts:      0,
+		NextAttemptAt: now,
+		LockToken:     "",
+		LastError:     "",
+		CreatedAt:     now,
+		UpdatedAt:     now,
+	}
+	if err := c.aiMemoryJobRepo.Create(ctx, job); err != nil && !errorsx.IsDuplicateKey(err) {
+		return err
+	}
 	return nil
 }
 

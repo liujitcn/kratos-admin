@@ -330,6 +330,7 @@ export function markAIMessageRegenerating(current: ChatMessageItem[], sessionID:
       fallback_reason: "",
       blocks: item.blocks?.filter(block => block.type === "branch_origin"),
       attachments: [],
+      sendError: undefined,
       recovery: undefined,
       token: normalizeToken(),
       tools: [],

@@ -8,7 +8,7 @@
       :mobile="mobile"
       :view="assistantView"
       :pending="pendingAutomationCount"
-      @view="assistantView = $event"
+      @view="handleAssistantView"
       @change="handleSessionChange"
       @action="handleSessionAction"
       @create="handleCreateSession"
@@ -85,6 +85,7 @@
       @refresh="loadPlugins"
       @select="addSessionPlugin"
     />
+    <AiMemoryPanel v-show="assistantView === 'memory'" />
   </div>
 </template>
 
@@ -101,6 +102,8 @@ import { defAiSessionService } from "@liujitcn/kratos-admin-system/api/base/v1/a
 import { defAiToolService } from "@liujitcn/kratos-admin-system/api/base/v1/ai_tool";
 import { defAiModelService } from "@liujitcn/kratos-admin-system/api/base/v1/ai_provider";
 import { defAiKnowledgeService } from "@liujitcn/kratos-admin-system/api/base/v1/ai_knowledge";
+import { defAiMemoryService } from "@liujitcn/kratos-admin-system/api/base/v1/ai_memory";
+import { serializeRememberedContent } from "@liujitcn/kratos-admin-system/components/ai/memory";
 import type { AiAction } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_message";
 import type { AiSession } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_session";
 import type { AiShortcut } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_tool";
@@ -115,6 +118,7 @@ import { defAiAutomationService } from "@liujitcn/kratos-admin-system/api/base/v
 import type { AiPlugin, AiPluginConnection, AiPluginSelection } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_plugin";
 import { useAiChatStream } from "@liujitcn/kratos-admin-system/components/ai/useAiChatStream";
 import AssistantNavigation from "./workspace/AssistantNavigation.vue";
+import AiMemoryPanel from "../memory/index.vue";
 import AutomationPanel from "@liujitcn/kratos-admin-system/components/ai/workspace/AutomationPanel.vue";
 import FilePanel from "@liujitcn/kratos-admin-system/components/ai/workspace/FilePanel.vue";
 import PluginPanel from "@liujitcn/kratos-admin-system/components/ai/workspace/PluginPanel.vue";
@@ -139,6 +143,7 @@ import {
   saveModelSelection
 } from "@liujitcn/kratos-admin-system/components/AiModelSelector/modelSelection";
 import type { ChatMessageAction, ChatMessageEditPayload, ChatMessageItem, SessionAction, SubmitPayload } from "./types";
+import { AiMemoryScopeType, AiMemoryType } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_memory";
 
 defineOptions({
   name: "AiChat"
@@ -217,6 +222,11 @@ const aiFlowBlockRenderers = getAdminAiFlowBlockRenderers();
 /** 将外部入口的查询参数转换为助手工作区视图。 */
 function resolveAssistantView(value: unknown): AssistantView {
   return typeof value === "string" && isAssistantView(value) ? value : "chat";
+}
+
+/** 切换助手工作台功能。 */
+function handleAssistantView(view: AssistantView) {
+  assistantView.value = view;
 }
 
 /** 读取当前账号、入口和标签页上次打开的位置。 */
@@ -335,7 +345,34 @@ async function handleMessageAction(payload: { action: ChatMessageAction; item: C
     handleSpeakMessage(payload.item);
     return;
   }
+  if (payload.action === "remember") {
+    await handleRememberMessage(payload.item);
+    return;
+  }
   await handleRetryMessage(payload.item);
+}
+
+/** 将用户明确选择的助手回复保存为个人长期记忆。 */
+async function handleRememberMessage(item: ChatMessageItem) {
+  if (item.role !== "ai" || !item.content || item.localOnly || !/^[1-9]\d*$/.test(String(item.id))) return;
+  try {
+    await confirmAction(t("system.ai.memory.confirm.remember"));
+  } catch {
+    return;
+  }
+  await defAiMemoryService.CreateAiMemory({
+    scope_type: AiMemoryScopeType.AI_MEMORY_SCOPE_TYPE_USER,
+    scope_id: "",
+    memory_type: AiMemoryType.AI_MEMORY_TYPE_FACT,
+    memory_key: `assistant_message_${item.id}`.slice(0, 128),
+    content_json: serializeRememberedContent(item.content, String(item.id)),
+    display_content: item.content.slice(0, 2000),
+    importance: 50,
+    expires_at: undefined,
+    source_session_id: activeSessionID.value,
+    source_message_id: String(item.id)
+  });
+  ElMessage.success(t("system.ai.memory.message.remembered"));
 }
 
 /** 编辑当前用户消息文本，并重新生成同一轮助手输出。 */
@@ -455,6 +492,7 @@ async function handleRetryMessage(item: ChatMessageItem) {
       }
       if (await sendAiPayload(payload)) {
         messages.value[sessionID] = (messages.value[sessionID] ?? []).filter(message => message.key !== item.key);
+        delete drafts.value[sessionID];
       }
       return;
     }
@@ -478,6 +516,7 @@ async function handleRetryMessage(item: ChatMessageItem) {
     const current = messages.value[sessionID] ?? [];
     messages.value[sessionID] = replacePendingMessages(current, normalizeMessageList(response.messages));
     if (response.session) upsertSession(normalizeSession(response.session));
+    if (item.role === "user") delete drafts.value[sessionID];
     ElMessage.success(item.role === "user" ? t("system.ai.chat.message.resent") : t("system.ai.chat.message.regenerated"));
   } catch (error) {
     if (item.role !== "user") await loadMessages(sessionID, { force: true });

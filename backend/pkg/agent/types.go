@@ -205,6 +205,8 @@ type RuntimeInput struct {
 	ModelName string
 	// Summary 是会话列表展示摘要，不是长期模型记忆。
 	Summary string
+	// LongTermMemory 是经过权限、相关性和预算过滤后的长期记忆，不代表当前指令或工具授权。
+	LongTermMemory string
 	// KnowledgeContext 知识库检索注入的上下文，非空时追加到系统提示词。
 	KnowledgeContext string
 	// Content 本轮用户文本内容。

@@ -83,6 +83,21 @@ test("AI聊天模型选择器位于输入框操作区，空态和会话态共用
   assert.match(sender, /"model-change": \[providerId: number, modelName: string\]/);
 });
 
+test("AI聊天重试清理生成错误与当前草稿", async () => {
+  const [message, chat, bi] = await Promise.all([
+    readSource("src/views/ai/chat/message.ts"),
+    readSource("src/views/ai/chat/index.vue"),
+    readSource("../bi/src/components/BiAssistantWorkbench.vue")
+  ]);
+
+  assert.match(message, /blocks: item\.blocks\?\.filter\(block => block\.type === "branch_origin"\),[\s\S]*?sendError: undefined,/);
+  assert.match(chat, /messages\.value\[sessionID\] = \(messages\.value\[sessionID\] \?\? \[\]\)\.filter\(message => message\.key !== item\.key\);[\s\S]*?delete drafts\.value\[sessionID\];/);
+  assert.match(chat, /if \(item\.role === "user"\) delete drafts\.value\[sessionID\];/);
+  assert.match(bi, /if \(item\.role === "ai"\) messages\.value\[id\] = markAIMessageRegenerating\(/);
+  assert.match(bi, /if \(accepted\) \{[\s\S]*?delete drafts\.value\[id\];/);
+  assert.match(bi, /if \(succeeded && item\.role === "user"\) delete drafts\.value\[id\];/);
+});
+
 test("AI输入框在附件图标旁展示操作提示，包括启用快捷提问时", async () => {
   const sender = await readSource("src/views/ai/chat/components/ChatComposer.vue");
 
@@ -587,7 +602,7 @@ test("角色权限树默认展开且可切换父子联动", async () => {
   assert.match(source, /:check-strictly="!parentChildLinked"/);
   assert.match(source, /const parentChildLinked = ref\(false\)/);
   assert.match(source, /handelParentChildLinkedChange/);
-  assert.match(source, /checkStrictly: true/);
+  assert.match(source, /checkStrictly: false/);
   assert.match(source, /defaultExpandAll: true/);
   assert.match(source, /menus: \[\]/);
   assert.match(source, /formData\.menus = \[\]/);

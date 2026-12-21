@@ -24,6 +24,10 @@ export function createDemoData() {
     { id: 'generated-summary', name: '会议行动项.txt', size: 1890, source: 'generated', createdAt: now - 86400000, trashed: false, type: 'text/plain', content: '会议行动项\n1. 完成接口回归测试。\n2. 确认发布负责人。\n3. 周五前更新项目风险清单。' },
     { id: 'trashed-note', name: '旧版会议纪要.md', size: 3100, source: 'uploaded', createdAt: now - 604800000, trashed: true, type: 'text/markdown', content: '# 旧版会议纪要\n\n此版本已被新版会议纪要替代。' },
   ]
+  const memories = [
+    { id: 'memory-language', key: 'preferred_language', type: '用户偏好', content: '默认使用中文回答。', updatedAt: now - 1800000 },
+    { id: 'memory-project', key: 'project_context', type: '项目背景', content: '当前项目包含用户管理、数据分析与消息提醒功能。', updatedAt: now - 86400000 },
+  ]
   const tools = [
     { id: 'query', pluginId: 'business', name: '查询项目数据', description: '查询当前身份可见的项目指标和趋势。', effect: 'read', allowed: true, schema: { type: 'object', properties: { question: { type: 'string', description: '需要分析的问题' } }, required: ['question'] }, prompts: '先确认时间范围和项目范围。' },
     { id: 'read-file', pluginId: 'files', name: '读取文件', description: '读取对话附件和有权访问的文件内容。', effect: 'read', allowed: true, schema: { type: 'object', properties: { file_id: { type: 'string' } }, required: ['file_id'] }, prompts: '' },
@@ -48,7 +52,7 @@ export function createDemoData() {
     { id: 'session-plan', title: '本周工作计划', summary: '帮我整理本周的工作安排', updatedAt: now - 86400000, model: 'GPT 6.1 Sol', knowledge: [], messages: [{ id: 'plan-user', role: 'user', text: '帮我整理本周的工作安排' }, { id: 'plan-ai', role: 'ai', text: '建议优先完成接口回归测试，再安排页面验收和发布准备。', model: 'GPT 6.1 Sol', activities: [], files: [] }] },
     { id: 'session-weekly', title: '每周项目周报', summary: '已生成每周项目周报', updatedAt: now - 3600000, model: 'GPT 6.1 Sol', knowledge: ['项目资料'], messages: [{ id: 'weekly-ai', role: 'ai', text: runs[0].output, model: 'GPT 6.1 Sol', activities: [{ name: '生成文件', description: '已保存每周项目周报.md' }], files: ['generated-weekly'] }] },
   ]
-  return { tasks, runs, files, plugins, connections, tools, sessions }
+  return { tasks, runs, files, memories, plugins, connections, tools, sessions }
 }
 
 /** 预览下一批触发时间，按任务的 IANA 时区计算。 */

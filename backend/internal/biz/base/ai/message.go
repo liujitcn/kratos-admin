@@ -27,6 +27,8 @@ type InputContentPayload struct {
 	ShortcutAction *basev1.AiAction `json:"shortcut_action,omitempty"`
 	// ShortcutResult 保存继续执行时从来源消息读取的结果。
 	ShortcutResult string `json:"shortcut_result,omitempty"`
+	// FixedFlow 表示本轮是没有用户自由输入的固定流程。
+	FixedFlow bool `json:"fixed_flow,omitempty"`
 	// BranchOrigin 随复制的锚点保存，独立于可以重新生成的输出。
 	BranchOrigin *dto.AiBranchOriginBlock `json:"branch_origin,omitempty"`
 }
