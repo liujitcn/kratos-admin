@@ -16,7 +16,8 @@
     <!-- 表格头部 操作按钮 -->
     <div v-if="showTableHeader" class="table-header">
       <div class="header-button-lf">
-        <slot name="tableHeader" :selected-list="selectedList" :selected-list-ids="selectedListIds" :is-selected="isSelected">
+        <slot name="tableHeader" :selected-list="selectedList" :selected-list-ids="selectedListIds" :is-selected="isSelected" />
+        <template v-if="visibleHeaderActions.length">
           <el-button
             v-for="action in visibleHeaderActions"
             :key="action.label"
@@ -27,7 +28,7 @@
           >
             {{ action.label }}
           </el-button>
-        </slot>
+        </template>
       </div>
       <div v-if="showToolButtonArea" class="header-button-ri">
         <slot name="toolButton">

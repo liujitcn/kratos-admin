@@ -240,6 +240,12 @@ func (m *Module) RegisterAgentTools(terminal string, tools ...agent.Tool) error 
 	return m.aiPluginCase.SyncBuiltinTools(context.Background())
 }
 
+// RegisterAIResponseBlockRule 注册宿主业务提供的 AI 响应块规则。
+func (m *Module) RegisterAIResponseBlockRule(rule ai.ResponseBlockRule) error {
+	ai.RegisterResponseBlockRule(rule)
+	return nil
+}
+
 // NewQueueConsumers 提供 Admin 自身投递事件的队列消费者集合。
 func NewQueueConsumers(baseMessageCase *biz.BaseMessageCase, logConsumer data.ConsumerFunc, mqttMessageConsumer mqttMessageConsumer) queue.Consumers {
 	return queue.Consumers{
