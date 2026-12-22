@@ -3,7 +3,6 @@ import type { GetSecretPublicKeyResponse } from "@/rpc/base/v1/secret_crypto";
 import type { SecretCrypto } from "@/rpc/common/v1/types";
 import type { ProFormField } from "@/components/ProForm/interface";
 import { t } from "@/locales";
-import * as portableCrypto from "asmcrypto.js";
 
 type PortableCrypto = typeof import("asmcrypto.js");
 
@@ -42,13 +41,18 @@ function getByPath(model: Record<string, any>, path: string) {
   return path.split(".").reduce((current, key) => (current == null ? current : current[key]), model as any);
 }
 
+/** 按需加载不支持 WebCrypto 时使用的兼容加密库，避免进入正常环境的首屏依赖。 */
+async function loadPortableCrypto(): Promise<PortableCrypto> {
+  return import("asmcrypto.js");
+}
+
 /** 使用已获取的临时公钥加密单个敏感值，供一次取钥加密多个字段的场景复用。 */
 export async function encryptWithPublicKey(publicKey: GetSecretPublicKeyResponse, value: string): Promise<SecretCrypto> {
   // 底层字段加密允许空字符串，系统配置使用它清除文件值；密码入口单独校验非空。
   const cryptoApi = globalThis.crypto;
   const isSecureContext = typeof window === "undefined" || window.isSecureContext;
   if (!cryptoApi?.subtle || !isSecureContext) {
-    return encryptPortableSecret(portableCrypto, value, publicKey);
+    return encryptPortableSecret(await loadPortableCrypto(), value, publicKey);
   }
   const subtleCrypto = getSubtleCrypto();
   const publicKeyKey = await subtleCrypto.subtle.importKey(
