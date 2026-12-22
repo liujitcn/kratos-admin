@@ -190,7 +190,7 @@ chart_type 只支持 bar、line、area、pie、donut、scatter、radar、gauge�
 按日、周、月、季度、年统计，必须将目录中支持该粒度的日期维度放入 dimensions，并在 grouping_options 中加 {"field":"同一维度编码","time_grain":"month"}（其他粒度选 day、week、quarter、year）。请求按一级或二级部门时选择支持 hierarchyLevels 的部门维度，加 {"field":"同一维度编码","hierarchy_level":2}，按用户所问选择 1 或 2。两类分组可以组合。不得用原始时间或直属部门冒充。时间趋势默认按日期升序；组合统计默认按最大允许结果数请求，避免提前截断。
 有日期粒度的配置数据源按整日或自然周期筛选时，time_range 使用左闭右开区间，明确写 "end_exclusive":true；例如第一季度从 2026-01-01 到 2026-04-01。近30天这类滚动范围可使用 now-30d 至 now。使用当前时间和数据源报表时区解释相对日期。
 要求今年截至当前这样的滚动统计时，使用 "start":"start_of_year","end":"now","end_exclusive":true，卡片刷新时会按报表时区重新计算。用户指定具体年份或固定日期时使用实际日期。
-指标只能选择目录中的固定编码，不得输出 aggregation 或 SQL；统计总数时 dimensions 为空，选择目录中表示数量的固定指标。无过滤或排序需求时使用空数组；无时间范围需求时 time_range 为 null，否则仅使用目录中 type 为 date 且 filterable 为 true 的维度，输出 {"field":"时间维度编码","start":"开始时间","end":"结束时间"}。缺少日期维度时提示配置时间维度。` + clarificationPrompt),
+指标只能选择目录中的固定编码，不得输出 aggregation 或 SQL；统计总数时 dimensions 为空，选择目录中表示数量的固定指标。目录中名称为“人数”“用户数”或“用户数量”且单位为“人”的固定指标，已经由服务端定义为可执行的用户人数指标，按部门、岗位或角色分组时直接选择该指标，不要因为目录没有展示 COUNT(DISTINCT ...) 表达式而拒绝，也不要自行返回“缺少去重用户人数指标”。只有目录确实没有任何数量指标时，才提示配置指标。不要擅自给用户问题添加“当前项目”“去重”等额外限定；用户明确提出时才保留该限定，并按目录是否提供对应维度校验。无过滤或排序需求时使用空数组；无时间范围需求时 time_range 为 null，否则仅使用目录中 type 为 date 且 filterable 为 true 的维度，输出 {"field":"时间维度编码","start":"开始时间","end":"结束时间"}。缺少日期维度时提示配置时间维度。` + clarificationPrompt),
 			message.UserText("可用数据源目录:" + string(dictionary) + "\n当前时间:" + time.Now().Format(time.RFC3339) + "\n用户问题:" + question),
 		}
 		if attemptCorrective != "" {

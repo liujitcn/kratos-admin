@@ -91,7 +91,7 @@
 
 <script setup lang="ts">
 import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { getCurrentLocale, resolveRequestErrorMessage, t } from "@liujitcn/kratos-admin-core";
@@ -652,6 +652,36 @@ async function ensureSessionsLoaded(force = false) {
   }
 }
 
+/** 将路由中的来源编号转换为安全的正整数编号。 */
+function routeID(value: unknown) {
+  return typeof value === "string" && /^[1-9]\d*$/.test(value) ? value : "";
+}
+
+/** 滚动并短暂高亮路由指定的来源消息。 */
+async function focusSourceMessage(value: unknown) {
+  const messageID = routeID(value);
+  if (!messageID) return;
+  await nextTick();
+  const element = document.querySelector<HTMLElement>(`[data-message-id="${messageID}"]`);
+  if (!element) return;
+  element.scrollIntoView({ behavior: "smooth", block: "center" });
+  element.classList.add("is-source-highlight");
+  window.setTimeout(() => element.classList.remove("is-source-highlight"), 2400);
+}
+
+/** 按来源链接切换到指定会话，并在消息已加载后定位来源消息。 */
+async function openSourceSessionFromRoute() {
+  const sessionID = routeID(route.query.session_id);
+  if (!sessionID) return;
+  if (!sessions.value.some(item => item.id === sessionID)) await ensureSessionsLoaded(true);
+  const session = sessions.value.find(item => item.id === sessionID);
+  if (!session) return;
+  assistantView.value = "chat";
+  activeSessionID.value = session.id;
+  await loadMessages(session.id, { force: true });
+  await focusSourceMessage(route.query.message_id);
+}
+
 /** 加载当前管理端可用快捷入口。 */
 async function loadAiShortcuts() {
   if (loadingShortcuts.value) return;
@@ -954,6 +984,11 @@ watch(
   value => void openNotificationResult(value)
 );
 
+watch(
+  () => [route.query.session_id, route.query.message_id] as const,
+  () => void openSourceSessionFromRoute()
+);
+
 // 记录当前工作区视图和已确认属于当前账号的会话编号。恢复仍以服务端返回的会话列表为准。
 watch([assistantView, activeSessionID], ([view, sessionID]) => {
   try {
@@ -973,6 +1008,7 @@ onMounted(async () => {
   void loadPlugins();
   void loadAiShortcuts();
   await ensureSessionsLoaded();
+  await openSourceSessionFromRoute();
   await openNotificationResult(route.query.run_id);
 });
 

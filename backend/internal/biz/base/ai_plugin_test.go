@@ -366,3 +366,51 @@ func TestInjectPdfStyleNoHead(t *testing.T) {
 		t.Fatalf("片段注入结果错误: %s", got)
 	}
 }
+
+// TestRestoreGotenbergPDFFilename 验证远端清洗文件名后恢复原始中文展示名。
+func TestRestoreGotenbergPDFFilename(t *testing.T) {
+	result := &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: `{"download_url":"http://192.168.60.83:18002/files/abc","filename":"-2026-12-22.pdf","bytes":123}`}}}
+	got := restoreGotenbergPDFFilename("gotenberg", "markdown_to_pdf", `{"filename":"用户岗位分布报告-2026-12-22.pdf"}`, result)
+	text := got.Content[0].(*mcp.TextContent).Text
+	var payload struct {
+		Filename string `json:"filename"`
+	}
+	if err := json.Unmarshal([]byte(text), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload.Filename != "用户岗位分布报告-2026-12-22.pdf" {
+		t.Fatalf("文件名 = %q", payload.Filename)
+	}
+}
+
+// TestRestoreGotenbergPDFFilenameUsesTitle 验证未显式指定文件名时使用标题恢复展示名。
+func TestRestoreGotenbergPDFFilenameUsesTitle(t *testing.T) {
+	result := &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: `{"download_url":"http://192.168.60.83:18002/files/abc","filename":"document.pdf"}`}}}
+	got := restoreGotenbergPDFFilename("gotenberg", "markdown_to_pdf", `{"title":"岗位报告"}`, result)
+	text := got.Content[0].(*mcp.TextContent).Text
+	var payload struct {
+		Filename string `json:"filename"`
+	}
+	if err := json.Unmarshal([]byte(text), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload.Filename != "岗位报告.pdf" {
+		t.Fatalf("文件名 = %q", payload.Filename)
+	}
+}
+
+// TestRestoreGotenbergPDFFilenameHTML 验证 HTML 转 PDF 同样恢复原始中文展示名。
+func TestRestoreGotenbergPDFFilenameHTML(t *testing.T) {
+	result := &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: `{"download_url":"http://192.168.60.83:18002/files/abc","filename":"-2026-12-22.pdf"}`}}}
+	got := restoreGotenbergPDFFilename("gotenberg", "html_to_pdf", `{"filename":"用户岗位分布报告-2026-12-22.pdf","html_content":"<h1>报告</h1>"}`, result)
+	text := got.Content[0].(*mcp.TextContent).Text
+	var payload struct {
+		Filename string `json:"filename"`
+	}
+	if err := json.Unmarshal([]byte(text), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload.Filename != "用户岗位分布报告-2026-12-22.pdf" {
+		t.Fatalf("文件名 = %q", payload.Filename)
+	}
+}

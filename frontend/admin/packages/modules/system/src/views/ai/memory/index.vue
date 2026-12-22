@@ -35,20 +35,27 @@
         <el-timeline-item v-for="item in audit.rows" :key="item.id" :timestamp="formatDate(item.created_at)">
           <div class="audit-title">{{ auditActionLabel(item.action) }}</div>
           <div v-if="item.reason" class="audit-reason">{{ item.reason }}</div>
-          <el-descriptions :column="1" border size="small">
-            <el-descriptions-item v-if="item.before_json" :label="t('system.ai.memory.audit.before')">
-              <pre>{{ item.before_json }}</pre>
-            </el-descriptions-item>
-            <el-descriptions-item v-if="item.after_json" :label="t('system.ai.memory.audit.after')">
-              <pre>{{ item.after_json }}</pre>
-            </el-descriptions-item>
-            <el-descriptions-item v-if="item.source_session_id" :label="t('system.ai.memory.audit.source_session')">{{
-              item.source_session_id
-            }}</el-descriptions-item>
-            <el-descriptions-item v-if="item.source_message_id" :label="t('system.ai.memory.audit.source_message')">{{
-              item.source_message_id
-            }}</el-descriptions-item>
-          </el-descriptions>
+          <section v-if="item.before_json" class="audit-content-block">
+            <div class="audit-content-label">{{ t("system.ai.memory.audit.before") }}</div>
+            <AiMarkdown :content="auditContent(item.before_json)" />
+          </section>
+          <section v-if="item.after_json" class="audit-content-block">
+            <div class="audit-content-label">{{ t("system.ai.memory.audit.after") }}</div>
+            <AiMarkdown :content="auditContent(item.after_json)" />
+          </section>
+          <div v-if="item.source_session_id" class="audit-source-actions">
+            <el-button link type="primary" @click="openSourceSession(item.source_session_id)">
+              {{ t("system.ai.memory.audit.source_session") }}
+            </el-button>
+            <el-button
+              v-if="item.source_message_id"
+              link
+              type="primary"
+              @click="openSourceSession(item.source_session_id, item.source_message_id)"
+            >
+              {{ t("system.ai.memory.audit.source_message") }}
+            </el-button>
+          </div>
         </el-timeline-item>
       </el-timeline>
     </el-drawer>
@@ -74,17 +81,20 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
+import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { CirclePlus, Delete, EditPen, Check, Close, Clock, DeleteFilled, Refresh } from "@element-plus/icons-vue";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
 import FormDialog from "@liujitcn/kratos-admin-core/components/Dialog/FormDialog.vue";
 import MarkdownEditor from "@liujitcn/kratos-admin-core/components/MarkdownEditor/index.vue";
 import CodeEditor from "@liujitcn/kratos-admin-core/components/CodeEditor/index.vue";
+import AiMarkdown from "../chat/components/AiMarkdown.vue";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import type { ProFormField, ProFormOption } from "@liujitcn/kratos-admin-core/components/ProForm/interface";
 import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { buildPageRequest } from "@liujitcn/kratos-admin-core/table";
-import { useGlobalStore, useUserStore } from "@liujitcn/kratos-admin-core/stores/runtime";
+import { useAuthStore, useConfigStore, useGlobalStore, useUserStore } from "@liujitcn/kratos-admin-core/stores/runtime";
+import { navigateTo } from "@liujitcn/kratos-admin-core/navigation";
 import { t } from "@liujitcn/kratos-admin-core";
 import { defAiMemoryService } from "@liujitcn/kratos-admin-system/api/base/v1/ai_memory";
 import { defBaseTenantProjectService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_tenant_project";
@@ -102,8 +112,20 @@ import {
   type PageAiMemoryRequest,
   type UpdateAiMemoryRequest
 } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_memory";
+import { resolveAiAssistantPath } from "@liujitcn/kratos-admin-system/components/ai/assistant-entry";
 
 defineOptions({ name: "AiMemory", inheritAttrs: false });
+
+const emit = defineEmits<{
+  /** 记忆列表加载完成后同步当前可见记忆数量。 */
+  total: [value: number];
+}>();
+const router = useRouter();
+const authStore = useAuthStore();
+const configStore = useConfigStore();
+const aiAssistantPath = computed(() =>
+  resolveAiAssistantPath(authStore.flatMenuListGet, configStore.aiAssistantPath, configStore.aiEnabled)
+);
 
 interface MemoryForm extends Omit<CreateAiMemoryRequest, "expires_at"> {
   id: string;
@@ -267,7 +289,12 @@ const columns = computed<ColumnProps[]>(() => [
     render: scope => `${Math.round((scope.row as AiMemory).confidence * 100)}%`
   },
   { prop: "importance", label: t("system.ai.memory.field.importance"), width: 100 },
-  { prop: "updated_at", cellType: "datetime", label: t("common.field.updated_at"), minWidth: 180 },
+  {
+    prop: "updated_at",
+    label: t("common.field.updated_at"),
+    minWidth: 180,
+    render: scope => formatDate((scope.row as AiMemory).updated_at) || "-"
+  },
   {
     prop: "operation",
     label: t("common.field.operation"),
@@ -366,6 +393,7 @@ async function requestTable(params: Record<string, unknown>) {
   const data = await defAiMemoryService.PageAiMemory(
     buildPageRequest<PageAiMemoryRequest>(params as unknown as PageAiMemoryRequest)
   );
+  emit("total", data.total ?? 0);
   return { data: { list: data.memories ?? [], total: data.total } };
 }
 
@@ -457,6 +485,16 @@ async function openAudit(row: AiMemory) {
   }
 }
 
+/** 打开来源会话，可选定位到来源消息。 */
+function openSourceSession(sessionID: string, messageID?: string) {
+  if (!/^[1-9]\d*$/.test(sessionID)) return;
+  if (!aiAssistantPath.value) return;
+  audit.visible = false;
+  const query: Record<string, string> = { session_id: sessionID };
+  if (messageID && /^[1-9]\d*$/.test(messageID)) query.message_id = messageID;
+  void navigateTo(router, aiAssistantPath.value, query);
+}
+
 /** 打开死信任务列表。 */
 async function openJobs() {
   jobs.visible = true;
@@ -530,6 +568,20 @@ function formatDate(value: { seconds?: number | string } | undefined): string {
   return new Date(Number(value.seconds) * 1000).toLocaleString();
 }
 
+/** 从审计快照中提取记忆正文，兼容旧的纯文本记录。 */
+function auditContent(raw: string): string {
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      const record = value as Record<string, unknown>;
+      if (typeof record.text === "string") return record.text;
+    }
+  } catch {
+    // 兼容历史上直接保存的纯文本快照。
+  }
+  return raw;
+}
+
 function toDatePickerValue(value: { seconds?: number | string; nanos?: number } | undefined): string | undefined {
   if (!value?.seconds) return undefined;
   return String(Number(value.seconds) * 1000 + Math.floor(Number(value.nanos ?? 0) / 1_000_000));
@@ -548,9 +600,30 @@ function toTimestamp(value?: string) {
   font-weight: 600;
 }
 
+.audit-content-block {
+  padding: 10px 12px;
+  margin-top: 8px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: var(--admin-page-radius);
+}
+
+.audit-content-label {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-secondary);
+}
+
 .audit-reason {
   color: var(--el-text-color-secondary);
   margin: 4px 0 8px;
+}
+
+.audit-source-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
 }
 
 pre {

@@ -123,6 +123,7 @@
             <span class="bi-assistant-workbench__toolbox-icon"
               ><el-icon><CollectionTag /></el-icon
             ></span>
+            <span class="bi-assistant-workbench__toolbox-badge">{{ memoryCount }}</span>
             {{ t("bi.workbench.tool.memory") }}
           </el-button>
           <el-button @click="openWorkbenchTool('plugins')">
@@ -278,7 +279,7 @@
             @session="openDiscussion"
           />
           <FilePanel v-if="workbenchView === 'files'" />
-          <MemoryPanel v-if="workbenchView === 'memory'" />
+          <MemoryPanel v-if="workbenchView === 'memory'" @total="memoryCount = $event" />
           <PluginPanel
             v-if="workbenchView === 'plugins'"
             :plugins="plugins"
@@ -384,6 +385,7 @@ import {
   Timer
 } from "@element-plus/icons-vue";
 import { resolveRequestErrorMessage, t } from "@liujitcn/kratos-admin-core";
+import { useRoute } from "vue-router";
 import { useMediaQuery } from "@vueuse/core";
 import { defAiFileService } from "@liujitcn/kratos-admin-system/api/base/v1/ai_file";
 import { AiFileView } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_file";
@@ -397,7 +399,7 @@ import { defAiPluginService } from "@liujitcn/kratos-admin-system/api/base/v1/ai
 import { defAiSessionService } from "@liujitcn/kratos-admin-system/api/base/v1/ai_session";
 import { defAiToolService } from "@liujitcn/kratos-admin-system/api/base/v1/ai_tool";
 import { AiMessageStatus } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_session";
-import { AiMemoryScopeType, AiMemoryType } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_memory";
+import { AiMemoryScopeType, AiMemoryStatus, AiMemoryType } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_memory";
 import type { AiSession } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_session";
 import { Terminal } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_tool";
 import type { AiAction, SendAiMessageResponse } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_message";
@@ -475,6 +477,7 @@ const continuingResult = ref(false);
 const mobile = useMediaQuery("(max-width: 768px)");
 /** 紧凑布局：小屏下卡片区默认收起、展开时以浮层覆盖聊天区 */
 const compact = useMediaQuery("(max-width: 1280px)");
+const route = useRoute();
 const sessionKeyword = ref("");
 const sessionMenuOpen = ref(false);
 const toolboxOpen = ref(false);
@@ -486,6 +489,8 @@ const automationTotal = ref(0);
 const pluginCount = ref(0);
 /** 工具箱「文件」角标：AI 文件总数（全部视图）。 */
 const fileCount = ref(0);
+/** 工具箱「记忆」角标：当前用户可见的候选和有效记忆总数。 */
+const memoryCount = ref(0);
 
 /** 查询自动化与插件统计，供工具箱角标展示。 */
 async function loadToolCounts() {
@@ -514,6 +519,23 @@ async function loadFileCount() {
   try {
     const response = await defAiFileService.CountAiFile({ view: AiFileView.AI_FILE_VIEW_ALL, keyword: "" });
     fileCount.value = response.total ?? 0;
+  } catch {
+    // 角标仅做提示，查询失败时保持现有数值。
+  }
+}
+
+/** 查询 AI 记忆总数，供工具箱角标展示。 */
+async function loadMemoryCount() {
+  try {
+    const response = await defAiMemoryService.PageAiMemory({
+      page_num: 1,
+      page_size: 1,
+      status: AiMemoryStatus.AI_MEMORY_STATUS_UNSPECIFIED,
+      scope_type: AiMemoryScopeType.AI_MEMORY_SCOPE_TYPE_UNSPECIFIED,
+      memory_type: AiMemoryType.AI_MEMORY_TYPE_UNSPECIFIED,
+      keyword: ""
+    });
+    memoryCount.value = response.total ?? 0;
   } catch {
     // 角标仅做提示，查询失败时保持现有数值。
   }
@@ -652,6 +674,7 @@ function openWorkbenchTool(view: "files" | "automations" | "memory" | "plugins")
   // 紧凑布局下先收起浮层卡片，避免遮挡工具面板
   if (compact.value) collapseAllZones();
   if (view === "files") void loadFileCount();
+  if (view === "memory") void loadMemoryCount();
   workbenchView.value = view;
 }
 
@@ -831,6 +854,10 @@ watch(
   () => {
     cardPicker.page = 1;
   }
+);
+watch(
+  () => [route.query.session_id, route.query.message_id] as const,
+  () => void openSourceSessionFromRoute()
 );
 
 async function loadCards() {
@@ -1012,6 +1039,35 @@ async function selectSession(id: string) {
   }
 }
 
+/** 将路由中的来源编号转换为安全的正整数编号。 */
+function routeID(value: unknown) {
+  return typeof value === "string" && /^[1-9]\d*$/.test(value) ? value : "";
+}
+
+/** 滚动并短暂高亮路由指定的来源消息。 */
+async function focusSourceMessage(value: unknown) {
+  const messageID = routeID(value);
+  if (!messageID) return;
+  await nextTick();
+  const element = document.querySelector<HTMLElement>(`[data-message-id="${messageID}"]`);
+  if (!element) return;
+  element.scrollIntoView({ behavior: "smooth", block: "center" });
+  element.classList.add("is-source-highlight");
+  window.setTimeout(() => element.classList.remove("is-source-highlight"), 2400);
+}
+
+/** 按来源链接切换到指定会话，并在消息已加载后定位来源消息。 */
+async function openSourceSessionFromRoute() {
+  const sessionID = routeID(route.query.session_id);
+  if (!sessionID) return;
+  if (!sessions.value.some(item => item.id === sessionID)) await loadInitialHistory();
+  if (!sessions.value.some(item => item.id === sessionID)) return;
+  workbenchView.value = "chat";
+  activeSessionID.value = sessionID;
+  await selectSession(sessionID);
+  await focusSourceMessage(route.query.message_id);
+}
+
 /** 历史读取失败时重新加载当前会话或初始会话列表。 */
 function retryHistory() {
   if (activeSessionID.value) void selectSession(activeSessionID.value);
@@ -1165,6 +1221,7 @@ async function handleMessageAction(payload: { action: ChatMessageAction; item: C
         source_session_id: id,
         source_message_id: String(item.id)
       });
+      void loadMemoryCount();
       ElMessage.success(t("system.ai.memory.message.remembered"));
       return;
     }
@@ -1271,7 +1328,8 @@ async function runMessageCommand(id: string, execute: () => Promise<SendAiMessag
 onMounted(async () => {
   document.addEventListener("click", closeTopbarPopovers);
   try {
-    await Promise.all([loadCards(), loadInitialHistory(), loadComposerOptions(), loadPlugins(), loadFileCount(), loadToolCounts()]);
+    await Promise.all([loadCards(), loadInitialHistory(), loadComposerOptions(), loadPlugins(), loadFileCount(), loadToolCounts(), loadMemoryCount()]);
+    await openSourceSessionFromRoute();
   } catch (cause) {
     ElMessage.error(cause instanceof Error ? cause.message : t("bi.query.error"));
   }

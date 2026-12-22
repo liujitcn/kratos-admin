@@ -14,7 +14,7 @@ import (
 	"github.com/liujitcn/gorm-kit/repository"
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/agent/model"
-	baseai "github.com/liujitcn/kratos-admin/backend/internal/biz/base/ai"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/ai"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/dto"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
@@ -149,13 +149,13 @@ func (t *AiMemoryTask) process(ctx context.Context, item *models.AiMemoryJob) er
 	if err != nil {
 		return err
 	}
-	input := baseai.ParseInputContent(message.InputContent)
-	output := baseai.ParseOutputContent(message.OutputContent)
+	input := ai.ParseInputContent(message.InputContent)
+	output := ai.ParseOutputContent(message.OutputContent)
 	client, err := t.modelRegistry.ResolveAssistantClient(input.ProviderID, input.ModelName)
 	if err != nil {
 		return err
 	}
-	candidates, err := baseai.ExtractMemoryCandidates(ctx, client, input.Content, output.Content)
+	candidates, err := ai.ExtractMemoryCandidates(ctx, client, input.Content, output.Content)
 	if err != nil {
 		return err
 	}

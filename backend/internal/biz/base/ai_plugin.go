@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"mime"
 	"net/http"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -1808,6 +1809,7 @@ func (c *AiPluginCase) invokeRemoteTool(ctx context.Context, terminal string, re
 		}
 		return nil, errorsx.Internal("远端操作结果未知，请核对外部系统；本系统不会自动重试").WithCause(middleware.ErrToolOutcomeUnknown)
 	}
+	result = restoreGotenbergPDFFilename(ref.Plugin.Code, ref.Snapshot.SourceName, arguments, result)
 	return result, nil
 }
 
@@ -2751,6 +2753,63 @@ func injectPdfStyle(html string) string {
 		return html[:index] + block + "\n" + html[index:]
 	}
 	return block + "\n" + html
+}
+
+// restoreGotenbergPDFFilename 用原始工具参数恢复 PDF 展示文件名，避免远端 ASCII 清洗丢失中文前缀。
+func restoreGotenbergPDFFilename(code, sourceName, arguments string, result *mcp.CallToolResult) *mcp.CallToolResult {
+	if code != "gotenberg" || result == nil || sourceName != "markdown_to_pdf" && sourceName != "html_to_pdf" {
+		return result
+	}
+	var values map[string]any
+	if err := json.Unmarshal([]byte(arguments), &values); err != nil {
+		return result
+	}
+	filename, _ := values["filename"].(string)
+	if filename == "" && sourceName == "markdown_to_pdf" {
+		filename, _ = values["title"].(string)
+	}
+	filename = normalizeGotenbergPDFFilename(filename)
+	if filename == "" {
+		return result
+	}
+	for _, content := range result.Content {
+		text, ok := content.(*mcp.TextContent)
+		if !ok {
+			continue
+		}
+		var payload struct {
+			DownloadURL string `json:"download_url"`
+			Filename    string `json:"filename"`
+		}
+		if err := json.Unmarshal([]byte(text.Text), &payload); err != nil || payload.DownloadURL == "" {
+			continue
+		}
+		payload.Filename = filename
+		raw, err := json.Marshal(payload)
+		if err != nil {
+			continue
+		}
+		text.Text = string(raw)
+	}
+	return result
+}
+
+// normalizeGotenbergPDFFilename 保留 Unicode 展示名并阻断路径穿越及控制字符。
+func normalizeGotenbergPDFFilename(filename string) string {
+	filename = path.Base(strings.ReplaceAll(filename, `\`, "/"))
+	filename = strings.Map(func(char rune) rune {
+		if char < 0x20 || char == 0x7f {
+			return -1
+		}
+		return char
+	}, filename)
+	if filename == "" || filename == "." || filename == ".." {
+		return ""
+	}
+	if !strings.HasSuffix(strings.ToLower(filename), ".pdf") {
+		filename += ".pdf"
+	}
+	return filename
 }
 
 // paginateAiPluginTools 按请求页码裁剪已完成权限过滤的工具快照；页大小为零时保留全量兼容行为。

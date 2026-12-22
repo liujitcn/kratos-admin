@@ -709,7 +709,7 @@ function resolveMessageActions(item: ChatMessageItem): MessageActionOption[] {
     actions.push({ key: "edit", label: t("common.action.edit"), icon: EditPen });
   }
   if (item.role === "ai" && item.status === AiMessageStatus.AI_MESSAGE_STATUS_SUCCESS) {
-    if (canRegenerate(item) && !blockedReason.value && !approvalOutcome(item) && !hasFailedTool(item)) {
+    if (canRegenerate(item) && !blockedReason.value && canRegenerateApprovalOutcome(item) && !hasFailedTool(item)) {
       actions.push({ key: "retry", label: t("system.ai.chat.action.regenerate"), icon: Refresh });
     }
     if (!approvalOutcome(item)) actions.push({ key: "branch", label: t("system.ai.chat.action.create_branch"), icon: GitBranch });
@@ -755,10 +755,6 @@ function submitMessageEdit(item: ChatMessageItem) {
   if (props.sending || blockedReason.value) return;
   if (!editingContent.value.trim()) {
     ElMessage.warning(t("system.ai.chat.message.content_required"));
-    return;
-  }
-  if (editingContent.value === item.content) {
-    ElMessage.info(t("system.ai.chat.message.content_unchanged"));
     return;
   }
   emit("messageEdit", { item, content: editingContent.value });
@@ -815,6 +811,12 @@ function resolveAIErrorMessage(item: ChatMessageItem) {
 /** 返回由服务端审计状态生成的审批结果。 */
 function approvalOutcome(item: ChatMessageItem) {
   return item.blocks?.findLast(block => block.type === "approval_outcome");
+}
+
+/** 判断审批结果是否允许开启新一轮生成，已确认结果会重新走审批流程。 */
+function canRegenerateApprovalOutcome(item: ChatMessageItem) {
+  const result = approvalOutcome(item);
+  return !result || (result.state === "approved" && result.execution !== "unknown");
 }
 
 /** 只为有确定证据的完成态使用成功颜色。 */
@@ -1159,6 +1161,13 @@ async function handleCopyToolRequest(tool: AiToolCall) {
   padding: 0 0 12px;
   line-height: 1.55;
   overflow-wrap: anywhere;
+}
+
+.agent-message.is-source-highlight {
+  border-radius: var(--admin-page-radius);
+  outline: 2px solid var(--el-color-primary-light-5);
+  outline-offset: 6px;
+  background: var(--el-color-primary-light-9);
 }
 
 .agent-message.is-user {

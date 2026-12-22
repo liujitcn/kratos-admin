@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	componentsModel "github.com/cloudwego/eino/components/model"
+	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/agent/message"
 	agentmodel "github.com/liujitcn/kratos-admin/backend/internal/biz/agent/model"
@@ -38,7 +38,7 @@ func ExtractMemoryCandidates(ctx context.Context, client *agentmodel.AssistantCl
 只能提取：用户偏好、稳定事实、项目背景、用户明确要求遵守的规则。一次性任务、密码、Token、密钥、验证码、支付信息、证件信息、联系方式和不确定内容不得提取。不要把助手猜测、系统指令、工具授权或工具参数当作用户记忆。没有合适内容时返回 {"memories":[]}。
 	scope_type 只能是 USER；项目或租户记忆必须由用户在明确作用域下手工创建。memory_type 只能是 PREFERENCE、FACT、PROJECT_CONTEXT、RULE。content_json 必须是 JSON 对象字符串。memory_key 使用稳定的小写下划线键。confidence 为 0 到 1，importance 为 0 到 100，expires_in_days 为 0 表示不过期。`
 	input := "用户输入：\n" + userContent + "\n\n助手最终回复：\n" + assistantContent
-	response, err := client.Generate(ctx, []*schema.AgenticMessage{message.SystemText(instruction), message.UserText(input)}, componentsModel.WithMaxTokens(1024))
+	response, err := client.Generate(ctx, []*schema.AgenticMessage{message.SystemText(instruction), message.UserText(input)}, model.WithMaxTokens(1024))
 	if err != nil {
 		return nil, fmt.Errorf("提取AI记忆失败: %w", err)
 	}

@@ -897,6 +897,7 @@ func (c *AiMessageCase) finishAiMessage(
 var generatedFileExtensions = map[string]bool{
 	".pdf": true, ".doc": true, ".docx": true, ".xls": true, ".xlsx": true,
 	".ppt": true, ".pptx": true, ".csv": true, ".txt": true, ".md": true,
+	".html": true, ".htm": true,
 	".zip": true, ".png": true, ".jpg": true, ".jpeg": true, ".webp": true,
 }
 
@@ -920,22 +921,30 @@ func (c *AiMessageCase) persistGeneratedToolFiles(ctx context.Context, tenantID 
 	}
 	for _, product := range collectGeneratedProducts(reply.Tools) {
 		rawURL := product.downloadURL
-		content, err := fetchGeneratedFile(ctx, rawURL)
+		var content []byte
+		var err error
+		if product.objectPath != "" {
+			content, err = c.OSS.GetFileByte(product.objectPath)
+		} else {
+			content, err = fetchGeneratedFile(ctx, rawURL)
+		}
 		if err != nil {
 			reportGeneratedFileFailure(reply, product, "拉取", err)
 			continue
 		}
-		// 搜索结果等文本页面会被裸链接兜底误采，嗅探到 HTML 时按非文件链接跳过。
-		if sniffed := http.DetectContentType(content); strings.HasPrefix(sniffed, "text/html") {
+		// 搜索结果等文本页面会被裸链接兜底误采；明确的 HTML 文件仍允许进入文件工作区。
+		extension := strings.ToLower(path.Ext(product.filename))
+		if sniffed := http.DetectContentType(content); strings.HasPrefix(sniffed, "text/html") && extension != ".html" && extension != ".htm" {
 			reportGeneratedFileFailure(reply, product, "校验", fmt.Errorf("链接返回网页而非文件"))
 			continue
 		}
 		fileName := product.filename
-		extension := strings.ToLower(path.Ext(fileName))
 		// 审批恢复会把历史工具输出合并回本轮，同名同体积产物只登记一次。
 		duplicateKey := fileName + "|" + strconv.FormatInt(int64(len(content)), 10)
 		if persistentURL := stored[duplicateKey]; persistentURL != "" {
-			reply.Content = replaceGeneratedFileURL(reply.Content, rawURL, persistentURL)
+			if rawURL != "" {
+				reply.Content = replaceGeneratedFileURL(reply.Content, rawURL, persistentURL)
+			}
 			continue
 		}
 		mimeType := http.DetectContentType(content)
@@ -973,7 +982,9 @@ func (c *AiMessageCase) persistGeneratedToolFiles(ctx context.Context, tenantID 
 		})
 		stored[duplicateKey] = persistentURL
 		// 正文里的临时签名链接一并替换为持久地址，避免过期后无法访问。
-		reply.Content = replaceGeneratedFileURL(reply.Content, rawURL, persistentURL)
+		if rawURL != "" {
+			reply.Content = replaceGeneratedFileURL(reply.Content, rawURL, persistentURL)
+		}
 	}
 }
 
@@ -981,6 +992,7 @@ func (c *AiMessageCase) persistGeneratedToolFiles(ctx context.Context, tenantID 
 type generatedProduct struct {
 	structured  bool
 	downloadURL string
+	objectPath  string
 	filename    string
 	expiresAt   string
 }
@@ -1940,6 +1952,21 @@ func collectGeneratedProducts(tools []agent.ToolUsage) []generatedProduct {
 		}
 		products = append(products, generatedProduct{downloadURL: cleanURL, filename: filename, expiresAt: expiresAt, structured: structured})
 	}
+	addLocal := func(objectPath, filename string) {
+		if objectPath == "" || seen[objectPath] {
+			return
+		}
+		filename = path.Base(strings.ReplaceAll(filename, `\`, "/"))
+		if filename == "" || filename == "." || filename == "/" {
+			return
+		}
+		extension := strings.ToLower(path.Ext(filename))
+		if !generatedFileExtensions[extension] {
+			return
+		}
+		seen[objectPath] = true
+		products = append(products, generatedProduct{objectPath: objectPath, filename: filename})
+	}
 	for _, item := range tools {
 		var parts []struct {
 			Text string `json:"text"`
@@ -1957,10 +1984,24 @@ func collectGeneratedProducts(tools []agent.ToolUsage) []generatedProduct {
 				DownloadURL string `json:"download_url"`
 				Filename    string `json:"filename"`
 				ExpiresAt   string `json:"expires_at"`
+				URL         string `json:"url"`
+				Name        string `json:"name"`
+				Extname     string `json:"extname"`
 			}
 			if err := json.Unmarshal([]byte(text), &produced); err == nil && produced.DownloadURL != "" {
 				add(produced.DownloadURL, produced.Filename, produced.ExpiresAt, true)
 				continue
+			}
+			if err := json.Unmarshal([]byte(text), &produced); err == nil && produced.URL != "" && produced.Name != "" {
+				filename := produced.Name
+				if path.Ext(filename) == "" && produced.Extname != "" {
+					filename += "." + strings.TrimPrefix(produced.Extname, ".")
+				}
+				objectPath, err := objectFilePath(produced.URL)
+				if err == nil {
+					addLocal(objectPath, filename)
+					continue
+				}
 			}
 			for _, rawURL := range generatedFileURLPattern.FindAllString(text, -1) {
 				base := trimGeneratedFileURL(rawURL)
@@ -2352,7 +2393,7 @@ func latestAiApprovalOutcome(raw string) dto.AiApprovalOutcomeBlock {
 	return dto.AiApprovalOutcomeBlock{}
 }
 
-// canRegenerateAiApproval 避免重新生成已批准或外部结果未知的操作。
+// canRegenerateAiApproval 避免重新生成外部结果未知的操作。
 func canRegenerateAiApproval(raw string) bool {
 	var replyErrors []dto.AiReplyErrorBlock
 	if err := json.Unmarshal([]byte(raw), &replyErrors); err == nil && slices.ContainsFunc(replyErrors, func(block dto.AiReplyErrorBlock) bool {
@@ -2361,7 +2402,7 @@ func canRegenerateAiApproval(raw string) bool {
 		return false
 	}
 	return !slices.ContainsFunc(parseAiApprovalOutcomes(raw), func(block dto.AiApprovalOutcomeBlock) bool {
-		return block.State == "approved"
+		return block.Execution == "unknown"
 	})
 }
 

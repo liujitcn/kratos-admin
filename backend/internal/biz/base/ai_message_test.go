@@ -87,7 +87,7 @@ func TestAiApprovalExpiryReleasesOwnedConversation(t *testing.T) {
 				t.Fatal(err)
 			}
 			item := list.GetMessages()[0]
-			assertAiApprovalOutcome(t, item, "expired", "expired", "not_run", !previouslyApproved)
+			assertAiApprovalOutcome(t, item, "expired", "expired", "not_run", true)
 			if item.GetOutputContent().GetApproval() != nil || item.GetStatus() != basev1.AiMessageStatus_AI_MESSAGE_STATUS_SUCCESS {
 				t.Fatalf("过期审批仍在等待: %+v", item)
 			}
@@ -101,14 +101,9 @@ func TestAiApprovalExpiryReleasesOwnedConversation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			assertAiApprovalOutcome(t, decided.GetMessages()[0], "expired", "expired", "not_run", !previouslyApproved)
+			assertAiApprovalOutcome(t, decided.GetMessages()[0], "expired", "expired", "not_run", true)
 			if err = c.ensureAiSessionIdle(ctx, session.TenantID, session.ID); err != nil {
 				t.Fatal(err)
-			}
-			if previouslyApproved {
-				if _, err = c.RegenerateAiMessage(ctx, &basev1.RegenerateAiMessageRequest{SessionId: "101", MessageId: "201"}); err == nil {
-					t.Fatal("可以重放含已批准操作的过期轮次")
-				}
 			}
 		})
 	}
@@ -205,19 +200,38 @@ func TestAiReplyFailureUsesAuthoritativeError(t *testing.T) {
 
 // TestAiReplyUnknownOutcomeBlocksRegeneration 验证外部结果未确认时不能重生成覆盖原消息。
 func TestAiReplyUnknownOutcomeBlocksRegeneration(t *testing.T) {
-	c, ctx, _, message := newAiEventTestCase(t)
-	blocks := `[{"type":"reply_error","code":"TOOL_OUTCOME_UNKNOWN"}]`
-	query := c.aiMessageRepo.Query(ctx).AiMessage
-	_, err := query.WithContext(ctx).Where(query.ID.Eq(message.ID)).UpdateColumnSimple(
-		query.Status.Value(int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_FAILED)),
-		query.OutputContent.Value(ai.MarshalReplyContent(&ai.Response{BlocksJSON: blocks})),
-	)
-	if err != nil {
-		t.Fatal(err)
+	for _, scenario := range []struct {
+		name   string
+		blocks string
+	}{
+		{name: "reply error", blocks: `[{"type":"reply_error","code":"TOOL_OUTCOME_UNKNOWN"}]`},
+		{name: "approval outcome", blocks: `[{"type":"approval_outcome","approval_id":"approval-1","state":"approved","execution":"unknown"}]`},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			c, ctx, _, message := newAiEventTestCase(t)
+			query := c.aiMessageRepo.Query(ctx).AiMessage
+			_, err := query.WithContext(ctx).Where(query.ID.Eq(message.ID)).UpdateColumnSimple(
+				query.Status.Value(int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_FAILED)),
+				query.OutputContent.Value(ai.MarshalReplyContent(&ai.Response{BlocksJSON: scenario.blocks})),
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = c.RegenerateAiMessage(ctx, &basev1.RegenerateAiMessageRequest{SessionId: "101", MessageId: "201"})
+			if !errors.Is(err, errorsx.Conflict("")) {
+				t.Fatalf("结果未知时未阻止重生成: %v", err)
+			}
+		})
 	}
-	_, err = c.RegenerateAiMessage(ctx, &basev1.RegenerateAiMessageRequest{SessionId: "101", MessageId: "201"})
-	if !errors.Is(err, errorsx.Conflict("")) {
-		t.Fatalf("结果未知时未阻止重生成: %v", err)
+}
+
+// TestAiApprovedOutcomeAllowsRegeneration 验证已确认且结果明确的操作可以重新生成并重新走流程。
+func TestAiApprovedOutcomeAllowsRegeneration(t *testing.T) {
+	for _, execution := range []string{"succeeded", "failed"} {
+		blocks := `[{"type":"approval_outcome","approval_id":"approval-1","state":"approved","execution":"` + execution + `"}]`
+		if !canRegenerateAiApproval(blocks) {
+			t.Fatalf("已确认且结果明确的 %s 操作不允许重新生成", execution)
+		}
 	}
 }
 
@@ -734,6 +748,31 @@ func TestCollectGeneratedProducts(t *testing.T) {
 	products = collectGeneratedProducts([]agent.ToolUsage{{Name: "tool", Output: "详情见 http://example.com/api/detail?id=1"}})
 	if len(products) != 0 {
 		t.Fatalf("非文档链接不应产生产物 = %+v", products)
+	}
+
+	// Base文件上传工具返回 /data 路径时，应识别为本地文件产物并允许 HTML 后缀。
+	products = collectGeneratedProducts([]agent.ToolUsage{{Output: `{"url":"/data/uploads/user-gender-report.html","name":"user-gender-report.html","extname":"html"}`}})
+	if len(products) != 1 || products[0].objectPath != "uploads/user-gender-report.html" || products[0].filename != "user-gender-report.html" {
+		t.Fatalf("本地 HTML 文件产物解析结果 = %+v", products)
+	}
+}
+
+// TestPersistGeneratedToolFilesFromLocalUpload 验证文件上传工具返回的本地 HTML 文件会进入 AI 文件工作区。
+func TestPersistGeneratedToolFilesFromLocalUpload(t *testing.T) {
+	c, ctx, _, _ := newAiEventTestCase(t)
+	c.OSS = local.NewOSS(t.TempDir())
+	content := []byte("<!doctype html><html><body>角色报告</body></html>")
+	if _, err := c.OSS.UploadByByte("user-role-report.html", "uploads", content); err != nil {
+		t.Fatal(err)
+	}
+	reply := &ai.Response{Tools: []agent.ToolUsage{{Output: `{"url":"/data/uploads/user-role-report.html","name":"用户角色分布报告.html","extname":"html"}`}}}
+	c.persistGeneratedToolFiles(ctx, 7, reply, nil)
+	if len(reply.Attachments) != 1 || reply.Attachments[0].Name != "用户角色分布报告.html" {
+		t.Fatalf("HTML 生成附件 = %+v", reply.Attachments)
+	}
+	stored, err := c.OSS.GetFileByte(strings.TrimPrefix(reply.Attachments[0].Url, "/data/"))
+	if err != nil || string(stored) != string(content) {
+		t.Fatalf("HTML 文件未正确转存: %v, %q", err, stored)
 	}
 }
 

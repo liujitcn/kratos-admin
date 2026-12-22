@@ -83,6 +83,57 @@ test("AI聊天模型选择器位于输入框操作区，空态和会话态共用
   assert.match(sender, /"model-change": \[providerId: number, modelName: string\]/);
 });
 
+test("AI聊天编辑同样内容也允许重新生成", async () => {
+  const chatPanel = await readSource("src/views/ai/chat/components/ChatPanel.vue");
+
+  assert.doesNotMatch(chatPanel, /if \(editingContent\.value === item\.content\)/);
+  assert.match(chatPanel, /emit\("messageEdit", \{ item, content: editingContent\.value \}\);/);
+});
+
+test("AI聊天已确认且结果明确时显示重新生成，未知结果继续隐藏", async () => {
+  const chatPanel = await readSource("src/views/ai/chat/components/ChatPanel.vue");
+
+  assert.match(chatPanel, /canRegenerate\(item\) && !blockedReason\.value && canRegenerateApprovalOutcome\(item\)/);
+  assert.match(chatPanel, /result\.state === "approved" && result\.execution !== "unknown"/);
+});
+
+test("AI记忆列表解析 Timestamp 更新时间并同步工作台数量角标", async () => {
+  const [memoryPage, memoryPanel, workbench] = await Promise.all([
+    readSource("src/views/ai/memory/index.vue"),
+    readSource("src/components/ai/workspace/MemoryPanel.vue"),
+    readSource("../bi/src/components/BiAssistantWorkbench.vue")
+  ]);
+
+  assert.match(memoryPage, /prop: "updated_at"[\s\S]*?render: scope => formatDate\(\(scope\.row as AiMemory\)\.updated_at\)/);
+  assert.match(memoryPage, /emit\("total", data\.total \?\? 0\)/);
+  assert.match(memoryPanel, /<AiMemoryPage @total="emit\('total', \$event\)" \/>/);
+  assert.match(workbench, /class="bi-assistant-workbench__toolbox-badge">\{\{ memoryCount \}\}/);
+  assert.match(workbench, /async function loadMemoryCount\(\)/);
+  assert.match(workbench, /defAiMemoryService\.PageAiMemory\(/);
+});
+
+test("AI记忆审计来源按钮按配置跳转并定位会话消息", async () => {
+  const [memoryPage, chatPage, chatPanel, biWorkbench] = await Promise.all([
+    readSource("src/views/ai/memory/index.vue"),
+    readSource("src/views/ai/chat/index.vue"),
+    readSource("src/views/ai/chat/components/ChatPanel.vue"),
+    readSource("../bi/src/components/BiAssistantWorkbench.vue")
+  ]);
+
+  assert.match(memoryPage, /openSourceSession\(item\.source_session_id\)/);
+  assert.match(memoryPage, /openSourceSession\(item\.source_session_id, item\.source_message_id\)/);
+  assert.match(memoryPage, /resolveAiAssistantPath\(/);
+  assert.match(memoryPage, /navigateTo\(router, aiAssistantPath\.value, query\)/);
+  assert.doesNotMatch(memoryPage, /<el-descriptions-item v-if="item\.source_session_id"/);
+  assert.match(memoryPage, /AiMarkdown :content="auditContent\(item\.after_json\)"/);
+  assert.match(memoryPage, /JSON\.parse\(raw\)/);
+  assert.match(chatPage, /route\.query\.session_id/);
+  assert.match(chatPage, /focusSourceMessage\(route\.query\.message_id\)/);
+  assert.match(biWorkbench, /route\.query\.session_id/);
+  assert.match(biWorkbench, /openSourceSessionFromRoute\(\)/);
+  assert.match(chatPanel, /is-source-highlight/);
+});
+
 test("AI聊天重试清理生成错误与当前草稿", async () => {
   const [message, chat, bi] = await Promise.all([
     readSource("src/views/ai/chat/message.ts"),
