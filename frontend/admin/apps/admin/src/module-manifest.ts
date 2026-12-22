@@ -23,7 +23,8 @@ export const adminModuleManifest = [
   },
   {
     packageName: "@liujitcn/kratos-admin-bi",
-    load: async () => (await import("@liujitcn/kratos-admin-bi")).biAdminModule
+    load: async () => (await import("@liujitcn/kratos-admin-bi")).biAdminModule,
+    optimizeDependencies: ["sql-formatter"]
   }
 ] satisfies AdminModuleManifestItem[];
 

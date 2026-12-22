@@ -54,7 +54,7 @@
           <el-tab-pane name="chart" :label="t('bi.card.chart_tab')">
             <BiCardChartEditor v-model="chartConfig" v-model:chart-type="form.chart_type" :query="query" :result="previewResult" :disabled="editingLocked" />
           </el-tab-pane>
-          <el-tab-pane name="sql" :label="t('bi.sql.tab')" lazy>
+          <el-tab-pane name="sql" class="bi-card-editor__sql-pane" :label="t('bi.sql.tab')" lazy>
             <div v-loading="loadingDetails" class="bi-card-formulas">
               <el-radio-group v-model="codeView" size="small">
                 <el-radio-button value="formula">{{ t('bi.sql.expression') }}</el-radio-button>
@@ -62,12 +62,30 @@
               </el-radio-group>
               <template v-if="codeView === 'formula'">
                 <el-alert :title="t(canEditMetrics ? 'bi.sql.shared_notice' : 'bi.sql.readonly_notice')" type="info" show-icon :closable="false" />
-                <div v-for="metric in editedMetrics" :key="metric.code" class="bi-card-formulas__metric">
+                <div
+                  v-for="metric in editedMetrics"
+                  :key="metric.code"
+                  class="bi-card-formulas__metric bi-card-formulas__metric--editor"
+                >
                   <el-text tag="strong">{{ metric.name }} <el-text tag="small">{{ metric.unit }}</el-text></el-text>
-                  <CodeEditor :key="editingLocked || !canEditMetrics ? 'readonly' : 'editable'" v-model="metric.expression" language="sql" height="80px" :readonly="editingLocked || !canEditMetrics" />
+                  <CodeEditor
+                    :key="editingLocked || !canEditMetrics ? 'readonly' : 'editable'"
+                    v-model="metric.expression"
+                    class="bi-card-formulas__code"
+                    language="sql"
+                    height="80px"
+                    :readonly="editingLocked || !canEditMetrics"
+                  />
                 </div>
               </template>
-              <CodeEditor v-else-if="sql" :model-value="sql" language="sql" height="clamp(120px, 32dvh, 320px)" readonly />
+              <CodeEditor
+                v-else-if="formattedSql"
+                class="bi-card-formulas__code"
+                :model-value="formattedSql"
+                language="sql"
+                height="120px"
+                readonly
+              />
               <el-empty v-else :image-size="36" :description="t('bi.sql.preview_empty')" />
               <div v-for="change in impact?.changes ?? []" :key="change.after?.code ?? change.before?.code" class="bi-card-formulas__metric">
                 <el-text tag="strong">{{ change.after?.name ?? change.before?.name }}</el-text>
@@ -117,6 +135,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
 import { useMediaQuery } from "@vueuse/core";
+import { formatDialect, mysql, postgresql } from "sql-formatter";
 import { t } from "@liujitcn/kratos-admin-core";
 import CodeEditor from "@liujitcn/kratos-admin-core/components/CodeEditor/index.vue";
 import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
@@ -177,6 +196,18 @@ const editingLocked = computed(() => saving.value || loadingDetails.value || Boo
 const originalMetrics = ref<BiSourceMeasure[]>([]);
 const editedMetrics = ref<BiSourceMeasure[]>([]);
 const sql = ref("");
+const formattedSql = computed(() => {
+  if (!sql.value) return "";
+  // 接口不返回 SQL 方言，依次尝试 MySQL 系和 PostgreSQL，仅格式化展示值。
+  for (const dialect of [mysql, postgresql]) {
+    try {
+      return formatDialect(sql.value, { dialect });
+    } catch {
+      // 当前方言无法解析时继续尝试，全部失败则原样展示。
+    }
+  }
+  return sql.value;
+});
 const impact = ref<BiModelImpact>();
 const previewRecordID = ref(0);
 const cardVersion = ref(0);
@@ -520,13 +551,14 @@ function reset() {
   flex: 1;
   min-height: 0;
   padding: 0 1px 12px;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   overscroll-behavior: contain;
 }
 /* 给查询表单 12px 栅格间距两侧的负边距留出空间。 */
 .bi-card-editor__query { padding-inline: 6px; }
 .bi-card-editor__query :deep(.el-col-12) { flex-basis: 50%; max-width: 50%; }
-.bi-card-editor__preview-pane { height: 100%; }
+.bi-card-editor__preview-pane, .bi-card-editor__sql-pane { height: 100%; }
 .bi-card-editor__preview {
   display: flex;
   height: 100%;
@@ -548,10 +580,13 @@ function reset() {
 .bi-card-editor__actions :deep(.el-button) { margin: 0; }
 .bi-card-query-summary { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .bi-card-query-summary :deep(.el-text) { overflow-wrap: anywhere; }
-.bi-card-formulas { display: flex; min-width: 0; flex-direction: column; gap: 10px; }
+.bi-card-formulas { display: flex; height: 100%; min-width: 0; flex-direction: column; gap: 10px; }
+.bi-card-formulas > * { flex-shrink: 0; }
 .bi-card-formulas__metric { display: flex; min-width: 0; flex-direction: column; gap: 6px; }
 .bi-card-formulas__metric code { overflow-wrap: anywhere; color: var(--el-text-color-regular); }
-.bi-card-formulas :deep(.code-editor) { min-height: 0; }
+.bi-card-formulas :deep(.code-editor) { box-sizing: border-box; min-height: 0; }
+.bi-card-formulas__metric--editor, .bi-card-formulas .bi-card-formulas__code { flex: 1 0 auto; }
+.bi-card-formulas .bi-card-formulas__code { max-height: none; }
 
 .bi-card-measures {
   display: flex;

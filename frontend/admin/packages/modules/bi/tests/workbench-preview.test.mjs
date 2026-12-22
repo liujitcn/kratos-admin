@@ -34,6 +34,7 @@ function setupComponent(name, props, mocks, emit = () => undefined) {
         if (name.endsWith(".vue") || name.endsWith(".css")) return {};
         if (name === "../query-summary") return querySummary;
         if (name === "@vueuse/core" && !Object.hasOwn(mocks, name)) return { useMediaQuery };
+        if (name === "sql-formatter") return require(name);
         assert.ok(Object.hasOwn(mocks, name), `未配置测试依赖: ${name}`);
         return mocks[name];
       }
@@ -81,6 +82,41 @@ test("工具响应省略空维度时，建卡弹窗按指标卡打开并保留�
     grouping_options: []
   });
   assert.equal(query.dimensions, undefined);
+});
+
+test("BI 完整 SQL 只读预览格式化语句，保留占位符和原始值", async () => {
+  const mysqlSql = "SELECT COUNT(*) AS `total` FROM `orders` WHERE `created_at` >= ? AND `status` = 'PAID'";
+  const postgresSql = 'SELECT COUNT(*) AS "total" FROM "orders" WHERE "created_at" >= $1::timestamp';
+  let sql = mysqlSql;
+  const props = vue.reactive({
+    modelValue: false,
+    sources: [],
+    card: { id: 1, query_record_id: 7, query: { source_code: "test", measures: [{ code: "count" }] } }
+  });
+  const state = setupComponent("BiCardFormDialog", props, {
+    vue,
+    "@liujitcn/kratos-admin-core": { t: key => key },
+    "../api/bi/admin/v1/bi_card": { defBiCardService: {
+      GetBiCard: async () => ({ sql }),
+      PreviewBiCardSql: async () => ({ sql })
+    } },
+    "../card-schema": { parseCardChart },
+    "../bi-response": biResponse,
+    "../metric-edit": metricEdit
+  });
+  props.modelValue = true;
+  await nextTask();
+  assert.equal(state.sql.value, mysqlSql);
+  assert.match(state.formattedSql.value, /\nFROM\n\s+`orders`\nWHERE\n\s+`created_at` >= \?\s+AND `status` = 'PAID'/);
+
+  sql = postgresSql;
+  await state.preview();
+  assert.equal(state.sql.value, postgresSql);
+  assert.match(state.formattedSql.value, /\nFROM\n\s+"orders"\nWHERE\n\s+"created_at" >= \$1::timestamp/);
+
+  sql = "SELECT '未闭合";
+  await state.preview();
+  assert.equal(state.formattedSql.value, sql);
 });
 
 test("建卡弹窗按调整后的分组和时间保存新记录，并更新自动标题", async () => {

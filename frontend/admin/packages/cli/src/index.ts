@@ -13,7 +13,8 @@ const templateRoot = resolve(packageRoot, "templates/business-workspace");
 const gitignoreTemplateName = "_gitignore";
 const kebabNamePattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const officialModuleOptimizeDependencies: Record<string, string[]> = {
-  system: ["swagger-ui-dist/swagger-ui-bundle.js"]
+  system: ["swagger-ui-dist/swagger-ui-bundle.js"],
+  bi: ["sql-formatter"]
 };
 
 /** 创建业务 workspace 的参数。 */

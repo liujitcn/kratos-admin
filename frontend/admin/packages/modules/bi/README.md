@@ -17,11 +17,12 @@ pnpm add @liujitcn/kratos-admin-core @liujitcn/kratos-admin-system @liujitcn/kra
 ```ts
 {
   packageName: "@liujitcn/kratos-admin-bi",
-  load: async () => (await import("@liujitcn/kratos-admin-bi")).biAdminModule
+  load: async () => (await import("@liujitcn/kratos-admin-bi")).biAdminModule,
+  optimizeDependencies: ["sql-formatter"]
 }
 ```
 
-模块依赖 `@liujitcn/kratos-admin-core` 和 `@liujitcn/kratos-admin-system`。宿主需使用 core 的 Vite 配置扫描模块页面，并连接提供 BI API、菜单和权限的 kratos-admin 后端。
+模块依赖 `@liujitcn/kratos-admin-core` 和 `@liujitcn/kratos-admin-system`。宿主需使用 core 的 Vite 配置扫描模块页面，并连接提供 BI API、菜单和权限的 kratos-admin 后端。已有宿主手动接入时，需将 `@liujitcn/kratos-admin-bi > sql-formatter` 加入传给 core Vite 配置的 `optimizeDependencies`，再重启开发服务。
 
 BI 通过 System 的 `AdminAiExtension.flowBlockRenderers` 展示问数预览、指标澄清、空结果和权限提示。选定指标后可编辑草稿再发送，生成数据卡片时加载现有表单。CSV 导出读取当前用户有权查看的查询记录快照，遇到临时失败时可单独重试导出。卡片表单统一补齐 HTTP 省略的查询集合，问数复用仅接受成功的智能问数记录。
 
@@ -30,6 +31,8 @@ BI 通过 System 的 `AdminAiExtension.flowBlockRenderers` 展示问数预览、
 数据源模型可设置报表时区和部门的父子关系。智能问数结果和 AI 助手建卡弹窗共用分组调整组件。切换日期粒度、部门层级或时间范围后，使用服务端返回的新记录保存卡片。详见 [BI 与智能问数设计](../../../../../docs/BI与智能问数设计.md)。
 
 数据卡片标题过长时以省略号显示，鼠标悬停在工作台、卡片库、仪表盘或预览中的卡片标题上，浮层会显示完整名称。
+
+卡片编辑弹窗的「指标公式」和「完整 SQL（只读）」编辑框随标签页可用高度伸缩，内容超高时在代码框内滚动。完整 SQL 按子句换行缩进，格式化仅用于展示，不改变参数占位符或实际执行的 SQL。
 
 ## 目录与公开入口
 

@@ -18,7 +18,7 @@ test("生成包含宿主和业务模块的 pnpm workspace", async () => {
       cwd: root,
       projectName: "business-admin",
       moduleNames: ["business", "report"],
-      additionalModules: ["log"]
+      additionalModules: ["log", "bi"]
     });
     await stat(join(target, "pnpm-workspace.yaml"));
     await stat(join(target, ".gitignore"));
@@ -64,6 +64,7 @@ test("生成包含宿主和业务模块的 pnpm workspace", async () => {
     assert.match(manifest, /packageName: "@liujitcn\/kratos-admin-system"/);
     assert.match(manifest, /import\("@liujitcn\/kratos-admin-system"\)\)\.systemAdminModule/);
     assert.match(manifest, /packageName: "@liujitcn\/kratos-admin-log"/);
+    assert.match(manifest, /packageName: "@liujitcn\/kratos-admin-bi",\s+load: [^\n]+,\s+optimizeDependencies: \["sql-formatter"\]/);
     assert.match(manifest, /swagger-ui-dist\/swagger-ui-bundle\.js/);
     assert.ok(manifest.indexOf("@liujitcn/kratos-admin-system") < manifest.indexOf("@business/admin-module"));
 
