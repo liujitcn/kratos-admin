@@ -140,6 +140,26 @@ import FilePanel from "@liujitcn/kratos-admin-system/components/ai/workspace/Fil
     related: ["ChatPanel", "ProTable"]
   },
   {
+    id: "MemoryPanel",
+    label: "AI 记忆工作区",
+    file: "ai/workspace/MemoryPanel.vue",
+    description: "展示和管理当前账号可访问的 AI 记忆，支持查看记忆审计记录。",
+    usage:
+      "无需 props；列表查询成功后通过 total 事件回传匹配的记忆总数，父页面可用来更新角标。组件挂载后会查询真实数据，新增、编辑等操作会写入后端，因此文档只提供接入示例，不自动挂载。",
+    code: `<script setup lang="ts">
+import { ref } from "vue";
+import MemoryPanel from "@liujitcn/kratos-admin-system/components/ai/workspace/MemoryPanel.vue";
+
+const total = ref(0);
+</script>
+
+<template>
+  <p>记忆数量：{{ total }}</p>
+  <MemoryPanel @total="total = $event" />
+</template>`,
+    related: ["ChatPanel", "ProTable"]
+  },
+  {
     id: "PluginPanel",
     label: "AI 插件工作区",
     file: "ai/workspace/PluginPanel.vue",

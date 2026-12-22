@@ -463,6 +463,18 @@
       }
     ]
   },
+  "ai/workspace/MemoryPanel.vue": {
+    "props": [],
+    "events": [
+      {
+        "name": "total",
+        "description": "转发记忆列表数量，供工作台工具箱展示角标。",
+        "type": "(value: number) => void"
+      }
+    ],
+    "slots": [],
+    "methods": []
+  },
   "ai/workspace/PluginPanel.vue": {
     "props": [
       {

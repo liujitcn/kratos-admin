@@ -2471,6 +2471,7 @@
   "system.demo.docs.entry.ChatPanel": "AI 聊天面板",
   "system.demo.docs.entry.AutomationPanel": "AI 自動化工作區",
   "system.demo.docs.entry.FilePanel": "AI 檔案工作區",
+  "system.demo.docs.entry.MemoryPanel": "AI 記憶工作區",
   "system.demo.docs.entry.PluginPanel": "AI 外掛程式工作區",
   "system.demo.docs.entry.PluginPicker": "AI 外掛程式選擇器",
   "system.demo.docs.entry.DynamicI18nEditor": "動態多語言編輯",

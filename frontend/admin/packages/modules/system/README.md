@@ -2,7 +2,7 @@
 
 System 管理端业务模块。系统管理、个人中心（含 MFA 与三方账号绑定）、AI 助手、开放授权客户端的请求、RPC、页面与模块定义在同一个 npm 包内维护；宿主只有安装并注册本包后，才会提供这些能力。
 
-`src/demo/` 向 Core 组件文档贡献本模块 20 个组件的说明、源码用法和 API。可独立展示的组件使用本地演示；账号、权限和真实服务容器只提供接入说明。参数变化后在 workspace 根执行 `pnpm generate:component-docs`。
+`src/demo/` 向 Core 组件文档贡献本模块 21 个组件的说明、源码用法和 API。可独立展示的组件使用本地演示；账号、权限和真实服务容器只提供接入说明。参数变化后在 workspace 根执行 `pnpm generate:component-docs`。
 
 ## 目录结构
 

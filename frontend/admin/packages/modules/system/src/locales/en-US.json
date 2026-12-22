@@ -2471,6 +2471,7 @@
   "system.demo.docs.entry.ChatPanel": "AI chat panel",
   "system.demo.docs.entry.AutomationPanel": "AI automation workspace",
   "system.demo.docs.entry.FilePanel": "AI files workspace",
+  "system.demo.docs.entry.MemoryPanel": "AI memory workspace",
   "system.demo.docs.entry.PluginPanel": "AI plugins workspace",
   "system.demo.docs.entry.PluginPicker": "AI plugin picker",
   "system.demo.docs.entry.DynamicI18nEditor": "Dynamic translation editor",

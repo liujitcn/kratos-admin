@@ -2471,6 +2471,7 @@
   "system.demo.docs.entry.ChatPanel": "AI チャットパネル",
   "system.demo.docs.entry.AutomationPanel": "AI 自動化ワークスペース",
   "system.demo.docs.entry.FilePanel": "AI ファイルワークスペース",
+  "system.demo.docs.entry.MemoryPanel": "AI メモリワークスペース",
   "system.demo.docs.entry.PluginPanel": "AI プラグインワークスペース",
   "system.demo.docs.entry.PluginPicker": "AI プラグイン選択",
   "system.demo.docs.entry.DynamicI18nEditor": "動的翻訳エディター",
