@@ -897,7 +897,6 @@ func (c *AiMessageCase) finishAiMessage(
 var generatedFileExtensions = map[string]bool{
 	".pdf": true, ".doc": true, ".docx": true, ".xls": true, ".xlsx": true,
 	".ppt": true, ".pptx": true, ".csv": true, ".txt": true, ".md": true,
-	".html": true, ".htm": true,
 	".zip": true, ".png": true, ".jpg": true, ".jpeg": true, ".webp": true,
 }
 
@@ -932,13 +931,13 @@ func (c *AiMessageCase) persistGeneratedToolFiles(ctx context.Context, tenantID 
 			reportGeneratedFileFailure(reply, product, "拉取", err)
 			continue
 		}
-		// 搜索结果等文本页面会被裸链接兜底误采；明确的 HTML 文件仍允许进入文件工作区。
-		extension := strings.ToLower(path.Ext(product.filename))
-		if sniffed := http.DetectContentType(content); strings.HasPrefix(sniffed, "text/html") && extension != ".html" && extension != ".htm" {
+		// 搜索结果等文本页面会被裸链接兜底误采，网页内容不作为生成文件归档。
+		if sniffed := http.DetectContentType(content); strings.HasPrefix(sniffed, "text/html") {
 			reportGeneratedFileFailure(reply, product, "校验", fmt.Errorf("链接返回网页而非文件"))
 			continue
 		}
 		fileName := product.filename
+		extension := strings.ToLower(path.Ext(fileName))
 		// 审批恢复会把历史工具输出合并回本轮，同名同体积产物只登记一次。
 		duplicateKey := fileName + "|" + strconv.FormatInt(int64(len(content)), 10)
 		if persistentURL := stored[duplicateKey]; persistentURL != "" {

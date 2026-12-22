@@ -750,30 +750,6 @@ func TestCollectGeneratedProducts(t *testing.T) {
 		t.Fatalf("非文档链接不应产生产物 = %+v", products)
 	}
 
-	// Base文件上传工具返回 /data 路径时，应识别为本地文件产物并允许 HTML 后缀。
-	products = collectGeneratedProducts([]agent.ToolUsage{{Output: `{"url":"/data/uploads/user-gender-report.html","name":"user-gender-report.html","extname":"html"}`}})
-	if len(products) != 1 || products[0].objectPath != "uploads/user-gender-report.html" || products[0].filename != "user-gender-report.html" {
-		t.Fatalf("本地 HTML 文件产物解析结果 = %+v", products)
-	}
-}
-
-// TestPersistGeneratedToolFilesFromLocalUpload 验证文件上传工具返回的本地 HTML 文件会进入 AI 文件工作区。
-func TestPersistGeneratedToolFilesFromLocalUpload(t *testing.T) {
-	c, ctx, _, _ := newAiEventTestCase(t)
-	c.OSS = local.NewOSS(t.TempDir())
-	content := []byte("<!doctype html><html><body>角色报告</body></html>")
-	if _, err := c.OSS.UploadByByte("user-role-report.html", "uploads", content); err != nil {
-		t.Fatal(err)
-	}
-	reply := &ai.Response{Tools: []agent.ToolUsage{{Output: `{"url":"/data/uploads/user-role-report.html","name":"用户角色分布报告.html","extname":"html"}`}}}
-	c.persistGeneratedToolFiles(ctx, 7, reply, nil)
-	if len(reply.Attachments) != 1 || reply.Attachments[0].Name != "用户角色分布报告.html" {
-		t.Fatalf("HTML 生成附件 = %+v", reply.Attachments)
-	}
-	stored, err := c.OSS.GetFileByte(strings.TrimPrefix(reply.Attachments[0].Url, "/data/"))
-	if err != nil || string(stored) != string(content) {
-		t.Fatalf("HTML 文件未正确转存: %v, %q", err, stored)
-	}
 }
 
 // TestGeneratedFilesSkipHTMLAndDuplicates 验证网页链接按非文件跳过，且同名同体积产物跨轮只登记一次。
