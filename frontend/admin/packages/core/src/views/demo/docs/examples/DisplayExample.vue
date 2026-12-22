@@ -15,7 +15,7 @@
       </div>
       <el-text tag="p" class="example-tip" role="status">{{ selected || t('core.demo.example.4cc8c33364') }}</el-text>
     </template>
-    <DataPanelCard v-else-if="componentId === 'DataPanelCard'" :title="t("core.demo.example.e11fa29222")" :description="t("core.demo.example.4d5a6a9c83")" primary>
+    <DataPanelCard v-else-if="componentId === 'DataPanelCard'" :title="t('core.demo.example.e11fa29222')" :description="t('core.demo.example.4d5a6a9c83')" primary>
       <template #extra><el-button size="small" @click="visits += 120">{{ t('core.demo.example.extra011') }}</el-button></template>
       <div class="data-number">{{ visits.toLocaleString(getCurrentLocale()) }}<span>{{ t('core.demo.example.extra012') }}</span></div>
       <div class="card-chart">
@@ -23,7 +23,7 @@
       </div>
     </DataPanelCard>
     <template v-else>
-      <el-switch v-model="collapsed" :active-text="t("core.demo.example.c9c52ba0d9")" />
+      <el-switch v-model="collapsed" :active-text="t('core.demo.example.c9c52ba0d9')" />
       <Grid class="grid-example" :cols="{ xs: 1, sm: 2, md: 2, lg: 3, xl: 3 }" :gap="16" :collapsed="collapsed">
         <GridItem v-for="(item, index) in gridItems" :key="item.title" :index="index" :span="item.span" :xs="{ span: 1 }">
           <div class="grid-cell">

@@ -25,13 +25,13 @@
       <el-text tag="p" class="example-tip">{{ t('core.demo.example.current_locale', { value: locale }) }}</el-text>
     </template>
     <template v-else-if="componentId === 'Loading'">
-      <el-switch v-model="loading" :active-text="t("core.demo.example.720c64815a")" />
+      <el-switch v-model="loading" :active-text="t('core.demo.example.720c64815a')" />
       <div class="loading-example">
         <Loading v-if="loading" />
         <el-text tag="p" v-else class="example-tip">{{ t('core.demo.example.extra017') }}</el-text>
       </div>
     </template>
-    <div v-else class="error-example"><ErrorMessage code="404" :image="notFound" :message="t("core.demo.example.2b0863bfd5")" /></div>
+    <div v-else class="error-example"><ErrorMessage code="404" :image="notFound" :message="t('core.demo.example.2b0863bfd5')" /></div>
   </div>
 </template>
 

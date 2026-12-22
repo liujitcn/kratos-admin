@@ -5,7 +5,7 @@
       <pre class="example-result">{{ JSON.stringify(model.contacts, null, 2) }}</pre>
     </template>
     <template v-else-if="componentId === 'KvList'">
-      <KvList v-model="model.variables" :add-text="t("core.demo.example.5fbfbc6624")" />
+      <KvList v-model="model.variables" :add-text="t('core.demo.example.5fbfbc6624')" />
       <pre class="example-result">{{ JSON.stringify(model.variables, null, 2) }}</pre>
     </template>
     <template v-else-if="componentId === 'CronExpression'">

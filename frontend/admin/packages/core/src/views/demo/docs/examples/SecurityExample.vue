@@ -5,8 +5,8 @@
       <el-text tag="p" class="example-tip">{{ t('core.demo.example.78e5a1aef6') }}</el-text>
     </template>
     <template v-else-if="componentId === 'PasswordStrength'">
-      <el-input v-model="password" type="password" show-password :placeholder="t("core.demo.example.b90014f2ff")" />
-      <PasswordStrength :password="password" :tip="t("core.demo.example.f357e48fbf")" />
+      <el-input v-model="password" type="password" show-password :placeholder="t('core.demo.example.b90014f2ff')" />
+      <PasswordStrength :password="password" :tip="t('core.demo.example.f357e48fbf')" />
     </template>
     <template v-else-if="componentId === 'MfaSetupPanel'">
       <MfaSetupPanel :uri="setupUri" />

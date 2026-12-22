@@ -6,7 +6,7 @@
     </template>
     <YamlEditor v-else-if="componentId === 'YamlEditor'" v-model="yaml" min-height="240px" max-height="360px" />
     <template v-else-if="componentId === 'MarkdownEditor'">
-      <MarkdownEditor v-model="markdown" :is-dark="globalStore.isDark" height="340px" :placeholder="t("core.demo.example.e5ede30369")" />
+      <MarkdownEditor v-model="markdown" :is-dark="globalStore.isDark" height="340px" :placeholder="t('core.demo.example.e5ede30369')" />
     </template>
     <template v-else-if="componentId === 'WangEditor'">
       <div @drop.capture.prevent>
