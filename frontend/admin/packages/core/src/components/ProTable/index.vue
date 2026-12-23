@@ -73,7 +73,7 @@
     >
       <!-- 默认插槽 -->
       <slot />
-      <template v-for="(item, index) in tableColumns" :key="item.prop ?? item.type ?? index">
+      <template v-for="(item, index) in visibleTableColumns" :key="item.prop ?? item.type ?? index">
         <!-- selection || radio || index || expand || sort -->
         <el-table-column
           v-if="item.type && columnTypes.includes(item.type)"
@@ -170,6 +170,7 @@ import TableColumn from "./components/TableColumn.vue";
 import { syncTableColumns } from "./columns";
 import Sortable from "sortablejs";
 import { registerLocaleChangeHandler, useLocaleStore } from "@/locales";
+import { multiTenantEnabled } from "@/runtimeConfig";
 
 const { t } = useLocaleStore();
 
@@ -336,14 +337,21 @@ let previousColumns: ColumnProps[] = [];
 watch(
   () => props.columns,
   columns => {
-    tableColumns.value = syncTableColumns(columns, tableColumns.value, previousColumns);
-    previousColumns = syncTableColumns(columns);
+    tableColumns.value = syncTableColumns(columns as any, tableColumns.value as any, previousColumns as any) as ColumnProps[];
+    previousColumns = syncTableColumns(columns as any) as ColumnProps[];
   },
   { deep: true, immediate: true }
 );
 
+/** 单租户模式过滤租户范围列，保留原始列配置以便运行时切换模式后恢复。 */
+const visibleTableColumns = computed(() => {
+  if (multiTenantEnabled.value) return tableColumns.value;
+  const columns = tableColumns.value as any[];
+  return columns.filter(column => !isTenantScopedColumn(column));
+});
+
 // 扁平化 columns
-const flatColumns = computed(() => flatColumnsFunc(tableColumns.value as any) as ColumnProps[]);
+const flatColumns = computed(() => flatColumnsFunc(visibleTableColumns.value as any) as ColumnProps[]);
 
 // 定义 enumMap 存储 enum 值（避免异步请求无法格式化单元格内容 || 无法填充搜索下拉选择）
 const enumMap = ref(new Map<string, { [key: string]: any }[]>());
@@ -475,11 +483,17 @@ searchColumns.value?.forEach((column, index) => {
 // 列设置 ==> 需要过滤掉不需要设置的列
 const colRef = ref();
 const colSetting = computed<ColumnProps[]>(() =>
-  (tableColumns.value as ColumnProps[]).filter(item => {
+  (visibleTableColumns.value as ColumnProps[]).filter(item => {
     const { type, prop, isSetting } = item;
     return !columnTypes.includes(type!) && prop !== "operation" && isSetting;
   })
 );
+
+/** 识别租户范围列，兼容公共标记和历史手写租户列。 */
+function isTenantScopedColumn(column: { tenantScoped?: boolean; prop?: string }) {
+  return column.tenantScoped || column.prop === "tenant_id" || column.prop?.endsWith(".tenant_id");
+}
+
 /** 打开列设置弹窗。 */
 const openColSetting = () => colRef.value.openColSetting();
 

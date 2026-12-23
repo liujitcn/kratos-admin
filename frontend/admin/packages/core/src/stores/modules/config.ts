@@ -5,9 +5,10 @@ import type { LoginCaptchaConfig, SiteConfigState, SiteDisplayConfig } from "@/s
 import defaultLogoUrl from "@/assets/images/logo.svg";
 import defaultBackgroundUrl from "@/assets/images/login_left.png";
 import { applyCustomLocaleMessages } from "@/locales";
+import { multiTenantEnabled } from "@/runtimeConfig";
 
 const CAPTCHA_TYPE_KEY = "captchaType";
-const SHOW_TENANT_CODE_KEY = "showTenantCode";
+const ENABLE_MULTI_TENANT_KEY = "enableMultiTenant";
 const I18N_DRAFT_ENABLED_KEY = "i18n.draft.enabled";
 const AI_ASSISTANT_PATH_KEY = "aiWorkbenchMode";
 
@@ -85,7 +86,7 @@ export const useConfigStore = defineStore("admin-config", {
     agreementVersion: "",
     display: { ...DEFAULT_SITE_DISPLAY_CONFIG },
     captcha: { ...DEFAULT_LOGIN_CAPTCHA_CONFIG },
-    showTenantCode: true,
+    enableMultiTenant: true,
     i18nDraftEnabled: false,
     aiEnabled: false,
     aiAssistantPath: ""
@@ -113,6 +114,8 @@ export const useConfigStore = defineStore("admin-config", {
     resetDisplayConfig() {
       this.display = { ...DEFAULT_SITE_DISPLAY_CONFIG };
       this.captcha = { ...DEFAULT_LOGIN_CAPTCHA_CONFIG };
+      this.enableMultiTenant = true;
+      multiTenantEnabled.value = true;
       this.i18nDraftEnabled = false;
       // 避免登出或切换租户后沿用上一租户的 AI 菜单显隐状态。
       this.aiEnabled = false;
@@ -133,7 +136,8 @@ export const useConfigStore = defineStore("admin-config", {
 
       this.setDisplayConfig(normalizeSiteDisplayConfig(configMap));
       this.setLoginCaptchaConfig(normalizeLoginCaptchaConfig(configMap));
-      this.showTenantCode = !["false", "0"].includes((configMap[SHOW_TENANT_CODE_KEY] ?? "true").toLowerCase());
+      this.enableMultiTenant = !["false", "0"].includes((configMap[ENABLE_MULTI_TENANT_KEY] ?? "true").toLowerCase());
+      multiTenantEnabled.value = this.enableMultiTenant;
       this.i18nDraftEnabled = configMap[I18N_DRAFT_ENABLED_KEY] === "true";
       this.aiEnabled = configResponse.ai_enabled === true;
       this.aiAssistantPath = configMap[AI_ASSISTANT_PATH_KEY] ?? "";

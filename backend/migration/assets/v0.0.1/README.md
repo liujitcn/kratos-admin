@@ -52,7 +52,7 @@ PostgreSQL 脚本显式写入固定 ID 后，会校准相关自增序列。首�
 `base_language`、`base_config`、`base_dept`、`base_post`、`base_dict`、`base_dict_item`、`base_job`、`base_tenant`、`base_message_category`、`base_message_provider`、`base_message_template`、`base_oauth_provider`、`base_menu`、`base_role`、`base_user`、`base_redact_rule`、`base_table_archive`、`base_table_backup`、`base_login_policy`。
 
 - 语言：预置 `zh-CN`、`zh-TW`、`en-US`、`ja-JP`，其中 `zh-CN` 为主语言。
-- 登录租户编号：管理端（`site=2`）和应用端（`site=3`）均预置布尔配置 `showTenantCode=true`，默认显示租户编号输入框；配置名称包含英文、繁体中文和日文翻译。
+- 多租户模式：管理端（`site=2`）和应用端（`site=3`）均预置布尔配置 `enableMultiTenant=true`；关闭后按单租户项目运行并隐藏租户范围字段，配置名称包含英文、繁体中文和日文翻译。
 - 登录协议：管理端在 `1160` 预留段中使用 `1161`（`privacyProtocol`，隐私政策）和 `1162`（`serviceProtocol`，服务条款）两项富文本配置，名称和正文包含英文、繁体中文和日文翻译；移动端继续使用 `1230`、`1240`，两端查询与缓存互不借用。存量数据库需补齐这两项管理端记录及译文，再重启服务或刷新配置缓存，修改初始化脚本不会自动补录。
 - 基础身份：预置默认租户、系统管理部门、5 个角色模板，以及 `super`、`admin` 两个本地开发账号。账号初始密码为 `112233`，仅用于本地环境。 租户管理员模板包含角色管理页面及新增、删除、编辑、状态修改和权限分配按钮。
 - 默认审批单：默认租户预置 `BASE_TENANT_CREATE` 和 `BASE_TENANT_PROJECT_CREATE` 两个启用流程，由 `super` 或 `admin` 角色或签；申请人属于这两个角色之一时自动通过，否则生成对应角色的待审批任务。表单字段按租户和租户项目创建接口的业务字段初始化，申请数据保存为流程实例表单 JSON。

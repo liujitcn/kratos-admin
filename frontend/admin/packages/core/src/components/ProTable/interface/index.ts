@@ -191,6 +191,7 @@ export interface ColumnProps<T extends DefaultRow = DefaultRow> extends Partial<
   dictValueType?: DictValueType; // 字典值类型
   enum?: EnumProps[] | Ref<EnumProps[]> | ((params?: any) => Promise<any>); // 枚举字典
   isFilterEnum?: boolean | Ref<boolean>; // 当前单元格值是否根据 enum 格式化（示例：enum 只作为搜索项数据）
+  tenantScoped?: boolean; // 是否属于租户范围，单租户模式下由 ProTable 统一隐藏
   fieldNames?: FieldNamesProps; // 指定 label && value && children 的 key 值
   headerRender?: (scope: HeaderRenderScope<T>) => VNode; // 自定义表头内容渲染（tsx语法）
   render?: (scope: RenderScope<T>) => VNode | string; // 自定义单元格内容渲染（tsx语法）

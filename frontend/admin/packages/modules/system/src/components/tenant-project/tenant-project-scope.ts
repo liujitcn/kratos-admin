@@ -68,7 +68,7 @@ export interface TenantProjectScope {
 
 /** 创建租户项目范围状态。 */
 export function useTenantProjectScope(options: TenantProjectScopeOptions = {}): TenantProjectScope {
-  const { isDefaultTenant } = useTenantScope();
+  const { isDefaultTenant, isTenantScopeVisible, currentTenantId } = useTenantScope();
   const treeOptions = ref<TreeBaseTenantProjectResponse_Option[]>([]);
   const projectOptions = ref<SelectOptionResponse_Option[]>([]);
   const resourceLabelKey = options.resourceLabelKey ?? "common.field.project";
@@ -100,7 +100,7 @@ export function useTenantProjectScope(options: TenantProjectScopeOptions = {}): 
   function normalizeParams<T extends TenantProjectScopeParams>(params: T) {
     const result = { ...params } as T & TenantProjectScopeParams;
     const selection = parseTenantProjectValue(params.tenant_project_tree_value);
-    result.tenant_id = isDefaultTenant.value ? selection.tenant_id ?? 0 : 0;
+    result.tenant_id = isTenantScopeVisible.value ? selection.tenant_id ?? 0 : (isDefaultTenant.value ? (currentTenantId.value ?? 0) : 0);
     result.project_id = selection.project_id ?? Number(params.project_id ?? 0);
     delete result.tenant_project_tree_value;
     return result;
@@ -114,6 +114,7 @@ export function useTenantProjectScope(options: TenantProjectScopeOptions = {}): 
   const column = computed<ColumnProps>(() => ({
     prop: options.projectField ?? "project_id",
     label: scopeLabel.value,
+    tenantScoped: true,
     minWidth: options.minWidth ?? (isDefaultTenant.value ? 220 : 160),
     showOverflowTooltip: true,
     render: ({ row }) => h(TenantProjectText, {

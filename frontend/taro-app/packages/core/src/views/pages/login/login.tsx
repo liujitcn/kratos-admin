@@ -138,7 +138,7 @@ export default function LoginPage() {
   const configuredAppLogo = settings?.get('appLogo')
   const configuredLogoUrl = configuredAppLogo ? formatSrc(configuredAppLogo) : defaultLogo
   const [appLogo, setAppLogo] = useState(configuredLogoUrl)
-  const showTenantCode = settings?.get('showTenantCode') !== 'false'
+  const enableMultiTenant = !['false', '0'].includes((settings?.get('enableMultiTenant') || 'true').toLowerCase())
   /** 按管理端 View、Hide 视觉生成本端密码可见性图标。 */
   const passwordIconSrc = (visible: boolean) => {
     const color = themeStore.colors.textMuted
@@ -336,7 +336,7 @@ export default function LoginPage() {
   const validateLoginForm = async () => {
     if (!(await loadLoginSettings())) return false
     const validations: Array<[boolean, string]> = [
-      [!showTenantCode || Boolean(form.tenant_code), t('core.login.tenant')],
+      [!enableMultiTenant || Boolean(form.tenant_code), t('core.login.tenant')],
       [Boolean(form.user_name), t('core.login.user_name')],
       [Boolean(password), t('core.login.password')],
       [isBehaviorCaptcha || Boolean(form.captcha_code), t('core.login.captcha')],
@@ -456,7 +456,7 @@ export default function LoginPage() {
     const encrypted = await encryptPassword(password)
     return userStore.login({
       ...form,
-      tenant_code: showTenantCode ? form.tenant_code : '0000',
+      tenant_code: enableMultiTenant ? form.tenant_code : '0000',
       password: encrypted,
       captcha_code: captchaCode,
     })
@@ -555,7 +555,7 @@ export default function LoginPage() {
   const bindMiniAccount = async () => {
     if (loading || !(await checkedAgreePrivacy())) return
     const failed = [
-      [showTenantCode && !miniForm.tenant_code, t('core.login.tenant')],
+      [enableMultiTenant && !miniForm.tenant_code, t('core.login.tenant')],
       [!miniForm.user_name || !miniPassword, t('core.login.user_name_password')],
       [!miniForm.captcha_id || !miniForm.captcha_code, t('core.login.captcha')],
     ].find(([invalid]) => invalid)
@@ -570,7 +570,7 @@ export default function LoginPage() {
       const response = await userStore.bindOauthSession({
         provider: wechatMiniProvider,
         code,
-        tenant_code: showTenantCode ? miniForm.tenant_code : '0000',
+        tenant_code: enableMultiTenant ? miniForm.tenant_code : '0000',
         user_name: miniForm.user_name,
         password: encrypted,
         captcha_code: miniForm.captcha_code,
@@ -651,7 +651,7 @@ export default function LoginPage() {
       <View className='k-glass k-glass--lit login-panel'>
         {process.env.TARO_ENV === 'h5' ? (
           <View className='login-form'>
-            {showTenantCode ? (
+            {enableMultiTenant ? (
               <View className='k-lg-field'>
                 <Input
                   className='k-lg-field__input'
@@ -749,7 +749,7 @@ export default function LoginPage() {
         ) : (
           <View className='login-form'>
             <View className='login-bind-tip'>{t('core.login.wechat_bind_tip')}</View>
-            {showTenantCode ? (
+            {enableMultiTenant ? (
               <View className='k-lg-field'>
                 <Input
                   className='k-lg-field__input'

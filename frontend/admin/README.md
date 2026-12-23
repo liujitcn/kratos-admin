@@ -166,7 +166,7 @@ bash scripts/generate-dev-cert.sh 192.168.1.100
 
 登录流程中的行为验证码、MFA 验证、首次绑定与恢复码弹窗统一在当前登录表单卡片区域内水平、垂直居中，中心跟随卡片位置变化；验证码与 MFA 验证使用相同宽度，窄屏限制宽度，矮屏允许弹窗内部滚动。
 
-登录页租户输入框由 `base_config.showTenantCode` 控制，值为 `false` 或 `0` 时隐藏；语言切换入口在后端只返回一种 `language_pack` 时自动隐藏；其他登录方式只有在 `base/oauth/provider` 返回非空 `providers` 时显示。
+租户模式由 `base_config.enableMultiTenant` 控制，值为 `false` 或 `0` 时按单租户项目运行，登录页、列表和表单统一隐藏租户范围字段，但请求和数据库仍保留租户字段；语言切换入口在后端只返回一种 `language_pack` 时自动隐藏；其他登录方式只有在 `base/oauth/provider` 返回非空 `providers` 时显示。
 
 接口文档只在 History 模式下启用 Swagger 深链接，Hash 模式下由管理端路由独占地址片段。
 

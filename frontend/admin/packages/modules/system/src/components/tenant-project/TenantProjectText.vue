@@ -37,7 +37,7 @@ const props = withDefaults(defineProps<TenantProjectTextProps>(), {
   tenantField: "tenant_name",
   tenantOptions: () => []
 });
-const { isDefaultTenant, resolveTenantLabel } = useTenantScope();
+const { isDefaultTenant, isTenantScopeVisible, resolveTenantLabel } = useTenantScope();
 
 onMounted(() => {
   // 纯列表页不会打开搜索下拉，这里主动加载共享目录补齐名称；加载失败仅影响名称回退展示。
@@ -48,7 +48,7 @@ const label = computed(() => {
   const projectId = props.projectId ?? props.row.project_id;
   const displayInfo = resolveTenantProjectDisplay(props.tenantId ?? props.row.tenant_id, projectId);
   const projectName = props.row[props.projectField] ?? props.row.project_name ?? props.row.name ?? displayInfo?.projectName ?? "";
-  if (!isDefaultTenant.value) return String(projectName);
+  if (!isTenantScopeVisible.value) return String(projectName);
   // 共享目录的租户名优先于租户选项解析，避免选项未加载时把租户 ID 当名称展示。
   const tenantName = props.row[props.tenantField] ?? displayInfo?.tenantName ?? resolveTenantLabel(props.row, "tenant_id", props.tenantOptions);
   return [tenantName, projectName].filter(Boolean).join(" / ");

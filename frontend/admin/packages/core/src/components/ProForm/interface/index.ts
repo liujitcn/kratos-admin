@@ -88,6 +88,8 @@ export interface ProFormField {
   rules?: FormItemRule[];
   /** 字段是否显示。 */
   visible?: (model: Record<string, any>) => boolean;
+  /** 是否属于租户范围字段；单租户模式下由 ProForm 统一隐藏。 */
+  tenantScoped?: boolean;
   /** 单个复选框显示文案，未配置时使用表单项标题。 */
   checkboxLabel?: string;
 }

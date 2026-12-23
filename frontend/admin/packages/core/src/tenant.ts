@@ -4,6 +4,7 @@ import type { ColumnProps, EnumProps, RenderScope, SearchType } from "@/componen
 import { defBaseTenantService } from "@/api/system/admin/v1/base_tenant";
 import type { SelectOptionResponse_Option } from "@/rpc/common/v1/common";
 import { useUserStore } from "@/stores/runtime";
+import { multiTenantEnabled } from "@/runtimeConfig";
 import {
   DEFAULT_TENANT_CODE,
   loadSharedTenantOptions,
@@ -29,6 +30,8 @@ export async function requestTenantCodeOptions() {
 export interface TenantScope {
   /** 当前账号是否为默认租户。 */
   isDefaultTenant: ComputedRef<boolean>;
+  /** 当前管理端是否显示租户范围字段。 */
+  isTenantScopeVisible: ComputedRef<boolean>;
   /** 当前账号所属租户编号。 */
   currentTenantId: ComputedRef<number | undefined>;
   /** 当前账号可用的租户选项。 */
@@ -89,6 +92,7 @@ export interface TenantColumnOptions {
 export function useTenantScope(): TenantScope {
   const userStore = useUserStore();
   const isDefaultTenant = computed(() => userStore.userInfo.tenant_code === DEFAULT_TENANT_CODE);
+  const isTenantScopeVisible = computed(() => multiTenantEnabled.value && isDefaultTenant.value);
   const currentTenantId = computed(() => {
     const tenantId = Number(userStore.userInfo.tenant_id);
     return Number.isFinite(tenantId) && tenantId > 0 ? tenantId : undefined;
@@ -97,12 +101,14 @@ export function useTenantScope(): TenantScope {
   const tenantNameMap = computed(() => new Map(tenantOptions.value.map(item => [String(item.value), item.label] as const)));
 
   async function loadTenantOptions(includeCurrentTenant = false) {
+    if (!multiTenantEnabled.value) return;
     if (!includeCurrentTenant && !isDefaultTenant.value) return;
     if (tenantOptions.value.length) return;
     tenantOptions.value = await loadSharedTenantOptions();
   }
 
   function toRequestTenantId(value: unknown) {
+    if (!multiTenantEnabled.value) return currentTenantId.value;
     if (!isDefaultTenant.value || value === undefined || value === null || value === "") return undefined;
     const tenantId = Number(value);
     return Number.isFinite(tenantId) && tenantId > 0 ? tenantId : undefined;
@@ -119,12 +125,13 @@ export function useTenantScope(): TenantScope {
         ...(options.disabledOnEdit ? { disabled: Boolean(model.id) } : {}),
         ...options.props
       }),
-      visible: () => isDefaultTenant.value,
+      tenantScoped: true,
+      visible: () => isTenantScopeVisible.value,
     };
   }
 
   function tenantColumns(options: TenantColumnOptions): ColumnProps[] {
-    if (!isDefaultTenant.value) return [];
+    if (!isTenantScopeVisible.value) return [];
     const prop = options.prop ?? "tenant_id";
     return [
       {
@@ -133,6 +140,7 @@ export function useTenantScope(): TenantScope {
         minWidth: options.minWidth ?? 140,
         isShow: options.isShow,
         isSetting: options.isSetting,
+        tenantScoped: true,
         align: "left",
         showOverflowTooltip: true,
         search:
@@ -161,6 +169,7 @@ export function useTenantScope(): TenantScope {
 
   return {
     isDefaultTenant,
+    isTenantScopeVisible,
     currentTenantId,
     tenantOptions,
     tenantNameMap,

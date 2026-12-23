@@ -1,6 +1,6 @@
 <template>
   <el-form ref="loginFormRef" :model="loginForm" :rules="loginRules" size="large" :validate-on-rule-change="false">
-    <el-form-item v-if="configStore.showTenantCode" prop="tenant_code">
+    <el-form-item v-if="configStore.enableMultiTenant" prop="tenant_code">
       <el-input v-model="loginForm.tenant_code" :placeholder="t('core.login.tenant_code')">
         <template #prefix>
           <el-icon class="el-input__icon">
@@ -293,7 +293,7 @@ const captchaImageWidth = ref(`${defaultCaptchaImageWidth}px`);
 const behaviorDialogVisible = ref(false);
 const behaviorLoading = ref(false);
 const loginRules = computed(() => ({
-  ...(configStore.showTenantCode
+  ...(configStore.enableMultiTenant
     ? { tenant_code: [{ required: true, message: t("core.login.tenant_code"), trigger: "blur" }] }
     : {}),
   user_name: [{ required: true, message: t("core.login.user_name"), trigger: "blur" }],
@@ -851,7 +851,7 @@ const submitLogin = async (captchaToken: string) => {
   try {
     const password = await encryptPassword(loginForm.password);
     const loginRequest: LoginRequest = {
-      tenant_code: configStore.showTenantCode ? loginForm.tenant_code : "0000",
+      tenant_code: configStore.enableMultiTenant ? loginForm.tenant_code : "0000",
       user_name: loginForm.user_name,
       password,
       captcha_code: captchaToken,

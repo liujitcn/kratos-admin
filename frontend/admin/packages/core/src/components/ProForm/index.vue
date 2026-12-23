@@ -58,6 +58,7 @@ import { computed, ref, useSlots } from "vue";
 import { QuestionFilled } from "@element-plus/icons-vue";
 import type { FormInstance, FormRules } from "element-plus";
 import type { ProFormField, ProFormLabelPosition } from "@/components/ProForm/interface";
+import { multiTenantEnabled } from "@/runtimeConfig";
 import ProFormItem from "./components/ProFormItem.vue";
 
 /** ProForm 组件属性。 */
@@ -85,8 +86,16 @@ const formRef = ref<FormInstance>();
 
 /** 计算当前可见的表单字段。 */
 const visibleFields = computed(() => {
-  return props.fields.filter(field => (field.visible ? field.visible(props.model) : true));
+  return props.fields.filter(field => {
+    if (!multiTenantEnabled.value && isTenantScopedField(field)) return false;
+    return field.visible ? field.visible(props.model) : true;
+  });
 });
+
+/** 识别租户字段，兼容公共标记和历史手写字段。 */
+function isTenantScopedField(field: ProFormField) {
+  return field.tenantScoped || field.component === "tenant-select" || field.prop === "tenant_id" || field.prop.endsWith(".tenant_id");
+}
 
 /** 解析字段级表单项参数，支持静态对象和函数。 */
 function resolveFieldItemProps(field: ProFormField) {
