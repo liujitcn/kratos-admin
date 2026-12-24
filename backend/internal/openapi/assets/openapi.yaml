@@ -14452,7 +14452,7 @@ components:
                     description: 分组维度编码
                 time_grain:
                     type: string
-                    description: 日期粒度：day、week、month、quarter、year
+                    description: 日期粒度：hour、day、week、month、quarter、year
                 hierarchy_level:
                     type: integer
                     description: 分组层级：1或2
