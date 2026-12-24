@@ -98,7 +98,7 @@ spec:
             - name: MCP_TRANSPORT
               value: streamable-http
             - name: PUBLIC_BASE_URL
-              value: http://gotenberg-mcp.$(POD_NAMESPACE).svc.cluster.local:8000
+              value: https://shfwpt2.jxmaster.cn/gotenberg-mcp
             - name: MCP_AUTH_TOKEN
               valueFrom:
                 secretKeyRef:
@@ -111,7 +111,7 @@ spec:
                   key: FILE_SIGNING_KEY
                   optional: true
             - name: ALLOWED_HOSTS
-              value: gotenberg-mcp,gotenberg-mcp:8000,gotenberg-mcp.$(POD_NAMESPACE).svc.cluster.local,gotenberg-mcp.$(POD_NAMESPACE).svc.cluster.local:8000
+              value: gotenberg-mcp,gotenberg-mcp:8000,gotenberg-mcp.$(POD_NAMESPACE).svc.cluster.local,gotenberg-mcp.$(POD_NAMESPACE).svc.cluster.local:8000,shfwpt2.jxmaster.cn,shfwpt2.jxmaster.cn:443
             - name: GOTENBERG_URL
               value: http://127.0.0.1:3000
             - name: GOTENBERG_TIMEOUT

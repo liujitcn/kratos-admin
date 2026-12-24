@@ -256,7 +256,7 @@ Harbor Compose 与本地聚合 Compose 复用同一项目名称、容器名称�
 | Gotenberg MCP | `http://gotenberg-mcp.zhny.svc.cluster.local:8000/mcp` |
 | MarkItDown MCP | `http://markitdown-mcp.zhny.svc.cluster.local:8000/mcp` |
 
-四个容器共享 Pod 网络，Gotenberg MCP 通过 `http://127.0.0.1:3000` 调用 Gotenberg。MarkItDown MCP 的容器端口调整为 `8002`，Service 端口仍为 `8000`，避免和 Gotenberg MCP 冲突。清单使用单副本部署，各容器使用镜像内的工作目录。四个容器共享 Pod 生命周期和就绪状态。
+四个容器共享 Pod 网络，Gotenberg MCP 通过 `http://127.0.0.1:3000` 调用 Gotenberg。生产 ACK 通过 Traefik 仅暴露签名文件下载路径 `https://shfwpt2.jxmaster.cn/gotenberg-mcp/files/...`，MCP API 仍只走集群内 Service；AI 出站安全配置需允许 `shfwpt2.jxmaster.cn`，不能把集群私网 URL 作为生成文件回取地址。MarkItDown MCP 的容器端口调整为 `8002`，Service 端口仍为 `8000`，避免和 Gotenberg MCP 冲突。清单使用单副本部署，各容器使用镜像内的工作目录。四个服务共享 Pod 生命周期和就绪状态。
 
 这批镜像可用 `make -C docker-compose docker-build` 构建 amd64/arm64 双架构版本（上游镜像经 FROM 换壳转为 Docker manifest list，自建镜像按上述提交 pin 源码构建），再经 `make -C docker-compose docker-push` 推送华为云 SWR 与 Harbor（tag 与 Compose 引用一致）；支持按仓库 `docker-push-harbor` / `docker-push-hw` 或按镜像单独推送，速览见 `make -C docker-compose help`。
 
