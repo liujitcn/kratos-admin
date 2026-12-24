@@ -48,10 +48,9 @@ export function buildCardChart(
       id: `card_${card.id}`,
       datasetId: `card_${card.id}`,
       type: card.chart_type,
-      ...(compact && {
-        compact,
-        measureLabels: Object.fromEntries(numericFields.map(({ code, name, unit }) => [code, unit ? `${name || code}（${unit}）` : name || code]))
-      }),
+      ...(compact && { compact }),
+      // 图例与提示统一展示指标中文名称，紧凑缩略图补充单位；无名称时沿用编码回退。
+      measureLabels: Object.fromEntries(numericFields.filter(column => column.name).map(({ code, name, unit }) => [code, compact && unit ? `${name}（${unit}）` : name])),
       encoding: {
         dimension,
         measure,

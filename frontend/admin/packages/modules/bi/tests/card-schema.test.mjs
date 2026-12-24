@@ -282,3 +282,23 @@ test("指标网格趋势保留超过安全整数范围的变化方向", () => {
   assert.equal(actual.metrics[0].delta, "0.00");
   assert.equal(actual.metrics[0].trend, "up");
 });
+
+test("图表指标图例统一使用中文名称，紧凑缩略图补充单位", () => {
+  const card = {
+    id: 8,
+    chart_type: "bar",
+    query: { dimensions: ["project_name"], measures: [{ code: "revenue_sum" }, { code: "amount_sum" }] }
+  };
+  const result = {
+    columns: [
+      { code: "project_name", name: "项目名称", type: "string" },
+      { code: "revenue_sum", name: "净收益金额", type: "number", unit: "分" },
+      { code: "amount_sum", name: "支付金额合计（带符号）", type: "number", unit: "分" }
+    ],
+    rows: [{ values: ["北交大", "100", "120"] }]
+  };
+  const normal = buildCardChart(card, result);
+  assert.deepEqual(normal.chart.measureLabels, { revenue_sum: "净收益金额", amount_sum: "支付金额合计（带符号）" });
+  const compact = buildCardChart(card, result, true);
+  assert.deepEqual(compact.chart.measureLabels, { revenue_sum: "净收益金额（分）", amount_sum: "支付金额合计（带符号）（分）" });
+});
