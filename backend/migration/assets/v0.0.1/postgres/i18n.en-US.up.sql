@@ -1,21 +1,5 @@
--- en-US 默认翻译初始化数据。
--- 可重复执行：只补充不存在的记录，不清空或覆盖已有数据。
-
-
-
--- 系统配置翻译。
-
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_config.value', 1100, 'en-US', 'Copyright © 2025 - 2030 Admin All Rights Reserved.') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_config.value', 1120, 'en-US', 'Admin Management System') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_config.value', 1140, 'en-US', 'Admin') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_config.value', 1161, 'en-US', '<h2>Privacy Policy</h2><p>Thank you for using this application. We value and protect your personal information and process it only as necessary to provide account login, application features, and customer service.</p><h3>I. Use of Information</h3><p>We use your information in accordance with applicable laws and this policy, and will not use it for unrelated purposes.</p><h3>II. Your Rights</h3><p>You may access, correct, or delete your personal information in accordance with the law, or contact us through the channels published in the application.</p>') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_config.value', 1162, 'en-US', '<h2>Terms of Service</h2><p>Welcome to this application. Please read and understand this agreement and the related rules before using the application. By using the application services, you agree to comply with them.</p><h3>I. Service Use</h3><p>Please use each feature lawfully and in accordance with the instructions on the page. You must not use this application for illegal activities or activities that infringe on the rights of others.</p><h3>II. Changes to the Agreement</h3><p>We may update this agreement according to changes in business and laws and regulations, and will display the updated version in the application.</p>') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_config.value', 1200, 'en-US', 'Application Home') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_config.value', 1210, 'en-US', 'Keep the common navigation and profile experience') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_config.value', 1230, 'en-US', '<h2>Privacy Policy</h2><p>Thank you for using this application. We value and protect your personal information and process it only as necessary to provide account login, application features, and customer service.</p><h3>I. Use of Information</h3><p>We use your information in accordance with applicable laws and this policy, and will not use it for unrelated purposes.</p><h3>II. Your Rights</h3><p>You may access, correct, or delete your personal information in accordance with the law, or contact us through the channels published in the application.</p>') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_config.value', 1240, 'en-US', '<h2>Terms of Service</h2><p>Welcome to this application. Please read and understand this agreement and the related rules before using the application. By using the application services, you agree to comply with them.</p><h3>I. Service Use</h3><p>Please use each feature lawfully and in accordance with the instructions on the page. You must not use this application for illegal activities or activities that infringe on the rights of others.</p><h3>II. Changes to the Agreement</h3><p>We may update this agreement according to changes in business and laws and regulations, and will display the updated version in the application.</p>') ON CONFLICT DO NOTHING;
-
--- 系统配置名称翻译。
+-- base_i18n：en-US 语言的系统国际化翻译数据。
+-- base_config.name：系统配置名称翻译。
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_config.name', 1000, 'en-US', 'Log Ingestion Fallback Configuration') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_config.name', 1010, 'en-US', 'Proxy Security') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_config.name', 1020, 'en-US', 'Script Security') ON CONFLICT DO NOTHING;
@@ -46,8 +30,18 @@ INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('b
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_config.name', 1280, 'en-US', 'Multi-factor Authentication Policy') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_config.name', 1290, 'en-US', 'Multi-factor Authentication Method') ON CONFLICT DO NOTHING;
 
--- 字典名称翻译。
--- 表归档与备份字典翻译。
+-- base_config.value：系统配置值翻译。
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_config.value', 1100, 'en-US', 'Copyright © 2025 - 2030 Admin All Rights Reserved.') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_config.value', 1120, 'en-US', 'Admin Management System') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_config.value', 1140, 'en-US', 'Admin') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_config.value', 1161, 'en-US', '<h2>Privacy Policy</h2><p>Thank you for using this application. We value and protect your personal information and process it only as necessary to provide account login, application features, and customer service.</p><h3>I. Use of Information</h3><p>We use your information in accordance with applicable laws and this policy, and will not use it for unrelated purposes.</p><h3>II. Your Rights</h3><p>You may access, correct, or delete your personal information in accordance with the law, or contact us through the channels published in the application.</p>') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_config.value', 1162, 'en-US', '<h2>Terms of Service</h2><p>Welcome to this application. Please read and understand this agreement and the related rules before using the application. By using the application services, you agree to comply with them.</p><h3>I. Service Use</h3><p>Please use each feature lawfully and in accordance with the instructions on the page. You must not use this application for illegal activities or activities that infringe on the rights of others.</p><h3>II. Changes to the Agreement</h3><p>We may update this agreement according to changes in business and laws and regulations, and will display the updated version in the application.</p>') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_config.value', 1200, 'en-US', 'Application Home') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_config.value', 1210, 'en-US', 'Keep the common navigation and profile experience') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_config.value', 1230, 'en-US', '<h2>Privacy Policy</h2><p>Thank you for using this application. We value and protect your personal information and process it only as necessary to provide account login, application features, and customer service.</p><h3>I. Use of Information</h3><p>We use your information in accordance with applicable laws and this policy, and will not use it for unrelated purposes.</p><h3>II. Your Rights</h3><p>You may access, correct, or delete your personal information in accordance with the law, or contact us through the channels published in the application.</p>') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_config.value', 1240, 'en-US', '<h2>Terms of Service</h2><p>Welcome to this application. Please read and understand this agreement and the related rules before using the application. By using the application services, you agree to comply with them.</p><h3>I. Service Use</h3><p>Please use each feature lawfully and in accordance with the instructions on the page. You must not use this application for illegal activities or activities that infringe on the rights of others.</p><h3>II. Changes to the Agreement</h3><p>We may update this agreement according to changes in business and laws and regulations, and will display the updated version in the application.</p>') ON CONFLICT DO NOTHING;
+
+-- base_dict.name：字典名称翻译。
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict.name', 1, 'en-US', 'Status') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict.name', 1000, 'en-US', 'AI Message Status') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict.name', 1010, 'en-US', 'System Configuration Location') ON CONFLICT DO NOTHING;
@@ -98,9 +92,11 @@ INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('b
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict.name', 1470, 'en-US', 'MQTT Message Direction') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict.name', 1480, 'en-US', 'MQTT Payload Format') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict.name', 1490, 'en-US', 'MQTT Message Status') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict.name', 1500, 'en-US', 'Script Language') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict.name', 1510, 'en-US', 'Script Trigger Type') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict.name', 1520, 'en-US', 'AI Assistant Pages') ON CONFLICT DO NOTHING;
 
--- 字典项翻译。
--- 表归档与备份字典项翻译。
+-- base_dict_item.label：字典项标签翻译。
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 11, 'en-US', 'Enabled') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 12, 'en-US', 'Disabled') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 10001, 'en-US', 'Generating') ON CONFLICT DO NOTHING;
@@ -285,10 +281,32 @@ INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('b
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 14901, 'en-US', 'Sent') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 14902, 'en-US', 'Handled') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 14903, 'en-US', 'Failed') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 15001, 'en-US', 'JavaScript') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 15002, 'en-US', 'Lua') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 15003, 'en-US', 'Python') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 15004, 'en-US', 'Go') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 15005, 'en-US', 'WebAssembly') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 15006, 'en-US', 'CEL') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 15007, 'en-US', 'Expr') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 15008, 'en-US', 'Starlark') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 15009, 'en-US', 'TCL') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 15101, 'en-US', 'Test Run') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 15201, 'en-US', 'AI Chat') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 15202, 'en-US', 'BI Assistant Workbench') ON CONFLICT DO NOTHING;
 
--- 菜单翻译。
--- Message categories, scheduled task, and menus.
--- 表归档与备份菜单翻译。
+-- base_job.name：定时任务名称翻译。
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_job.name', 1000, 'en-US', 'Resource translation job') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_job.name', 1001, 'en-US', 'Message Delivery Recovery') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_job.name', 1002, 'en-US', 'Log Archive') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_job.name', 1003, 'en-US', 'Database Backup') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_job.name', 1004, 'en-US', 'Log Ingestion Fallback Task') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_job.name', 1005, 'en-US', 'MQTT Message Retention Cleanup') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_job.name', 1006, 'en-US', 'Workflow Timeout Reminder') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_job.name', 1007, 'en-US', 'Workflow Script Recovery') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_job.name', 1008, 'en-US', 'AI Automation Dispatcher') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_job.name', 1009, 'en-US', 'AI Memory Extraction') ON CONFLICT DO NOTHING;
+
+-- base_menu.meta.title：菜单标题翻译。
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 10000000, 'en-US', 'Home') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 10010000, 'en-US', 'Home') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 10100000, 'en-US', 'Profile') ON CONFLICT DO NOTHING;
@@ -358,6 +376,18 @@ INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('b
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 90160004, 'en-US', 'Decide AI memory candidate') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 90990000, 'en-US', 'AI Chat') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 90991000, 'en-US', 'BI Assistant Workbench') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 91000000, 'en-US', 'BI Analysis') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 91010000, 'en-US', 'My workspace') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 91020000, 'en-US', 'Ask Data') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 91030000, 'en-US', 'Data cards') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 91040000, 'en-US', 'Dashboard Management') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 91050000, 'en-US', 'Data Sources') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 91050100, 'en-US', 'Create data source') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 91050200, 'en-US', 'Edit data source') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 91050300, 'en-US', 'Delete data source') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 91050400, 'en-US', 'Change data source status') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 91060000, 'en-US', 'Designer') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 91070000, 'en-US', 'Dashboard') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97000000, 'en-US', 'System Management') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97010000, 'en-US', 'Basic Management') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97010100, 'en-US', 'Dictionary Management') ON CONFLICT DO NOTHING;
@@ -455,6 +485,14 @@ INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('b
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97150102, 'en-US', 'Edit Message Category') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97150103, 'en-US', 'Delete Message Category') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97150104, 'en-US', 'Change Message Category Status') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97150500, 'en-US', 'Message Management') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97150501, 'en-US', 'Create Message') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97150502, 'en-US', 'Edit Message') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97150503, 'en-US', 'Delete Message') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97150504, 'en-US', 'Publish Message') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97150505, 'en-US', 'Cancel Scheduled Publication') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97150506, 'en-US', 'Revoke Message') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97150507, 'en-US', 'Retry Message Delivery') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97151000, 'en-US', 'Delivery Channels') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97151001, 'en-US', 'Create Message Delivery Channel') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97151002, 'en-US', 'Edit Message Delivery Channel') ON CONFLICT DO NOTHING;
@@ -464,14 +502,6 @@ INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('b
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97151501, 'en-US', 'Create Message Template') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97151502, 'en-US', 'Edit Message Template') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97151503, 'en-US', 'Delete Message Template') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97150500, 'en-US', 'Message Management') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97150501, 'en-US', 'Create Message') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97150502, 'en-US', 'Edit Message') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97150503, 'en-US', 'Delete Message') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97150504, 'en-US', 'Publish Message') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97150505, 'en-US', 'Cancel Scheduled Publication') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97150506, 'en-US', 'Revoke Message') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97150507, 'en-US', 'Retry Message Delivery') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97200000, 'en-US', 'Data Redaction') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97200100, 'en-US', 'Redaction Rules') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97200101, 'en-US', 'Add Rule') ON CONFLICT DO NOTHING;
@@ -531,12 +561,22 @@ INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('b
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97400108, 'en-US', 'Job Execution Logs') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97400500, 'en-US', 'Job Execution Logs') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97400501, 'en-US', 'View Job Execution Log Details') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97410000, 'en-US', 'System Scripts') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97410100, 'en-US', 'Script Management') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97410101, 'en-US', 'Create Script') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97410102, 'en-US', 'Edit Script') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97410103, 'en-US', 'Delete Script') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97410104, 'en-US', 'Change Script Status') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97410105, 'en-US', 'Test Run Script') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97410106, 'en-US', 'View Script Logs') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97410500, 'en-US', 'Script Logs') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97410501, 'en-US', 'View Script Log Details') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97450000, 'en-US', 'System Operations') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97450100, 'en-US', 'Runtime Monitoring') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97450500, 'en-US', 'Runtime Logs') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97451000, 'en-US', 'Cache Query') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97451500, 'en-US', 'Database Migration Records') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97451200, 'en-US', 'MQTT Messages') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97451500, 'en-US', 'Database Migration Records') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97500000, 'en-US', 'Development Tools') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97500100, 'en-US', 'API Documentation') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97500500, 'en-US', 'Code Generation') ON CONFLICT DO NOTHING;
@@ -571,31 +611,25 @@ INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('b
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 99100500, 'en-US', 'Settings') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 99101000, 'en-US', 'AI Assistant') ON CONFLICT DO NOTHING;
 
--- 定时任务名称翻译。
--- 定时任务翻译。
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_job.name', 1000, 'en-US', 'Resource translation job') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_job.name', 1001, 'en-US', 'Message Delivery Recovery') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_job.name', 1002, 'en-US', 'Log Archive') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_job.name', 1003, 'en-US', 'Database Backup') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_job.name', 1004, 'en-US', 'Log Ingestion Fallback Task') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_job.name', 1005, 'en-US', 'MQTT Message Retention Cleanup') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_job.name', 1006, 'en-US', 'Workflow Timeout Reminder') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_job.name', 1007, 'en-US', 'Workflow Script Recovery') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_job.name', 1008, 'en-US', 'AI Automation Dispatcher') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_job.name', 1009, 'en-US', 'AI Memory Extraction') ON CONFLICT DO NOTHING;
+-- base_message_provider.description：消息服务 Provider 描述翻译。
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.description', 1, 'en-US', 'SMTP email notifications') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.description', 2, 'en-US', 'SMS notifications') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.description', 3, 'en-US', 'DingTalk notifications') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.description', 4, 'en-US', 'Feishu notifications') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.description', 5, 'en-US', 'WeChat Official Account notifications') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.description', 6, 'en-US', 'WeCom notifications') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.description', 7, 'en-US', 'Generic webhook notifications') ON CONFLICT DO NOTHING;
 
--- OAuth 登录方式名称翻译。
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_oauth_provider.name', 1, 'en-US', 'DingTalk') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_oauth_provider.name', 2, 'en-US', 'Feishu') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_oauth_provider.name', 3, 'en-US', 'Gitee') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_oauth_provider.name', 4, 'en-US', 'GitHub') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_oauth_provider.name', 5, 'en-US', 'Google') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_oauth_provider.name', 6, 'en-US', 'WeChat Open Platform') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_oauth_provider.name', 7, 'en-US', 'WeChat Mini Program') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_oauth_provider.name', 8, 'en-US', 'WeChat Official Account') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_oauth_provider.name', 9, 'en-US', 'WeCom') ON CONFLICT DO NOTHING;
+-- base_message_provider.name：消息服务 Provider 名称翻译。
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.name', 1, 'en-US', 'E-mail') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.name', 2, 'en-US', 'SMS') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.name', 3, 'en-US', 'DingTalk') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.name', 4, 'en-US', 'Feishu') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.name', 5, 'en-US', 'WeChat Official Account') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.name', 6, 'en-US', 'WeCom') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.name', 7, 'en-US', 'Webhook') ON CONFLICT DO NOTHING;
 
--- OAuth 登录方式提示语翻译。
+-- base_oauth_provider.description：OAuth 登录方式描述翻译。
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_oauth_provider.description', 1, 'en-US', 'Sign in with DingTalk') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_oauth_provider.description', 2, 'en-US', 'Sign in with Feishu') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_oauth_provider.description', 3, 'en-US', 'Sign in with Gitee') ON CONFLICT DO NOTHING;
@@ -606,59 +640,13 @@ INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('b
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_oauth_provider.description', 8, 'en-US', 'Sign in with WeChat Official Account') ON CONFLICT DO NOTHING;
 INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_oauth_provider.description', 9, 'en-US', 'Sign in with WeCom') ON CONFLICT DO NOTHING;
 
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.name', 1, 'en-US', 'E-mail') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.description', 1, 'en-US', 'SMTP email notifications') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.name', 2, 'en-US', 'SMS') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.description', 2, 'en-US', 'SMS notifications') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.name', 3, 'en-US', 'DingTalk') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.description', 3, 'en-US', 'DingTalk notifications') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.name', 4, 'en-US', 'Feishu') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.description', 4, 'en-US', 'Feishu notifications') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.name', 5, 'en-US', 'WeChat Official Account') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.description', 5, 'en-US', 'WeChat Official Account notifications') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.name', 6, 'en-US', 'WeCom') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.description', 6, 'en-US', 'WeCom notifications') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.name', 7, 'en-US', 'Webhook') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_message_provider.description', 7, 'en-US', 'Generic webhook notifications') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97410000, 'en-US', 'System Scripts') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97410100, 'en-US', 'Script Management') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97410101, 'en-US', 'Create Script') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97410102, 'en-US', 'Edit Script') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97410103, 'en-US', 'Delete Script') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97410104, 'en-US', 'Change Script Status') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97410105, 'en-US', 'Test Run Script') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97410106, 'en-US', 'View Script Logs') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97410500, 'en-US', 'Script Logs') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 97410501, 'en-US', 'View Script Log Details') ON CONFLICT DO NOTHING;
-
--- Script dictionaries.
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict.name', 1500, 'en-US', 'Script Language') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict.name', 1510, 'en-US', 'Script Trigger Type') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict.name', 1520, 'en-US', 'AI Assistant Pages') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 15001, 'en-US', 'JavaScript') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 15002, 'en-US', 'Lua') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 15003, 'en-US', 'Python') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 15004, 'en-US', 'Go') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 15005, 'en-US', 'WebAssembly') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 15006, 'en-US', 'CEL') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 15007, 'en-US', 'Expr') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 15008, 'en-US', 'Starlark') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 15009, 'en-US', 'TCL') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 15101, 'en-US', 'Test Run') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 15201, 'en-US', 'AI Chat') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_dict_item.label', 15202, 'en-US', 'BI Assistant Workbench') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 91000000, 'en-US', 'BI Analysis') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 91030000, 'en-US', 'Data cards') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 91010000, 'en-US', 'My workspace') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 91050000, 'en-US', 'Data Sources') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 91050100, 'en-US', 'Create data source') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 91050200, 'en-US', 'Edit data source') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 91050300, 'en-US', 'Delete data source') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 91050400, 'en-US', 'Change data source status') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 91020000, 'en-US', 'Ask Data') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 91040000, 'en-US', 'Dashboard Management') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 91060000, 'en-US', 'Designer') ON CONFLICT DO NOTHING;
-INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_menu.meta.title', 91070000, 'en-US', 'Dashboard') ON CONFLICT DO NOTHING;
-
--- 兼容已初始化数据库，更新多租户配置名称译文。
-UPDATE "base_i18n" SET "name" = 'Enable Multi-Tenant Mode' WHERE "target_key" = 'base_config.name' AND "target_id" IN (1160, 1270) AND "locale" = 'en-US';
+-- base_oauth_provider.name：OAuth 登录方式名称翻译。
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_oauth_provider.name', 1, 'en-US', 'DingTalk') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_oauth_provider.name', 2, 'en-US', 'Feishu') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_oauth_provider.name', 3, 'en-US', 'Gitee') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_oauth_provider.name', 4, 'en-US', 'GitHub') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_oauth_provider.name', 5, 'en-US', 'Google') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_oauth_provider.name', 6, 'en-US', 'WeChat Open Platform') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_oauth_provider.name', 7, 'en-US', 'WeChat Mini Program') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_oauth_provider.name', 8, 'en-US', 'WeChat Official Account') ON CONFLICT DO NOTHING;
+INSERT INTO "base_i18n" ("target_key", "target_id", "locale", "name") VALUES ('base_oauth_provider.name', 9, 'en-US', 'WeCom') ON CONFLICT DO NOTHING;

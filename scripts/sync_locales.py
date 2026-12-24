@@ -47,7 +47,6 @@ CODEGEN_MESSAGE_PREFIX = "system.code.gen."
 COMMON_MESSAGE_PREFIX = "common."
 DAYJS_LOCALE_DIRECTORY = ROOT / "frontend/admin/packages/core/node_modules/dayjs/locale"
 ELEMENT_LOCALE_DIRECTORY = ROOT / "frontend/admin/packages/core/node_modules/element-plus/es/locale/lang"
-MIGRATION_VERSION_PATTERN = re.compile(r"^v\d+\.\d+\.\d+$")
 LOCALE_CODE_PATTERN = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
 
 
@@ -194,76 +193,6 @@ def element_locale_path(locale: str) -> str:
     return package_locale_path(locale, ELEMENT_LOCALE_DIRECTORY)
 
 
-def language_metadata(file_sets: dict[str, dict[str, Path]], locales: list[str]) -> list[dict[str, str | int]]:
-    core_files = file_sets["admin-core"]
-    default_messages = json.loads(core_files[DEFAULT_LOCALE].read_text(encoding="utf-8"))
-    metadata: list[dict[str, str | int]] = []
-    for index, locale in enumerate(locales, start=1):
-        language_key = f"common.language.{locale}"
-        locale_messages = json.loads(core_files[locale].read_text(encoding="utf-8"))
-        native_name = locale_messages.get(language_key) or locale
-        language_name = default_messages.get(language_key) or native_name
-        if not isinstance(language_name, str) or not language_name:
-            language_name = locale
-        if not isinstance(native_name, str) or not native_name:
-            native_name = locale
-        metadata.append(
-            {
-                "locale": locale,
-                "language_name": language_name,
-                "native_name": native_name,
-                "sort": index * 10,
-            }
-        )
-    return metadata
-
-
-def sql_literal(value: str) -> str:
-    return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
-
-
-def render_language_migration(metadata: list[dict[str, str | int]]) -> str:
-    lines = [
-        "-- 语言包同步生成的语言初始化数据。",
-        "-- 可重复执行：只补充不存在的语言，不覆盖数据库中的启用状态、名称和主语言配置。",
-        "",
-        "SET NAMES utf8mb4;",
-        "",
-        "INSERT IGNORE INTO `base_language` (`language_code`, `language_name`, `native_name`, `sort`, `is_primary`, `status`, `created_by`, `updated_by`, `created_at`, `updated_at`, `deleted_at`) VALUES",
-    ]
-    values = []
-    for item in metadata:
-        values.append(
-            "  ("
-            + ", ".join(
-                [
-                    sql_literal(str(item["locale"])),
-                    sql_literal(str(item["language_name"])),
-                    sql_literal(str(item["native_name"])),
-                    str(item["sort"]),
-                    "0" if item["locale"] != DEFAULT_LOCALE else "1",
-                    "1",
-                    "1",
-                    "1",
-                    "CURRENT_TIMESTAMP",
-                    "CURRENT_TIMESTAMP",
-                    "0",
-                ]
-            )
-            + ")"
-        )
-    lines.append(",\n".join(values) + ";")
-    return "\n".join(lines) + "\n"
-
-
-def render_language_migration_description(locales: list[str]) -> str:
-    return (
-        "由 `scripts/sync_locales.py` 根据语言包生成。\n\n"
-        "该迁移只补充语言目录中不存在的 `base_language` 记录；数据库中的启用状态、排序和主语言标记由部署配置维护。\n\n"
-        f"语言集合：{', '.join(locales)}。\n"
-    )
-
-
 def render_frontend_generated(locales: list[str], include_dayjs: bool, use_double_quotes: bool) -> str:
     quote = '"' if use_double_quotes else "'"
     semicolon = ";" if use_double_quotes else ""
@@ -319,44 +248,16 @@ def ensure_content(path: Path, content: str, write: bool) -> None:
     path.write_text(content, encoding="utf-8")
 
 
-def ensure_migration_readme(path: Path, content: str, write: bool) -> None:
-    """仅在迁移目录尚无统一说明时创建 README。"""
-    if path.exists():
-        return
-    ensure_content(path, content, write)
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description="同步语言包集合和前端注册产物")
     parser.add_argument("--write", action="store_true", help="写入生成产物；默认只检查")
-    parser.add_argument(
-        "--migration-version",
-        help="同时生成指定版本的 base_language 迁移，例如 v0.0.1；不传则不生成迁移",
-    )
     args = parser.parse_args()
 
     try:
         file_sets = {name: locale_files(directory) for name, directory in LOCALE_DIRECTORIES.items()}
         locales = validate_locale_sets(file_sets)
-        metadata = language_metadata(file_sets, locales)
         for name, path in FRONTEND_GENERATED_FILES.items():
             ensure_content(path, render_frontend_generated(locales, name == "admin-core", name == "admin-core"), args.write)
-        if args.migration_version:
-            if not MIGRATION_VERSION_PATTERN.fullmatch(args.migration_version):
-                raise ValueError("迁移版本必须是 vX.Y.Z 格式")
-            migration_directory = ROOT / "backend/migration/assets" / args.migration_version / "mysql"
-            if args.write:
-                migration_directory.mkdir(parents=True, exist_ok=True)
-            ensure_content(
-                migration_directory / "language.up.sql",
-                render_language_migration(metadata),
-                args.write,
-            )
-            ensure_migration_readme(
-                migration_directory / "README.md",
-                render_language_migration_description(locales),
-                args.write,
-            )
     except (OSError, ValueError) as error:
         print(error, file=sys.stderr)
         return 1

@@ -156,7 +156,7 @@ i18n-check:
 # 同步语言包集合、前端注册文件和代码生成语言目录。
 _i18n-sync:
 	@echo "==> 同步国际化资源"
-	@$(PYTHON) scripts/sync_locales.py --write $(if $(strip $(I18N_MIGRATION_VERSION)),--migration-version "$(I18N_MIGRATION_VERSION)",)
+	@$(PYTHON) scripts/sync_locales.py --write
 	@echo "==> 国际化资源同步完成"
 
 # 新增指定语言的翻译草稿和初始化译文（需人工复核）。

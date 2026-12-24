@@ -31,7 +31,7 @@ backend
 - 定时任务、运行日志、六类审计日志、表归档、数据库备份恢复、迁移记录和 MQTT 宿主订阅装配。
 - 开放授权客户端、Bearer Token、API 白名单、来源限制、请求加解密和限流。
 - AI 插件及工具策略、定时自动化和文件工作区，以及 BI 数据源模型、查询记录、卡片与仪表盘。
-- 审批工作流、委托和脚本节点。新增租户与新增租户项目的流程种子见 [workflow_default.up.sql](migration/assets/v0.0.1/mysql/workflow_default.up.sql)，接入方式见 [工作流接入指南](../docs/工作流接入指南.md)。
+- 审批工作流、委托和脚本节点。新增租户与新增租户项目的流程种子已合并到 [`default_data.up.sql`](migration/assets/v0.0.1/mysql/default_data.up.sql)，接入方式见 [工作流接入指南](../docs/工作流接入指南.md)。
 
 ## 配置
 
@@ -126,10 +126,9 @@ GORM 生成器依据列元数据统一保留大文本容量，并将可空时间
 
 `migration/assets/v0.0.1` 维护 `mysql` 和 `postgres` 两套初始化资源。TiDB 复用 `mysql`。
 
-- `default_data.up.sql`：语言、租户、账号、菜单、按钮、API 权限和默认配置；
-- GORM Models 自动创建 AI 插件、自动化和 AI 文件表；`default_data.up.sql` 维护内置、Xberg、Gotenberg、MarkItDown 插件初始化；
+- `default_data.up.sql`：语言、租户、账号、菜单、按钮、API 权限、默认配置、插件和审批流程；
+- GORM Models 自动创建 AI 插件、自动化和 AI 文件表；
 - `i18n.*.up.sql`：菜单、字典、配置和任务的非主语言译文；
-- `workflow_default.up.sql`：新增租户和新增租户项目的审批流程；
 - `README*.md`：迁移说明，由服务保存文件引用和校验摘要。
 
 本仓库不新增 `v0.0.2` 等迁移目录。新表由 GORM 自动迁移创建，菜单、权限和多语言在唯一的 `v0.0.1` 初始化资源中维护。

@@ -6,6 +6,12 @@
 - `backend/migration`：版本化数据库迁移与初始化数据。新增 SQL 按执行依赖顺序追加到对应的已有脚本末尾，不得自行新增迁移文件或版本目录。方言、排序和国际化规则见 `backend/AGENTS.md`。
 - 模块业务代码不要散落到其他模块目录，避免跨目录职责漂移。
 
+## SQL 初始化与更新规则
+- `default_data.up.sql` 和 `i18n.<locale>.up.sql` 只维护新环境初始化数据：数据记录使用幂等的单条 `INSERT`，一条 SQL 占一行；除 MySQL 必需的会话级 `SET` 外，不得写 `UPDATE`、`DELETE` 或 `TRUNCATE`。
+- `default_data.up.sql` 按表名词典序分组，表内固定 ID 按升序排列；每个表组保留一行中文表级注释。MySQL 和 PostgreSQL 的对应脚本必须保持数据、顺序和分组一致。
+- `i18n.<locale>.up.sql` 按 `target_key` 的表名前缀分块；相同 `target_key` 必须连续，块内按 `target_id` 升序排列，每个块保留一行中文注释。`i18n_custom.up.sql` 保持单表级中文注释并按现有 key 顺序维护。
+- 已初始化数据库的兼容性修改统一写入已有的 `default_data_update.up.sql`，不得混入初始化脚本或国际化插入脚本；该脚本只能更新 kratos-admin 提供的初始化数据，不得更新当前项目自身业务数据或脚本自身。更新语句按表名词典序分块，每个表组保留一行中文注释，且一条 SQL 占一行。
+
 ## 重构原则
 - 每次重构默认不考虑向后兼容；只有需求明确要求时才保留兼容层或兼容行为。
 

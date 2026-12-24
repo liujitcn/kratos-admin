@@ -99,7 +99,7 @@ AI 助手的 BI 工作台可以在对话内确认统计口径、查看查询结�
 ```bash
 make -C backend gen
 make -C frontend ts-admin
-make i18n I18N_MIGRATION_VERSION=v0.0.1
+make i18n
 make menu-sort
 go -C backend test ./...
 pnpm -C frontend/admin type:check

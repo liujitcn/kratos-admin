@@ -523,7 +523,7 @@ sequenceDiagram
 ```bash
 make -C backend gen
 make -C frontend ts-admin
-make i18n I18N_MIGRATION_VERSION=v0.0.1
+make i18n
 make menu-sort
 go -C backend test ./...
 make -C backend lint

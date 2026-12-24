@@ -24,9 +24,11 @@
 - 修改前核对 `backend/internal/const/project.go` 中的 `Version` 和 `backend/migration/assets` 下的实际目录。优先使用已有的初始化脚本（当前为 `v0.0.1`），不得根据应用版本自动创建迁移目录。
 - 按业务用途和数据源选择原始脚本。新增 SQL 按执行依赖顺序追加到文件末尾，先写被依赖的数据，再写引用它的数据。不得重排已有语句，不得新增迁移文件。没有对应脚本时先向用户确认。
 - 默认数据、菜单、按钮和 `base_api` 权限使用已有的 `default_data.up.sql`，专项数据沿用原脚本，保持可重复执行。国际化译文使用已有的 `i18n.<locale>.up.sql`，各语言的翻译目标和追加顺序必须一致。使用 `I18N_MIGRATION_VERSION` 时指定实际迁移目录的版本。
+- `default_data.up.sql` 和 `i18n.<locale>.up.sql` 只用于新环境初始化：记录必须使用幂等的单条 `INSERT`，每条 SQL 占一行；除 MySQL 会话级 `SET` 外，不得写 `UPDATE`、`DELETE` 或 `TRUNCATE`。兼容已初始化数据库的修改只能追加到已有的 `default_data_update.up.sql`；该脚本只能更新 kratos-admin 提供的初始化数据，不得更新当前项目自身业务数据或脚本自身。更新语句按表名词典序分块，每个表组保留一行中文注释，且一条 SQL 占一行。
+- `default_data.up.sql` 按表名词典序分组，同一表内固定 ID 升序排列，每个表组保留一行中文注释；`i18n.<locale>.up.sql` 按 `target_key` 表名前缀分块，相同 `target_key` 连续、`target_id` 升序，每个分块保留一行中文注释。MySQL/PostgreSQL 对应脚本保持相同的数据、分组和顺序。
 - 通用迁移在 `mysql` 和 `postgres` 下均有对应脚本时，按各自方言同步追加，保持表结构、初始化数据、菜单权限、国际化内容和执行顺序一致。缺少对应脚本时不得自行补建。
 - 每批追加的记录按表分组，并在各组内按 `id` 升序排列。`base_config` 的 ID 统一使用 `1000-1999`：site 1 使用 `1000-1099`、site 2 使用 `1100-1199`、site 3 使用 `1200-1299`，配置项之间按十位预留空间；`base_dict` 的 ID 统一使用 `1000-1999`，按配置 `code` 字典序排列，每个配置按十位预留空间；`base_dict_item` 使用 `dict_id * 10 + 序号`。`base_menu` 使用固定 8 位 `AA BB CC DD` 编码，每级两位，同一父级子节点使用 `01-99`；根节点固定为首页 `10000000`、租户管理 `20000000`、用户管理 `30000000`、AI助手 `90000000`、BI分析 `91000000`、系统管理 `97000000`、Demo演示 `98000000`、移动端 `99000000`，并按 ID 顺序维护菜单。调整菜单 ID 时必须同步 `parent_id`、角色 `menus` 以及多语言数据的 `target_id`。
-- 目录说明维护在对应迁移目录的 `mysql/README.md` 和 `postgres/README.md`，已有译文维护在对应 `README.<locale>.md`，与代码同一次改动完成。已执行过该迁移版本的存量数据库不会因修改初始化脚本自动重放，验证应使用全新数据库或按开发环境流程重建。
+- 迁移目录说明统一维护在版本根目录的 `README.md`，不再按数据库方言拆分 README；已执行过该迁移版本的存量数据库不会因修改初始化脚本自动重放，验证应使用全新数据库或按开发环境流程重建。
 
 ## 生成与注释
 - `api/gen`、`internal/data/gen`、OpenAPI、前端 `src/rpc` 和 Wire 文件均为生成产物，禁止手改或手工添加；统一使用 `make gen`、`make gorm-gen`、`make wire` 及对应模块命令生成。
