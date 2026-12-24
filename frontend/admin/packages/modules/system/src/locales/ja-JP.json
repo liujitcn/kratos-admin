@@ -2328,6 +2328,7 @@
   "system.ai.workspace.time": "時刻",
   "system.ai.workspace.summary": "結果の概要",
   "system.ai.workspace.stop": "今回の実行を停止",
+  "system.ai.workspace.stop_generation": "生成を停止",
   "system.ai.workspace.continue_discussion": "会話を続ける",
   "system.ai.workspace.frequency": "実行頻度",
   "system.ai.workspace.daily": "毎日",

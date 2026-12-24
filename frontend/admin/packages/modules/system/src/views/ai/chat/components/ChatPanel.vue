@@ -333,6 +333,7 @@
         :knowledge-options="knowledgeOptions"
         :knowledge-ids="knowledgeIds"
         @submit="handleSubmit"
+        @stop="emit('stop')"
         @model-change="handleModelChange"
         @knowledge-change="handleKnowledgeChange"
       >
@@ -491,6 +492,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   /** 提交聊天消息。 */
   submit: [payload: SubmitPayload];
+  /** 请求停止当前会话正在进行的生成。 */
+  stop: [];
   draftChange: [value: SubmitPayload];
   continueResult: [];
   retryHistory: [];

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/go-kratos/kratos/v3/log"
@@ -36,6 +37,8 @@ type AiSessionCase struct {
 	automationRunRepo *data.AiAutomationRunRepository
 	catalog           *i18n.I18n
 	mapper            *mapper.CopierMapper[basev1.AiSession, models.AiSession]
+	// aiRuns 保存进程内正在执行的生成任务，按消息编号索引，供停止与会话删除终止运行。
+	aiRuns sync.Map
 }
 
 // NewAiSessionCase 创建 AI 助手会话业务实例。
@@ -342,6 +345,14 @@ func (c *AiSessionCase) DeleteAiSession(ctx context.Context, req *basev1.DeleteA
 	if err != nil {
 		return nil, err
 	}
+	// 生成已与浏览器连接解耦，删除会话后仍需终止本进程内对应运行，避免继续消耗模型资源。
+	c.aiRuns.Range(func(_, value any) bool {
+		execution, ok := value.(*dto.AiExecution)
+		if ok && execution.Session.ID == session.ID {
+			execution.Cancel(errAiMessageStopped)
+		}
+		return true
+	})
 	return &emptypb.Empty{}, nil
 }
 

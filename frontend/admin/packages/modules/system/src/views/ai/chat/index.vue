@@ -36,6 +36,7 @@
       :knowledge-options="knowledgeOptions"
       :knowledge-ids="selectedKnowledgeIds"
       @submit="handleSubmit"
+      @stop="handleStopGeneration"
       @model-change="handleModelChange"
       @knowledge-change="handleKnowledgeChange"
       @message-action="handleMessageAction"
@@ -326,6 +327,13 @@ async function sendAiPayload(payload: SubmitPayload) {
     knowledgeBaseIDs: selectedKnowledgeIds.value
   });
   return sessionID;
+}
+
+/** 请求服务端停止当前会话正在进行的生成，终态由流式事件或只读补读带回。 */
+async function handleStopGeneration() {
+  const sessionID = activeSessionID.value;
+  if (!sessionID || !isSessionSending(sessionID)) return;
+  await aiStream.stop(sessionID);
 }
 
 /** 处理聊天气泡上的重试、分支、朗读、复制和删除操作。 */

@@ -10449,6 +10449,36 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/base.v1.SendAiMessageResponse'
+    /api/v1/base/ai/session/{session_id}/message/{message_id}/stop:
+        post:
+            tags:
+                - AiMessageService
+            description: 生成中のAIアシスタントメッセージを停止します。
+            operationId: AiMessageService_StopAiMessage
+            parameters:
+                - name: session_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: message_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/base.v1.StopAiMessageRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/base.v1.SendAiMessageResponse'
     /api/v1/base/ai/session/{source_session_id}/branch:
         post:
             tags:
@@ -14015,6 +14045,16 @@ components:
                     type: string
                     description: 番号
             description: 停止今回のリクエスト。
+        base.v1.StopAiMessageRequest:
+            type: object
+            properties:
+                session_id:
+                    type: string
+                    description: セッション ID
+                message_id:
+                    type: string
+                    description: メッセージ ID
+            description: AIアシスタントメッセージの生成停止リクエスト
         base.v1.TrashAiFileRequest:
             type: object
             properties:
@@ -14452,7 +14492,7 @@ components:
                     description: グループ化ディメンションのコード
                 time_grain:
                     type: string
-                    description: "日付の粒度: day、week、month、quarter、year"
+                    description: "日付の粒度: hour、day、week、month、quarter、year"
                 hierarchy_level:
                     type: integer
                     description: "グループ化の階層レベル: 1 または 2"

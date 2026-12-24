@@ -94,6 +94,16 @@ func (s *AiMessageService) RegenerateAiMessage(ctx context.Context, req *basev1.
 	return res, nil
 }
 
+// StopAiMessage 停止正在生成的 AI 助手消息。
+func (s *AiMessageService) StopAiMessage(ctx context.Context, req *basev1.StopAiMessageRequest) (*basev1.SendAiMessageResponse, error) {
+	res, err := s.aiMessageCase.StopAiMessage(ctx, req)
+	if err != nil {
+		log.Error(fmt.Sprintf("StopAiMessage %v", err))
+		return nil, errorsx.WrapInternal(err, "停止AI助手消息生成失败")
+	}
+	return res, nil
+}
+
 // StreamAiMessage 流式发送 AI 助手消息。
 func (s *AiMessageService) StreamAiMessage(ctx context.Context, req *basev1.SendAiMessageRequest, emitter dto.AiStreamEmitter) error {
 	err := s.aiMessageCase.StreamAiMessage(ctx, req, emitter)

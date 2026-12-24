@@ -497,6 +497,59 @@ func (x *RegenerateAiMessageRequest) GetMessageId() string {
 	return ""
 }
 
+// 停止 AI 助手消息生成请求
+type StopAiMessageRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"` // 会话ID
+	MessageId     string                 `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"` // 消息ID
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StopAiMessageRequest) Reset() {
+	*x = StopAiMessageRequest{}
+	mi := &file_base_v1_ai_message_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StopAiMessageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StopAiMessageRequest) ProtoMessage() {}
+
+func (x *StopAiMessageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_base_v1_ai_message_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StopAiMessageRequest.ProtoReflect.Descriptor instead.
+func (*StopAiMessageRequest) Descriptor() ([]byte, []int) {
+	return file_base_v1_ai_message_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *StopAiMessageRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *StopAiMessageRequest) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
 // AI 助手动作
 type AiAction struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
@@ -513,7 +566,7 @@ type AiAction struct {
 
 func (x *AiAction) Reset() {
 	*x = AiAction{}
-	mi := &file_base_v1_ai_message_proto_msgTypes[8]
+	mi := &file_base_v1_ai_message_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -525,7 +578,7 @@ func (x *AiAction) String() string {
 func (*AiAction) ProtoMessage() {}
 
 func (x *AiAction) ProtoReflect() protoreflect.Message {
-	mi := &file_base_v1_ai_message_proto_msgTypes[8]
+	mi := &file_base_v1_ai_message_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -538,7 +591,7 @@ func (x *AiAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AiAction.ProtoReflect.Descriptor instead.
 func (*AiAction) Descriptor() ([]byte, []int) {
-	return file_base_v1_ai_message_proto_rawDescGZIP(), []int{8}
+	return file_base_v1_ai_message_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *AiAction) GetFlow() string {
@@ -602,7 +655,7 @@ type ListAiMessageEventRequest struct {
 
 func (x *ListAiMessageEventRequest) Reset() {
 	*x = ListAiMessageEventRequest{}
-	mi := &file_base_v1_ai_message_proto_msgTypes[9]
+	mi := &file_base_v1_ai_message_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -614,7 +667,7 @@ func (x *ListAiMessageEventRequest) String() string {
 func (*ListAiMessageEventRequest) ProtoMessage() {}
 
 func (x *ListAiMessageEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_base_v1_ai_message_proto_msgTypes[9]
+	mi := &file_base_v1_ai_message_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -627,7 +680,7 @@ func (x *ListAiMessageEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAiMessageEventRequest.ProtoReflect.Descriptor instead.
 func (*ListAiMessageEventRequest) Descriptor() ([]byte, []int) {
-	return file_base_v1_ai_message_proto_rawDescGZIP(), []int{9}
+	return file_base_v1_ai_message_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListAiMessageEventRequest) GetSessionId() string {
@@ -664,7 +717,7 @@ type AiMessageEvent struct {
 
 func (x *AiMessageEvent) Reset() {
 	*x = AiMessageEvent{}
-	mi := &file_base_v1_ai_message_proto_msgTypes[10]
+	mi := &file_base_v1_ai_message_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -676,7 +729,7 @@ func (x *AiMessageEvent) String() string {
 func (*AiMessageEvent) ProtoMessage() {}
 
 func (x *AiMessageEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_base_v1_ai_message_proto_msgTypes[10]
+	mi := &file_base_v1_ai_message_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -689,7 +742,7 @@ func (x *AiMessageEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AiMessageEvent.ProtoReflect.Descriptor instead.
 func (*AiMessageEvent) Descriptor() ([]byte, []int) {
-	return file_base_v1_ai_message_proto_rawDescGZIP(), []int{10}
+	return file_base_v1_ai_message_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *AiMessageEvent) GetId() string {
@@ -735,7 +788,7 @@ type ListAiMessageEventResponse struct {
 
 func (x *ListAiMessageEventResponse) Reset() {
 	*x = ListAiMessageEventResponse{}
-	mi := &file_base_v1_ai_message_proto_msgTypes[11]
+	mi := &file_base_v1_ai_message_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -747,7 +800,7 @@ func (x *ListAiMessageEventResponse) String() string {
 func (*ListAiMessageEventResponse) ProtoMessage() {}
 
 func (x *ListAiMessageEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_base_v1_ai_message_proto_msgTypes[11]
+	mi := &file_base_v1_ai_message_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -760,7 +813,7 @@ func (x *ListAiMessageEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAiMessageEventResponse.ProtoReflect.Descriptor instead.
 func (*ListAiMessageEventResponse) Descriptor() ([]byte, []int) {
-	return file_base_v1_ai_message_proto_rawDescGZIP(), []int{11}
+	return file_base_v1_ai_message_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListAiMessageEventResponse) GetEvents() []*AiMessageEvent {
@@ -865,7 +918,14 @@ const file_base_v1_ai_message_proto_rawDesc = "" +
 	".base.ai.message.regenerate.session_id.positive\x12\x15会话编号不合法\x1a\x1dthis.matches('^[1-9][0-9]*$')R\tsessionId\x12\x99\x01\n" +
 	"\n" +
 	"message_id\x18\x02 \x01(\tBz\xbaG\v\x92\x02\b消息ID\xbaHi\xba\x01f\n" +
-	".base.ai.message.regenerate.message_id.positive\x12\x15消息编号不合法\x1a\x1dthis.matches('^[1-9][0-9]*$')R\tmessageId\"\xf5\x02\n" +
+	".base.ai.message.regenerate.message_id.positive\x12\x15消息编号不合法\x1a\x1dthis.matches('^[1-9][0-9]*$')R\tmessageId\"\xc2\x02\n" +
+	"\x14StopAiMessageRequest\x12\x93\x01\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tBt\xbaG\v\x92\x02\b会话ID\xbaHc\xba\x01`\n" +
+	"(base.ai.message.stop.session_id.positive\x12\x15会话编号不合法\x1a\x1dthis.matches('^[1-9][0-9]*$')R\tsessionId\x12\x93\x01\n" +
+	"\n" +
+	"message_id\x18\x02 \x01(\tBt\xbaG\v\x92\x02\b消息ID\xbaHc\xba\x01`\n" +
+	"(base.ai.message.stop.message_id.positive\x12\x15消息编号不合法\x1a\x1dthis.matches('^[1-9][0-9]*$')R\tmessageId\"\xf5\x02\n" +
 	"\bAiAction\x12&\n" +
 	"\x04flow\x18\x01 \x01(\tB\x12\xbaG\x0f\x92\x02\f流程标识R\x04flow\x12&\n" +
 	"\x04step\x18\x02 \x01(\tB\x12\xbaG\x0f\x92\x02\f流程步骤R\x04step\x12&\n" +
@@ -895,7 +955,8 @@ const file_base_v1_ai_message_proto_rawDesc = "" +
 	"\bhas_more\x18\x03 \x01(\bB!\xbaG\x1e\x92\x02\x1b是否仍有未读取事件R\ahasMore\x12/\n" +
 	"\x06run_id\x18\x04 \x01(\tB\x18\xbaG\x15\x92\x02\x12当前执行编号R\x05runId\x12N\n" +
 	"\bmessages\x18\x05 \x03(\v2\x12.base.v1.AiMessageB\x1e\xbaG\x1b\x92\x02\x18当前消息权威快照R\bmessages\x12L\n" +
-	"\asession\x18\x06 \x01(\v2\x12.base.v1.AiSessionB\x1e\xbaG\x1b\x92\x02\x18当前会话权威快照R\asession2\xff\b\n" +
+	"\asession\x18\x06 \x01(\v2\x12.base.v1.AiSessionB\x1e\xbaG\x1b\x92\x02\x18当前会话权威快照R\asession2\x9b\n" +
+	"\n" +
 	"\x10AiMessageService\x12\xa6\x01\n" +
 	"\x12ListAiMessageEvent\x12\".base.v1.ListAiMessageEventRequest\x1a#.base.v1.ListAiMessageEventResponse\"G\x82\xd3\xe4\x93\x02A\x12?/api/v1/base/ai/session/{session_id}/message/{message_id}/event\x12\xab\x01\n" +
 	"\x14DecideAiToolApproval\x12$.base.v1.DecideAiToolApprovalRequest\x1a\x1e.base.v1.SendAiMessageResponse\"M\x82\xd3\xe4\x93\x02G:\x01*\"B/api/v1/base/ai/session/{session_id}/message/{message_id}/approval\x12\x98\x01\n" +
@@ -903,7 +964,8 @@ const file_base_v1_ai_message_proto_rawDesc = "" +
 	"\x0fDeleteAiMessage\x12\x1f.base.v1.DeleteAiMessageRequest\x1a .base.v1.DeleteAiMessageResponse\"A\x82\xd3\xe4\x93\x02;*9/api/v1/base/ai/session/{session_id}/message/{message_id}\x12\x87\x01\n" +
 	"\rSendAiMessage\x12\x1d.base.v1.SendAiMessageRequest\x1a\x1e.base.v1.SendAiMessageResponse\"7\x82\xd3\xe4\x93\x021:\x01*\",/api/v1/base/ai/session/{session_id}/message\x12\xa4\x01\n" +
 	"\x12RetryAiUserMessage\x12\".base.v1.RetryAiUserMessageRequest\x1a\x1e.base.v1.SendAiMessageResponse\"J\x82\xd3\xe4\x93\x02D:\x01*\"?/api/v1/base/ai/session/{session_id}/message/{message_id}/retry\x12\xad\x01\n" +
-	"\x13RegenerateAiMessage\x12#.base.v1.RegenerateAiMessageRequest\x1a\x1e.base.v1.SendAiMessageResponse\"Q\x82\xd3\xe4\x93\x02K:\x01*\"F/api/v1/base/ai/session/{session_id}/message/{message_id}/regenerationB\x9e\x01\n" +
+	"\x13RegenerateAiMessage\x12#.base.v1.RegenerateAiMessageRequest\x1a\x1e.base.v1.SendAiMessageResponse\"Q\x82\xd3\xe4\x93\x02K:\x01*\"F/api/v1/base/ai/session/{session_id}/message/{message_id}/regeneration\x12\x99\x01\n" +
+	"\rStopAiMessage\x12\x1d.base.v1.StopAiMessageRequest\x1a\x1e.base.v1.SendAiMessageResponse\"I\x82\xd3\xe4\x93\x02C:\x01*\">/api/v1/base/ai/session/{session_id}/message/{message_id}/stopB\x9e\x01\n" +
 	"\vcom.base.v1B\x0eAiMessageProtoP\x01ZBgithub.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1;basev1\xa2\x02\x03BXX\xaa\x02\aBase.V1\xca\x02\aBase\\V1\xe2\x02\x13Base\\V1\\GPBMetadata\xea\x02\bBase::V1b\x06proto3"
 
 var (
@@ -918,7 +980,7 @@ func file_base_v1_ai_message_proto_rawDescGZIP() []byte {
 	return file_base_v1_ai_message_proto_rawDescData
 }
 
-var file_base_v1_ai_message_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_base_v1_ai_message_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_base_v1_ai_message_proto_goTypes = []any{
 	(*DecideAiToolApprovalRequest)(nil), // 0: base.v1.DecideAiToolApprovalRequest
 	(*UpdateAiMessageRequest)(nil),      // 1: base.v1.UpdateAiMessageRequest
@@ -928,38 +990,41 @@ var file_base_v1_ai_message_proto_goTypes = []any{
 	(*SendAiMessageRequest)(nil),        // 5: base.v1.SendAiMessageRequest
 	(*RetryAiUserMessageRequest)(nil),   // 6: base.v1.RetryAiUserMessageRequest
 	(*RegenerateAiMessageRequest)(nil),  // 7: base.v1.RegenerateAiMessageRequest
-	(*AiAction)(nil),                    // 8: base.v1.AiAction
-	(*ListAiMessageEventRequest)(nil),   // 9: base.v1.ListAiMessageEventRequest
-	(*AiMessageEvent)(nil),              // 10: base.v1.AiMessageEvent
-	(*ListAiMessageEventResponse)(nil),  // 11: base.v1.ListAiMessageEventResponse
-	(*AiMessage)(nil),                   // 12: base.v1.AiMessage
-	(*AiSession)(nil),                   // 13: base.v1.AiSession
-	(*AiAttachment)(nil),                // 14: base.v1.AiAttachment
+	(*StopAiMessageRequest)(nil),        // 8: base.v1.StopAiMessageRequest
+	(*AiAction)(nil),                    // 9: base.v1.AiAction
+	(*ListAiMessageEventRequest)(nil),   // 10: base.v1.ListAiMessageEventRequest
+	(*AiMessageEvent)(nil),              // 11: base.v1.AiMessageEvent
+	(*ListAiMessageEventResponse)(nil),  // 12: base.v1.ListAiMessageEventResponse
+	(*AiMessage)(nil),                   // 13: base.v1.AiMessage
+	(*AiSession)(nil),                   // 14: base.v1.AiSession
+	(*AiAttachment)(nil),                // 15: base.v1.AiAttachment
 }
 var file_base_v1_ai_message_proto_depIdxs = []int32{
-	12, // 0: base.v1.SendAiMessageResponse.messages:type_name -> base.v1.AiMessage
-	13, // 1: base.v1.SendAiMessageResponse.session:type_name -> base.v1.AiSession
-	14, // 2: base.v1.SendAiMessageRequest.attachments:type_name -> base.v1.AiAttachment
-	8,  // 3: base.v1.SendAiMessageRequest.action:type_name -> base.v1.AiAction
-	10, // 4: base.v1.ListAiMessageEventResponse.events:type_name -> base.v1.AiMessageEvent
-	12, // 5: base.v1.ListAiMessageEventResponse.messages:type_name -> base.v1.AiMessage
-	13, // 6: base.v1.ListAiMessageEventResponse.session:type_name -> base.v1.AiSession
-	9,  // 7: base.v1.AiMessageService.ListAiMessageEvent:input_type -> base.v1.ListAiMessageEventRequest
+	13, // 0: base.v1.SendAiMessageResponse.messages:type_name -> base.v1.AiMessage
+	14, // 1: base.v1.SendAiMessageResponse.session:type_name -> base.v1.AiSession
+	15, // 2: base.v1.SendAiMessageRequest.attachments:type_name -> base.v1.AiAttachment
+	9,  // 3: base.v1.SendAiMessageRequest.action:type_name -> base.v1.AiAction
+	11, // 4: base.v1.ListAiMessageEventResponse.events:type_name -> base.v1.AiMessageEvent
+	13, // 5: base.v1.ListAiMessageEventResponse.messages:type_name -> base.v1.AiMessage
+	14, // 6: base.v1.ListAiMessageEventResponse.session:type_name -> base.v1.AiSession
+	10, // 7: base.v1.AiMessageService.ListAiMessageEvent:input_type -> base.v1.ListAiMessageEventRequest
 	0,  // 8: base.v1.AiMessageService.DecideAiToolApproval:input_type -> base.v1.DecideAiToolApprovalRequest
 	1,  // 9: base.v1.AiMessageService.UpdateAiMessage:input_type -> base.v1.UpdateAiMessageRequest
 	3,  // 10: base.v1.AiMessageService.DeleteAiMessage:input_type -> base.v1.DeleteAiMessageRequest
 	5,  // 11: base.v1.AiMessageService.SendAiMessage:input_type -> base.v1.SendAiMessageRequest
 	6,  // 12: base.v1.AiMessageService.RetryAiUserMessage:input_type -> base.v1.RetryAiUserMessageRequest
 	7,  // 13: base.v1.AiMessageService.RegenerateAiMessage:input_type -> base.v1.RegenerateAiMessageRequest
-	11, // 14: base.v1.AiMessageService.ListAiMessageEvent:output_type -> base.v1.ListAiMessageEventResponse
-	2,  // 15: base.v1.AiMessageService.DecideAiToolApproval:output_type -> base.v1.SendAiMessageResponse
-	2,  // 16: base.v1.AiMessageService.UpdateAiMessage:output_type -> base.v1.SendAiMessageResponse
-	4,  // 17: base.v1.AiMessageService.DeleteAiMessage:output_type -> base.v1.DeleteAiMessageResponse
-	2,  // 18: base.v1.AiMessageService.SendAiMessage:output_type -> base.v1.SendAiMessageResponse
-	2,  // 19: base.v1.AiMessageService.RetryAiUserMessage:output_type -> base.v1.SendAiMessageResponse
-	2,  // 20: base.v1.AiMessageService.RegenerateAiMessage:output_type -> base.v1.SendAiMessageResponse
-	14, // [14:21] is the sub-list for method output_type
-	7,  // [7:14] is the sub-list for method input_type
+	8,  // 14: base.v1.AiMessageService.StopAiMessage:input_type -> base.v1.StopAiMessageRequest
+	12, // 15: base.v1.AiMessageService.ListAiMessageEvent:output_type -> base.v1.ListAiMessageEventResponse
+	2,  // 16: base.v1.AiMessageService.DecideAiToolApproval:output_type -> base.v1.SendAiMessageResponse
+	2,  // 17: base.v1.AiMessageService.UpdateAiMessage:output_type -> base.v1.SendAiMessageResponse
+	4,  // 18: base.v1.AiMessageService.DeleteAiMessage:output_type -> base.v1.DeleteAiMessageResponse
+	2,  // 19: base.v1.AiMessageService.SendAiMessage:output_type -> base.v1.SendAiMessageResponse
+	2,  // 20: base.v1.AiMessageService.RetryAiUserMessage:output_type -> base.v1.SendAiMessageResponse
+	2,  // 21: base.v1.AiMessageService.RegenerateAiMessage:output_type -> base.v1.SendAiMessageResponse
+	2,  // 22: base.v1.AiMessageService.StopAiMessage:output_type -> base.v1.SendAiMessageResponse
+	15, // [15:23] is the sub-list for method output_type
+	7,  // [7:15] is the sub-list for method input_type
 	7,  // [7:7] is the sub-list for extension type_name
 	7,  // [7:7] is the sub-list for extension extendee
 	0,  // [0:7] is the sub-list for field type_name
@@ -977,7 +1042,7 @@ func file_base_v1_ai_message_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_base_v1_ai_message_proto_rawDesc), len(file_base_v1_ai_message_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

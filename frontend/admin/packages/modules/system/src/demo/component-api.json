@@ -287,6 +287,11 @@
         "type": "(payload: SubmitPayload) => void"
       },
       {
+        "name": "stop",
+        "description": "请求停止当前会话正在进行的生成。",
+        "type": "() => void"
+      },
+      {
         "name": "draftChange",
         "description": "",
         "type": "(value: SubmitPayload) => void"

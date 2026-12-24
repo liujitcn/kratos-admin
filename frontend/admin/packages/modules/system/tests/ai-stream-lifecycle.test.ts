@@ -111,3 +111,60 @@ test("断线保留正文并继续补读同一条消息，手动恢复不会重�
   assert.equal(sent, 1);
   assert.equal(messages.value["1"][0].recovery, "disconnected");
 });
+
+test("停止生成调用服务端停止接口，终态由服务端事件收敛", async () => {
+  const source = await readFile(join(process.cwd(), "src/components/ai/useAiChatStream.ts"), "utf8");
+  const body = stripTypeScriptTypes(source.replace(/^import[\s\S]*?;\n/gm, "").replace("export function", "function"));
+  const handlers: Array<(event: AiStreamEvent) => void> = [];
+  const release: Array<() => void> = [];
+  const stopped: Array<{ session_id: string; message_id: string }> = [];
+  const errors: Error[] = [];
+  const create = new Function(
+    "onBeforeUnmount", "defAiMessageService", "readAiEventStream", "normalizeMessageList", "completeStreamingActivities",
+    "replacePendingMessages", `${body}; return useAiChatStream;`
+  )(
+    () => undefined,
+    {
+      StreamAiMessage: async () => ({ body: {} }),
+      StopAiMessage: async (request: { session_id: string; message_id: string }) => {
+        stopped.push(request);
+        return { messages: [] };
+      }
+    },
+    async (_body: unknown, handler: (event: AiStreamEvent) => void) => {
+      handlers.push(handler);
+      await new Promise<void>(resolve => release.push(resolve));
+    },
+    (list: Array<{ id: string; output_content?: { content?: string } }>) => (list ?? []).map(item => ({
+      id: item.id,
+      role: "ai",
+      content: item.output_content?.content ?? ""
+    })),
+    (messages: unknown) => messages,
+    (_current: unknown, next: unknown) => next
+  );
+  const messages = { value: { "1": [] as Array<{ id?: string; role?: string; content?: string }> } };
+  const chat = create({
+    messages,
+    setSessionSending: () => undefined,
+    onError: (error: Error) => errors.push(error)
+  });
+  const run = chat.run("1", { text: "test", attachments: [] }, { providerID: 1, modelName: "test", knowledgeBaseIDs: [] });
+  await Promise.resolve();
+  handlers[0]({ event: "activity", payload: { session_id: "1", message_id: "2" } });
+  await chat.stop("1");
+  assert.deepEqual(stopped, [{ session_id: "1", message_id: "2" }], "停止生成必须调用服务端停止接口");
+  assert.equal(errors.length, 0);
+  handlers[0]({
+    event: "error",
+    payload: {
+      session_id: "1",
+      message_id: "2",
+      messages: [{ id: "2", role: "ai", output_content: { content: "本次生成已停止" } }] as never[]
+    }
+  });
+  release[0]();
+  await run;
+  assert.equal(messages.value["1"].length, 1);
+  assert.equal(messages.value["1"][0].content, "本次生成已停止");
+});

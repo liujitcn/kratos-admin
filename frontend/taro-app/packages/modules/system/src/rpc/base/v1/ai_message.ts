@@ -85,6 +85,14 @@ export interface RegenerateAiMessageRequest {
   message_id: string;
 }
 
+/** 停止 AI 助手消息生成请求 */
+export interface StopAiMessageRequest {
+  /** 会话ID */
+  session_id: string;
+  /** 消息ID */
+  message_id: string;
+}
+
 /** AI 助手动作 */
 export interface AiAction {
   /** 流程标识 */
@@ -157,4 +165,6 @@ export interface AiMessageService {
   RetryAiUserMessage(request: RetryAiUserMessageRequest): Promise<SendAiMessageResponse>;
   /** 重新生成 AI 助手输出 */
   RegenerateAiMessage(request: RegenerateAiMessageRequest): Promise<SendAiMessageResponse>;
+  /** 停止正在生成的 AI 助手消息。 */
+  StopAiMessage(request: StopAiMessageRequest): Promise<SendAiMessageResponse>;
 }

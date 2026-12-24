@@ -843,10 +843,18 @@ export default function AiPage() {
   }
 
   /** 停止本轮流式生成，其他会话继续运行。 */
-  const stopGeneration = () => {
+  const stopGeneration = async () => {
     const id = activeSessionIDRef.current
     const task = runningStreamTaskMap.current.get(id)
     if (!task || task.finished) return
+    if (task.messageID) {
+      try {
+        await defAiMessageService.StopAiMessage({ session_id: id, message_id: task.messageID })
+      } catch (error) {
+        showError(error, t('system.ai.request_failed'))
+      }
+      if (task.finished) return
+    }
     flushAiDelta()
     task.abort()
     updateSessionMessages(id, (items) =>

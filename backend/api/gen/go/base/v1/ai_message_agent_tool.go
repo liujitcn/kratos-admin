@@ -59,6 +59,12 @@ func NewAiMessageServiceAgentTools(aiMessageServiceServer AiMessageServiceServer
 		return nil, err
 	}
 	ts = append(ts, regenerateAiMessageTool)
+	var stopAiMessageTool tool.InvokableTool
+	stopAiMessageTool, err = NewAiMessageServiceStopAiMessageAgentTool(aiMessageServiceServer)
+	if err != nil {
+		return nil, err
+	}
+	ts = append(ts, stopAiMessageTool)
 	return ts, nil
 }
 
@@ -156,6 +162,20 @@ func NewAiMessageServiceRegenerateAiMessageAgentTool(aiMessageServiceServer AiMe
 				req = &RegenerateAiMessageRequest{}
 			}
 			return aiMessageServiceServer.RegenerateAiMessage(ctx, req)
+		},
+	)
+}
+
+// NewAiMessageServiceStopAiMessageAgentTool 创建停止正在生成的 AI 助手消息的 Agent Tool。
+func NewAiMessageServiceStopAiMessageAgentTool(aiMessageServiceServer AiMessageServiceServer) (tool.InvokableTool, error) {
+	return utils.InferTool[*StopAiMessageRequest, *SendAiMessageResponse](
+		"base_v1_ai_message_service_stop_ai_message",
+		"停止正在生成的 AI 助手消息。",
+		func(ctx context.Context, req *StopAiMessageRequest) (*SendAiMessageResponse, error) {
+			if req == nil {
+				req = &StopAiMessageRequest{}
+			}
+			return aiMessageServiceServer.StopAiMessage(ctx, req)
 		},
 	)
 }

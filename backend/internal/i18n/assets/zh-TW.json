@@ -197,6 +197,12 @@
   "base.ai.message.send.session_id.positive": {
     "other": "會話編號不合法"
   },
+  "base.ai.message.stop.message_id.positive": {
+    "other": "訊息編號不合法"
+  },
+  "base.ai.message.stop.session_id.positive": {
+    "other": "會話編號不合法"
+  },
   "base.ai.message.update.content.required": {
     "other": "訊息內容不能為空"
   },
@@ -2993,6 +2999,9 @@
   "legacy.error.6ce9e8310f7d0a6f": {
     "other": "登入 MAC 不在白名單"
   },
+  "legacy.error.6d5c83811e6fea53": {
+    "other": "訊息不在生成中，無需停止"
+  },
   "legacy.error.6d9b633b7f857dbe": {
     "other": "封存設定狀態無效"
   },
@@ -3286,6 +3295,9 @@
   },
   "legacy.error.796a07cbf608a7c4": {
     "other": "訊息動作目標校驗未初始化"
+  },
+  "legacy.error.79783ae1dbbc15eb": {
+    "other": "停止 AI 助手訊息生成失敗"
   },
   "legacy.error.7988a9c57b1e18af": {
     "other": "流程編碼與版本不可修改，請創建新版本"
@@ -7839,6 +7851,9 @@
   },
   "system.ai.chat.error.fallback_reply.content": {
     "other": "已收到您的問題：{{.Content}}。但目前 AI 助理暫時無法使用，無法產生完整回覆，請稍後再試。"
+  },
+  "system.ai.chat.error.generation_stopped": {
+    "other": "本次生成已停止，可以重試或重新傳送訊息。"
   },
   "system.ai.chat.error.run_expired": {
     "other": "生成已逾時，本次請求不會自動恢復。重試前請核對業務結果。"

@@ -197,6 +197,12 @@
   "base.ai.message.send.session_id.positive": {
     "other": "The session number is invalid"
   },
+  "base.ai.message.stop.message_id.positive": {
+    "other": "The message number is invalid"
+  },
+  "base.ai.message.stop.session_id.positive": {
+    "other": "The session number is invalid"
+  },
   "base.ai.message.update.content.required": {
     "other": "Message content cannot be empty"
   },
@@ -2993,6 +2999,9 @@
   "legacy.error.6ce9e8310f7d0a6f": {
     "other": "The login MAC address is not on the allowlist"
   },
+  "legacy.error.6d5c83811e6fea53": {
+    "other": "The message is not generating; there is nothing to stop"
+  },
   "legacy.error.6d9b633b7f857dbe": {
     "other": "Archive config status is invalid"
   },
@@ -3286,6 +3295,9 @@
   },
   "legacy.error.796a07cbf608a7c4": {
     "other": "Message action target validation is not initialized"
+  },
+  "legacy.error.79783ae1dbbc15eb": {
+    "other": "Failed to stop AI assistant message generation"
   },
   "legacy.error.7988a9c57b1e18af": {
     "other": "Code and version cannot be changed; create a new version"
@@ -7839,6 +7851,9 @@
   },
   "system.ai.chat.error.fallback_reply.content": {
     "other": "Your question was received: {{.Content}}. However, the AI assistant is currently unavailable and cannot generate a complete reply. Please try again later."
+  },
+  "system.ai.chat.error.generation_stopped": {
+    "other": "The generation was stopped. You can retry or send a new message."
   },
   "system.ai.chat.error.run_expired": {
     "other": "Generation expired. This request will not resume automatically. Check the business result before retrying."

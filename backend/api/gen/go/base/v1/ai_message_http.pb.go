@@ -24,6 +24,7 @@ const OperationAiMessageServiceListAiMessageEvent = "/base.v1.AiMessageService/L
 const OperationAiMessageServiceRegenerateAiMessage = "/base.v1.AiMessageService/RegenerateAiMessage"
 const OperationAiMessageServiceRetryAiUserMessage = "/base.v1.AiMessageService/RetryAiUserMessage"
 const OperationAiMessageServiceSendAiMessage = "/base.v1.AiMessageService/SendAiMessage"
+const OperationAiMessageServiceStopAiMessage = "/base.v1.AiMessageService/StopAiMessage"
 const OperationAiMessageServiceUpdateAiMessage = "/base.v1.AiMessageService/UpdateAiMessage"
 
 type AiMessageServiceHTTPServer interface {
@@ -39,6 +40,8 @@ type AiMessageServiceHTTPServer interface {
 	RetryAiUserMessage(context.Context, *RetryAiUserMessageRequest) (*SendAiMessageResponse, error)
 	// SendAiMessage 发送 AI 助手消息
 	SendAiMessage(context.Context, *SendAiMessageRequest) (*SendAiMessageResponse, error)
+	// StopAiMessage 停止正在生成的 AI 助手消息。
+	StopAiMessage(context.Context, *StopAiMessageRequest) (*SendAiMessageResponse, error)
 	// UpdateAiMessage 更新 AI 助手消息并重新生成输出
 	UpdateAiMessage(context.Context, *UpdateAiMessageRequest) (*SendAiMessageResponse, error)
 }
@@ -52,6 +55,7 @@ func RegisterAiMessageServiceHTTPServer(s *http.Server, srv AiMessageServiceHTTP
 	r.Handle("POST", "/api/v1/base/ai/session/{session_id}/message", _AiMessageService_SendAiMessage0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/base/ai/session/{session_id}/message/{message_id}/retry", _AiMessageService_RetryAiUserMessage0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/base/ai/session/{session_id}/message/{message_id}/regeneration", _AiMessageService_RegenerateAiMessage0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/base/ai/session/{session_id}/message/{message_id}/stop", _AiMessageService_StopAiMessage0_HTTP_Handler(srv))
 }
 
 func _AiMessageService_ListAiMessageEvent0_HTTP_Handler(srv AiMessageServiceHTTPServer) func(ctx http.Context) error {
@@ -208,6 +212,28 @@ func _AiMessageService_RegenerateAiMessage0_HTTP_Handler(srv AiMessageServiceHTT
 	}
 }
 
+func _AiMessageService_StopAiMessage0_HTTP_Handler(srv AiMessageServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in StopAiMessageRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAiMessageServiceStopAiMessage)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.StopAiMessage(ctx, req.(*StopAiMessageRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*SendAiMessageResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 type AiMessageServiceHTTPClient interface {
 	// DecideAiToolApproval 确认或拒绝当前用户的待执行工具调用。
 	DecideAiToolApproval(ctx context.Context, req *DecideAiToolApprovalRequest, opts ...http.CallOption) (rsp *SendAiMessageResponse, err error)
@@ -221,6 +247,8 @@ type AiMessageServiceHTTPClient interface {
 	RetryAiUserMessage(ctx context.Context, req *RetryAiUserMessageRequest, opts ...http.CallOption) (rsp *SendAiMessageResponse, err error)
 	// SendAiMessage 发送 AI 助手消息
 	SendAiMessage(ctx context.Context, req *SendAiMessageRequest, opts ...http.CallOption) (rsp *SendAiMessageResponse, err error)
+	// StopAiMessage 停止正在生成的 AI 助手消息。
+	StopAiMessage(ctx context.Context, req *StopAiMessageRequest, opts ...http.CallOption) (rsp *SendAiMessageResponse, err error)
 	// UpdateAiMessage 更新 AI 助手消息并重新生成输出
 	UpdateAiMessage(ctx context.Context, req *UpdateAiMessageRequest, opts ...http.CallOption) (rsp *SendAiMessageResponse, err error)
 }
@@ -330,6 +358,24 @@ func (c *AiMessageServiceHTTPClientImpl) SendAiMessage(ctx context.Context, in *
 		http.Accept("application/protojson"),
 		http.ContentType("application/protojson"),
 		http.Operation(OperationAiMessageServiceSendAiMessage),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// StopAiMessage 停止正在生成的 AI 助手消息。
+func (c *AiMessageServiceHTTPClientImpl) StopAiMessage(ctx context.Context, in *StopAiMessageRequest, opts ...http.CallOption) (*SendAiMessageResponse, error) {
+	var out SendAiMessageResponse
+	pattern := "/api/v1/base/ai/session/{session_id}/message/{message_id}/stop"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationAiMessageServiceStopAiMessage),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"sync"
+	"time"
 
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/dto"
@@ -17,6 +18,9 @@ import (
 var _ = new(context.Context)
 
 const _ = kratosHTTP.SupportPackageIsVersion3
+
+// aiStreamHeartbeatInterval 是流式响应静默期间写入 SSE 注释心跳的间隔，测试可缩短。
+var aiStreamHeartbeatInterval = 15 * time.Second
 
 const OperationAiMessageServiceDeleteAiMessage = "/base.v1.AiMessageService/DeleteAiMessage"
 const OperationAiMessageServiceRegenerateAiMessage = "/base.v1.AiMessageService/RegenerateAiMessage"
@@ -36,6 +40,8 @@ type AiMessageServiceHTTPServer interface {
 	RegenerateAiMessage(context.Context, *basev1.RegenerateAiMessageRequest) (*basev1.SendAiMessageResponse, error)
 	// RetryAiUserMessage 重试失败的 AI 助手消息。
 	RetryAiUserMessage(context.Context, *basev1.RetryAiUserMessageRequest) (*basev1.SendAiMessageResponse, error)
+	// StopAiMessage 停止正在生成的 AI 助手消息。
+	StopAiMessage(context.Context, *basev1.StopAiMessageRequest) (*basev1.SendAiMessageResponse, error)
 	// StreamAiMessage 流式发送 AI 助手消息。
 	StreamAiMessage(context.Context, *basev1.SendAiMessageRequest, dto.AiStreamEmitter) error
 	// UpdateAiMessage 更新 AI 助手消息并重新生成输出。
@@ -52,6 +58,7 @@ func RegisterAiMessageServiceHTTPServer(s *kratosHTTP.Server, srv AiMessageServi
 	r.PUT("/api/v1/base/ai/session/{session_id}/message/{message_id}", _AiMessageService_UpdateAiMessage0_HTTP_Handler(srv))
 	r.POST("/api/v1/base/ai/session/{session_id}/message/{message_id}/retry", _AiMessageService_RetryAiUserMessage0_HTTP_Handler(srv))
 	r.POST("/api/v1/base/ai/session/{session_id}/message/{message_id}/regeneration", _AiMessageService_RegenerateAiMessage0_HTTP_Handler(srv))
+	r.POST("/api/v1/base/ai/session/{session_id}/message/{message_id}/stop", _AiMessageService_StopAiMessage0_HTTP_Handler(srv))
 }
 
 // _AiMessageService_ListAiMessageEvent_HTTP_Handler 复用鉴权中间件提供只读JSON补读。
@@ -135,6 +142,38 @@ func (e *aiStreamEmitter) EmitAiStream(event dto.AiStreamEvent, payload dto.AiSt
 	return nil
 }
 
+// keepAlive 周期写入 SSE 注释心跳，直到上下文结束或连接写出失败。
+func (e *aiStreamEmitter) keepAlive(ctx context.Context) {
+	ticker := time.NewTicker(aiStreamHeartbeatInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if err := e.emitKeepalive(); err != nil {
+				return
+			}
+		}
+	}
+}
+
+// emitKeepalive 写入一行 SSE 注释心跳并立即刷新，前端解析器忽略注释行。
+func (e *aiStreamEmitter) emitKeepalive() error {
+	if e == nil || e.writer == nil {
+		return fmt.Errorf("AI助手流式响应写入器未初始化")
+	}
+	e.mutex.Lock()
+	defer e.mutex.Unlock()
+	if _, err := fmt.Fprint(e.writer, ": keepalive\n\n"); err != nil {
+		return err
+	}
+	if e.flusher != nil {
+		e.flusher.Flush()
+	}
+	return nil
+}
+
 // _AiMessageService_SendAiMessage0_HTTP_Handler 处理 AI 助手消息发送流式请求。
 func _AiMessageService_SendAiMessage0_HTTP_Handler(srv AiMessageServiceHTTPServer) func(ctx kratosHTTP.Context) error {
 	return func(ctx kratosHTTP.Context) error {
@@ -166,7 +205,16 @@ func _AiMessageService_SendAiMessage0_HTTP_Handler(srv AiMessageServiceHTTPServe
 			header.Set("X-Accel-Buffering", "no")
 			return nil, srv.StreamAiMessage(ctx, req.(*basev1.SendAiMessageRequest), emitter)
 		})
+		// 长静默阶段持续写入注释心跳，避免中间代理按空闲超时掐断连接；处理器返回前等待心跳退出，防止复用响应写入器。
+		heartbeatCtx, stopHeartbeat := context.WithCancel(ctx)
+		heartbeatDone := make(chan struct{})
+		go func() {
+			defer close(heartbeatDone)
+			emitter.keepAlive(heartbeatCtx)
+		}()
 		_, err := h(ctx, &in)
+		stopHeartbeat()
+		<-heartbeatDone
 		return err
 	}
 }
@@ -265,6 +313,31 @@ func _AiMessageService_RegenerateAiMessage0_HTTP_Handler(srv AiMessageServiceHTT
 		kratosHTTP.SetOperation(ctx, OperationAiMessageServiceRegenerateAiMessage)
 		h := ctx.Middleware(func(ctx context.Context, req any) (any, error) {
 			return srv.RegenerateAiMessage(ctx, req.(*basev1.RegenerateAiMessageRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		return ctx.Result(200, out.(*basev1.SendAiMessageResponse))
+	}
+}
+
+// _AiMessageService_StopAiMessage0_HTTP_Handler 处理 AI 助手消息停止生成请求。
+func _AiMessageService_StopAiMessage0_HTTP_Handler(srv AiMessageServiceHTTPServer) func(ctx kratosHTTP.Context) error {
+	return func(ctx kratosHTTP.Context) error {
+		var in basev1.StopAiMessageRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		kratosHTTP.SetOperation(ctx, basev1.OperationAiMessageServiceStopAiMessage)
+		h := ctx.Middleware(func(ctx context.Context, req any) (any, error) {
+			return srv.StopAiMessage(ctx, req.(*basev1.StopAiMessageRequest))
 		})
 		out, err := h(ctx, &in)
 		if err != nil {

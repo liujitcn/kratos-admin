@@ -1,4 +1,4 @@
-import { onBeforeUnmount, type Ref } from "vue";
+import { type Ref } from "vue";
 import { t } from "@liujitcn/kratos-admin-core";
 import { defAiMessageService } from "../../api/base/v1/ai_message";
 import type { AiSession } from "../../rpc/base/v1/ai_session";
@@ -93,6 +93,22 @@ export function useAiChatStream(options: AiChatStreamOptions) {
         runningStreamTaskMap.delete(sessionID);
         options.setSessionSending(sessionID, false);
       }
+    }
+  }
+
+  /** 请求服务端停止当前会话正在进行的生成，终态由流式事件或只读补读带回。 */
+  async function stop(sessionID: string) {
+    const task = runningStreamTaskMap.get(sessionID);
+    const messageID = task?.messageID;
+    if (!messageID) {
+      // 首条事件尚未带回消息编号时只能本地断流；服务端生成已与连接解耦，会继续完成并落库。
+      if (task) cancelSession(sessionID);
+      return;
+    }
+    try {
+      await defAiMessageService.StopAiMessage({ session_id: sessionID, message_id: messageID });
+    } catch (cause) {
+      options.onError?.(cause instanceof Error ? cause : new Error(String(cause)));
     }
   }
 
@@ -247,7 +263,5 @@ export function useAiChatStream(options: AiChatStreamOptions) {
     }
   }
 
-  onBeforeUnmount(cancelAll);
-
-  return { run, recover, cancelSession, cancelAll };
+  return { run, stop, recover, cancelSession, cancelAll };
 }

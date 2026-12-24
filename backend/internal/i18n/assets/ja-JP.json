@@ -197,6 +197,12 @@
   "base.ai.message.send.session_id.positive": {
     "other": "セッション番号が無効です"
   },
+  "base.ai.message.stop.message_id.positive": {
+    "other": "メッセージ番号が不正です"
+  },
+  "base.ai.message.stop.session_id.positive": {
+    "other": "セッション番号が無効です"
+  },
   "base.ai.message.update.content.required": {
     "other": "メッセージの内容を空にすることはできません"
   },
@@ -2993,6 +2999,9 @@
   "legacy.error.6ce9e8310f7d0a6f": {
     "other": "ログインMACアドレスがホワイトリストにありません"
   },
+  "legacy.error.6d5c83811e6fea53": {
+    "other": "メッセージは生成中ではないため、停止する必要はありません"
+  },
   "legacy.error.6d9b633b7f857dbe": {
     "other": "アーカイブ設定のステータスが無効です"
   },
@@ -3286,6 +3295,9 @@
   },
   "legacy.error.796a07cbf608a7c4": {
     "other": "メッセージアクションターゲットの検証が初期化されていません"
+  },
+  "legacy.error.79783ae1dbbc15eb": {
+    "other": "AIアシスタントメッセージの生成停止に失敗しました"
   },
   "legacy.error.7988a9c57b1e18af": {
     "other": "コードとバージョンは変更できません、新バージョンを作成してください"
@@ -7839,6 +7851,9 @@
   },
   "system.ai.chat.error.fallback_reply.content": {
     "other": "質問：{{.Content}} を受け取りましたが、AIアシスタントは現在利用できず、完全な回答を生成できません。しばらくしてからもう一度お試しください。"
+  },
+  "system.ai.chat.error.generation_stopped": {
+    "other": "生成を停止しました。再試行するか、新しいメッセージを送信してください。"
   },
   "system.ai.chat.error.run_expired": {
     "other": "生成がタイムアウトしました。このリクエストは自動再開されません。再試行の前に業務の処理結果を確認してください。"

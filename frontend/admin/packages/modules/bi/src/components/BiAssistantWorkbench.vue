@@ -190,6 +190,7 @@
           :knowledge-ids="selectedKnowledgeIds"
           :draft="drafts[activeSessionID]"
           @submit="submitMessage"
+          @stop="stopGeneration"
           @draft-change="updateDraft"
           @retry-history="retryHistory"
           @continue-result="continueResult"
@@ -1159,6 +1160,13 @@ async function sendMessage(payload: SubmitPayload) {
     knowledgeBaseIDs: selectedKnowledgeIds.value
   });
   return true;
+}
+
+/** 请求服务端停止当前会话正在进行的生成，终态由流式事件或只读补读带回。 */
+async function stopGeneration() {
+  const sessionID = activeSessionID.value;
+  if (!sessionID || !isSessionSending(sessionID)) return;
+  await aiStream.stop(sessionID);
 }
 
 function handleFlowAction(action: AiAction, label?: string) {

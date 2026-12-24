@@ -10449,6 +10449,36 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/base.v1.SendAiMessageResponse'
+    /api/v1/base/ai/session/{session_id}/message/{message_id}/stop:
+        post:
+            tags:
+                - AiMessageService
+            description: Stop the AI assistant message being generated.
+            operationId: AiMessageService_StopAiMessage
+            parameters:
+                - name: session_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: message_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/base.v1.StopAiMessageRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/base.v1.SendAiMessageResponse'
     /api/v1/base/ai/session/{source_session_id}/branch:
         post:
             tags:
@@ -14015,6 +14045,16 @@ components:
                     type: string
                     description: number
             description: Stop this request.
+        base.v1.StopAiMessageRequest:
+            type: object
+            properties:
+                session_id:
+                    type: string
+                    description: session ID
+                message_id:
+                    type: string
+                    description: message ID
+            description: Stop AI assistant message generation request
         base.v1.TrashAiFileRequest:
             type: object
             properties:
@@ -14452,7 +14492,7 @@ components:
                     description: Grouping dimension code
                 time_grain:
                     type: string
-                    description: "Date granularity: day, week, month, quarter or year"
+                    description: "Date granularity: hour, day, week, month, quarter or year"
                 hierarchy_level:
                     type: integer
                     description: "Grouping hierarchy level: 1 or 2"

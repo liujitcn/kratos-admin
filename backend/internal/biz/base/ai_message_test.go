@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -186,6 +187,7 @@ func TestAiReplyFailureUsesAuthoritativeError(t *testing.T) {
 		want  string
 	}{
 		{name: "timeout", cause: fmt.Errorf("provider: %w", context.DeadlineExceeded), want: "REPLY_TIMEOUT"},
+		{name: "stopped", cause: fmt.Errorf("stream: %w", context.Canceled), want: "REPLY_STOPPED"},
 		{name: "permission", cause: fmt.Errorf("business: %w", errorsx.PermissionDenied("无权访问")), want: "PERMISSION_DENIED"},
 		{name: "untyped", cause: errors.New("MODEL_TIMEOUT"), want: ""},
 		{name: "model timeout after known tool failure", cause: context.DeadlineExceeded, tools: []ai.ToolUsage{{Type: "function", Status: "error"}}, want: "REPLY_TIMEOUT"},
@@ -1116,5 +1118,229 @@ func TestAiShortcutResumeAndRetry(t *testing.T) {
 	}
 	if _, err = c.RetryAiUserMessage(ctx, retry); err == nil {
 		t.Fatal("缺少原始动作的旧流程被当作普通消息执行")
+	}
+}
+
+// gatedAiRunModel 在模型阶段阻塞，直到测试放行或运行上下文取消。
+type gatedAiRunModel struct {
+	startOnce sync.Once
+	started   chan struct{}
+	release   chan struct{}
+}
+
+// markStarted 关闭首次进入模型调用的通知。
+func (m *gatedAiRunModel) markStarted() {
+	m.startOnce.Do(func() { close(m.started) })
+}
+
+// Generate 阻塞到放行或上下文取消，供非流式路径使用。
+func (m *gatedAiRunModel) Generate(ctx context.Context, _ []*schema.AgenticMessage, _ ...model.Option) (*schema.AgenticMessage, error) {
+	m.markStarted()
+	select {
+	case <-m.release:
+		return agentmessage.AIText("完成回复"), nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+// Stream 阻塞到放行或上下文取消，随后送出完整回复文本。
+func (m *gatedAiRunModel) Stream(ctx context.Context, _ []*schema.AgenticMessage, _ ...model.Option) (*schema.StreamReader[*schema.AgenticMessage], error) {
+	reader, writer := schema.Pipe[*schema.AgenticMessage](1)
+	go func() {
+		defer writer.Close()
+		m.markStarted()
+		select {
+		case <-m.release:
+			writer.Send(agentmessage.AIText("完成回复"), nil)
+		case <-ctx.Done():
+			writer.Send(nil, ctx.Err())
+		}
+	}()
+	return reader, nil
+}
+
+// newGatedAiRuntimeCase 构造带阻塞模型的内存库消息链路，用于验证生成解耦与停止语义。
+func newGatedAiRuntimeCase(t *testing.T) (*AiMessageCase, context.Context, *models.AiSession, *gatedAiRunModel) {
+	t.Helper()
+	c, ctx, session, message := newAiEventTestCase(t, &models.BaseUser{})
+	store := c.tx.(*gendata.Data)
+	var err error
+	// SQLite 测试表没有 BIGINT 自增，为后续生成的助手消息与运行记录显式分配主键。
+	db := store.Query(ctx).AiMessage.WithContext(ctx).UnderlyingDB() //nolint:forbidigo // 仅为 SQLite 测试表注册 BIGINT 主键回调。
+	err = db.Callback().Create().Before("gorm:create").Register("test_gated_message_id", func(tx *gorm.DB) {
+		if tx.Statement.Schema.Table == models.TableNameAiMessage {
+			tx.Statement.SetColumn("ID", message.ID+1)
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var approvalID atomic.Int64
+	approvalID.Store(300)
+	err = db.Callback().Create().Before("gorm:create").Register("test_gated_approval_id", func(tx *gorm.DB) {
+		if tx.Statement.Schema.Table == models.TableNameAiToolApproval {
+			tx.Statement.SetColumn("ID", approvalID.Add(1))
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.baseUserCase = NewBaseUserCase(c.BaseCase, gendata.NewBaseUserRepository(store))
+	if err = c.baseUserCase.Create(ctx, &models.BaseUser{ID: session.UserID, TenantID: session.TenantID, UserName: "tester"}); err != nil {
+		t.Fatal(err)
+	}
+	// 结束基线消息让会话空闲，后续发送才能创建新一轮生成。
+	if err = c.finishAiMessage(ctx, session, message, &ai.Response{Content: "上一条回复"}, 0, 0, int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_SUCCESS)); err != nil {
+		t.Fatal(err)
+	}
+	var checkpointStore *data.AiCheckPointStore
+	checkpointStore, err = data.NewAiCheckPointStore(c.aiApprovalRepo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runModel := &gatedAiRunModel{started: make(chan struct{}), release: make(chan struct{})}
+	c.aiRuntime = &ai.Runtime{Runtime: agent.NewRuntime(agent.RuntimeConfig{
+		Client:          &agent.AssistantClient{AgenticModel: runModel, ContextWindow: 32768, MaxOutputTokens: 1024},
+		CheckPointStore: checkpointStore,
+	})}
+	return c, ctx, session, runModel
+}
+
+// TestAiMessageRunSurvivesDisconnectedRequest 验证浏览器请求取消后生成继续完成并落成功终态。
+func TestAiMessageRunSurvivesDisconnectedRequest(t *testing.T) {
+	c, ctx, _, runModel := newGatedAiRuntimeCase(t)
+	reqCtx, cancelReq := context.WithCancel(ctx)
+	done := make(chan error, 1)
+	go func() {
+		done <- c.StreamAiMessage(reqCtx, &basev1.SendAiMessageRequest{SessionId: "101", Content: "你好"}, dto.AiStreamEmitterFunc(func(dto.AiStreamEvent, dto.AiStreamPayload) error { return nil }))
+	}()
+	select {
+	case <-runModel.started:
+	case runErr := <-done:
+		t.Fatalf("生成在进入模型前结束: %v", runErr)
+	}
+	// 模拟浏览器连接断开：请求上下文取消不再终止生成，放行后模型结果照常落库。
+	cancelReq()
+	time.Sleep(50 * time.Millisecond)
+	close(runModel.release)
+	var err error
+	if err = <-done; err != nil {
+		t.Fatalf("连接断开后生成未继续完成: %v", err)
+	}
+	var list *basev1.ListAiMessageResponse
+	list, err = c.ListAiMessage(ctx, &basev1.ListAiMessageRequest{SessionId: "101"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	messages := list.GetMessages()
+	last := messages[len(messages)-1]
+	if last.GetStatus() != basev1.AiMessageStatus_AI_MESSAGE_STATUS_SUCCESS || !strings.Contains(last.GetOutputContent().GetContent(), "完成回复") {
+		t.Fatalf("断开连接后回复未成功落库: %+v", last)
+	}
+	remaining := 0
+	c.aiSessionCase.aiRuns.Range(func(_, _ any) bool {
+		remaining++
+		return true
+	})
+	if remaining != 0 {
+		t.Fatalf("运行结束后仍有 %d 条未清理的执行注册", remaining)
+	}
+}
+
+// TestStopAiMessageCancelsGeneratingRun 验证停止接口取消进行中的生成并写入可读终态。
+func TestStopAiMessageCancelsGeneratingRun(t *testing.T) {
+	c, ctx, session, runModel := newGatedAiRuntimeCase(t)
+	done := make(chan error, 1)
+	go func() {
+		done <- c.StreamAiMessage(ctx, &basev1.SendAiMessageRequest{SessionId: "101", Content: "你好"}, dto.AiStreamEmitterFunc(func(dto.AiStreamEvent, dto.AiStreamPayload) error { return nil }))
+	}()
+	select {
+	case <-runModel.started:
+	case runErr := <-done:
+		t.Fatalf("生成在进入模型前结束: %v", runErr)
+	}
+	query := c.aiMessageRepo.Query(ctx).AiMessage
+	generating, err := query.WithContext(ctx).Where(query.TenantID.Eq(session.TenantID), query.SessionID.Eq(session.ID), query.Status.Eq(int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_GENERATING))).First()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var response *basev1.SendAiMessageResponse
+	response, err = c.StopAiMessage(ctx, &basev1.StopAiMessageRequest{SessionId: "101", MessageId: strconv.FormatInt(generating.ID, 10)})
+	if err != nil || len(response.GetMessages()) != 1 {
+		t.Fatalf("停止生成失败: %v %+v", err, response)
+	}
+	if err = <-done; err != nil {
+		t.Fatalf("停止后流式响应异常: %v", err)
+	}
+	var list *basev1.ListAiMessageResponse
+	list, err = c.ListAiMessage(ctx, &basev1.ListAiMessageRequest{SessionId: "101"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	messages := list.GetMessages()
+	last := messages[len(messages)-1]
+	if last.GetStatus() != basev1.AiMessageStatus_AI_MESSAGE_STATUS_FAILED {
+		t.Fatalf("停止后消息状态 = %v", last.GetStatus())
+	}
+	output := last.GetOutputContent()
+	if output.GetContent() != "The generation was stopped before completion." || strings.Contains(output.GetFallbackReason(), "context canceled") {
+		t.Fatalf("停止文案未收敛: %q %q", output.GetContent(), output.GetFallbackReason())
+	}
+	assertAiReplyErrorCode(t, output.GetBlocksJson(), "REPLY_STOPPED")
+	if _, err = c.StopAiMessage(ctx, &basev1.StopAiMessageRequest{SessionId: "101", MessageId: strconv.FormatInt(generating.ID, 10)}); !errors.Is(err, errorsx.Conflict("")) {
+		t.Fatalf("已停止消息重复停止应冲突: %v", err)
+	}
+}
+
+// TestDeleteAiSessionCancelsGeneratingRun 验证删除会话终止本进程内进行中的生成运行。
+func TestDeleteAiSessionCancelsGeneratingRun(t *testing.T) {
+	c, ctx, _, runModel := newGatedAiRuntimeCase(t)
+	done := make(chan error, 1)
+	go func() {
+		done <- c.StreamAiMessage(ctx, &basev1.SendAiMessageRequest{SessionId: "101", Content: "你好"}, dto.AiStreamEmitterFunc(func(dto.AiStreamEvent, dto.AiStreamPayload) error { return nil }))
+	}()
+	select {
+	case <-runModel.started:
+	case runErr := <-done:
+		t.Fatalf("生成在进入模型前结束: %v", runErr)
+	}
+	var err error
+	if _, err = c.aiSessionCase.DeleteAiSession(ctx, &basev1.DeleteAiSessionRequest{Id: "101"}); err != nil {
+		t.Fatalf("删除会话失败: %v", err)
+	}
+	if err = <-done; err != nil {
+		t.Fatalf("删除会话后流式响应异常: %v", err)
+	}
+	remaining := 0
+	c.aiSessionCase.aiRuns.Range(func(_, _ any) bool {
+		remaining++
+		return true
+	})
+	if remaining != 0 {
+		t.Fatalf("删除会话后仍有 %d 条未清理的执行注册", remaining)
+	}
+}
+
+// TestStopAiMessageWithoutInProcessRunFallsBackToStoreState 验证进程内无运行时按生成版本直接终止并保持幂等冲突。
+func TestStopAiMessageWithoutInProcessRunFallsBackToStoreState(t *testing.T) {
+	c, ctx, _, _ := newAiEventTestCase(t)
+	var response *basev1.SendAiMessageResponse
+	var err error
+	response, err = c.StopAiMessage(ctx, &basev1.StopAiMessageRequest{SessionId: "101", MessageId: "201"})
+	if err != nil || len(response.GetMessages()) != 1 {
+		t.Fatalf("兜底停止失败: %v %+v", err, response)
+	}
+	message := response.GetMessages()[0]
+	if message.GetStatus() != basev1.AiMessageStatus_AI_MESSAGE_STATUS_FAILED {
+		t.Fatalf("兜底停止未落失败态: %+v", message)
+	}
+	output := message.GetOutputContent()
+	if output.GetContent() != "The generation was stopped before completion." {
+		t.Fatalf("兜底停止文案 = %q", output.GetContent())
+	}
+	assertAiReplyErrorCode(t, output.GetBlocksJson(), "REPLY_STOPPED")
+	if _, err = c.StopAiMessage(ctx, &basev1.StopAiMessageRequest{SessionId: "101", MessageId: "201"}); !errors.Is(err, errorsx.Conflict("")) {
+		t.Fatalf("已终止消息重复停止应冲突: %v", err)
 	}
 }

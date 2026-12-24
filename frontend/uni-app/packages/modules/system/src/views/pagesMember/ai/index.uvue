@@ -1456,10 +1456,18 @@ function goWorkspaceBack() {
 }
 
 /** 停止本轮流式生成，不影响其他会话。 */
-function stopGeneration() {
+async function stopGeneration() {
   const id = activeSessionID.value
   const task = runningStreamTaskMap.get(id)
   if (!task || task.finished) return
+  if (task.messageID) {
+    try {
+      await defAiMessageService.StopAiMessage({ session_id: id, message_id: task.messageID })
+    } catch (error) {
+      showError(error, t('system.ai.request_failed'))
+    }
+    if (task.finished) return
+  }
   flushAiDelta()
   task.abort()
   messages.value[id] = (messages.value[id] || []).map((item) =>

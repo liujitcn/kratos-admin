@@ -163,12 +163,12 @@
         <button
           type="button"
           class="chat-composer__icon-button chat-composer__send"
-          :disabled="!canSubmit"
-          :aria-label="t(sending ? 'system.ai.chat.status.answering' : 'system.ai.chat.action.send')"
-          :title="t('system.ai.chat.action.send')"
-          @click="submit"
+          :disabled="!sending && !canSubmit"
+          :aria-label="t(sending ? 'system.ai.workspace.stop_generation' : 'system.ai.chat.action.send')"
+          :title="t(sending ? 'system.ai.workspace.stop_generation' : 'system.ai.chat.action.send')"
+          @click="handlePrimaryAction"
         >
-          <LoaderCircle v-if="sending" class="is-loading" :size="16" aria-hidden="true" />
+          <Square v-if="sending" :size="16" aria-hidden="true" />
           <Send v-else :size="16" aria-hidden="true" />
         </button>
       </div>
@@ -181,7 +181,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from "vue";
 import { useRouter } from "vue-router";
-import { ArrowRight, BookOpen, Check, ChevronDown, CircleAlert, FileUp, Info, LoaderCircle, Mic, MicOff, Paperclip, Send, Settings, X } from "@lucide/vue";
+import { ArrowRight, BookOpen, Check, ChevronDown, CircleAlert, FileUp, Info, LoaderCircle, Mic, MicOff, Paperclip, Send, Settings, Square, X } from "@lucide/vue";
 import type { PopoverInstance } from "element-plus";
 import { getCurrentLocale, resolveRequestErrorMessage, t, useSpeechRecognition } from "@liujitcn/kratos-admin-core";
 import type { SpeechRecognitionError } from "@liujitcn/kratos-admin-core";
@@ -235,6 +235,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   /** 提交输入，接受后由会话清除对应的草稿。 */
   submit: [payload: SubmitPayload];
+  /** 请求停止当前会话正在进行的生成。 */
+  stop: [];
   /** 更新当前选择的供应商和模型。 */
   "model-change": [providerId: number, modelName: string];
   /** 更新当前选择的知识库编号列表。 */
@@ -323,6 +325,15 @@ function handleEnter(event: KeyboardEvent) {
   if (event.shiftKey || event.isComposing || event.keyCode === 229) return;
   event.preventDefault();
   if (!event.repeat) submit();
+}
+
+/** 按当前生成状态执行发送或停止生成。 */
+function handlePrimaryAction() {
+  if (props.sending) {
+    emit("stop");
+    return;
+  }
+  submit();
 }
 
 /** 提交文本或单独附件，等待会话接受后更新草稿。 */

@@ -3204,7 +3204,9 @@ EN_EXACT.update({
     "Xberg MCP抽取连接ID": "Xberg MCP extraction connection ID",
     "原始文件名（供Xberg MCP识别文件格式）": "Original file name; Xberg MCP uses it to identify the file format",
     "已连接的Xberg MCP连接ID": "Connected Xberg MCP connection ID",
-    "AI 助手文件服务，只管理当前租户的 AI 上传和生成文件。": "AI assistant file service for the current tenant's uploaded and generated AI files."
+    "AI 助手文件服务，只管理当前租户的 AI 上传和生成文件。": "AI assistant file service for the current tenant's uploaded and generated AI files.",
+    "停止正在生成的 AI 助手消息。": "Stop the AI assistant message being generated.",
+    "停止 AI 助手消息生成请求": "Stop AI assistant message generation request"
 })
 
 JA_EXACT.update({
@@ -3340,7 +3342,9 @@ JA_EXACT.update({
     "配置修订号": "設定のリビジョン番号",
     "错误原因": "エラーの理由",
     "需处理的依赖问题": "対応が必要な依存関係の問題",
-    "预览未来三次触发时间。": "次の3回の実行予定日時をプレビューします。"
+    "预览未来三次触发时间。": "次の3回の実行予定日時をプレビューします。",
+    "停止正在生成的 AI 助手消息。": "生成中のAIアシスタントメッセージを停止します。",
+    "停止 AI 助手消息生成请求": "AIアシスタントメッセージの生成停止リクエスト"
 })
 
 
@@ -3483,6 +3487,7 @@ EN_EXACT.update({
     "BI 单个分组维度的转换方式。": "How to transform a single BI grouping dimension.",
     "分组维度编码": "Grouping dimension code",
     "日期粒度：day、week、month、quarter、year": "Date granularity: day, week, month, quarter or year",
+    "日期粒度：hour、day、week、month、quarter、year": "Date granularity: hour, day, week, month, quarter or year",
     "分组层级：1或2": "Grouping hierarchy level: 1 or 2",
     "已选维度的日期粒度或层级": "Date granularity or hierarchy level for the selected dimensions",
     "调整本人问数结果，保留原数据源、指标和业务过滤。": "Refine the BI query while retaining its data source, metrics and business filters.",
@@ -3505,6 +3510,7 @@ JA_EXACT.update({
     "BI 单个分组维度的转换方式。": "BI のグループ化ディメンション 1 つに適用する変換方法。",
     "分组维度编码": "グループ化ディメンションのコード",
     "日期粒度：day、week、month、quarter、year": "日付の粒度: day、week、month、quarter、year",
+    "日期粒度：hour、day、week、month、quarter、year": "日付の粒度: hour、day、week、month、quarter、year",
     "分组层级：1或2": "グループ化の階層レベル: 1 または 2",
     "已选维度的日期粒度或层级": "選択したディメンションの日付の粒度または階層レベル",
     "调整本人问数结果，保留原数据源、指标和业务过滤。": "元のデータソース、指標、業務フィルターを保持したまま、自分の BI クエリ結果を調整します。",

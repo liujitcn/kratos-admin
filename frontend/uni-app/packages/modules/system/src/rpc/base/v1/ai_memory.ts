@@ -419,6 +419,8 @@ export interface RetryAiMemoryJobResponse {
 export interface AiMemoryService {
   /** 分页查询当前用户可见的 AI 记忆。 */
   PageAiMemory(request: PageAiMemoryRequest): Promise<PageAiMemoryResponse>;
+  /** 分页查询当前租户的 AI 记忆提取任务。 */
+  PageAiMemoryJob(request: PageAiMemoryJobRequest): Promise<PageAiMemoryJobResponse>;
   /** 查询单条 AI 记忆。 */
   GetAiMemory(request: GetAiMemoryRequest): Promise<GetAiMemoryResponse>;
   /** 创建用户明确要求记住的 AI 记忆。 */
@@ -433,8 +435,6 @@ export interface AiMemoryService {
   ClearAiMemory(request: ClearAiMemoryRequest): Promise<ClearAiMemoryResponse>;
   /** 分页查询单条记忆的审计记录。 */
   PageAiMemoryAudit(request: PageAiMemoryAuditRequest): Promise<PageAiMemoryAuditResponse>;
-  /** 分页查询当前租户的 AI 记忆提取任务。 */
-  PageAiMemoryJob(request: PageAiMemoryJobRequest): Promise<PageAiMemoryJobResponse>;
   /** 重新投递一条已进入死信状态的 AI 记忆提取任务。 */
   RetryAiMemoryJob(request: RetryAiMemoryJobRequest): Promise<RetryAiMemoryJobResponse>;
 }

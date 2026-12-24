@@ -128,6 +128,17 @@ func (s *redactedAiMessageServiceServer) RegenerateAiMessage(ctx context.Context
 	return res, err
 }
 
+// StopAiMessage is the redacted wrapper for the actual AiMessageServiceServer.StopAiMessage method
+// Unary RPC
+func (s *redactedAiMessageServiceServer) StopAiMessage(ctx context.Context, in *StopAiMessageRequest) (*SendAiMessageResponse, error) {
+	res, err := s.srv.StopAiMessage(ctx, in)
+	if !s.bypass.CheckInternal(ctx) {
+		// Apply redaction to the response
+		redact.ApplyWith(redact.WithDirection(redact.WithOperation(ctx, "/base.v1.AiMessageService/StopAiMessage"), redact.DirectionResponse), nil, res)
+	}
+	return res, err
+}
+
 // Ensure DecideAiToolApprovalRequest implements the Redactor interface at compile time.
 var _ redact.Redactor = (*DecideAiToolApprovalRequest)(nil)
 
@@ -243,6 +254,20 @@ var _ redact.Redactor = (*RegenerateAiMessageRequest)(nil)
 
 // Redact method implementation for RegenerateAiMessageRequest
 func (x *RegenerateAiMessageRequest) Redact() {
+	if x == nil {
+		return
+	}
+
+	// Safe field: SessionId
+
+	// Safe field: MessageId
+}
+
+// Ensure StopAiMessageRequest implements the Redactor interface at compile time.
+var _ redact.Redactor = (*StopAiMessageRequest)(nil)
+
+// Redact method implementation for StopAiMessageRequest
+func (x *StopAiMessageRequest) Redact() {
 	if x == nil {
 		return
 	}

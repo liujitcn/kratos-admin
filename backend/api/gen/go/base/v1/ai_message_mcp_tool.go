@@ -22,6 +22,7 @@ func RegisterAiMessageServiceMCPTools(mcpServer *server.MCPServer, aiMessageServ
 	RegisterAiMessageServiceSendAiMessageMCPTool(mcpServer, aiMessageServiceServer)
 	RegisterAiMessageServiceRetryAiUserMessageMCPTool(mcpServer, aiMessageServiceServer)
 	RegisterAiMessageServiceRegenerateAiMessageMCPTool(mcpServer, aiMessageServiceServer)
+	RegisterAiMessageServiceStopAiMessageMCPTool(mcpServer, aiMessageServiceServer)
 }
 
 // RegisterAiMessageServiceListAiMessageEventMCPTool 注册只读补读当前执行事件与消息快照，绝不恢复或重放工具的 MCP Tool。
@@ -184,6 +185,30 @@ func RegisterAiMessageServiceRegenerateAiMessageMCPTool(mcpServer *server.MCPSer
 			}
 			var reply *SendAiMessageResponse
 			reply, err = aiMessageServiceServer.RegenerateAiMessage(ctx, req)
+			if err != nil {
+				return mcp.NewToolResultError(err.Error()), nil
+			}
+			return mcp.NewToolResultJSON(reply)
+		},
+	)
+}
+
+// RegisterAiMessageServiceStopAiMessageMCPTool 注册停止正在生成的 AI 助手消息的 MCP Tool。
+func RegisterAiMessageServiceStopAiMessageMCPTool(mcpServer *server.MCPServer, aiMessageServiceServer AiMessageServiceServer) {
+	mcpServer.AddTool(
+		mcp.NewTool("base_v1_ai_message_service_stop_ai_message",
+			mcp.WithDescription("停止正在生成的 AI 助手消息。"),
+			mcp.WithInputSchema[*StopAiMessageRequest](),
+			mcp.WithOutputSchema[*SendAiMessageResponse](),
+		),
+		func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			req := &StopAiMessageRequest{}
+			err := request.BindArguments(req)
+			if err != nil {
+				return nil, err
+			}
+			var reply *SendAiMessageResponse
+			reply, err = aiMessageServiceServer.StopAiMessage(ctx, req)
 			if err != nil {
 				return mcp.NewToolResultError(err.Error()), nil
 			}

@@ -2328,6 +2328,7 @@
   "system.ai.workspace.time": "Time",
   "system.ai.workspace.summary": "Result summary",
   "system.ai.workspace.stop": "Stop this run",
+  "system.ai.workspace.stop_generation": "Stop generating",
   "system.ai.workspace.continue_discussion": "Continue discussing",
   "system.ai.workspace.frequency": "Frequency",
   "system.ai.workspace.daily": "Daily",

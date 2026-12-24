@@ -50,9 +50,13 @@ import (
 
 const (
 	aiMessagePersistTimeout  = 30 * time.Second
+	aiMessageRunTimeout      = 9 * time.Minute
 	aiGeneratedFileDirectory = "ai/generated"
 	aiGeneratedFileMaxSize   = 20 << 20
 )
+
+// errAiMessageStopped 标识用户停止或会话删除触发的生成终止。
+var errAiMessageStopped = errors.New("AI message generation stopped")
 
 // AiMessageCase 管理 AI 助手消息数据。
 type AiMessageCase struct {
@@ -336,6 +340,65 @@ func (c *AiMessageCase) RegenerateAiMessage(ctx context.Context, req *basev1.Reg
 		return nil, errorsx.StateConflict("助手回复仍在生成中", "ai_message", strconv.Itoa(int(message.Status)), strconv.Itoa(int(basev1.AiMessageStatus_AI_MESSAGE_STATUS_SUCCESS)))
 	}
 	return c.regenerateAiMessage(ctx, session, message)
+}
+
+// StopAiMessage 停止当前用户正在生成的 AI 助手消息。
+func (c *AiMessageCase) StopAiMessage(ctx context.Context, req *basev1.StopAiMessageRequest) (*basev1.SendAiMessageResponse, error) {
+	message, session, err := c.findCurrentUserMessage(ctx, req.GetSessionId(), req.GetMessageId())
+	if err != nil {
+		return nil, err
+	}
+	if message.Status != int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_GENERATING) {
+		return nil, errorsx.StateConflict("消息不在生成中，无需停止", "ai_message", strconv.Itoa(int(message.Status)), strconv.Itoa(int(basev1.AiMessageStatus_AI_MESSAGE_STATUS_GENERATING)))
+	}
+	if execution, ok := c.aiSessionCase.aiRuns.Load(message.ID); ok {
+		execution.(*dto.AiExecution).Cancel(errAiMessageStopped)
+	} else if err = c.stopGeneratingAiMessage(ctx, session, message); err != nil {
+		return nil, err
+	}
+	return &basev1.SendAiMessageResponse{
+		Messages: []*basev1.AiMessage{c.ToDTO(message)},
+		Session:  c.aiSessionCase.ToDTO(session),
+	}, nil
+}
+
+// stopGeneratingAiMessage 在进程内找不到运行时按生成版本直接终止消息并过期未完成运行。
+func (c *AiMessageCase) stopGeneratingAiMessage(ctx context.Context, session *models.AiSession, message *models.AiMessage) error {
+	var updated *models.AiMessage
+	var err error
+	err = c.tx.Transaction(ctx, func(txCtx context.Context) error {
+		if err = c.aiSessionCase.lockAiSession(txCtx, session); err != nil {
+			return err
+		}
+		previous := ai.ParseOutputContent(message.OutputContent)
+		output := ai.MarshalReplyContent(&ai.Response{Content: c.aiRuntime.LocalizeMessage(txCtx, "system.ai.chat.error.generation_stopped", nil, "The generation was stopped before completion."), Fallback: true, BlocksJSON: ai.AppendReplyBlocks(previous.BlocksJSON, dto.AiReplyErrorBlock{Type: "reply_error", Code: "REPLY_STOPPED"})})
+		query := c.aiMessageRepo.Query(txCtx).AiMessage
+		var result gen.ResultInfo
+		result, err = query.WithContext(txCtx).
+			Where(query.TenantID.Eq(session.TenantID), query.ID.Eq(message.ID), query.Status.Eq(int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_GENERATING)), query.UpdatedAt.Eq(message.UpdatedAt)).
+			UpdateSimple(query.Status.Value(int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_FAILED)), query.OutputContent.Value(output))
+		if err != nil {
+			return err
+		}
+		if result.RowsAffected == 1 {
+			approval := c.aiApprovalRepo.Query(txCtx).AiToolApproval
+			runs := approval.WithContext(txCtx).Where(approval.TenantID.Eq(session.TenantID), approval.SessionID.Eq(session.ID), approval.UserID.Eq(session.UserID), approval.MessageID.Eq(message.ID), approval.Status.In(aiRunRunning, aiRunPending))
+			_, err = runs.UpdateSimple(approval.Status.Value(aiRunExpired), approval.CheckpointData.Value([]byte{}))
+			if err != nil {
+				return err
+			}
+		}
+		// 已并发进入终态时不重复置失败，统一回读最新消息作为响应快照。
+		updated, err = c.aiMessageRepo.FindByID(txCtx, message.ID)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if updated != nil {
+		*message = *updated
+	}
+	return nil
 }
 
 // ToDTO 转换消息模型到接口对象。
@@ -746,7 +809,11 @@ func (c *AiMessageCase) buildAiFailedReply(ctx context.Context, reply *ai.Respon
 	}
 	// 优先保留上游已记录的真实错误摘要，仅在完全缺失时兜底通用文案。
 	reason := failedReply.FallbackReason
-	if reason == "" && cause != nil {
+	if !errors.Is(cause, middleware.ErrToolOutcomeUnknown) && (errors.Is(cause, errAiMessageStopped) || errors.Is(cause, context.Canceled)) {
+		// 主动停止或执行中断不透出底层取消细节，正文与详情统一使用可读文案。
+		reason = c.aiRuntime.LocalizeMessage(ctx, "system.ai.chat.error.generation_stopped", nil, "The generation was stopped before completion.")
+		failedReply.Content = reason
+	} else if reason == "" && cause != nil {
 		reason = truncateAiErrorDetail(cause.Error())
 	}
 	if reason == "" {
@@ -822,6 +889,7 @@ func (c *AiMessageCase) finishAiMessage(
 		execution.Mutex.Lock()
 		defer execution.Mutex.Unlock()
 		defer execution.Cancel(nil)
+		defer c.aiSessionCase.aiRuns.Delete(execution.Message.ID)
 	}
 	if reply != nil && reply.Approval != nil {
 		status = int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_WAITING_APPROVAL)
@@ -1745,14 +1813,27 @@ func (c *AiMessageCase) ListAiMessageEvent(ctx context.Context, req *basev1.List
 
 // startAiMessageEvents 先持久化执行边界再运行模型；活动持久化失败会取消后续模型和工具。
 func (c *AiMessageCase) startAiMessageEvents(ctx context.Context, session *models.AiSession, message *models.AiMessage, emitter dto.AiStreamEmitter) (context.Context, dto.AiStreamEmitter, error) {
-	ctx, cancel := context.WithCancelCause(ctx)
-	execution := &dto.AiExecution{RunID: uuid.NewString(), Session: session, Message: message, Generation: message.UpdatedAt, Cancel: cancel}
-	ctx = context.WithValue(ctx, aiExecutionContextKey{}, execution)
+	runBase := ctx
+	if session.AutomationRunID == 0 {
+		// 普通对话与浏览器连接解耦：客户端断开不再中断生成，结果照常落库供只读补读；
+		// 自动化执行依赖父 ctx 的租约取消，保持原有取消语义。
+		runBase = context.WithoutCancel(ctx)
+	}
+	var stopTimeout context.CancelFunc
+	runBase, stopTimeout = context.WithTimeout(runBase, aiMessageRunTimeout)
+	runCtx, cancelRun := context.WithCancelCause(runBase)
+	stopRun := func(cause error) {
+		cancelRun(cause)
+		stopTimeout()
+	}
+	execution := &dto.AiExecution{RunID: uuid.NewString(), Session: session, Message: message, Generation: message.UpdatedAt, Cancel: stopRun}
+	ctx = context.WithValue(runCtx, aiExecutionContextKey{}, execution)
 	err := c.recordAiMessageEvent(ctx, execution, "run_start", dto.AiStreamPayload{})
 	if err != nil {
-		cancel(err)
+		stopRun(err)
 		return ctx, emitter, err
 	}
+	c.aiSessionCase.aiRuns.Store(message.ID, execution)
 	wrapped := dto.AiStreamEmitterFunc(func(event dto.AiStreamEvent, payload dto.AiStreamPayload) error {
 		execution.Mutex.Lock()
 		defer execution.Mutex.Unlock()
@@ -1762,7 +1843,7 @@ func (c *AiMessageCase) startAiMessageEvents(ctx context.Context, session *model
 			eventErr = c.recordAiMessageEvent(ctx, execution, "activity", payload)
 			payload.EventID = execution.LastEventID
 			if eventErr != nil {
-				cancel(eventErr)
+				stopRun(eventErr)
 				return eventErr
 			}
 		} else if event != dto.AiStreamEventDelta {
@@ -1779,7 +1860,7 @@ func (c *AiMessageCase) startAiMessageEvents(ctx context.Context, session *model
 	ctx = callback.WithActivityEmitter(ctx, func(activity callback.Activity) {
 		err := wrapped.EmitAiStream(dto.AiStreamEventActivity, dto.AiStreamPayload{SessionID: strconv.FormatInt(session.ID, 10), MessageID: strconv.FormatInt(message.ID, 10), Activity: &dto.AiStreamActivity{ID: activity.ID, Phase: activity.Phase, Status: activity.Status, Summary: activity.Summary, ToolName: activity.ToolName, ToolTitle: activity.ToolTitle}})
 		if err != nil {
-			cancel(err)
+			stopRun(err)
 		}
 	})
 	return ctx, wrapped, nil
@@ -2329,10 +2410,13 @@ func truncateAiErrorDetail(detail string) string {
 	return string(runes[:maxRunes]) + "…"
 }
 
-// aiReplyErrorCode 用明确的错误类型区分权限、回复超时和已发出工具的未知结果。
+// aiReplyErrorCode 用明确的错误类型区分权限、回复超时、已停止生成和已发出工具的未知结果。
 func aiReplyErrorCode(cause error) string {
 	if errors.Is(cause, middleware.ErrToolOutcomeUnknown) {
 		return "TOOL_OUTCOME_UNKNOWN"
+	}
+	if errors.Is(cause, errAiMessageStopped) || errors.Is(cause, context.Canceled) {
+		return "REPLY_STOPPED"
 	}
 	network, isNetworkError := errors.AsType[net.Error](cause)
 	timedOut := errors.Is(cause, context.DeadlineExceeded) || isNetworkError && network.Timeout()

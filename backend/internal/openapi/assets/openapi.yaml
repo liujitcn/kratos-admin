@@ -10449,6 +10449,36 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/base.v1.SendAiMessageResponse'
+    /api/v1/base/ai/session/{session_id}/message/{message_id}/stop:
+        post:
+            tags:
+                - AiMessageService
+            description: 停止正在生成的 AI 助手消息。
+            operationId: AiMessageService_StopAiMessage
+            parameters:
+                - name: session_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: message_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/base.v1.StopAiMessageRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/base.v1.SendAiMessageResponse'
     /api/v1/base/ai/session/{source_session_id}/branch:
         post:
             tags:
@@ -14015,6 +14045,16 @@ components:
                     type: string
                     description: 编号
             description: 停止本次请求。
+        base.v1.StopAiMessageRequest:
+            type: object
+            properties:
+                session_id:
+                    type: string
+                    description: 会话ID
+                message_id:
+                    type: string
+                    description: 消息ID
+            description: 停止 AI 助手消息生成请求
         base.v1.TrashAiFileRequest:
             type: object
             properties:

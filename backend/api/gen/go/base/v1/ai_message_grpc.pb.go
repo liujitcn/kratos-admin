@@ -27,6 +27,7 @@ const (
 	AiMessageService_SendAiMessage_FullMethodName        = "/base.v1.AiMessageService/SendAiMessage"
 	AiMessageService_RetryAiUserMessage_FullMethodName   = "/base.v1.AiMessageService/RetryAiUserMessage"
 	AiMessageService_RegenerateAiMessage_FullMethodName  = "/base.v1.AiMessageService/RegenerateAiMessage"
+	AiMessageService_StopAiMessage_FullMethodName        = "/base.v1.AiMessageService/StopAiMessage"
 )
 
 // AiMessageServiceClient is the client API for AiMessageService service.
@@ -49,6 +50,8 @@ type AiMessageServiceClient interface {
 	RetryAiUserMessage(ctx context.Context, in *RetryAiUserMessageRequest, opts ...grpc.CallOption) (*SendAiMessageResponse, error)
 	// 重新生成 AI 助手输出
 	RegenerateAiMessage(ctx context.Context, in *RegenerateAiMessageRequest, opts ...grpc.CallOption) (*SendAiMessageResponse, error)
+	// 停止正在生成的 AI 助手消息。
+	StopAiMessage(ctx context.Context, in *StopAiMessageRequest, opts ...grpc.CallOption) (*SendAiMessageResponse, error)
 }
 
 type aiMessageServiceClient struct {
@@ -129,6 +132,16 @@ func (c *aiMessageServiceClient) RegenerateAiMessage(ctx context.Context, in *Re
 	return out, nil
 }
 
+func (c *aiMessageServiceClient) StopAiMessage(ctx context.Context, in *StopAiMessageRequest, opts ...grpc.CallOption) (*SendAiMessageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SendAiMessageResponse)
+	err := c.cc.Invoke(ctx, AiMessageService_StopAiMessage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AiMessageServiceServer is the server API for AiMessageService service.
 // All implementations must embed UnimplementedAiMessageServiceServer
 // for forward compatibility.
@@ -149,6 +162,8 @@ type AiMessageServiceServer interface {
 	RetryAiUserMessage(context.Context, *RetryAiUserMessageRequest) (*SendAiMessageResponse, error)
 	// 重新生成 AI 助手输出
 	RegenerateAiMessage(context.Context, *RegenerateAiMessageRequest) (*SendAiMessageResponse, error)
+	// 停止正在生成的 AI 助手消息。
+	StopAiMessage(context.Context, *StopAiMessageRequest) (*SendAiMessageResponse, error)
 	mustEmbedUnimplementedAiMessageServiceServer()
 }
 
@@ -179,6 +194,9 @@ func (UnimplementedAiMessageServiceServer) RetryAiUserMessage(context.Context, *
 }
 func (UnimplementedAiMessageServiceServer) RegenerateAiMessage(context.Context, *RegenerateAiMessageRequest) (*SendAiMessageResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RegenerateAiMessage not implemented")
+}
+func (UnimplementedAiMessageServiceServer) StopAiMessage(context.Context, *StopAiMessageRequest) (*SendAiMessageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method StopAiMessage not implemented")
 }
 func (UnimplementedAiMessageServiceServer) mustEmbedUnimplementedAiMessageServiceServer() {}
 func (UnimplementedAiMessageServiceServer) testEmbeddedByValue()                          {}
@@ -327,6 +345,24 @@ func _AiMessageService_RegenerateAiMessage_Handler(srv interface{}, ctx context.
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AiMessageService_StopAiMessage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StopAiMessageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AiMessageServiceServer).StopAiMessage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AiMessageService_StopAiMessage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AiMessageServiceServer).StopAiMessage(ctx, req.(*StopAiMessageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AiMessageService_ServiceDesc is the grpc.ServiceDesc for AiMessageService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -361,6 +397,10 @@ var AiMessageService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RegenerateAiMessage",
 			Handler:    _AiMessageService_RegenerateAiMessage_Handler,
+		},
+		{
+			MethodName: "StopAiMessage",
+			Handler:    _AiMessageService_StopAiMessage_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

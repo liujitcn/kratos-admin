@@ -12,6 +12,7 @@ import type {
   RetryAiUserMessageRequest,
   SendAiMessageRequest,
   SendAiMessageResponse,
+  StopAiMessageRequest,
   UpdateAiMessageRequest
 } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_message";
 
@@ -148,6 +149,15 @@ export class AiMessageServiceImpl implements AiMessageService {
       url: `${AI_SESSION_URL}/${request.session_id}/message/${request.message_id}/regeneration`,
       method: "post",
       timeout: AI_REPLY_REQUEST_TIMEOUT,
+      data: request
+    });
+  }
+
+  /** 停止正在生成的 AI 助手消息。 */
+  StopAiMessage(request: StopAiMessageRequest): Promise<SendAiMessageResponse> {
+    return service<StopAiMessageRequest, SendAiMessageResponse>({
+      url: `${AI_SESSION_URL}/${request.session_id}/message/${request.message_id}/stop`,
+      method: "post",
       data: request
     });
   }

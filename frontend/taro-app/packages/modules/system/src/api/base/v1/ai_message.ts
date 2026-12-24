@@ -21,6 +21,7 @@ import type {
   RetryAiUserMessageRequest,
   SendAiMessageRequest,
   SendAiMessageResponse,
+  StopAiMessageRequest,
   UpdateAiMessageRequest,
 } from '../../../rpc/base/v1/ai_message'
 
@@ -301,8 +302,18 @@ export class AiMessageServiceImpl implements AiMessageService {
   RegenerateAiMessage(request: RegenerateAiMessageRequest): Promise<SendAiMessageResponse> {
     return http<SendAiMessageResponse>({
       url: `${AI_SESSION_URL}/${request.session_id}/message/${request.message_id}/regeneration`,
-      method: 'POST',
-      authMode: 'required',
+      method: "POST",
+      authMode: "required",
+      data: request,
+    })
+  }
+
+  /** 停止正在生成的 AI 助手消息。 */
+  StopAiMessage(request: StopAiMessageRequest): Promise<SendAiMessageResponse> {
+    return http<SendAiMessageResponse>({
+      url: `${AI_SESSION_URL}/${request.session_id}/message/${request.message_id}/stop`,
+      method: "POST",
+      authMode: "required",
       data: request,
     })
   }
