@@ -1329,11 +1329,11 @@ const file_bi_admin_v1_bi_query_proto_rawDesc = "" +
 	"\n" +
 	"time_range\x18\x06 \x01(\v2\x1c.bi.admin.v1.BiTimeRangeSpecB\x12\xbaG\x0f\x92\x02\f时间范围R\ttimeRange\x12J\n" +
 	"\x06orders\x18\a \x03(\v2\x18.bi.admin.v1.BiOrderSpecB\x18\xbaG\x15\x92\x02\x12结果排序规则R\x06orders\x12|\n" +
-	"\x10grouping_options\x18\b \x03(\v2\x1d.bi.admin.v1.BiGroupingOptionB2\xbaG'\x92\x02$已选维度的日期粒度或层级\xbaH\x05\x92\x01\x02\x10\x02R\x0fgroupingOptions\"\xac\x03\n" +
+	"\x10grouping_options\x18\b \x03(\v2\x1d.bi.admin.v1.BiGroupingOptionB2\xbaG'\x92\x02$已选维度的日期粒度或层级\xbaH\x05\x92\x01\x02\x10\x02R\x0fgroupingOptions\"\xba\x03\n" +
 	"\x10BiGroupingOption\x128\n" +
-	"\x05field\x18\x01 \x01(\tB\"\xbaG\x15\x92\x02\x12分组维度编码\xbaH\ar\x05\x10\x01\x18\x80\x01R\x05field\x12\x7f\n" +
+	"\x05field\x18\x01 \x01(\tB\"\xbaG\x15\x92\x02\x12分组维度编码\xbaH\ar\x05\x10\x01\x18\x80\x01R\x05field\x12\x8c\x01\n" +
 	"\n" +
-	"time_grain\x18\x02 \x01(\tB`\xbaG5\x92\x022日期粒度：day、week、month、quarter、year\xbaH%r#R\x00R\x03dayR\x04weekR\x05monthR\aquarterR\x04yearR\ttimeGrain\x12L\n" +
+	"time_grain\x18\x02 \x01(\tBm\xbaG<\x92\x029日期粒度：hour、day、week、month、quarter、year\xbaH+r)R\x00R\x04hourR\x03dayR\x04weekR\x05monthR\aquarterR\x04yearR\ttimeGrain\x12L\n" +
 	"\x0fhierarchy_level\x18\x03 \x01(\x05B#\xbaG\x17\x92\x02\x14分组层级：1或2\xbaH\x06\x1a\x04\x18\x02(\x00R\x0ehierarchyLevel:\x8e\x01\xbaH\x8a\x01\x1a\x87\x01\n" +
 	"!bi_grouping_option.mode.exclusive\x12*请选择日期粒度或层级中的一项\x1a6(this.time_grain != '') != (this.hierarchy_level != 0)\"\xe5\x03\n" +
 	"\x14RefineBiQueryRequest\x12\x97\x01\n" +

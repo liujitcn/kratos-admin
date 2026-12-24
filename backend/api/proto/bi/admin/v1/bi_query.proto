@@ -191,8 +191,8 @@ message BiGroupingOption {
   ]; // 分组维度编码
   string time_grain = 2 [
     json_name = "timeGrain",
-    (gnostic.openapi.v3.property) = {description: "日期粒度：day、week、month、quarter、year"},
-    (buf.validate.field).string = {in: ["", "day", "week", "month", "quarter", "year"]}
+    (gnostic.openapi.v3.property) = {description: "日期粒度：hour、day、week、month、quarter、year"},
+    (buf.validate.field).string = {in: ["", "hour", "day", "week", "month", "quarter", "year"]}
   ]; // 日期粒度
   int32 hierarchy_level = 3 [
     json_name = "hierarchyLevel",
