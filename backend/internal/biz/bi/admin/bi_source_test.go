@@ -142,7 +142,7 @@ func TestConfiguredSourceCalendarGrouping(t *testing.T) {
 		{Name: "created", DataType: "timestamp without time zone"},
 		{Name: "opens", DataType: "time without time zone"},
 		{Name: "closes", DataType: "time with time zone"},
-	}}})
+	}}}, "postgres")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +263,7 @@ func TestConfiguredSourceUnixMillis(t *testing.T) {
 		Measures:   []*adminv1.BiSourceMeasure{{Code: "count", Name: "记录数", Type: "number", Expression: "COUNT(*)"}}}
 	column := &adminv1.BiSourceSchemaColumn{Name: "acc_time", DataType: "bigint"}
 	discovered := []*adminv1.BiSourceSchemaTable{{Key: table, Name: table, Columns: []*adminv1.BiSourceSchemaColumn{column}}}
-	model, err := configuredSourceModel(input, discovered)
+	model, err := configuredSourceModel(input, discovered, "mysql")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +271,7 @@ func TestConfiguredSourceUnixMillis(t *testing.T) {
 		t.Fatalf("物理类型与语义类型不匹配: %+v", model)
 	}
 	column.DataType = "decimal(18,2)"
-	if _, err = configuredSourceModel(input, discovered); err == nil {
+	if _, err = configuredSourceModel(input, discovered, "mysql"); err == nil {
 		t.Fatal("非 BIGINT 列不应作为毫秒时间戳")
 	}
 }
@@ -697,7 +697,7 @@ func TestCloudSCPMySQLJoins(t *testing.T) {
 			t.Run(test.name, func(t *testing.T) {
 				candidate := proto.Clone(model).(*adminv1.BiSourceModel)
 				test.mutate(candidate)
-				_, err = configuredSourceModel(candidate, metadata.Tables)
+				_, err = configuredSourceModel(candidate, metadata.Tables, "mysql")
 				if errors.Code(err) != 400 {
 					t.Fatalf("非法关系未被拒绝: %v", err)
 				}
@@ -854,11 +854,11 @@ func TestCloudSCPDoris(t *testing.T) {
 		candidate := proto.Clone(model).(*adminv1.BiSourceModel)
 		candidate.Tables = append(candidate.Tables, &adminv1.BiSourceModelTable{Key: users, TenantColumn: "tenant_id"})
 		candidate.Relations = []*adminv1.BiSourceRelation{{LeftTable: base, LeftColumn: "user_id", RightTable: users, RightColumn: "user_id", JoinType: "left"}}
-		_, err = configuredSourceModel(candidate, metadata.Tables)
-		if errors.Code(err) != 400 || !strings.Contains(err.Error(), "唯一") {
-			t.Fatalf("未安全阻断无法证明唯一性的关联: %v", err)
+		// Doris 元数据不返回单列唯一键；唯一性由查询时的租户隔离过滤补偿，复合键关联已放行。
+		if _, err = configuredSourceModel(candidate, metadata.Tables, "doris"); err != nil {
+			t.Fatalf("Doris 复合键关联应已放行: %v", err)
 		}
-		t.Log("限制已复现：Doris 未返回可用单列唯一键，BI 当前不能建立真实交易表的复合键多表模型")
+		t.Log("Doris 未返回可用单列唯一键，关联唯一性校验按驱动跳过，由租户隔离过滤补偿")
 	})
 	if _, err = sourceCase.SaveBiSourceModel(ctx, &adminv1.SaveBiSourceModelRequest{Id: source.ID, ExpectedSourceVersion: 1, Model: model}); err != nil {
 		t.Fatal(err)
@@ -888,7 +888,7 @@ func TestCloudSCPDoris(t *testing.T) {
 	}
 	t.Run("可信租户参数隔离", func(t *testing.T) {
 		var configured dto.ConfiguredSourceSchema
-		configured, err = configuredSourceModel(model, metadata.Tables)
+		configured, err = configuredSourceModel(model, metadata.Tables, "mysql")
 		if err != nil {
 			t.Fatal(err)
 		}

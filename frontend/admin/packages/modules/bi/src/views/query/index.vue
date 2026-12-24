@@ -68,7 +68,7 @@
                 v-for="(column, index) in response.result?.columns || []"
                 :key="column.code"
                 :prop="String(index)"
-                :label="column.name"
+                :label="biColumnLabel(column)"
                 min-width="120" /></el-table></template
           ><el-empty v-else :description="t('bi.query.empty')" />
         </div>
@@ -186,6 +186,7 @@ import BiDataCard from "../../components/BiDataCard.vue";
 import BiCardFormDialog from "../../components/BiCardFormDialog.vue";
 import BiQueryRefinement from "../../components/BiQueryRefinement.vue";
 import { normalizeBiQueryResult, normalizeBiQuerySpec } from "../../bi-response";
+import { biColumnLabel } from "../../bi-csv";
 import { describeBiQuery } from "../../query-summary";
 import { defBiQueryService } from "../../api/bi/admin/v1/bi_query";
 import { defBiQueryRecordService } from "../../api/bi/admin/v1/bi_query_record";

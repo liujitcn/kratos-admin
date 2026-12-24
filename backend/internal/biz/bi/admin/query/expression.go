@@ -22,6 +22,8 @@ type expressionNode struct {
 	kind     rune
 	value    string
 	children []*expressionNode
+	// distinct 标记 COUNT 函数按字段去重计数。
+	distinct bool
 }
 
 // expressionParser 限制词法、递归深度和节点数量。
@@ -122,7 +124,13 @@ func (p *expressionParser) parsePrimary(depth int) *expressionNode {
 		if p.token != '(' {
 			return p.node(scanner.Ident, value)
 		}
+		function := strings.ToUpper(value)
 		p.token = p.scan.Scan()
+		distinct := false
+		if function == "COUNT" && p.token == scanner.Ident && strings.EqualFold(p.scan.TokenText(), "DISTINCT") {
+			distinct = true
+			p.token = p.scan.Scan()
+		}
 		args := make([]*expressionNode, 0, 2)
 		if p.token == '*' {
 			args = append(args, p.node('*', "*"))
@@ -135,7 +143,13 @@ func (p *expressionParser) parsePrimary(depth int) *expressionNode {
 			}
 		}
 		p.consume(')')
-		return p.node('f', strings.ToUpper(value), args...)
+		if distinct && (function != "COUNT" || len(args) != 1 || args[0].kind != scanner.Ident || args[0].value == "NULL") {
+			p.err = fmt.Errorf("DISTINCT 只能用于 COUNT 的单个事实表字段")
+			return nil
+		}
+		node := p.node('f', function, args...)
+		node.distinct = distinct
+		return node
 	default:
 		p.err = fmt.Errorf("指标公式含不支持的语法")
 		return nil
@@ -189,6 +203,15 @@ func validateExpression(node *expressionNode, fields map[string]bi.FieldType, in
 			}
 			argument := node.children[0]
 			if node.value == "COUNT" {
+				if node.distinct {
+					if argument.value == "*" || argument.kind != scanner.Ident || argument.value == "NULL" {
+						return false, false, fmt.Errorf("COUNT DISTINCT 只接受单个事实表字段")
+					}
+					if _, exists := fields[argument.value]; !exists {
+						return false, false, fmt.Errorf("COUNT 字段不存在")
+					}
+					return true, true, nil
+				}
 				if argument.value == "*" {
 					return true, true, nil
 				}
@@ -200,6 +223,9 @@ func validateExpression(node *expressionNode, fields map[string]bi.FieldType, in
 					return false, false, fmt.Errorf("COUNT 字段不存在")
 				}
 				return true, true, nil
+			}
+			if node.distinct {
+				return false, false, fmt.Errorf("DISTINCT 只能用于 COUNT")
 			}
 			var numeric bool
 			numeric, _, err = validateExpression(argument, fields, true, depth+1)
@@ -252,6 +278,9 @@ func renderExpression(node *expressionNode, quote func(string) string, sql bool)
 		args = append(args, renderExpression(child, quote, sql))
 	}
 	if node.kind == 'f' {
+		if node.distinct {
+			return node.value + "(DISTINCT " + args[0] + ")"
+		}
 		return node.value + "(" + strings.Join(args, ", ") + ")"
 	}
 	if len(args) == 1 {

@@ -5,6 +5,7 @@ import { t } from "@/locales";
 
 export { confirmAction, handleConfirmDismissal } from "./confirmAction";
 export { getRouteMenuKey } from "./menuKey";
+export { copyText } from "./clipboard";
 export { resolveRequestErrorMessage } from "./request-response";
 
 const mode = import.meta.env.VITE_ROUTER_MODE;

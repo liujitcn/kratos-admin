@@ -28,6 +28,7 @@ for (const action of ["ask", "selectRecord"]) {
       "@liujitcn/kratos-admin-system/components/AiModelSelector/modelSelection": {},
       "@liujitcn/kratos-admin-system/api/base/v1/ai_provider": {},
       "../../bi-response": {},
+      "../../bi-csv": { biColumnLabel: column => column.name || column.code || "" },
       "../../query-summary": querySummary,
       "../../api/bi/admin/v1/bi_query": { defBiQueryService: { AskBiQuery: request } },
       "../../api/bi/admin/v1/bi_query_record": { defBiQueryRecordService: { GetBiQuery: request, PageBiQuery: async () => ({ queries: [] }) } }

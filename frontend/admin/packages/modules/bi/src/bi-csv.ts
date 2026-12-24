@@ -1,4 +1,5 @@
 import type { BiQueryResult } from "./rpc/bi/admin/v1/bi_query";
+import type { BiResultColumn } from "./rpc/bi/admin/v1/bi_query";
 
 /** 查询快照导出失败后提供的界面反馈和重试策略。 */
 export type BiCsvExportFailure = "denied" | "unavailable" | "retry";
@@ -15,11 +16,17 @@ export function classifyBiCsvExportFailure(error: unknown): BiCsvExportFailure {
   return "retry";
 }
 
+/** 查询快照列头文本，指标带单位时追加到列名后，与页面展示保持一致。 */
+export function biColumnLabel(column: BiResultColumn): string {
+  const name = column.name || column.code || "";
+  return column.unit ? `${name}(${column.unit})` : name;
+}
+
 /** 转成 CSV，保留列顺序和字符串数值，并防止表格软件把文本当作公式。 */
 export function buildBiCsv(result: Pick<BiQueryResult, "columns" | "rows">): string {
   const columns = result.columns ?? [];
   return [
-    columns.map(column => csvCell(column.name || column.code || "")),
+    columns.map(column => csvCell(biColumnLabel(column))),
     ...(result.rows ?? []).map(row => columns.map((column, index) => csvCell(row.values?.[index] ?? "", column.type === "number")))
   ].map(row => row.join(",")).join("\r\n");
 }

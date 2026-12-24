@@ -3,11 +3,13 @@ package biz
 import (
 	"context"
 	"encoding/json"
+	"errors"
 
 	_mapper "github.com/liujitcn/go-utils/mapper"
 	_string "github.com/liujitcn/go-utils/string"
 	"github.com/liujitcn/gorm-kit/repository"
 	"github.com/liujitcn/kratos-kit/database/gorm"
+	gormdb "gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
 	adminv1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/system/admin/v1"
@@ -444,6 +446,11 @@ func (c *BaseMenuCase) listAssignableMenuIDs(ctx context.Context, targetRoleID, 
 		opts = append(opts, repository.Where(query.TenantID.Eq(targetTenantID)))
 		var tenantBaseRole *models.BaseRole
 		tenantBaseRole, err = c.baseRoleRepo.Find(ctx, opts...)
+		if errors.Is(err, gormdb.ErrRecordNotFound) {
+			// 目标租户尚未初始化内置管理员角色（如平台流程外创建的租户）时，
+			// 不作为权限上限来源，按完整菜单树处理，避免新增角色直接 404。
+			return nil, true, nil
+		}
 		if err != nil {
 			return nil, false, errorsx.Internal("查询租户最大权限失败").WithCause(err)
 		}

@@ -143,8 +143,14 @@ func compileGrouping(driver string, schema dto.ConfiguredSourceSchema, tables ma
 	return ctes, grouping, nil
 }
 
-// dateBucket 生成各自然周期的起始日期，周从星期一开始。
+// dateBucket 生成各自然周期的起始日期，周从星期一开始；小时粒度返回两位零填充的小时数。
 func dateBucket(driver, column, grain string) string {
+	if grain == "hour" {
+		if driver == "postgres" {
+			return "LPAD(EXTRACT(HOUR FROM " + column + ")::text, 2, '0')"
+		}
+		return "LPAD(HOUR(" + column + "), 2, '0')"
+	}
 	if driver == "postgres" {
 		return "CAST(DATE_TRUNC('" + grain + "', " + column + ") AS DATE)"
 	}

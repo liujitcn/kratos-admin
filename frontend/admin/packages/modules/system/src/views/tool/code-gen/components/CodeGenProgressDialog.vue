@@ -124,6 +124,7 @@
 import { onBeforeUnmount, ref, watch } from "vue";
 import { Check, CircleClose, Clock, CopyDocument, Document, Loading, Minus } from "@element-plus/icons-vue";
 import { t } from "@liujitcn/kratos-admin-core";
+import { copyText } from "@liujitcn/kratos-admin-core/utils";
 import { formatDateTime } from "@liujitcn/kratos-admin-core/format";
 import ProDrawer from "@liujitcn/kratos-admin-core/components/Dialog/ProDrawer.vue";
 import { defCodeGenService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/code_gen";
@@ -260,7 +261,7 @@ function formatTime(value: string) {
 /** 复制生成任务的错误信息，便于定位生成命令问题。 */
 async function copyMessage(message: string) {
   try {
-    await navigator.clipboard.writeText(message);
+    await copyText(message);
     ElMessage.success(t("system.code.gen.progress.message.copied"));
   } catch {
     ElMessage.error(t("system.code.gen.progress.message.copy_failed"));

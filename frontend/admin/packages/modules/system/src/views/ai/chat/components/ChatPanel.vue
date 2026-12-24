@@ -434,6 +434,7 @@ import { ChevronUp, GitBranch, ShieldCheck, Volume2, Zap } from "@lucide/vue";
 import { ElMessage } from "element-plus";
 import type { ButtonInstance } from "element-plus";
 import { getCurrentLocale, t } from "@liujitcn/kratos-admin-core";
+import { copyText } from "@liujitcn/kratos-admin-core/utils";
 import { formatDateTime } from "@liujitcn/kratos-admin-core/format";
 import type { AiAction } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_message";
 import { AiMessageStatus, type AiSession } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_session";
@@ -974,7 +975,7 @@ function formatToolPayload(payload?: string) {
 /** 复制工具的实际请求参数。 */
 async function handleCopyToolRequest(tool: AiToolCall) {
   try {
-    await navigator.clipboard.writeText(formatToolPayload(tool.input));
+    await copyText(formatToolPayload(tool.input));
     ElMessage.success(t("system.ai.chat.message.request_copied"));
   } catch {
     ElMessage.error(t("system.ai.chat.message.copy_unsupported"));

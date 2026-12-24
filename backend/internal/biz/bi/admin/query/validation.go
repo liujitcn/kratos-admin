@@ -97,6 +97,8 @@ func normalizeTimeGrain(value string) string {
 	switch strings.ToLower(strings.TrimSpace(value)) {
 	case "日", "天", "daily", "day":
 		return "day"
+	case "小时", "时段", "hourly", "hour":
+		return "hour"
 	case "周", "weekly", "week":
 		return "week"
 	case "月", "每月", "monthly", "month":

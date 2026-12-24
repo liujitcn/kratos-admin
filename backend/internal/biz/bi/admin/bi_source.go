@@ -903,7 +903,7 @@ func (c *BiSourceCase) prepareModel(ctx context.Context, req *adminv1.SaveBiSour
 		return nil, dto.ConfiguredSourceSchema{}, err
 	}
 	var candidate dto.ConfiguredSourceSchema
-	candidate, err = configuredSourceModel(req.GetModel(), tables)
+	candidate, err = configuredSourceModel(req.GetModel(), tables, database.driver)
 	if err != nil {
 		return nil, dto.ConfiguredSourceSchema{}, err
 	}
@@ -1114,7 +1114,7 @@ func (d *configuredDatabase) reportConnection(ctx context.Context, zone string) 
 }
 
 // configuredSourceModel 将请求模型解析为数据库已发现且可执行的语义定义。
-func configuredSourceModel(input *adminv1.BiSourceModel, discovered []*adminv1.BiSourceSchemaTable) (dto.ConfiguredSourceSchema, error) {
+func configuredSourceModel(input *adminv1.BiSourceModel, discovered []*adminv1.BiSourceSchemaTable, driver string) (dto.ConfiguredSourceSchema, error) {
 	if input.GetBaseTable() == "" || len(input.GetTables()) == 0 || len(input.GetTables()) > 8 {
 		return dto.ConfiguredSourceSchema{}, errorsx.InvalidArgument("请选择1到8张数据表并指定事实表")
 	}
@@ -1171,7 +1171,10 @@ func configuredSourceModel(input *adminv1.BiSourceModel, discovered []*adminv1.B
 		if leftTable == nil || rightTable == nil || relation.GetLeftTable() == relation.GetRightTable() || leftColumn == nil || rightColumn == nil {
 			return dto.ConfiguredSourceSchema{}, errorsx.InvalidArgument("表关联必须引用已选表中的有效字段")
 		}
-		if !rightColumn.GetUnique() || !compatibleSourceTypes(leftColumn.GetDataType(), rightColumn.GetDataType()) {
+		// Doris 元数据不返回唯一索引标记，project_id / user_id 等语义唯一键无法标记，
+		// 对 Doris 驱动跳过唯一性校验，仅保留类型兼容检查。
+		uniqueOK := rightColumn.GetUnique() || driver == "doris"
+		if !uniqueOK || !compatibleSourceTypes(leftColumn.GetDataType(), rightColumn.GetDataType()) {
 			return dto.ConfiguredSourceSchema{}, errorsx.InvalidArgument("维度表关联字段必须唯一且与事实表字段类型兼容")
 		}
 		joinType := strings.ToLower(relation.GetJoinType())

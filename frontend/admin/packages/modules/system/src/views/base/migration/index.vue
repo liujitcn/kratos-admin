@@ -151,6 +151,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
 import MarkdownPreview from "@liujitcn/kratos-admin-core/components/MarkdownPreview/index.vue";
+import { copyText } from "@liujitcn/kratos-admin-core/utils";
 import { useGlobalStore } from "@liujitcn/kratos-admin-core/stores/runtime";
 import { buildPageRequest } from "@liujitcn/kratos-admin-core/table";
 import { defBaseMigrationService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_migration";
@@ -290,7 +291,7 @@ function handleCurrentPageChange(page: number) {
  */
 async function copySql(sql: string) {
   try {
-    await navigator.clipboard.writeText(sql);
+    await copyText(sql);
     ElMessage.success(t("system.base.migration.message.copy_success"));
   } catch {
     ElMessage.error(t("system.base.migration.message.copy_failed"));

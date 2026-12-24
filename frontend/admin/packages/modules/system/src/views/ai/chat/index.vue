@@ -91,6 +91,7 @@
 
 <script setup lang="ts">
 import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
+import { copyText } from "@liujitcn/kratos-admin-core/utils";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
@@ -446,7 +447,7 @@ async function handleApprovalDecision(item: ChatMessageItem, approved: boolean) 
 /** 复制当前消息正文，保留用户原始输入或助手 Markdown 文本。 */
 async function handleCopyMessage(item: ChatMessageItem) {
   try {
-    await navigator.clipboard.writeText(String(item.content ?? ""));
+    await copyText(String(item.content ?? ""));
     ElMessage.success(t("system.ai.chat.message.message_copied"));
   } catch {
     ElMessage.error(t("system.ai.chat.message.copy_unsupported"));

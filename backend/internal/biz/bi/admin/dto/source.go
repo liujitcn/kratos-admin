@@ -120,7 +120,12 @@ func (s ConfiguredSourceSchema) Descriptor(code, name, description string, versi
 		if driver == "mysql" || driver == "postgres" || driver == "tidb" || driver == "doris" && item.Type == bi.FieldTypeUnixMillis {
 			// 日期维度统一授予分组粒度；旧版本保存的模型缺 databaseType，同样按日期列对待避免问数粒度被拒。
 			if field.Type == bi.FieldTypeDate {
-				field.TimeGrains = []string{"day", "week", "month", "quarter", "year"}
+				// Unix 毫秒时刻是真实时刻，额外支持按小时（时段）分组。
+				if item.Type == bi.FieldTypeUnixMillis {
+					field.TimeGrains = []string{"hour", "day", "week", "month", "quarter", "year"}
+				} else {
+					field.TimeGrains = []string{"day", "week", "month", "quarter", "year"}
+				}
 			}
 			if item.Hierarchy != nil {
 				field.HierarchyLevels = []int32{1, 2}

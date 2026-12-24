@@ -363,6 +363,7 @@
 
 <script setup lang="ts">
 import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
+import { copyText } from "@liujitcn/kratos-admin-core/utils";
 import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
@@ -1192,7 +1193,7 @@ async function handleMessageAction(payload: { action: ChatMessageAction; item: C
   if (!id) return;
   try {
     if (action === "copy") {
-      await navigator.clipboard.writeText(item.content);
+      await copyText(item.content);
       ElMessage.success(t("system.ai.chat.message.message_copied"));
       return;
     }
