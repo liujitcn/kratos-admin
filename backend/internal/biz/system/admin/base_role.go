@@ -2,6 +2,7 @@ package biz
 
 import (
 	"context"
+	"errors"
 
 	adminv1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/system/admin/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
@@ -16,6 +17,7 @@ import (
 	"github.com/liujitcn/gorm-kit/repository"
 	authData "github.com/liujitcn/kratos-kit/auth/data"
 	"github.com/liujitcn/kratos-kit/database/gorm"
+	gormdb "gorm.io/gorm"
 )
 
 // BaseRoleCase 角色业务实例
@@ -347,6 +349,11 @@ func (c *BaseRoleCase) validateAssignableMenus(ctx context.Context, targetTenant
 		opts = append(opts, repository.Where(query.TenantID.Eq(targetTenantID)))
 		allowedBaseRole, err = c.Find(ctx, opts...)
 		if err != nil {
+			// 目标租户尚未初始化内置管理员角色（如平台流程外创建的租户）时，
+			// 不作为权限上限来源，按完整菜单树处理，避免新增角色直接 404。
+			if errors.Is(err, gormdb.ErrRecordNotFound) {
+				return nil
+			}
 			return errorsx.Internal("查询租户最大权限失败").WithCause(err)
 		}
 	} else {
