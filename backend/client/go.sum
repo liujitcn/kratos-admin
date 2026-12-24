@@ -452,8 +452,8 @@ github.com/liujitcn/go-utils v0.0.45 h1:F2Y3IZw65TaTyiyVxwZh2e/vPU5QaVHLIlJTeX3+
 github.com/liujitcn/go-utils v0.0.45/go.mod h1:+BBT9VWln2zasyWJjivs3C23EqT0kWpx2Aj9PmyI/m0=
 github.com/liujitcn/go-utils/translator v0.0.8 h1:rMs8bOfGcdJySealtbycmm+N9iAPUDZH/SNiXBowYMo=
 github.com/liujitcn/go-utils/translator v0.0.8/go.mod h1:c7K/fvl1m/YcSTI33929VoesSTD1Lx5olMsMIXaJnUA=
-github.com/liujitcn/kratos-admin/backend/api v0.1.38 h1:Nw1kNEtJsvfgIRndev8KH52cM2pocKk9JHq7FveJBWk=
-github.com/liujitcn/kratos-admin/backend/api v0.1.38/go.mod h1:LlcnqReh+LOgbFRNRh6OmbE+dMYDzGDsKbq3QZd8hi4=
+github.com/liujitcn/kratos-admin/backend/api v0.1.39 h1:JPMQKVtWofgel54CJmzbnVV2hIMrth7IBzFRG2ANyRM=
+github.com/liujitcn/kratos-admin/backend/api v0.1.39/go.mod h1:LlcnqReh+LOgbFRNRh6OmbE+dMYDzGDsKbq3QZd8hi4=
 github.com/liujitcn/kratos-core/api v0.0.8 h1:rB0QFtA6g8Re1Zmobtv4/IPpfuHD9LPZ5Tw0VmZaYCs=
 github.com/liujitcn/kratos-core/api v0.0.8/go.mod h1:9NWVzaorZ1N0Ae6c93fSxYtpmLfNkYSCditTBto+JXQ=
 github.com/liujitcn/kratos-core/client v0.0.20 h1:ttbEx5A+0DghXRE1NuhT31BjyA5iMx5N6u7HiJHIZpg=
