@@ -75,7 +75,7 @@ require (
 	github.com/liujitcn/kratos-kit/transport/queue v0.0.12
 	github.com/liujitcn/kratos-kit/transport/sse v0.0.21
 	github.com/liujitcn/kratos-kit/utils v0.0.30
-	github.com/mark3labs/mcp-go v1.8.0
+	github.com/mark3labs/mcp-go v1.9.0
 	github.com/meguminnnnnnnnn/go-openai v0.1.6
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/modelcontextprotocol/go-sdk v1.9.1
