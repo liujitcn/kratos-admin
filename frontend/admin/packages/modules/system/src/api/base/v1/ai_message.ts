@@ -16,6 +16,8 @@ import type {
 } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_message";
 
 const AI_SESSION_URL = "/v1/base/ai/session";
+// 这些 JSON 请求会同步等待模型和工具，不能沿用普通接口的 50 秒超时。
+const AI_REPLY_REQUEST_TIMEOUT = 30 * 60 * 1000;
 
 /** direct stream 请求控制选项。 */
 export type AiMessageStreamOptions = {
@@ -88,6 +90,7 @@ export class AiMessageServiceImpl implements AiMessageService {
     return service<DecideAiToolApprovalRequest, SendAiMessageResponse>({
       url: `${AI_SESSION_URL}/${request.session_id}/message/${request.message_id}/approval`,
       method: "post",
+      timeout: AI_REPLY_REQUEST_TIMEOUT,
       data: request
     });
   }
@@ -124,6 +127,7 @@ export class AiMessageServiceImpl implements AiMessageService {
     return service<UpdateAiMessageRequest, SendAiMessageResponse>({
       url: `${AI_SESSION_URL}/${request.session_id}/message/${request.message_id}`,
       method: "put",
+      timeout: AI_REPLY_REQUEST_TIMEOUT,
       data: request
     });
   }
@@ -133,6 +137,7 @@ export class AiMessageServiceImpl implements AiMessageService {
     return service<RetryAiUserMessageRequest, SendAiMessageResponse>({
       url: `${AI_SESSION_URL}/${request.session_id}/message/${request.message_id}/retry`,
       method: "post",
+      timeout: AI_REPLY_REQUEST_TIMEOUT,
       data: request
     });
   }
@@ -142,6 +147,7 @@ export class AiMessageServiceImpl implements AiMessageService {
     return service<RegenerateAiMessageRequest, SendAiMessageResponse>({
       url: `${AI_SESSION_URL}/${request.session_id}/message/${request.message_id}/regeneration`,
       method: "post",
+      timeout: AI_REPLY_REQUEST_TIMEOUT,
       data: request
     });
   }
