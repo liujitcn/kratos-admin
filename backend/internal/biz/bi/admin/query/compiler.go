@@ -295,6 +295,10 @@ func compileSQL(driver string, maxRows int32, schema dto.ConfiguredSourceSchema,
 		if resultType == bi.FieldTypeUnixMillis {
 			resultType = bi.FieldTypeDate
 		}
+		// 小时粒度输出两位时段编号字符串而非日期值，结果类型按字符串校验。
+		if option.grain == "hour" {
+			resultType = bi.FieldTypeString
+		}
 		resultColumns = append(resultColumns, bi.ResultColumn{Code: dimension.Code, Name: dimension.Name, Type: resultType, Role: "dimension"})
 	}
 	baseFields := baseTable.Fields
