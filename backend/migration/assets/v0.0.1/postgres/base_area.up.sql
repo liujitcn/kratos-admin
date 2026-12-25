@@ -1,10 +1,4 @@
--- 行政区划基础数据。
--- 与 backend/migration/assets/v0.0.1/mysql/default_data.up.sql 分离，按需导入；可重复执行且不会清空已有数据。
-
-
-
-
-
+-- base_area 行政区划
 INSERT INTO "base_area" ("id", "parent_id", "name") VALUES (110000, 0, '北京市') ON CONFLICT DO NOTHING;
 INSERT INTO "base_area" ("id", "parent_id", "name") VALUES (110100, 110000, '北京城区') ON CONFLICT DO NOTHING;
 INSERT INTO "base_area" ("id", "parent_id", "name") VALUES (110101, 110100, '东城区') ON CONFLICT DO NOTHING;
@@ -3265,5 +3259,3 @@ INSERT INTO "base_area" ("id", "parent_id", "name") VALUES (820005, 820000, '风
 INSERT INTO "base_area" ("id", "parent_id", "name") VALUES (820006, 820000, '嘉模堂区') ON CONFLICT DO NOTHING;
 INSERT INTO "base_area" ("id", "parent_id", "name") VALUES (820007, 820000, '路凼填海区') ON CONFLICT DO NOTHING;
 INSERT INTO "base_area" ("id", "parent_id", "name") VALUES (820008, 820000, '圣方济各堂区') ON CONFLICT DO NOTHING;
-
-

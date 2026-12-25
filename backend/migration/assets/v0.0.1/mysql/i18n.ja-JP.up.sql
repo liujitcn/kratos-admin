@@ -1,7 +1,6 @@
--- base_i18n：ja-JP 语言的系统国际化翻译数据。
 SET NAMES utf8mb4;
 
--- base_config.name：系统配置名称翻译。
+-- base_config.name 系统配置名称
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_config.name', 1000, 'ja-JP', 'ログ ストレージのロールバック構成');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_config.name', 1010, 'ja-JP', 'プロキシセキュリティ');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_config.name', 1020, 'ja-JP', 'スクリプトセキュリティ');
@@ -32,7 +31,7 @@ INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VAL
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_config.name', 1280, 'ja-JP', '多要素認証戦略');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_config.name', 1290, 'ja-JP', '多要素認証方式');
 
--- base_config.value：系统配置值翻译。
+-- base_config.value 系统配置值
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_config.value', 1100, 'ja-JP', '著作権 © 2025 - 2030 管理者すべての権利予約。');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_config.value', 1120, 'ja-JP', '管理者管理システム');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_config.value', 1140, 'ja-JP', '管理者');
@@ -43,7 +42,7 @@ INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VAL
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_config.value', 1230, 'ja-JP', '<h2>プライバシーポリシー</h2><p>このアプリをご利用いただきありがとうございます。当社はお客様の個人情報を大切にして保護し、アカウントへのログイン、アプリケーション機能、および顧客サービスを提供するために必要な範囲内でのみ関連情報を処理します。 </p><h3> 1. 情報の利用について </h3><p> 当社は、お客様の情報を法令および本規約に従って利用し、それと関係のない目的には利用いたしません。 </p><h3> 2. お客様の権利 </h3><p> お客様は、法律に従って個人情報を照会、修正、削除するか、アプリケーションで公開されているチャネルを通じて当社に連絡することができます。 </p>');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_config.value', 1240, 'ja-JP', '<h2>利用規約</h2><p>このアプリケーションへようこそ。本アプリケーションをご利用になる前に、本規約をよくお読みいただき、ご理解いただいた上でご利用ください。アプリケーション サービスの使用を開始すると、本契約および関連規則に従うことに同意したものとみなされます。 </p><h3> 1.サービスのご利用について </h3><p> 各種機能は法令・コンプライアンスを遵守し、ページの指示に従ってご利用ください。このアプリケーションを使用して、違法または他人の権利や利益を損なう活動に従事することはできません。 </p><h3> 2. 本規約の変更 </h3><p> 当社は、ビジネスおよび法令の変更に応じて本規約を更新し、更新された内容をアプリケーション内で表示します。 </p>');
 
--- base_dict.name：字典名称翻译。
+-- base_dict.name 数据字典名称
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_dict.name', 1, 'ja-JP', 'ステータス');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_dict.name', 1000, 'ja-JP', 'AI メッセージのステータス');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_dict.name', 1010, 'ja-JP', 'システム構成の場所');
@@ -98,7 +97,7 @@ INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VAL
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_dict.name', 1510, 'ja-JP', 'スクリプトトリガー種別');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_dict.name', 1520, 'ja-JP', 'AIアシスタントのページ');
 
--- base_dict_item.label：字典项标签翻译。
+-- base_dict_item.label 数据字典项名称
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_dict_item.label', 11, 'ja-JP', '有効にする');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_dict_item.label', 12, 'ja-JP', '無効です');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_dict_item.label', 10001, 'ja-JP', '生成中');
@@ -296,7 +295,7 @@ INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VAL
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_dict_item.label', 15201, 'ja-JP', 'AIチャット');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_dict_item.label', 15202, 'ja-JP', 'BIアシスタントワークベンチ');
 
--- base_job.name：定时任务名称翻译。
+-- base_job.name 定时任务名称
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_job.name', 1000, 'ja-JP', 'リソース変換タスク');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_job.name', 1001, 'ja-JP', 'メッセージ配信リカバリタスク');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_job.name', 1002, 'ja-JP', 'データテーブルアーカイブタスク');
@@ -308,7 +307,7 @@ INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VAL
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_job.name', 1008, 'ja-JP', 'AI自動化ディスパッチ');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_job.name', 1009, 'ja-JP', 'AIメモリ抽出');
 
--- base_menu.meta.title：菜单标题翻译。
+-- base_menu.meta.title 菜单及页面标题
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_menu.meta.title', 10000000, 'ja-JP', 'ホーム');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_menu.meta.title', 10010000, 'ja-JP', 'ホーム');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_menu.meta.title', 10100000, 'ja-JP', '個人情報');
@@ -613,7 +612,7 @@ INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VAL
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_menu.meta.title', 99100500, 'ja-JP', '設定');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_menu.meta.title', 99101000, 'ja-JP', 'AI アシスタント');
 
--- base_message_provider.description：消息服务 Provider 描述翻译。
+-- base_message_provider.description 消息 Provider 描述
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_message_provider.description', 1, 'ja-JP', 'SMTPメール通知');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_message_provider.description', 2, 'ja-JP', 'SMS通知');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_message_provider.description', 3, 'ja-JP', 'DingTalk通知');
@@ -622,7 +621,7 @@ INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VAL
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_message_provider.description', 6, 'ja-JP', 'WeCom通知');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_message_provider.description', 7, 'ja-JP', '汎用Webhook通知');
 
--- base_message_provider.name：消息服务 Provider 名称翻译。
+-- base_message_provider.name 消息 Provider 名称
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_message_provider.name', 1, 'ja-JP', 'メール');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_message_provider.name', 2, 'ja-JP', 'SMS');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_message_provider.name', 3, 'ja-JP', 'DingTalk');
@@ -631,7 +630,7 @@ INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VAL
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_message_provider.name', 6, 'ja-JP', 'WeCom');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_message_provider.name', 7, 'ja-JP', 'Webhook');
 
--- base_oauth_provider.description：OAuth 登录方式描述翻译。
+-- base_oauth_provider.description OAuth Provider 描述
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_oauth_provider.description', 1, 'ja-JP', 'DingTalkアカウントでログイン');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_oauth_provider.description', 2, 'ja-JP', 'Feishuアカウントでログイン');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_oauth_provider.description', 3, 'ja-JP', 'Giteeアカウントでログイン');
@@ -642,7 +641,7 @@ INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VAL
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_oauth_provider.description', 8, 'ja-JP', 'WeChat公式アカウントでログイン');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_oauth_provider.description', 9, 'ja-JP', 'WeComアカウントでログイン');
 
--- base_oauth_provider.name：OAuth 登录方式名称翻译。
+-- base_oauth_provider.name OAuth Provider 名称
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_oauth_provider.name', 1, 'ja-JP', 'DingTalk');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_oauth_provider.name', 2, 'ja-JP', 'Feishu');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_oauth_provider.name', 3, 'ja-JP', 'Gitee');

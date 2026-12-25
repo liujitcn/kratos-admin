@@ -1,7 +1,6 @@
--- base_i18n：zh-TW 语言的系统国际化翻译数据。
 SET NAMES utf8mb4;
 
--- base_config.name：系统配置名称翻译。
+-- base_config.name 系统配置名称
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_config.name', 1000, 'zh-TW', '日誌入庫回退配置');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_config.name', 1010, 'zh-TW', '代理安全配置');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_config.name', 1020, 'zh-TW', '腳本安全配置');
@@ -32,7 +31,7 @@ INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VAL
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_config.name', 1280, 'zh-TW', '多因素認證策略');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_config.name', 1290, 'zh-TW', '多因素認證方式');
 
--- base_config.value：系统配置值翻译。
+-- base_config.value 系统配置值
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_config.value', 1100, 'zh-TW', 'Copyright © 2025 - 2030 Admin All Rights Reserved.');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_config.value', 1120, 'zh-TW', 'Admin 管理系統');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_config.value', 1140, 'zh-TW', 'Admin');
@@ -43,7 +42,7 @@ INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VAL
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_config.value', 1230, 'zh-TW', '<h2>隱私政策</h2><p>感謝您使用本應用。我們重視並保護您的個人資訊，僅在提供賬號登入、應用功能和客戶服務所必需的範圍內處理相關資訊。</p><h3>一、資訊使用</h3><p>我們會按照法律法規和本協議約定使用您的資訊，不會將其用於無關目的。</p><h3>二、您的權利</h3><p>您可以依法查詢、更正、刪除個人資訊，或透過應用內公佈的渠道聯絡我們。</p>');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_config.value', 1240, 'zh-TW', '<h2>服務條款</h2><p>歡迎使用本應用。使用本應用前，請您閱讀並理解本協議。您開始使用應用服務，即表示同意遵守本協議及相關規則。</p><h3>一、服務使用</h3><p>請您依法、合規並按照頁面提示使用各項功能，不得利用本應用從事違法或損害他人權益的活動。</p><h3>二、協議變更</h3><p>我們會根據業務和法律法規變化更新本協議，並在應用內向您展示更新後的內容。</p>');
 
--- base_dict.name：字典名称翻译。
+-- base_dict.name 数据字典名称
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_dict.name', 1, 'zh-TW', '狀態');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_dict.name', 1000, 'zh-TW', 'AI訊息狀態');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_dict.name', 1010, 'zh-TW', '系統配置位置');
@@ -98,7 +97,7 @@ INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VAL
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_dict.name', 1510, 'zh-TW', '腳本觸發方式');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_dict.name', 1520, 'zh-TW', 'AI 助手頁面');
 
--- base_dict_item.label：字典项标签翻译。
+-- base_dict_item.label 数据字典项名称
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_dict_item.label', 11, 'zh-TW', '啟用');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_dict_item.label', 12, 'zh-TW', '禁用');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_dict_item.label', 10001, 'zh-TW', '生成中');
@@ -296,7 +295,7 @@ INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VAL
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_dict_item.label', 15201, 'zh-TW', 'AI 對話');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_dict_item.label', 15202, 'zh-TW', 'BI 智慧問數工作臺');
 
--- base_job.name：定时任务名称翻译。
+-- base_job.name 定时任务名称
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_job.name', 1000, 'zh-TW', '資源翻譯任務');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_job.name', 1001, 'zh-TW', '訊息投遞恢復任務');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_job.name', 1002, 'zh-TW', '資料表歸檔任務');
@@ -308,7 +307,7 @@ INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VAL
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_job.name', 1008, 'zh-TW', 'AI自動化派發任務');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_job.name', 1009, 'zh-TW', 'AI記憶提取任務');
 
--- base_menu.meta.title：菜单标题翻译。
+-- base_menu.meta.title 菜单及页面标题
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_menu.meta.title', 10000000, 'zh-TW', '首頁');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_menu.meta.title', 10010000, 'zh-TW', '首頁');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_menu.meta.title', 10100000, 'zh-TW', '個人資訊');
@@ -613,7 +612,7 @@ INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VAL
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_menu.meta.title', 99100500, 'zh-TW', '設定');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_menu.meta.title', 99101000, 'zh-TW', 'AI 助手');
 
--- base_message_provider.description：消息服务 Provider 描述翻译。
+-- base_message_provider.description 消息 Provider 描述
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_message_provider.description', 1, 'zh-TW', 'SMTP 郵件通知');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_message_provider.description', 2, 'zh-TW', '簡訊通知');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_message_provider.description', 3, 'zh-TW', '釘釘通知');
@@ -622,7 +621,7 @@ INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VAL
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_message_provider.description', 6, 'zh-TW', '企業微信通知');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_message_provider.description', 7, 'zh-TW', '通用 Webhook 通知');
 
--- base_message_provider.name：消息服务 Provider 名称翻译。
+-- base_message_provider.name 消息 Provider 名称
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_message_provider.name', 1, 'zh-TW', '電子郵件');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_message_provider.name', 2, 'zh-TW', '簡訊');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_message_provider.name', 3, 'zh-TW', '釘釘');
@@ -631,7 +630,7 @@ INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VAL
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_message_provider.name', 6, 'zh-TW', '企業微信');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_message_provider.name', 7, 'zh-TW', 'Webhook');
 
--- base_oauth_provider.description：OAuth 登录方式描述翻译。
+-- base_oauth_provider.description OAuth Provider 描述
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_oauth_provider.description', 1, 'zh-TW', '使用釘釘帳號登入');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_oauth_provider.description', 2, 'zh-TW', '使用飛書帳號登入');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_oauth_provider.description', 3, 'zh-TW', '使用 Gitee 帳號登入');
@@ -642,7 +641,7 @@ INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VAL
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_oauth_provider.description', 8, 'zh-TW', '使用微信公眾號帳號登入');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_oauth_provider.description', 9, 'zh-TW', '使用企業微信帳號登入');
 
--- base_oauth_provider.name：OAuth 登录方式名称翻译。
+-- base_oauth_provider.name OAuth Provider 名称
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_oauth_provider.name', 1, 'zh-TW', '釘釘');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_oauth_provider.name', 2, 'zh-TW', '飛書');
 INSERT IGNORE INTO `base_i18n` (`target_key`, `target_id`, `locale`, `name`) VALUES ('base_oauth_provider.name', 3, 'zh-TW', 'Gitee');

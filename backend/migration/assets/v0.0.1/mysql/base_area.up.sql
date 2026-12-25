@@ -1,10 +1,10 @@
--- 行政区划基础数据。
--- 与 backend/migration/assets/v0.0.1/mysql/default_data.up.sql 分离，按需导入；可重复执行且不会清空已有数据。
-
 SET NAMES utf8mb4;
+
 SET @old_foreign_key_checks = @@FOREIGN_KEY_CHECKS;
+
 SET FOREIGN_KEY_CHECKS = 0;
 
+-- base_area 行政区划
 INSERT IGNORE INTO `base_area` (`id`, `parent_id`, `name`) VALUES (110000, 0, '北京市');
 INSERT IGNORE INTO `base_area` (`id`, `parent_id`, `name`) VALUES (110100, 110000, '北京城区');
 INSERT IGNORE INTO `base_area` (`id`, `parent_id`, `name`) VALUES (110101, 110100, '东城区');

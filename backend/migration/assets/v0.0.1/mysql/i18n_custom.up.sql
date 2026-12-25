@@ -1,5 +1,6 @@
--- base_i18n_custom：管理端固定界面文案自定义国际化数据。
 SET NAMES utf8mb4;
+
+-- base_i18n_custom 自定义国际化翻译
 INSERT IGNORE INTO `base_i18n_custom` (`tenant_id`, `site`, `key`, `locale`, `value`, `status`, `remark`, `created_by`, `updated_by`, `created_at`, `updated_at`, `deleted_at`) VALUES (1, 2, 'common.action.cancel', 'zh-CN', '取消', 1, '项目管理默认文案', 1, 1, '2026-09-16 00:00:00', '2026-09-16 00:00:00', 0);
 INSERT IGNORE INTO `base_i18n_custom` (`tenant_id`, `site`, `key`, `locale`, `value`, `status`, `remark`, `created_by`, `updated_by`, `created_at`, `updated_at`, `deleted_at`) VALUES (1, 2, 'common.action.confirm', 'zh-CN', '确定', 1, '项目管理默认文案', 1, 1, '2026-09-16 00:00:00', '2026-09-16 00:00:00', 0);
 INSERT IGNORE INTO `base_i18n_custom` (`tenant_id`, `site`, `key`, `locale`, `value`, `status`, `remark`, `created_by`, `updated_by`, `created_at`, `updated_at`, `deleted_at`) VALUES (1, 2, 'common.action.create', 'zh-CN', '新增', 1, '项目管理默认文案', 1, 1, '2026-09-16 00:00:00', '2026-09-16 00:00:00', 0);

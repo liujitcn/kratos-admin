@@ -6,6 +6,7 @@
 
 | 数据库 | 文件 | 作用 |
 | --- | --- | --- |
+| MySQL | `mysql/base_ai.up.sql` | 初始化 AI 服务商与模型基础数据。 |
 | MySQL、PostgreSQL | `*/base_area.up.sql` | 初始化行政区划基础数据。 |
 | MySQL、PostgreSQL | `*/default_data.up.sql` | 初始化系统默认数据、菜单、角色、权限、配置、字典、任务、消息、脱敏策略、租户、开发账号和工作流定义。 |
 | MySQL、PostgreSQL | `*/i18n.en-US.up.sql` | 初始化 `en-US` 的 `base_i18n` 翻译数据。 |
@@ -14,9 +15,15 @@
 | MySQL、PostgreSQL | `*/i18n_custom.up.sql` | 初始化默认租户管理端固定界面文案的 `base_i18n_custom` 数据。 |
 | PostgreSQL | `postgres/z_sync_sequences.up.sql` | 使用 `SELECT setval(...)` 校准显式固定 ID 对应的自增序列。 |
 
-当前纳入迁移资源的 `.up.sql` 文件共有 13 个：MySQL 6 个、PostgreSQL 7 个。语言、流程和脱敏初始化数据统一由 `default_data.up.sql` 维护，不再拆分为独立脚本。
+当前纳入迁移资源的 `.up.sql` 文件共有 14 个：MySQL 7 个、PostgreSQL 7 个。语言、流程和脱敏初始化数据统一由 `default_data.up.sql` 维护，不再拆分为独立脚本。
+
+所有数据脚本统一采用「按块组织、块间空一行、块内无注释与空行、每条 SQL 独占一行」的排版，块首以 `-- <表名|target_key> 中文说明` 标注，块按名称字典序排列；`base_ai.up.sql`、`base_area.up.sql`、`default_data.up.sql` 与 `i18n_custom.up.sql` 按表名分块，`i18n.<locale>.up.sql` 按 `target_key` 分块且块内按 `target_id` 升序。MySQL 脚本中的 `SET NAMES` 与外键检查开关保留在文件首尾。
 
 ## SQL 内容概览
+
+### `base_ai.up.sql`
+
+包含 `ai_provider`、`ai_model` 两张表的 AI 服务商与模型基础数据（仅 MySQL）。
 
 ### `base_area.up.sql`
 
@@ -65,6 +72,6 @@ MySQL 和 PostgreSQL 的 `default_data.up.sql` 覆盖相同的 24 张表，具�
 
 ## 国际化数据
 
-三个 `i18n.<locale>.up.sql` 文件均写入 `base_i18n`，覆盖配置名称和值、字典名称、字典项标签、菜单标题、任务名称、OAuth Provider 名称和系统提示语等翻译。`target_key` 按目标表和字段分块维护，`target_id` 与主数据脚本中的固定 ID 对应。
+三个 `i18n.<locale>.up.sql` 文件均写入 `base_i18n`，覆盖配置名称和值、字典名称、字典项标签、菜单标题、任务名称、OAuth Provider 名称和系统提示语等翻译。`target_key` 按目标表和字段分块、字典序排列，块内按 `target_id` 升序且与主数据脚本中的固定 ID 对应。
 
 `i18n_custom.up.sql` 写入默认租户（`tenant_id=1`）、管理端（`site=2`）项目管理相关的固定文案，包含 `zh-CN`、`zh-TW`、`en-US` 和 `ja-JP`。
