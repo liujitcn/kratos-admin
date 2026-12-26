@@ -1,6 +1,7 @@
 <template>
   <SecretInput
     v-if="field.component === 'input' && field.secret"
+    :key="secretInputProps.recordId"
     v-model="fieldValue"
     v-bind="secretInputProps"
   />
@@ -149,15 +150,12 @@ const fieldProps = computed(() => {
   return typeof props.field.props === "function" ? props.field.props(props.model) : props.field.props;
 });
 
-/** 解析 secret 输入参数：透传输入参数并注入查看所需的资源信息。 */
+/** 读取密钥所属记录和配置状态，切换记录时由记录 ID 重置预览。 */
 const secretInputProps = computed(() => {
-  const { showPassword: _ignored, ...rest } = (fieldProps.value ?? {}) as Record<string, any>;
   const config = typeof props.field.secret === "object" ? props.field.secret : null;
   return {
-    ...rest,
+    ...fieldProps.value,
     secret: props.field.secret,
-    resource: config?.resource ?? "",
-    fieldName: config?.field ?? "",
     recordId: config ? Number(props.model[config.idProp ?? "id"] ?? 0) : 0,
     configured: config ? Boolean(props.model[config.configuredProp ?? `${config.field}_configured`]) : false
   };

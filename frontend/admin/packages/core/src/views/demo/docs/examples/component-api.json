@@ -1299,18 +1299,6 @@
         "required": false
       },
       {
-        "name": "resource",
-        "description": "查看的资源标识。",
-        "type": "string",
-        "required": false
-      },
-      {
-        "name": "fieldName",
-        "description": "查看的字段名。",
-        "type": "string",
-        "required": false
-      },
-      {
         "name": "recordId",
         "description": "记录ID。",
         "type": "number",
