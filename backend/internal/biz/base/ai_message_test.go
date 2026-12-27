@@ -284,19 +284,25 @@ func assertAiApprovalOutcome(t *testing.T, item *basev1.AiMessage, id, state, ex
 	t.Fatalf("缺少审批块 %q: %s", id, raw)
 }
 
-type approvalTestModel struct{ calls int }
+type approvalTestModel struct {
+	calls               int
+	toolName, arguments string
+}
 
-// Generate 通过现有动态发现选择真实测试工具，并在恢复后返回正文。
+// Generate 通过动态发现选择指定测试工具，未指定时沿用计数工具，恢复后返回正文。
 func (m *approvalTestModel) Generate(context.Context, []*schema.AgenticMessage, ...model.Option) (*schema.AgenticMessage, error) {
+	if m.toolName == "" {
+		m.toolName, m.arguments = "write_counter", "{}"
+	}
 	m.calls++
 	switch m.calls {
 	case 1:
 		return &schema.AgenticMessage{Role: schema.AgenticRoleTypeAssistant, ContentBlocks: []*schema.ContentBlock{
-			schema.NewContentBlock(&schema.FunctionToolCall{CallID: "search-1", Name: "tool_search", Arguments: `{"query":"select:write_counter"}`}),
+			schema.NewContentBlock(&schema.FunctionToolCall{CallID: "search-1", Name: "tool_search", Arguments: `{"query":"select:` + m.toolName + `"}`}),
 		}}, nil
 	case 2:
 		return &schema.AgenticMessage{Role: schema.AgenticRoleTypeAssistant, ContentBlocks: []*schema.ContentBlock{
-			schema.NewContentBlock(&schema.FunctionToolCall{CallID: "write-1", Name: "write_counter", Arguments: "{}"}),
+			schema.NewContentBlock(&schema.FunctionToolCall{CallID: "write-1", Name: m.toolName, Arguments: m.arguments}),
 		}}, nil
 	default:
 		return agentmessage.AIText("操作回复"), nil

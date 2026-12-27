@@ -1,0 +1,49 @@
+{
+  "type": "object", "additionalProperties": false, "required": ["title", "sections"],
+  "properties": {
+    "title": {"type":"string","minLength":1,"maxLength":80},
+    "period": {"type":"string","maxLength":160,"description":"真实统计区间、范围及比较期"},
+    "source": {"type":"string","maxLength":500,"description":"数据来源和口径说明"},
+    "filename": {"type":"string","minLength":1,"maxLength":80,"description":"不含路径的文件名，可省略 .pdf"},
+    "datasets": {
+      "type":"array","maxItems":32,"items":{
+        "type":"object","additionalProperties":false,"required":["id","columns","rows"],
+        "properties":{
+          "id":{"type":"string","minLength":1,"maxLength":60},
+          "truncated":{"type":"boolean","description":"非完整分页或抽样时必须设为 true"},
+          "columns":{"type":"array","minItems":1,"maxItems":8,"items":{
+            "type":"object","additionalProperties":false,"required":["name"],
+            "properties":{
+              "name":{"type":"string","minLength":1,"maxLength":40},
+              "unit":{"type":"string","maxLength":12},
+              "digits":{"type":"integer","minimum":0,"maximum":6,"description":"数值列必填，显示小数位数，整数填0；文本列不填"},
+              "total":{"type":"string","maxLength":32,"description":"可加总列的独立核对总数，不是小计，不适用于比例或去重人数"}
+            }
+          }},
+          "rows":{"type":"array","maxItems":300,"description":"按列序填字符串，数值用无千分位的十进制字符串，缺失为 null；不含合计行","items":{"type":"array","minItems":1,"maxItems":8,"items":{"anyOf":[{"type":"string","maxLength":500},{"type":"null"}]}}}
+        }
+      }
+    },
+    "sections":{"type":"array","minItems":1,"maxItems":20,"items":{
+      "type":"object","additionalProperties":false,"required":["title","blocks"],
+      "properties":{
+        "title":{"type":"string","minLength":1,"maxLength":80},
+        "summary":{"type":"string","maxLength":500},
+        "new_page":{"type":"boolean","description":"另起一页开始本节"},
+        "blocks":{"type":"array","minItems":1,"maxItems":16,"items":{
+          "type":"object","additionalProperties":false,"required":["type"],
+          "properties":{
+            "type":{"type":"string","enum":["text","insight","alert","note","kpi","table","chart","action_list"],"description":"前四项必填 text，后四项必填 dataset。kpi 每列一个指标，首行本期、可选次行上期。action_list 按优先级、事项、操作、责任角色等列传表。"},
+            "title":{"type":"string","maxLength":100},
+            "text":{"type":"string","maxLength":1500},
+            "dataset":{"type":"string","minLength":1,"maxLength":60},
+            "chart":{"type":"string","enum":["line","bar","horizontal_bar","diverging_bar","donut","waterfall"],"description":"仅 chart 必填。首列为标签，单系列。时间序列按时间排序；瀑布图行序为期初、各带符号增减、期末。"},
+            "value":{"type":"string","minLength":1,"maxLength":40,"description":"绘图或表格计算的数值列名，默认第二列"},
+            "previous":{"type":"string","minLength":1,"maxLength":40,"description":"table 的同单位上期列名，自动追加差额及环比"},
+            "share":{"type":"boolean","description":"table 为完整、非负、可加总的 value 列添加占比和数据条"}
+          }
+        }}
+      }
+    }}
+  }
+}

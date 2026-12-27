@@ -1,13 +1,27 @@
 package biz
 
 import (
+	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/cloudwego/eino/schema"
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/dto"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/plugin"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/report"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/securityconfig"
+	"github.com/liujitcn/kratos-admin/backend/internal/data"
+	gendata "github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
+	"github.com/liujitcn/kratos-admin/backend/pkg/agent"
+	"github.com/liujitcn/kratos-kit/oss/local"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -225,6 +239,243 @@ func TestInferMCPToolEffect(t *testing.T) {
 			}
 		})
 	}
+}
+
+const gotenbergTestPDF = "%PDF-1.4 test"
+const gotenbergTestSchema = `{"type":"object","properties":{"html_content":{"type":"string"},"filename":{"type":"string"}},"required":["html_content"],"additionalProperties":false}`
+const gotenbergTestInput = `{"title":"日报","sections":[{"title":"分析","blocks":[{"type":"text","text":"业务数据"}]}]}`
+
+// TestGotenbergReportTool 验证报告沿用原账号和审批策略，且渲染参数符合远端契约。
+func TestGotenbergReportTool(t *testing.T) {
+	ref := dto.AiPluginResolvedTool{Name: "mcp_one", Plugin: &models.AiPlugin{Source: "MCP", Code: "gotenberg"}, Snapshot: &models.AiPluginTool{SourceName: "html_to_pdf", InputSchema: gotenbergTestSchema}, Policy: &models.AiPluginToolPolicy{Allowed: 1, Effect: "write"}, Connection: &models.AiPluginConnection{ID: 1}}
+	tool, ok := deriveGotenbergReportTool(ref)
+	if !ok || !tool.ReportPDF || tool.Snapshot != ref.Snapshot || tool.Connection != ref.Connection || tool.Policy != ref.Policy || tool.Name == ref.Name || tool.Revision == ref.Revision {
+		t.Fatal("报告没有绑定独立工具名和原始授权")
+	}
+	ref.Name = "mcp_two"
+	var other dto.AiPluginResolvedTool
+	other, ok = deriveGotenbergReportTool(ref)
+	if !ok || other.Name == tool.Name {
+		t.Fatal("不同连接的工具名重复")
+	}
+	err := report.Validate(gotenbergTestInput)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var args string
+	args, err = renderGotenbergReportArguments(gotenbergTestInput, gotenbergTestSchema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var values map[string]string
+	err = json.Unmarshal([]byte(args), &values)
+	if err != nil || values["filename"] != "日报.pdf" || !strings.Contains(values["html_content"], "业务数据") {
+		t.Fatalf("远端参数错误: %v", err)
+	}
+	ref.Snapshot.InputSchema = strings.Replace(gotenbergTestSchema, `"required":["html_content"]`, `"required":["html_content","extra"]`, 1)
+	if _, ok = deriveGotenbergReportTool(ref); ok {
+		t.Fatal("远端要求额外必填参数时不应派生报告工具")
+	}
+	ref.Snapshot.InputSchema = strings.Replace(gotenbergTestSchema, `"html_content":{"type":"string"}`, `"html_content":{"type":"string","maxLength":100}`, 1)
+	if _, err = renderGotenbergReportArguments(gotenbergTestInput, ref.Snapshot.InputSchema); err == nil {
+		t.Fatal("渲染后的网页超过远端长度限制时应停止调用")
+	}
+}
+
+// TestGotenbergReportMCP 验证结构化报告须先审批，确认后仅转换一次并转存一份中文附件。
+func TestGotenbergReportMCP(t *testing.T) {
+	previous := securityconfig.Current()
+	t.Cleanup(func() { securityconfig.Set(previous) })
+	config := securityconfig.Default()
+	config.AIAllowedCIDRs = []string{"127.0.0.1/32"}
+	securityconfig.Set(config)
+	for _, decision := range []string{"拒绝", "撤销授权", "确认"} {
+		t.Run(decision, func(t *testing.T) {
+			var conversions, downloads atomic.Int32
+			files := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				downloads.Add(1)
+				if r.URL.RequestURI() != "/files/report?sig=test" {
+					t.Errorf("临时链接错误: %s", r.URL)
+				}
+				if _, err := w.Write([]byte(gotenbergTestPDF)); err != nil {
+					t.Error(err)
+				}
+			}))
+			t.Cleanup(files.Close)
+			url := files.URL + "/files/report?sig=test"
+			client := newGotenbergMCPClient(t, url, &conversions)
+			c, ctx, ref := newGotenbergReportPool(t, client)
+			c.OSS = local.NewOSS(t.TempDir())
+			checkpoints, err := data.NewAiCheckPointStore(c.aiApprovalRepo)
+			if err != nil {
+				t.Fatal(err)
+			}
+			run := &models.AiToolApproval{ID: 301, TenantID: 7, UserID: 3, SessionID: 101, MessageID: 201, ApprovalID: decision, Status: aiRunRunning, ExpiresAt: time.Now().Add(time.Minute), CheckpointData: []byte{}}
+			err = c.aiApprovalRepo.Create(ctx, run)
+			if err != nil {
+				t.Fatal(err)
+			}
+			model := &approvalTestModel{toolName: ref.Name, arguments: gotenbergTestInput}
+			runtime := agent.NewRuntime(agent.RuntimeConfig{Client: &agent.AssistantClient{AgenticModel: model, ContextWindow: 32768, MaxOutputTokens: 1024, DisableStreaming: true}, CheckPointStore: checkpoints})
+			input := agent.RuntimeInput{CheckPointID: "301", Terminal: "admin", Content: "生成日报"}
+			var reply *agent.Response
+			reply, err = runtime.Run(ctx, input)
+			if err != nil || reply.Pending == nil || len(reply.Pending.Calls) != 1 || conversions.Load() != 0 {
+				t.Fatalf("审批前应冻结一次调用且未转换: %v %+v", err, reply)
+			}
+			pending := reply.Pending
+			if call := pending.Calls[0]; call.Name != ref.Name || call.Arguments != gotenbergTestInput {
+				t.Fatalf("审批未冻结结构化原参: %+v", call)
+			}
+			if decision == "撤销授权" {
+				policy := c.aiPluginCase.policyRepo.Query(ctx).AiPluginToolPolicy
+				if _, err = policy.WithContext(ctx).Where(policy.ID.Eq(ref.Policy.ID)).UpdateSimple(policy.Allowed.Value(0)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			reply, err = runtime.Resume(ctx, input.CheckPointID, pending.State, pending.Calls, decision != "拒绝")
+			if decision != "确认" {
+				if (err != nil) != (decision == "撤销授权") || conversions.Load() != 0 || downloads.Load() != 0 {
+					t.Fatalf("拒绝或撤销后不应执行: %v 转换=%d 下载=%d", err, conversions.Load(), downloads.Load())
+				}
+				return
+			}
+			if err != nil || conversions.Load() != 1 || len(reply.Tools) != 1 || reply.Tools[0].Name != ref.Name {
+				t.Fatalf("审批后应仅调用一次 html_to_pdf: %v 转换=%d %+v", err, conversions.Load(), reply)
+			}
+			var parts []schema.ToolOutputPart
+			err = json.Unmarshal([]byte(reply.Tools[0].Output), &parts)
+			if err != nil || len(parts) != 2 {
+				t.Fatalf("应保留结构化和文本两类结果: %v %+v", err, reply.Tools)
+			}
+			for _, part := range parts {
+				var result map[string]any
+				err = json.Unmarshal([]byte(part.Text), &result)
+				if err != nil || result["filename"] != "日报.pdf" || result["download_url"] != url || result["bytes"] != float64(len(gotenbergTestPDF)) || result["expires_at"] != "2030-01-01T00:00:00Z" {
+					t.Fatalf("文件名或原始元数据错误: %v %s", err, part.Text)
+				}
+			}
+			reply.Content = "下载：" + url
+			c.persistGeneratedToolFiles(ctx, 7, reply, nil)
+			if downloads.Load() != 1 || len(reply.Attachments) != 1 {
+				t.Fatalf("同一链接应只转存一次: 下载=%d 附件=%+v", downloads.Load(), reply.Attachments)
+			}
+			file := reply.Attachments[0]
+			if file.Name != "日报.pdf" || file.MimeType != "application/pdf" || !strings.HasPrefix(file.Url, "/data/ai/generated/") || reply.Content != "下载："+file.Url {
+				t.Fatalf("附件或持久链接错误: %+v %s", file, reply.Content)
+			}
+			var stored []byte
+			stored, err = c.OSS.GetFileByte(strings.TrimPrefix(file.Url, "/data/"))
+			if err != nil || string(stored) != gotenbergTestPDF {
+				t.Fatalf("转存内容错误: %q %v", stored, err)
+			}
+			var page *basev1.PageAiFileResponse
+			page, err = c.aiFileCase.PageAiFile(ctx, &basev1.PageAiFileRequest{PageNum: 1, PageSize: 10})
+			if err != nil || page.Total != 1 || page.Files[0].FileName != file.Name || page.Files[0].SourceType != aiFileSourceGenerated {
+				t.Fatalf("生成文件登记错误: %v %+v", err, page)
+			}
+		})
+	}
+}
+
+// newGotenbergReportPool 在独立内存库建立两个账号的工具快照，验证授权前后派生范围。
+func newGotenbergReportPool(t *testing.T, client *mcp.ClientSession) (*AiMessageCase, context.Context, dto.AiPluginResolvedTool) {
+	t.Helper()
+	c, ctx, _, _ := newAiEventTestCase(t, &models.AiPlugin{}, &models.AiPluginInstallation{}, &models.AiPluginConnection{}, &models.AiPluginTool{}, &models.AiPluginToolPolicy{})
+	store := c.tx.(*gendata.Data)
+	plugins := NewAiPluginCase(c.BaseCase, store, gendata.NewAiPluginRepository(store), gendata.NewAiPluginInstallationRepository(store), gendata.NewAiPluginToolRepository(store), gendata.NewAiPluginToolPolicyRepository(store), gendata.NewAiPluginConnectionRepository(store), nil, nil, nil)
+	c.aiPluginCase = plugins
+	hash, err := plugin.ContractHash("html_to_pdf", "转换", gotenbergTestSchema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = plugins.Create(ctx, &models.AiPlugin{ID: 5, TenantID: 7, Code: "gotenberg", Source: "MCP", Visibility: "system", Enabled: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err = plugins.installationRepo.Create(ctx, &models.AiPluginInstallation{ID: 6, TenantID: 7, PluginID: 5, Enabled: 1, Terminals: "admin,app"}); err != nil {
+		t.Fatal(err)
+	}
+	var selections []*basev1.AiPluginSelection
+	for _, id := range []int64{11, 12} {
+		scope := strconv.FormatInt(id, 10)
+		selections = append(selections, &basev1.AiPluginSelection{PluginId: "5", ConnectionId: scope})
+		if err = plugins.connectionRepo.Create(ctx, &models.AiPluginConnection{ID: id, InstallationID: 6, PluginID: 5, TenantID: 7, OwnerUserID: 3, State: "connected", AuthType: "none"}); err != nil {
+			t.Fatal(err)
+		}
+		if err = plugins.toolRepo.Create(ctx, &models.AiPluginTool{ID: id, PluginID: 5, DiscoveryScope: scope, SourceName: "html_to_pdf", Description: "转换", InputSchema: gotenbergTestSchema, ContractHash: hash, State: "discovered"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var pool agent.ToolPool
+	pool, err = plugins.ResolveToolPool(ctx, "admin", selections)
+	if err != nil || len(pool.Tools) != 0 {
+		t.Fatalf("未授权时工具应不可见: %v %+v", err, pool.Tools)
+	}
+	if err = plugins.policyRepo.Create(ctx, &models.AiPluginToolPolicy{ID: 8, InstallationID: 6, ToolKey: "html_to_pdf", ContractHash: hash, Effect: "write", Allowed: 1}); err != nil {
+		t.Fatal(err)
+	}
+	pool, err = plugins.ResolveToolPool(ctx, "admin", selections)
+	if err != nil || len(pool.Tools) != 4 {
+		t.Fatalf("两个账号应各有原始和派生工具: %v %+v", err, pool.Tools)
+	}
+	var refs []dto.AiPluginResolvedTool
+	refs, err = plugins.resolveToolRefs(ctx, "admin", selections)
+	if err != nil || len(refs) != 4 || !refs[1].ReportPDF || !refs[3].ReportPDF || refs[1].Connection.ID != 11 || refs[3].Connection.ID != 12 || refs[1].Name == refs[3].Name {
+		t.Fatalf("派生工具未绑定独立账号: %v %+v", err, refs)
+	}
+	ref := refs[3]
+	remote := pool.Tools[3].(*plugin.RemoteTool)
+	if remote.Name != ref.Name || remote.InputSchema != report.Schema || remote.Description != report.Description {
+		t.Fatal("报告工具未发布结构化契约")
+	}
+	// 仅替换远端连接，审批、调用参数转换和返回结果处理沿用生产实现。
+	remote.Invoke = func(ctx context.Context, arguments string) (*mcp.CallToolResult, error) {
+		return callResolvedMCPTool(ctx, client, ref, arguments)
+	}
+	return c, agent.ContextWithToolPool(ctx, pool), ref
+}
+
+// newGotenbergMCPClient 用 SDK 内存会话接收真实工具请求，模拟远端清洗中文文件名。
+func newGotenbergMCPClient(t *testing.T, url string, conversions *atomic.Int32) *mcp.ClientSession {
+	t.Helper()
+	server := mcp.NewServer(&mcp.Implementation{Name: "gotenberg", Version: "1"}, nil)
+	server.AddTool(&mcp.Tool{Name: "html_to_pdf", InputSchema: json.RawMessage(gotenbergTestSchema)}, func(_ context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		conversions.Add(1)
+		var args map[string]string
+		err := json.Unmarshal(req.Params.Arguments, &args)
+		if err != nil || req.Params.Name != "html_to_pdf" || len(args) != 2 || args["filename"] != "日报.pdf" || !strings.Contains(args["html_content"], "业务数据") {
+			t.Errorf("远端应只收到渲染后的 HTML 和中文文件名: %v %s", err, req.Params.Name)
+		}
+		result := map[string]any{"download_url": url, "filename": "report.pdf", "bytes": len(gotenbergTestPDF), "expires_at": "2030-01-01T00:00:00Z"}
+		var raw []byte
+		raw, err = json.Marshal(result)
+		if err != nil {
+			return nil, err
+		}
+		return &mcp.CallToolResult{StructuredContent: result, Content: []mcp.Content{&mcp.TextContent{Text: string(raw)}}}, nil
+	})
+	st, ct := mcp.NewInMemoryTransports()
+	remote, err := server.Connect(t.Context(), st, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := remote.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
+	var session *mcp.ClientSession
+	session, err = client.Connect(t.Context(), ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := session.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return session
 }
 
 // TestGotenbergPDFReportCSS 验证统一样式不含远端 css 参数禁止的 Go 模板定界符。

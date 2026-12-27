@@ -33,5 +33,6 @@ type AiPluginResolvedTool struct {
 	Connection   *models.AiPluginConnection
 	Binding      *aiplugin.ToolBinding
 	Name         string
+	ReportPDF    bool
 	Revision     string
 }

@@ -30,6 +30,7 @@ import (
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/ai"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/dto"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/plugin"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/report"
 	admindata "github.com/liujitcn/kratos-admin/backend/internal/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
@@ -1541,7 +1542,11 @@ func (c *AiPluginCase) ResolveToolPool(ctx context.Context, terminal string, sel
 	for _, ref := range refs {
 		var base agent.Tool
 		if ref.Plugin.Source == "MCP" {
-			base = &plugin.RemoteTool{Name: ref.Name, Description: ref.Snapshot.Description, InputSchema: ref.Snapshot.InputSchema, Invoke: func(callCtx context.Context, arguments string) (*mcp.CallToolResult, error) {
+			description, inputSchema := ref.Snapshot.Description, ref.Snapshot.InputSchema
+			if ref.ReportPDF {
+				description, inputSchema = report.Description, report.Schema
+			}
+			base = &plugin.RemoteTool{Name: ref.Name, Description: description, InputSchema: inputSchema, Invoke: func(callCtx context.Context, arguments string) (*mcp.CallToolResult, error) {
 				var err error
 				_, _, err = guard.PrepareToolCall(callCtx, terminal, ref.Name, arguments)
 				if err != nil {
@@ -1690,6 +1695,13 @@ func (c *AiPluginCase) resolveToolRefs(ctx context.Context, terminal string, sel
 				ref.Revision += fmt.Sprintf(":c%d:%d", connection.ID, connection.Revision)
 			}
 			result = append(result, ref)
+			if derived, ok := deriveGotenbergReportTool(ref); ok {
+				if names[derived.Name] {
+					return nil, errorsx.Conflict("本轮工具名称重复，请只选择一个确定账号")
+				}
+				names[derived.Name] = true
+				result = append(result, derived)
+			}
 		}
 	}
 	return result, nil
@@ -1701,7 +1713,12 @@ func (c *AiPluginCase) prepareResolvedTool(ctx context.Context, terminal string,
 	if ref.Plugin.Source == "API" {
 		return c.mcpCase.PrepareToolCall(ctx, terminal, ref.Snapshot.SourceName, arguments)
 	}
-	if err = plugin.ValidateArguments(ref.Snapshot.InputSchema, arguments); err != nil {
+	if ref.ReportPDF {
+		err = report.Validate(arguments)
+	} else {
+		err = plugin.ValidateArguments(ref.Snapshot.InputSchema, arguments)
+	}
+	if err != nil {
 		return "", false, errorsx.InvalidArgument("工具参数不符合已审查契约").WithCause(err)
 	}
 	requiresApproval := ref.Policy.Effect != "read" || (ref.Binding != nil && ref.Binding.Effect != "read")
@@ -1718,8 +1735,6 @@ func (c *AiPluginCase) prepareResolvedTool(ctx context.Context, terminal string,
 
 // invokeRemoteTool 执行前完整发现并核对冻结契约，写入只发送一次且不自动重放。
 func (c *AiPluginCase) invokeRemoteTool(ctx context.Context, terminal string, ref dto.AiPluginResolvedTool, arguments string) (*mcp.CallToolResult, error) {
-	// 执行时为 Gotenberg PDF 转换补齐统一报告样式；审批弹窗展示的仍是模型原始参数。
-	arguments = decorateGotenbergPdfArguments(ref.Plugin.Code, ref.Snapshot.SourceName, arguments)
 	var err error
 	var config plugin.Config
 	config, err = plugin.ParseConfig(ref.Plugin.ConfigJSON)
@@ -1792,25 +1807,16 @@ func (c *AiPluginCase) invokeRemoteTool(ctx context.Context, terminal string, re
 	}
 	// 关闭仅释放传输会话；远端清理失败不能把已发送操作当作可重试失败。
 	defer session.Close()
-	var values map[string]any
-	err = json.Unmarshal([]byte(arguments), &values)
-	if err != nil {
-		return nil, err
-	}
 	var result *mcp.CallToolResult
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: ref.Snapshot.SourceName, Arguments: values})
-	if err != nil {
-		if errors.Is(err, plugin.ErrReauthorizationRequired) {
-			err = c.failConnection(ctx, ref.Connection, "reauthorization_required", "远端授权已失效，请重新授权")
-			if err != nil {
-				return nil, err
-			}
-			return nil, errorsx.PermissionDenied("连接授权已失效，请重新授权")
+	result, err = callResolvedMCPTool(ctx, session, ref, arguments)
+	if errors.Is(err, plugin.ErrReauthorizationRequired) {
+		err = c.failConnection(ctx, ref.Connection, "reauthorization_required", "远端授权已失效，请重新授权")
+		if err != nil {
+			return nil, err
 		}
-		return nil, errorsx.Internal("远端操作结果未知，请核对外部系统；本系统不会自动重试").WithCause(middleware.ErrToolOutcomeUnknown)
+		return nil, errorsx.PermissionDenied("连接授权已失效，请重新授权")
 	}
-	result = restoreGotenbergPDFFilename(ref.Plugin.Code, ref.Snapshot.SourceName, arguments, result)
-	return result, nil
+	return result, err
 }
 
 // localBinding 只从宿主显式登记或既有Proto执行器绑定工具，配置不能注入代码。
@@ -2699,6 +2705,77 @@ func automaticAdminDocumentPlugin(definition *basev1.AiPlugin, selections []*bas
 		})
 }
 
+// callResolvedMCPTool 在已复核的连接上转换审批参数并且只发起一次工具调用。
+func callResolvedMCPTool(ctx context.Context, session *mcp.ClientSession, ref dto.AiPluginResolvedTool, arguments string) (*mcp.CallToolResult, error) {
+	var err error
+	if ref.ReportPDF {
+		arguments, err = renderGotenbergReportArguments(arguments, ref.Snapshot.InputSchema)
+		if err != nil {
+			return nil, errorsx.InvalidArgument("报告参数无法渲染或不符合远端html_to_pdf契约").WithCause(err)
+		}
+	} else {
+		arguments = decorateGotenbergPdfArguments(ref.Plugin.Code, ref.Snapshot.SourceName, arguments)
+	}
+	var values map[string]any
+	err = json.Unmarshal([]byte(arguments), &values)
+	if err != nil {
+		return nil, err
+	}
+	var result *mcp.CallToolResult
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: ref.Snapshot.SourceName, Arguments: values})
+	if err != nil {
+		if errors.Is(err, plugin.ErrReauthorizationRequired) {
+			return nil, err
+		}
+		return nil, errorsx.Internal("远端操作结果未知，请核对外部系统；本系统不会自动重试").WithCause(middleware.ErrToolOutcomeUnknown)
+	}
+	return restoreGotenbergPDFFilename(ref.Plugin.Code, ref.Snapshot.SourceName, arguments, result), nil
+}
+
+// renderGotenbergReportArguments 将结构化报告参数转换为一次性的远端 html_to_pdf 调用参数。
+func renderGotenbergReportArguments(arguments, remoteSchema string) (string, error) {
+	htmlContent, filename, err := report.Render(arguments)
+	if err != nil {
+		return "", err
+	}
+	var raw []byte
+	raw, err = json.Marshal(map[string]string{"html_content": htmlContent, "filename": filename})
+	if err != nil {
+		return "", err
+	}
+	result := string(raw)
+	if err = plugin.ValidateArguments(remoteSchema, result); err != nil {
+		return "", err
+	}
+	return result, nil
+}
+
+// deriveGotenbergReportTool 为已审核且支持中文文件名的 html_to_pdf 快照派生结构化报告工具。
+func deriveGotenbergReportTool(ref dto.AiPluginResolvedTool) (dto.AiPluginResolvedTool, bool) {
+	if ref.Plugin.Source != "MCP" || ref.Plugin.Code != "gotenberg" || ref.Snapshot.SourceName != "html_to_pdf" {
+		return dto.AiPluginResolvedTool{}, false
+	}
+	var schema jsonschema.Schema
+	err := json.Unmarshal([]byte(ref.Snapshot.InputSchema), &schema)
+	if err != nil || schema.Properties == nil || schema.Properties.Len() == 0 {
+		return dto.AiPluginResolvedTool{}, false
+	}
+	if _, ok := schema.Properties.Get("html_content"); !ok {
+		return dto.AiPluginResolvedTool{}, false
+	}
+	err = plugin.ValidateArguments(ref.Snapshot.InputSchema, `{"html_content":"<html><body>报告</body></html>","filename":"日报.pdf"}`)
+	if err != nil {
+		return dto.AiPluginResolvedTool{}, false
+	}
+	// 仅替换模型侧的契约；连接、策略、远端名称和审批快照保持原样。
+	sum := sha256.Sum256([]byte("report:" + ref.Name))
+	ref.Name = "mcp_" + hex.EncodeToString(sum[:24])
+	ref.ReportPDF = true
+	contract := sha256.Sum256([]byte(report.Description + report.Schema))
+	ref.Revision += ":report:" + hex.EncodeToString(contract[:])
+	return ref, true
+}
+
 // decorateGotenbergPdfArguments 在工具转发前为 Gotenberg 的 PDF 转换工具补齐统一报告样式：
 // markdown 路由填充/前置 css 参数，html 路由向无样式内容注入 style 块，URL 路由不处理。
 // 改写失败时回退原始参数，绝不阻断调用。
@@ -2755,13 +2832,14 @@ func injectPdfStyle(html string) string {
 	return block + "\n" + html
 }
 
-// restoreGotenbergPDFFilename 用原始工具参数恢复 PDF 展示文件名，避免远端 ASCII 清洗丢失中文前缀。
+// restoreGotenbergPDFFilename 同步结构化和文本结果中的中文文件名，保留远端返回的有效期等元数据。
 func restoreGotenbergPDFFilename(code, sourceName, arguments string, result *mcp.CallToolResult) *mcp.CallToolResult {
-	if code != "gotenberg" || result == nil || sourceName != "markdown_to_pdf" && sourceName != "html_to_pdf" {
+	if code != "gotenberg" || result == nil || result.IsError || sourceName != "markdown_to_pdf" && sourceName != "html_to_pdf" {
 		return result
 	}
 	var values map[string]any
-	if err := json.Unmarshal([]byte(arguments), &values); err != nil {
+	err := json.Unmarshal([]byte(arguments), &values)
+	if err != nil {
 		return result
 	}
 	filename, _ := values["filename"].(string)
@@ -2772,20 +2850,28 @@ func restoreGotenbergPDFFilename(code, sourceName, arguments string, result *mcp
 	if filename == "" {
 		return result
 	}
+	if payload, ok := result.StructuredContent.(map[string]any); ok {
+		if url, ok := payload["download_url"].(string); ok && url != "" {
+			payload["filename"] = filename
+		}
+	}
 	for _, content := range result.Content {
 		text, ok := content.(*mcp.TextContent)
 		if !ok {
 			continue
 		}
-		var payload struct {
-			DownloadURL string `json:"download_url"`
-			Filename    string `json:"filename"`
-		}
-		if err := json.Unmarshal([]byte(text.Text), &payload); err != nil || payload.DownloadURL == "" {
+		var payload map[string]any
+		decoder := json.NewDecoder(strings.NewReader(text.Text))
+		decoder.UseNumber()
+		if err = decoder.Decode(&payload); err != nil || strings.TrimSpace(text.Text[decoder.InputOffset():]) != "" {
 			continue
 		}
-		payload.Filename = filename
-		raw, err := json.Marshal(payload)
+		if url, ok := payload["download_url"].(string); !ok || url == "" {
+			continue
+		}
+		payload["filename"] = filename
+		var raw []byte
+		raw, err = json.Marshal(payload)
 		if err != nil {
 			continue
 		}

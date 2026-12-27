@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN" data-zcode-design>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+<style>
+:root{--ink:#102d4d;--blue:#1156b3;--pale:#eef5fd;--muted:#485f75;--line:#ccd9e6;--paper:#fff;--wash:#f5f8fb;--red:#a8362f;--hot:#fff2ec;--gap:18px;--size:15px;--font:Arial,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+@page{size:A4;margin:13mm 14mm 15mm;@bottom-center{content:counter(page);font:10pt Arial,sans-serif;color:#485f75}}
+*{box-sizing:border-box}
+html,body{background:var(--paper);margin:0;padding:0;color:var(--ink);font:var(--size)/1.6 var(--font);font-variant-numeric:tabular-nums;line-break:strict;overflow-wrap:anywhere;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+h1,h2,h3,p,figure{margin:0}h1,h2,h3,header,.intro{break-after:avoid}h1,h2,h3{line-height:1.4}h1{font-size:34px}h2{font-size:24px}h3{font-size:18px;margin-bottom:8px}p{white-space:pre-line;orphans:2;widows:2}header{padding-bottom:14px;border-bottom:3px solid var(--ink)}header p,.intro p,footer,.note,.caption,small{color:var(--muted);font-size:14px}header p,.intro p,.caption{margin-top:6px}
+section{margin-top:24px}.intro span{color:var(--blue);font-size:17px;margin-right:12px}.block{margin-top:var(--gap)}.insight,.alert{padding:13px 17px;background:var(--pale);border-left:4px solid var(--blue);break-inside:avoid}.alert{background:var(--hot);border-color:var(--red)}.alert h3,.warning{color:var(--red)}.warning{font-size:14px;margin-bottom:8px;break-after:avoid}.note,footer{border-top:1px solid var(--line);padding-top:10px}footer{margin-top:24px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:1px;border-top:3px solid var(--blue);break-inside:avoid}.metric{background:var(--pale);padding:14px}.metric b{display:block;font-size:26px;letter-spacing:-.02em;color:var(--blue);margin:3px 0;line-height:1.35}.metric small{display:block}.metric span{font-weight:600}
+figure{break-inside:avoid}svg{display:block;width:100%;height:auto;max-height:180mm}table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.55;margin:0 auto}thead{display:table-header-group}tr{break-inside:avoid}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600;color:white;background:var(--ink)}tr:nth-child(even) td{background:var(--wash)}.num{text-align:right}.action_list td:first-child{font-weight:700;color:var(--blue)}.track{display:block;height:5px;min-width:45px;background:#deebfc;margin-top:4px}.track i{display:block;height:100%;background:var(--blue)}
+@media print{:root{--gap:14px}footer{margin-top:14px;padding-top:6px;break-before:avoid;break-inside:avoid}.next{break-before:page;margin-top:0}.short{break-inside:avoid}.chart h3{break-after:avoid}.chart .caption{break-before:avoid}.chart figure+.scroll{margin-top:12px}}
+@media screen{body{background:#e5ebf1;padding:24px 0}main{background:var(--paper);width:min(100%,210mm);margin:auto;padding:44px min(6vw,52px)}.next{border-top:2px solid var(--ink);padding-top:24px}.scroll,figure{overflow-x:auto}table,figure svg{min-width:660px}}
+@media screen and (max-width:540px){body{padding:0}main{padding:22px 4vw}h1{font-size:28px}h2{font-size:22px}.metric{padding:10px}.metric b{font-size:23px}}
+</style>
+</head>
+<body><main>
+<header><h1>{{.Title}}</h1>{{with .Period}}<p>{{.}}</p>{{end}}</header>
+{{range $i,$section := .Sections}}
+<section{{if and $i .NewPage}} class="next"{{end}}>
+<div class="intro"><h2><span>{{printf "%02d" (inc $i)}}</span>{{.Title}}</h2>{{with .Summary}}<p>{{.}}</p>{{end}}</div>
+{{range $block := .Blocks}}
+<div class="block {{.Type}}{{if le (len .Cells) 5}} short{{end}}">
+{{if .Title}}<h3>{{.Title}}{{if and .Graphic .Unit}} <small>单位：{{.Unit}}</small>{{end}}</h3>{{end}}
+{{with .Warning}}<p class="warning">{{.}}</p>{{end}}
+{{if .Graphic}}<figure>{{.Graphic}}</figure>{{end}}
+{{if and .Cells (eq .Type "kpi")}}
+<div class="metrics">{{range $j,$label := .Headers}}
+<div class="metric"><span>{{$label}}</span><b>{{(index $block.Cells 0 $j).Text}}</b>{{if gt (len $block.Cells) 1}}<small>环比 {{(index $block.Cells 1 $j).Text}}</small>{{end}}</div>
+{{end}}</div>
+{{else if and .Cells (or (not .Graphic) .ShowDetails)}}
+<div class="scroll"><table>
+<thead><tr>{{range $j,$name := .Headers}}<th scope="col"{{if (index $block.Cells 0 $j).Numeric}} class="num"{{end}}>{{$name}}</th>{{end}}</tr></thead>
+<tbody>{{range .Cells}}<tr>{{range .}}<td{{if .Numeric}} class="num"{{end}}>{{.Text}}{{with .Percent}}<span class="track"><i style="width:{{.}}%"></i></span>{{end}}</td>{{end}}</tr>
+{{end}}</tbody></table></div>
+{{end}}
+{{if .Text}}<p{{if .Dataset}} class="caption"{{end}}>{{.Text}}</p>{{end}}
+</div>
+{{end}}</section>
+{{end}}
+{{with .Source}}<footer>数据来源：{{.}}</footer>{{end}}
+</main></body></html>
