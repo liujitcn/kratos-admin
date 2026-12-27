@@ -4232,6 +4232,9 @@
   "legacy.error.ad97a947a1375a51": {
     "other": "查询选项失败"
   },
+  "legacy.error.adeb4f00b6d6bf6f": {
+    "other": "报告参数无法渲染或不符合远端html_to_pdf契约"
+  },
   "legacy.error.ae1ce98c46ef1438": {
     "other": "动态口令错误"
   },

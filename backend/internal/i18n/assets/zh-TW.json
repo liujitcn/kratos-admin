@@ -4232,6 +4232,9 @@
   "legacy.error.ad97a947a1375a51": {
     "other": "查詢選項失敗"
   },
+  "legacy.error.adeb4f00b6d6bf6f": {
+    "other": "無法依據報告參數產生報告，或參數不符合遠端 html_to_pdf 的輸入規格"
+  },
   "legacy.error.ae1ce98c46ef1438": {
     "other": "動態口令錯誤"
   },

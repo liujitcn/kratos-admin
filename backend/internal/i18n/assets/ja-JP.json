@@ -4232,6 +4232,9 @@
   "legacy.error.ad97a947a1375a51": {
     "other": "オプションの照会に失敗しました"
   },
+  "legacy.error.adeb4f00b6d6bf6f": {
+    "other": "レポートを生成できないか、パラメーターがリモートの html_to_pdf の入力仕様を満たしていません"
+  },
   "legacy.error.ae1ce98c46ef1438": {
     "other": "ワンタイムコードが正しくありません"
   },
