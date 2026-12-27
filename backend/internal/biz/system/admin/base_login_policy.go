@@ -2,6 +2,7 @@ package biz
 
 import (
 	"context"
+	"errors"
 
 	"github.com/liujitcn/go-utils/crypto"
 	"github.com/liujitcn/go-utils/mapper"
@@ -15,7 +16,11 @@ import (
 	"github.com/liujitcn/kratos-core/biz"
 	_const "github.com/liujitcn/kratos-core/const"
 	"github.com/liujitcn/kratos-core/errorsx"
+	"github.com/liujitcn/kratos-kit/auth/authn/engine"
+	authdata "github.com/liujitcn/kratos-kit/auth/data"
+	kitgorm "github.com/liujitcn/kratos-kit/database/gorm"
 	"google.golang.org/protobuf/types/known/emptypb"
+	"gorm.io/gorm"
 )
 
 // BaseLoginPolicyCase 提供平台管理员登录策略的逐条管理能力。
@@ -309,17 +314,20 @@ func (c *BaseLoginPolicyCase) SetBaseLoginPolicyStatus(ctx context.Context, req 
 	return new(emptypb.Empty), nil
 }
 
-// RefreshBaseLoginPolicy 从数据库加载全部登录策略到运行时缓存。
+// RefreshBaseLoginPolicy 加载全部租户的登录策略和规则，完整读取后再替换全局缓存。
 func (c *BaseLoginPolicyCase) RefreshBaseLoginPolicy(ctx context.Context) error {
-	query := c.baseLoginPolicyRepo.Query(ctx).BaseLoginPolicy
-	policies, err := c.baseLoginPolicyRepo.List(ctx, repository.Order(query.ID.Asc()))
+	// 所有租户共用一个缓存键，刷新时使用独立的内部身份，避免请求租户的局部结果覆盖全量策略。
+	reader := &authdata.UserTokenPayload{TenantCode: kitgorm.DefaultTenantCode, DataScope: kitgorm.DataScopeAll}
+	snapshotCtx := engine.ContextWithAuthClaims(ctx, reader.MakeAuthClaims())
+	query := c.baseLoginPolicyRepo.Query(snapshotCtx).BaseLoginPolicy
+	policies, err := c.baseLoginPolicyRepo.List(snapshotCtx, repository.Order(query.ID.Asc()))
 	if err != nil {
 		return err
 	}
 	policySet := loginpolicy.PolicySet{Policies: make([]loginpolicy.Policy, 0, len(policies))}
 	for _, entity := range policies {
 		var rules []*models.BaseLoginPolicyRule
-		rules, err = c.listRules(ctx, entity.ID)
+		rules, err = c.listRules(snapshotCtx, entity.ID)
 		if err != nil {
 			return err
 		}
@@ -421,7 +429,7 @@ func (c *BaseLoginPolicyCase) policyFromForm(ctx context.Context, input *adminv1
 	return policy, nil
 }
 
-// toBaseLoginPolicy 将数据库记录转换为列表项并补充目标名称。
+// toBaseLoginPolicy 将策略转换为列表项，仅补充当前用户可见的租户和用户名称。
 func (c *BaseLoginPolicyCase) toBaseLoginPolicy(ctx context.Context, entity *models.BaseLoginPolicy) (*adminv1.BaseLoginPolicy, error) {
 	rules, err := c.listRules(ctx, entity.ID)
 	if err != nil {
@@ -441,10 +449,11 @@ func (c *BaseLoginPolicyCase) toBaseLoginPolicy(ctx context.Context, entity *mod
 	if result.TenantId > 0 {
 		var tenant *models.BaseTenant
 		tenant, err = c.baseTenantRepo.FindByID(ctx, result.TenantId)
-		if err != nil {
+		if err == nil {
+			result.TenantName = tenant.Name
+		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, err
 		}
-		result.TenantName = tenant.Name
 	}
 	if result.UserId > 0 {
 		var user *models.BaseUser
@@ -453,10 +462,11 @@ func (c *BaseLoginPolicyCase) toBaseLoginPolicy(ctx context.Context, entity *mod
 			repository.Select(query.ID, query.TenantID, query.UserName),
 			repository.Where(query.ID.Eq(result.UserId)),
 		)
-		if err != nil {
+		if err == nil {
+			result.UserName = user.UserName
+		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, err
 		}
-		result.UserName = user.UserName
 	}
 	return result, nil
 }

@@ -52,7 +52,7 @@ require (
 	github.com/liujitcn/kratos-kit/cache v0.0.31
 	github.com/liujitcn/kratos-kit/captcha v0.0.28
 	github.com/liujitcn/kratos-kit/config v0.0.45
-	github.com/liujitcn/kratos-kit/database/gorm v0.0.61
+	github.com/liujitcn/kratos-kit/database/gorm v0.0.62
 	github.com/liujitcn/kratos-kit/database/gorm/driver v0.0.25
 	github.com/liujitcn/kratos-kit/database/gorm/driver/mysql v0.0.31
 	github.com/liujitcn/kratos-kit/database/gorm/driver/postgres v0.0.27

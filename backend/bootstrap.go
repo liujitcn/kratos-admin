@@ -37,6 +37,7 @@ import (
 	mqttbiz "github.com/liujitcn/kratos-admin/backend/internal/biz/mqtt"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/system/admin/codegen"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/system/admin/logstream"
+	admindata "github.com/liujitcn/kratos-admin/backend/internal/data"
 	adminModule "github.com/liujitcn/kratos-admin/backend/internal/module"
 )
 
@@ -171,8 +172,8 @@ func NewModuleResources() AdminResources {
 // NewModules 使用宿主共享任务管理器创建 Backend 注册到 Core 的协议模块集合。
 //
 // Core 提供迁移就绪对象、数据库客户端、BaseCase、Job、SSE、国际化和 OpenAPI 运行时，
-// Admin 提供脱敏与限流策略解析器，并在迁移完成后初始化。Admin 业务依赖
-// 在 Backend 内部完成装配，避免外部项目的生成代码引用 backend/internal 包。
+// Admin 注册默认库的共享查询表，并在迁移完成后初始化脱敏与限流策略解析器。
+// 业务依赖在 Backend 内部完成装配，避免外部项目的生成代码引用 backend/internal 包。
 func NewModules(
 	models *StructuredModels,
 	dispatcher *aiautomation.Dispatcher,
@@ -193,7 +194,10 @@ func NewModules(
 	lifecycle *projectaccess.Lifecycle,
 	mqttServer *mqtttransport.Server,
 ) (AdminModules, func(), error) {
-	var err error
+	err := admindata.RegisterDataScopeExcludes(databases)
+	if err != nil {
+		return nil, nil, fmt.Errorf("注册共享表查询数据范围失败: %w", err)
+	}
 	// 迁移完成后再加载策略和绑定存储回调，构造适配器时不查询尚未创建的表。
 	err = redactResolver.Initialize(context.Background())
 	if err != nil {

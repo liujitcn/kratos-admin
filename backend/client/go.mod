@@ -137,7 +137,7 @@ require (
 	github.com/liujitcn/kratos-kit/auth/authz/middleware v0.0.25 // indirect
 	github.com/liujitcn/kratos-kit/broker v0.0.17 // indirect
 	github.com/liujitcn/kratos-kit/cache v0.0.31 // indirect
-	github.com/liujitcn/kratos-kit/database/gorm v0.0.61 // indirect
+	github.com/liujitcn/kratos-kit/database/gorm v0.0.62 // indirect
 	github.com/liujitcn/kratos-kit/database/gorm/driver v0.0.25 // indirect
 	github.com/liujitcn/kratos-kit/key v0.0.13 // indirect
 	github.com/liujitcn/kratos-kit/locker v0.0.27 // indirect

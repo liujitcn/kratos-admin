@@ -10,6 +10,8 @@ import (
 
 	"github.com/liujitcn/kratos-core/biz"
 	coreconst "github.com/liujitcn/kratos-core/const"
+	"github.com/liujitcn/kratos-kit/auth/authn/engine"
+	authdata "github.com/liujitcn/kratos-kit/auth/data"
 	"github.com/liujitcn/kratos-kit/database/gorm"
 
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
@@ -126,24 +128,21 @@ func (c *ConfigCase) translatorEnabled(ctx context.Context) (bool, error) {
 	return c.Translator != nil, nil
 }
 
-// GetI18nCustom 查询当前租户指定站点全部语言的启用国际化覆盖项，缺失项回退到默认租户的同键文案。
+// GetI18nCustom 查询当前租户指定站点的启用文案，按语言和键从默认租户补齐缺失项。
 func (c *ConfigCase) GetI18nCustom(ctx context.Context, req *basev1.GetI18nCustomRequest) (*basev1.GetI18nCustomResponse, error) {
 	authInfo, err := c.GetAuthInfo(ctx)
 	if err != nil {
 		return nil, err
 	}
+	site := int32(req.GetSite())
 	var rows []*models.BaseI18NCustom
-	rows, err = c.listI18nCustom(ctx, int32(req.GetSite()), authInfo.TenantId)
+	rows, err = c.listI18nCustom(ctx, site, authInfo.TenantId)
 	if err != nil {
 		return nil, err
 	}
-	defaultTenantID, err := c.defaultTenantID(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if authInfo.TenantId != defaultTenantID {
+	if authInfo.TenantCode != gorm.DefaultTenantCode {
 		var fallbackRows []*models.BaseI18NCustom
-		fallbackRows, err = c.listI18nCustom(ctx, int32(req.GetSite()), defaultTenantID)
+		fallbackRows, err = c.listDefaultI18nCustom(ctx, site)
 		if err != nil {
 			return nil, err
 		}
@@ -156,32 +155,36 @@ func (c *ConfigCase) GetI18nCustom(ctx context.Context, req *basev1.GetI18nCusto
 	return &basev1.GetI18nCustomResponse{Items: items}, nil
 }
 
-// listI18nCustom 查询指定租户和站点全部语言的启用国际化覆盖项。
+// listI18nCustom 仅读取指定租户和站点已启用的语言、键及文案。
 func (c *ConfigCase) listI18nCustom(ctx context.Context, site int32, tenantID int64) ([]*models.BaseI18NCustom, error) {
 	query := c.i18nCustomRepo.Query(ctx).BaseI18NCustom
-	opts := make([]repository.QueryOption, 0, 4)
-	opts = append(opts, repository.Where(query.TenantID.Eq(tenantID)))
-	opts = append(opts, repository.Where(query.Site.Eq(site)))
-	opts = append(opts, repository.Where(query.Status.Eq(coreconst.STATUS_STATUS_ENABLE)))
-	opts = append(opts, repository.Order(query.Locale.Asc()), repository.Order(query.ID.Asc()))
+	opts := []repository.QueryOption{
+		repository.Select(query.Locale, query.Key, query.Value),
+		repository.Where(query.TenantID.Eq(tenantID), query.Site.Eq(site), query.Status.Eq(coreconst.STATUS_STATUS_ENABLE)),
+		repository.Order(query.Locale.Asc(), query.ID.Asc()),
+	}
 	return c.i18nCustomRepo.List(ctx, opts...)
 }
 
-// defaultTenantID 查询默认租户 ID，默认租户不存在时返回 0 表示跳过回退。
-func (c *ConfigCase) defaultTenantID(ctx context.Context) (int64, error) {
-	tenantQuery := c.tenantRepo.Query(ctx).BaseTenant
-	opts := make([]repository.QueryOption, 0, 1)
-	opts = append(opts, repository.Where(tenantQuery.Code.Eq(gorm.DefaultTenantCode)))
-	var tenants []*models.BaseTenant
-	var err error
-	tenants, err = c.tenantRepo.List(ctx, opts...)
+// listDefaultI18nCustom 按固定编码定位默认租户，将回退查询限定在该租户内。
+func (c *ConfigCase) listDefaultI18nCustom(ctx context.Context, site int32) ([]*models.BaseI18NCustom, error) {
+	lookup := &authdata.UserTokenPayload{DataScope: gorm.DataScopeAll}
+	lookupCtx := engine.ContextWithAuthClaims(ctx, lookup.MakeAuthClaims())
+	query := c.tenantRepo.Query(lookupCtx).BaseTenant
+	opts := []repository.QueryOption{
+		repository.Select(query.ID),
+		repository.Where(query.Code.Eq(gorm.DefaultTenantCode)),
+	}
+	tenants, err := c.tenantRepo.List(lookupCtx, opts...)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	if len(tenants) == 0 {
-		return 0, nil
+		return nil, nil
 	}
-	return tenants[0].ID, nil
+	// 只携带查到的租户 ID，避免默认租户编码附带的跨租户访问能力。
+	reader := &authdata.UserTokenPayload{TenantId: tenants[0].ID}
+	return c.listI18nCustom(engine.ContextWithAuthClaims(ctx, reader.MakeAuthClaims()), site, reader.TenantId)
 }
 
 // mergeI18nCustomRows 将默认租户覆盖项补充到当前租户结果中，当前租户已有同语言同键项时保持不变。

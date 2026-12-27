@@ -858,8 +858,8 @@ github.com/liujitcn/kratos-kit/captcha v0.0.28 h1:/ss2kkMmTAP1nHo+NoB92TtwbvDJ2L
 github.com/liujitcn/kratos-kit/captcha v0.0.28/go.mod h1:pq0xGkXKjgEvsMHXLHGAIb44bkdUtPRDCmI5OopzCNE=
 github.com/liujitcn/kratos-kit/config v0.0.45 h1:F26YImeSTyajddVD1Xh4yUOi9kpquj5Wv5wSq2G/IKs=
 github.com/liujitcn/kratos-kit/config v0.0.45/go.mod h1:YCRzFrhJkhX+nkKL0usm7EziRdyMmW43hcoXgP/XsbA=
-github.com/liujitcn/kratos-kit/database/gorm v0.0.61 h1:IAAScXXVAqKuihfZ2IvHqw6wV4MyukQ0IIkziLFtK04=
-github.com/liujitcn/kratos-kit/database/gorm v0.0.61/go.mod h1:E4ltie/oxsC760k+DVQ3+SMF7zTI4sDVGHMWIxu3c5c=
+github.com/liujitcn/kratos-kit/database/gorm v0.0.62 h1:180SbPHRqpm80FOCNzFXFYhhLJMidvRi+18FdrsE7K4=
+github.com/liujitcn/kratos-kit/database/gorm v0.0.62/go.mod h1:E4ltie/oxsC760k+DVQ3+SMF7zTI4sDVGHMWIxu3c5c=
 github.com/liujitcn/kratos-kit/database/gorm/driver v0.0.25 h1:8O2+bmBBgPW21ZIRtfqD8J1RZllkQ7AxMtCQwdLTGZ0=
 github.com/liujitcn/kratos-kit/database/gorm/driver v0.0.25/go.mod h1:+0hNhCYtej6TsVfX/1V/OT+whzNrXn21sI5QDc4BMVg=
 github.com/liujitcn/kratos-kit/database/gorm/driver/mysql v0.0.31 h1:YO4ApXZakl9fxEXad7uZxYklQ1YPRiIpcwdQMn8OhqE=
