@@ -190,6 +190,8 @@ message AiInputContent {
   string kind = 1 [(gnostic.openapi.v3.property) = {description: "内容类型"}]; // 内容类型
 
   string content = 2 [(gnostic.openapi.v3.property) = {description: "内容正文"}]; // 内容正文
+
+  optional string shortcut_prompt = 3 [(gnostic.openapi.v3.property) = {description: "发送时的快捷提问提示词"}]; // 发送时的快捷提问提示词
 }
 
 // AI 助手输出内容

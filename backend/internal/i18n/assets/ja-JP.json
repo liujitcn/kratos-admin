@@ -4379,6 +4379,9 @@
   "legacy.error.b4cbec7743df4bac": {
     "other": "ログインポリシーの読み取りに失敗しました"
   },
+  "legacy.error.b4d0a0906dd67fba": {
+    "other": "ショートカットから送信した質問は編集できません。"
+  },
   "legacy.error.b4d563372fcfa9f9": {
     "other": "アーカイブ復元の実行に失敗しました"
   },

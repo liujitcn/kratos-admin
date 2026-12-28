@@ -5,6 +5,8 @@ import { UniIcon } from '@liujitcn/kratos-taro-app-ui'
 import type { AiAttachment } from '../../../../rpc/base/v1/ai_session'
 import type { AiProviderModelOption } from '../../../../rpc/base/v1/ai_provider'
 import type { AiKnowledgeOption } from '../../../../rpc/base/v1/ai_knowledge'
+import type { AiShortcut } from '../../../../rpc/base/v1/ai_tool'
+import ShortcutPrompt from './ShortcutPrompt'
 import { fallbackModelDisplayName } from '../modelDisplay'
 import KnowledgePicker from './KnowledgePicker'
 import ModelPicker from './ModelPicker'
@@ -22,6 +24,10 @@ type ComposerProps = {
   /** 当前可供选择的知识库及已选择编号。 */
   knowledgeOptions: AiKnowledgeOption[]
   knowledgeIds: number[]
+  shortcut?: AiShortcut
+  onRemoveShortcut: () => void
+  hasShortcuts: boolean
+  shortcutsDisabled: boolean
   /** 选择器未配置时显示的本地化占位文字。 */
   modelPlaceholder: string
   placeholder: string
@@ -36,6 +42,7 @@ type ComposerProps = {
   onRemoveAttachment: (attachment: AiAttachment) => void
   onModelChange: (providerId: number, modelName: string) => void
   onKnowledgeChange: (knowledgeIds: number[]) => void
+  onOpenShortcuts: () => void
 }
 
 /** AI 助手消息输入器。 */
@@ -103,7 +110,25 @@ export default function Composer(props: ComposerProps) {
           </Text>
           <UniIcon type='down' size={12} color={iconColor} />
         </View>
+        {props.hasShortcuts ? (
+          <View
+            className={`composer-model-chip composer-shortcuts${props.shortcutsDisabled ? ' is-disabled' : ''}`}
+            onClick={props.shortcutsDisabled ? undefined : props.onOpenShortcuts}
+          >
+            <Text className='composer-model-chip__spark'>⚡</Text>
+            <Text className='composer-model-chip__label'>{t('system.ai.shortcuts')}</Text>
+            <UniIcon type='down' size={12} color={iconColor} />
+          </View>
+        ) : null}
       </View>
+      {props.shortcut ? (
+        <ShortcutPrompt
+          key={props.shortcut.key}
+          title={props.shortcut.title}
+          prompt={props.shortcut.prompt}
+          onRemove={props.onRemoveShortcut}
+        />
+      ) : null}
       <View className='composer-main'>
         <Button className='attach-button' hoverClass='none' onClick={props.onAttach}>
           <UniIcon type='plusempty' size={30} color={iconColor} />

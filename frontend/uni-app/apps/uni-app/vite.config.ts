@@ -49,6 +49,15 @@ export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
       alias: [
         { find: '@', replacement: resolve(workspaceRoot, 'packages/core/src') },
         { find: '@system', replacement: resolve(workspaceRoot, 'packages/modules/system/src') },
+        // H5 开发时直接加载工作区模块，避免浏览器长期缓存打包在依赖中的旧语言表。
+        ...(mode === 'development-h5'
+          ? [
+              {
+                find: '@liujitcn/kratos-uni-app-system/module',
+                replacement: resolve(workspaceRoot, 'packages/modules/system/src/module.ts'),
+              },
+            ]
+          : []),
       ],
     },
     define: {

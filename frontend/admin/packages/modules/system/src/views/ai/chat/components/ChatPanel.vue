@@ -47,9 +47,9 @@
               :key="shortcut.key"
               size="small"
               :disabled="sending || (!!shortcut.action?.type && Boolean(blockedReason))"
-              @click="shortcut.action?.type ? handleShortcutClick(shortcut) : fillDraft(shortcut.prompt || shortcut.title)"
+              @click="handleShortcutClick(shortcut)"
             >
-              {{ shortcut.title || shortcut.prompt }}
+              {{ shortcut.title }}
             </el-button>
           </div>
         </section>
@@ -64,7 +64,14 @@
           >
             <template v-if="item.role === 'user'">
               <div v-if="!isEditingMessage(item)" class="agent-user-message">
-                <div v-if="item.content" class="agent-user-message__text">{{ item.content }}</div>
+                <details v-if="item.input_content?.shortcut_prompt" class="agent-user-message__prompt">
+                  <summary :aria-label="`${item.content} ${t('system.ai.chat.shortcut.details')}`">
+                    <span class="agent-user-message__text">{{ item.content }}</span>
+                    <ChevronDown :size="16" aria-hidden="true" />
+                  </summary>
+                  <div>{{ item.input_content.shortcut_prompt }}</div>
+                </details>
+                <div v-else-if="item.content" class="agent-user-message__text">{{ item.content }}</div>
                 <AiAttachments v-if="item.attachments?.length" :files="resolveUserAttachments(item)" />
               </div>
               <div v-if="item.sendError" class="agent-send-error" role="alert">
@@ -401,7 +408,7 @@
                   :disabled="sending || Boolean(blockedReason)"
                   @click="handleShortcutClick(shortcut)"
                 >
-                  <span class="agent-shortcut__title">{{ shortcut.title || shortcut.prompt }}</span>
+                  <span class="agent-shortcut__title">{{ shortcut.title }}</span>
                   <span class="agent-shortcut__meta">{{ resolveShortcutMeta(shortcut) }}</span>
                 </el-button>
               </div>
@@ -431,7 +438,7 @@ import {
   Refresh,
   Warning
 } from "@element-plus/icons-vue";
-import { ChevronUp, GitBranch, ShieldCheck, Volume2, Zap } from "@lucide/vue";
+import { ChevronDown, ChevronUp, GitBranch, ShieldCheck, Volume2, Zap } from "@lucide/vue";
 import { ElMessage } from "element-plus";
 import type { ButtonInstance } from "element-plus";
 import { getCurrentLocale, t } from "@liujitcn/kratos-admin-core";
@@ -545,7 +552,11 @@ const blockedReason = computed(() => {
   return "";
 });
 
-const lastEditableUserMessage = computed(() => props.messages.findLast(item => item.role === "user" && !item.localOnly));
+// 先确定最后一轮，再判断能否编辑，避免快捷提问让上一轮普通消息重新出现编辑入口。
+const lastEditableUserMessage = computed(() => {
+  const latest = props.messages.findLast(item => item.role === "user" && !item.localOnly);
+  return latest?.input_content?.shortcut_prompt ? undefined : latest;
+});
 const activeFlowMessageID = computed(() => {
   const latest = props.messages.at(-1);
   if (props.activeSession?.read_only || props.sending || props.historyLoading || props.historyError ||
@@ -601,7 +612,7 @@ const SHORTCUT_BATCH_SIZE = 4;
 const shortcutBatchIndex = ref(0);
 const shortcutAllList = computed(() =>
   [...(props.shortcuts ?? [])]
-    .filter(item => Boolean(item?.key && (item.title || item.prompt)))
+    .filter(item => Boolean(item?.key && item.title))
     .sort((left, right) => Number(left.sort ?? 0) - Number(right.sort ?? 0))
 );
 const shortcutBatchCount = computed(() => Math.max(1, Math.ceil(shortcutAllList.value.length / SHORTCUT_BATCH_SIZE)));
@@ -664,12 +675,17 @@ async function dismissShortcutPopover() {
   shortcutTriggerRef.value?.ref?.focus({ preventScroll: true });
 }
 
-/** 触发已配置的快捷动作，普通提示只预填输入。 */
+/** 普通入口只更新草稿，流程入口仍按原动作提交。 */
 function handleShortcutClick(shortcut: AiShortcut) {
   shortcutPopoverOpen.value = false;
-  const text = shortcut.prompt || shortcut.title;
+  const { key, title, prompt } = shortcut;
   if (!shortcut.action?.type) {
-    fillDraft(text);
+    emit("draftChange", {
+      text: props.draft?.text ?? "",
+      attachments: props.draft?.attachments ?? [],
+      shortcut: { key, title, prompt }
+    });
+    composerRef.value?.focus();
     return;
   }
   const action: AiAction = {
@@ -681,7 +697,7 @@ function handleShortcutClick(shortcut: AiShortcut) {
     action_id: "",
     flow_version: 0
   };
-  handleSubmit({ text, attachments: [], action });
+  handleSubmit({ text: title, attachments: [], action, shortcut: { key, title, prompt } });
 }
 
 /** 切换下一组快捷指令。 */
@@ -756,7 +772,7 @@ function handleEditKey(event: Event, item: ChatMessageItem) {
 
 /** 将更新后的问题交给页面重新生成。 */
 function submitMessageEdit(item: ChatMessageItem) {
-  if (props.sending || blockedReason.value) return;
+  if (props.sending || blockedReason.value || item.key !== lastEditableUserMessage.value?.key) return;
   if (!editingContent.value.trim()) {
     ElMessage.warning(t("system.ai.chat.message.content_required"));
     return;
@@ -1202,8 +1218,40 @@ async function handleCopyToolRequest(tool: AiToolCall) {
   line-height: 24px;
 }
 
-.agent-user-message__text {
+.agent-user-message__text,
+.agent-user-message__prompt > div {
   white-space: pre-wrap;
+}
+
+.agent-user-message__prompt {
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  svg {
+    flex-shrink: 0;
+    color: var(--el-color-primary);
+  }
+
+  &:not([open]) svg {
+    transform: rotate(-90deg);
+  }
+
+  > div {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--admin-page-text-secondary);
+  }
 }
 
 .agent-send-error,

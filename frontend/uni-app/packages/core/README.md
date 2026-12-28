@@ -71,6 +71,14 @@ registerThemeColors({
 - `@liujitcn/kratos-uni-app-core/vite`：Vite 配置、uni-app x 页面生成器和构建错误文案格式化器。
 - `@liujitcn/kratos-uni-app-core/api/*`、`components/*.uvue`、`utils/*`、`views/*`：白名单子路径。
 
+## 微信小程序构建
+
+宿主沿用 `plugins: [createKratosUniPlugin()]`。仅 `mp-weixin` 将 system 的 `pagesMember` 页面实现、设置页和 MFA 管理弹窗编译到 `pagesMember/components`；登录页也使用的 MFA 组件保留在主包。业务自有页面和 H5、App 不做此迁移。
+
+默认头像和 Logo 的模块导入与 `static/images` 共用微信轻量图，`static/tabs` 仍按运行时路径加载。底座只清理未被直接引用的默认 `center_bg.png` 和 `navigator_bg.png`，不处理业务同名替换图。业务图片请使用模块导入或独立静态路径，不要动态拼接这两个背景名。
+
+旧项目升级后移除宿主重复的分包插件及仅为该插件安装的 `sharp`。在 `manifest.json` 的 `mp-weixin` 下设置 `lazyCodeLoading: "requiredComponents"`，在 `setting` 中开启 `minified`、`minifyWXML`、`minifyWXSS`。新脚手架已包含这些配置。
+
 ## 通用顶部导航
 
 所有自定义顶部导航统一使用公开组件 `KratosNavBar`，页面只提供标题和业务操作，不再定义导航高度、安全区、标题居中、按钮尺寸或微信胶囊避让。普通页与 tabBar 页的标题栏使用相同高度，按钮显隐不会改变标题位置。页面外层只维护水平与底部留白，顶部留白由组件处理；tabBar 页的导航栏还统一预留内容间距。

@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { defineConfig, type UserConfigExport } from '@tarojs/cli'
 import { dotenvParse } from '@tarojs/helper'
 import TsconfigPathsPlugin from 'tsconfig-paths-webpack-plugin'
-import { runnerMessage } from '@liujitcn/kratos-taro-app-core/build'
+import { KratosWeixinPackagePlugin, runnerMessage } from '@liujitcn/kratos-taro-app-core/build'
 import devConfig from './dev'
 import prodConfig from './prod'
 
@@ -111,6 +111,7 @@ export default defineConfig<'webpack5'>(async (merge) => {
       '@liujitcn/kratos-taro-app-system': packageRoots[2],
     },
     mini: {
+      optimizeMainPackage: { enable: true },
       postcss: {
         pxtransform: {
           enable: true,
@@ -130,6 +131,7 @@ export default defineConfig<'webpack5'>(async (merge) => {
       webpackChain(chain) {
         chain.resolve.plugin('tsconfig-paths').use(TsconfigPathsPlugin)
         chain.merge({ resolve: { fallback: { crypto: false } } })
+        if (platform === 'weapp') chain.plugin('kratos-weixin').use(KratosWeixinPackagePlugin)
         packageRoots.forEach((root) => chain.module.rule('script').include.add(root))
       },
     },

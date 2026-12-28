@@ -99,7 +99,7 @@ packages/core
 | `src/components/SvgIcon/`              | SVG 图标渲染。                                                                 |
 | `src/components/SwitchDark/`           | 明暗主题切换。                                                                 |
 | `src/components/TreeFilter/`           | 树形筛选器。                                                                   |
-| `src/components/YamlEditor/`           | YAML 语法高亮编辑器，支持行号、缩进、折叠及自定义状态栏文案，默认最大高度为 `min(640px, 60dvh)`，超出部分在编辑器内滚动。                 |
+| `src/components/YamlEditor/`           | YAML 语法高亮编辑器，支持行号、缩进、折叠及自定义状态栏文案。加载、粘贴和失焦时自动去掉文档首尾空行，保留正文缩进和内部空行。默认最大高度为 `min(640px, 60dvh)`，超出部分在编辑器内滚动。                 |
 | `src/components/TenantSelect/`         | 默认租户租户选择器，普通租户自动隐藏。                                         |
 | `src/components/TenantText/`           | 租户名称展示组件，支持名称选项和租户 ID 兜底。                                  |
 | `src/components/Upload/`               | 单/多文件和单/多图片上传组件。                                                 |

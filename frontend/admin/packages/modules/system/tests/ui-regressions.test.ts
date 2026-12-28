@@ -39,7 +39,8 @@ test("AI chat welcome copy and composer placeholder use the registered system lo
   ]);
 
   assert.match(chatPanel, /\{\{ t\("system\.ai\.chat\.welcome_description"\) \}\}/);
-  assert.match(sender, /:placeholder="t\('system\.ai\.chat\.placeholder\.input'\)"/);
+  assert.match(sender, /:placeholder="inputPlaceholder"/);
+  assert.match(sender, /draftValue\.value\.shortcut \? "system\.ai\.chat\.shortcut\.supplement" : "system\.ai\.chat\.placeholder\.input"/);
   assert.match(moduleSource, /messages: LOCALE_MESSAGES/);
   assert.match(generatedLocales, /from ['"]\.\/zh-CN\.json['"]/);
   assert.match(hostManifest, /systemAdminModule/);
@@ -49,6 +50,9 @@ test("AI chat welcome copy and composer placeholder use the registered system lo
     const messages = JSON.parse(await readSource(`src/locales/${locale}.json`)) as Record<string, string>;
     assert.ok(messages["system.ai.chat.welcome_description"], `missing welcome text in ${locale}`);
     assert.ok(messages["system.ai.chat.placeholder.input"], `missing input placeholder in ${locale}`);
+    for (const key of ["details", "remove", "supplement"]) {
+      assert.ok(messages[`system.ai.chat.shortcut.${key}`], `missing shortcut ${key} in ${locale}`);
+    }
   }
 });
 
@@ -83,9 +87,11 @@ test("AI聊天模型选择器位于输入框操作区，空态和会话态共用
   assert.match(sender, /"model-change": \[providerId: number, modelName: string\]/);
 });
 
-test("AI聊天编辑同样内容也允许重新生成", async () => {
+test("AI 聊天仅允许编辑最后一轮普通提问，同样内容也允许重新生成", async () => {
   const chatPanel = await readSource("src/views/ai/chat/components/ChatPanel.vue");
 
+  assert.match(chatPanel, /const latest = props\.messages\.findLast\(item => item\.role === "user" && !item\.localOnly\);\s*return latest\?\.input_content\?\.shortcut_prompt \? undefined : latest;/);
+  assert.match(chatPanel, /item\.key !== lastEditableUserMessage\.value\?\.key/);
   assert.doesNotMatch(chatPanel, /if \(editingContent\.value === item\.content\)/);
   assert.match(chatPanel, /emit\("messageEdit", \{ item, content: editingContent\.value \}\);/);
 });

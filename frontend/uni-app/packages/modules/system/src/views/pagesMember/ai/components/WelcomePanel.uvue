@@ -47,7 +47,7 @@ const mutedIconColor = computed(() => themeStore.colors.aiTextDim)
     </view>
     <view class="welcome-bubble is-intro">{{ greetingMessage }}</view>
 
-    <view class="prompt-card">
+    <view v-if="shortcuts.length" class="prompt-card">
       <view class="prompt-card__head">
         <view>
           <view class="prompt-card__eyebrow">{{ t('system.ai.quick_actions') }}</view>
@@ -59,9 +59,6 @@ const mutedIconColor = computed(() => themeStore.colors.aiTextDim)
         </button>
       </view>
       <view v-if="loading" class="prompt-loading">{{ t('common.message.loading') }}...</view>
-      <view v-else-if="!shortcuts.length" class="prompt-loading">{{
-        t('system.ai.no_shortcuts')
-      }}</view>
       <template v-else>
         <button
           v-for="(shortcut, shortcutIndex) in shortcuts"
@@ -73,9 +70,7 @@ const mutedIconColor = computed(() => themeStore.colors.aiTextDim)
           <text class="prompt-index">{{ shortcutIndex + 1 }}</text>
           <view class="prompt-content">
             <text class="prompt-text">{{ shortcut.title }}</text>
-            <text class="prompt-meta">{{
-              shortcut.group || t('system.ai.general_assistant')
-            }}</text>
+            <text v-if="shortcut.group" class="prompt-meta">{{ shortcut.group }}</text>
           </view>
           <uni-icons type="right" size="20" :color="mutedIconColor" />
         </button>

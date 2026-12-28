@@ -911,11 +911,12 @@ func (x *AiMessage) GetDurationMs() int32 {
 
 // AI 助手输入内容
 type AiInputContent struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`       // 内容类型
-	Content       string                 `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"` // 内容正文
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Kind           string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`                                                 // 内容类型
+	Content        string                 `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`                                           // 内容正文
+	ShortcutPrompt *string                `protobuf:"bytes,3,opt,name=shortcut_prompt,json=shortcutPrompt,proto3,oneof" json:"shortcut_prompt,omitempty"` // 发送时的快捷提问提示词
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *AiInputContent) Reset() {
@@ -958,6 +959,13 @@ func (x *AiInputContent) GetKind() string {
 func (x *AiInputContent) GetContent() string {
 	if x != nil {
 		return x.Content
+	}
+	return ""
+}
+
+func (x *AiInputContent) GetShortcutPrompt() string {
+	if x != nil && x.ShortcutPrompt != nil {
+		return *x.ShortcutPrompt
 	}
 	return ""
 }
@@ -1347,10 +1355,12 @@ const file_base_v1_ai_session_proto_rawDesc = "" +
 	"\x0efirst_token_ms\x18\t \x01(\x05B\x1c\xbaG\x19\x92\x02\x16首 Token 耗时毫秒R\ffirstTokenMs\x126\n" +
 	"\vduration_ms\x18\n" +
 	" \x01(\x05B\x15\xbaG\x12\x92\x02\x0f总耗时毫秒R\n" +
-	"durationMs\"f\n" +
+	"durationMs\"\xd1\x01\n" +
 	"\x0eAiInputContent\x12&\n" +
 	"\x04kind\x18\x01 \x01(\tB\x12\xbaG\x0f\x92\x02\f内容类型R\x04kind\x12,\n" +
-	"\acontent\x18\x02 \x01(\tB\x12\xbaG\x0f\x92\x02\f内容正文R\acontent\"\xd2\x04\n" +
+	"\acontent\x18\x02 \x01(\tB\x12\xbaG\x0f\x92\x02\f内容正文R\acontent\x12U\n" +
+	"\x0fshortcut_prompt\x18\x03 \x01(\tB'\xbaG$\x92\x02!发送时的快捷提问提示词H\x00R\x0eshortcutPrompt\x88\x01\x01B\x12\n" +
+	"\x10_shortcut_prompt\"\xd2\x04\n" +
 	"\x0fAiOutputContent\x12&\n" +
 	"\x04kind\x18\x01 \x01(\tB\x12\xbaG\x0f\x92\x02\f内容类型R\x04kind\x12,\n" +
 	"\acontent\x18\x02 \x01(\tB\x12\xbaG\x0f\x92\x02\f内容正文R\acontent\x12D\n" +
@@ -1485,6 +1495,7 @@ func file_base_v1_ai_session_proto_init() {
 	}
 	file_base_v1_ai_tool_proto_init()
 	file_base_v1_ai_plugin_proto_init()
+	file_base_v1_ai_session_proto_msgTypes[14].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

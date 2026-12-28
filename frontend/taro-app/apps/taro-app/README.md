@@ -26,6 +26,8 @@ apps/taro-app
 
 H5 生产构建默认输出到 `backend/web/taro-app` 并使用 `/taro-app/` 公共路径。开发产物分别写入 `dist/dev/h5` 和 `dist/dev/mp-weixin`；微信小程序生产产物写入 `dist/build/mp-weixin`。微信开发者工具导入宿主时默认使用开发目录，发布时导入 `dist/build/mp-weixin`。H5 和微信小程序可以同时开发，页面装配由 runner 共享。自定义 `KRATOS_TARO_OUTPUT_ROOT` 优先于默认目录。
 
+微信端使用 [core 构建插件](../../packages/core/README.md#微信小程序构建) 和 Taro 原生分包。运行 `pnpm build:mp-weixin` 后，在微信开发者工具的「代码依赖分析」中核对主包与分包大小；磁盘占用不是上传大小。
+
 环境文件位于 workspace 根目录，变量名与 uni-app 保持一致：`VITE_APP_PORT`、`VITE_APP_BASE_PATH`、`VITE_APP_BASE_API`、`VITE_APP_API_URL`、`VITE_APP_STATIC_API`、`VITE_APP_STATIC_URL`。H5 会在基础模式文件上叠加对应的 `*-h5` 文件。
 
 通过局域网 IP 访问 H5 时，可复用仓库根 `certs` 下的共享证书，并在 `.env.development-h5.local` 中设置 `VITE_APP_HTTPS=true`；后端使用 HTTPS 时同步设置 `VITE_APP_API_URL=https://127.0.0.1:7001`。

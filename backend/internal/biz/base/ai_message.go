@@ -158,7 +158,7 @@ func (c *AiMessageCase) UpdateAiMessage(ctx context.Context, req *basev1.UpdateA
 	if message.Status == int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_GENERATING) || message.Status == int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_WAITING_APPROVAL) {
 		return nil, errorsx.StateConflict("助手回复仍在生成中", "ai_message", strconv.Itoa(int(message.Status)), strconv.Itoa(int(basev1.AiMessageStatus_AI_MESSAGE_STATUS_SUCCESS)))
 	}
-	return c.regenerateAiMessageWithContent(ctx, session, message, content)
+	return c.regenerateAiMessage(ctx, session, message, content)
 }
 
 // DeleteAiMessage 删除当前用户当前会话下的单轮消息。
@@ -327,7 +327,7 @@ func (c *AiMessageCase) RetryAiUserMessage(ctx context.Context, req *basev1.Retr
 	if message.Status != int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_FAILED) {
 		return nil, errorsx.StateConflict("只能重试失败的消息", "ai_message", strconv.Itoa(int(message.Status)), strconv.Itoa(int(basev1.AiMessageStatus_AI_MESSAGE_STATUS_FAILED)))
 	}
-	return c.regenerateAiMessage(ctx, session, message)
+	return c.regenerateAiMessage(ctx, session, message, "")
 }
 
 // RegenerateAiMessage 重新生成指定 AI 助手消息。
@@ -339,7 +339,7 @@ func (c *AiMessageCase) RegenerateAiMessage(ctx context.Context, req *basev1.Reg
 	if message.Status == int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_GENERATING) || message.Status == int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_WAITING_APPROVAL) {
 		return nil, errorsx.StateConflict("助手回复仍在生成中", "ai_message", strconv.Itoa(int(message.Status)), strconv.Itoa(int(basev1.AiMessageStatus_AI_MESSAGE_STATUS_SUCCESS)))
 	}
-	return c.regenerateAiMessage(ctx, session, message)
+	return c.regenerateAiMessage(ctx, session, message, "")
 }
 
 // StopAiMessage 停止当前用户正在生成的 AI 助手消息。
@@ -466,6 +466,16 @@ func (c *AiMessageCase) prepareNewAiMessage(ctx context.Context, req *basev1.Sen
 		ModelName:        selection.ModelName,
 		KnowledgeBaseIDs: req.GetKnowledgeBaseIds(),
 	}
+	if req.GetShortcutKey() != "" {
+		var prompt string
+		prompt, err = c.aiToolCase.resolveShortcutPrompt(ctx, session.Terminal, req)
+		if err != nil {
+			return nil, nil, "", nil, nil, nil, "", err
+		}
+		if prompt != "" {
+			inputContent.ShortcutPrompt = &prompt
+		}
+	}
 	if c.aiRuntime != nil && action != nil && c.aiRuntime.IsFixedFlowEntryAction(session.Terminal, action.GetFlow(), action.GetType()) {
 		inputContent.FixedFlow = true
 	}
@@ -514,6 +524,9 @@ func (c *AiMessageCase) prepareNewAiMessage(ctx context.Context, req *basev1.Sen
 	if err != nil {
 		return nil, nil, "", nil, nil, nil, "", err
 	}
+	if inputContent.ShortcutPrompt != nil {
+		content = inputContent.ModelContent()
+	}
 	return session, message, content, attachments, aiAttachments, history, userName, nil
 }
 
@@ -547,15 +560,8 @@ func (c *AiMessageCase) buildHistory(ctx context.Context, tenantID int64, sessio
 	return history, nil
 }
 
-// regenerateAiMessage 使用已有输入重新生成当前轮次输出。
-func (c *AiMessageCase) regenerateAiMessage(ctx context.Context, session *models.AiSession, message *models.AiMessage) (*basev1.SendAiMessageResponse, error) {
-	input := ai.ParseInputContent(message.InputContent)
-	content := input.Content
-	return c.regenerateAiMessageWithContent(ctx, session, message, content)
-}
-
-// regenerateAiMessageWithContent 使用指定输入和已保存的快捷入口动作重新生成当前轮次输出。
-func (c *AiMessageCase) regenerateAiMessageWithContent(ctx context.Context, session *models.AiSession, message *models.AiMessage, content string) (*basev1.SendAiMessageResponse, error) {
+// regenerateAiMessage 仅普通提问允许编辑，快捷提问重试时始终沿用发送时的快照。
+func (c *AiMessageCase) regenerateAiMessage(ctx context.Context, session *models.AiSession, message *models.AiMessage, editedContent string) (*basev1.SendAiMessageResponse, error) {
 	if session.AutomationRunID > 0 {
 		return nil, errorsx.PermissionDenied("自动化结果只读，请使用运行一次")
 	}
@@ -565,6 +571,12 @@ func (c *AiMessageCase) regenerateAiMessageWithContent(ctx context.Context, sess
 	}
 	attachments := ai.ParseAttachments(message.Attachments)
 	input := ai.ParseInputContent(message.InputContent)
+	if editedContent != "" {
+		if input.ShortcutPrompt != nil || input.ShortcutAction != nil || input.FixedFlow {
+			return nil, errorsx.Conflict("快捷提问发送后不能编辑")
+		}
+		input.Content = editedContent
+	}
 	if input.ShortcutAction == nil {
 		legacyShortcut := strings.HasPrefix(output.Flow, ai.ManagedShortcutFlowPrefix)
 		if !legacyShortcut && message.Status == int32(basev1.AiMessageStatus_AI_MESSAGE_STATUS_FAILED) {
@@ -594,7 +606,8 @@ func (c *AiMessageCase) regenerateAiMessageWithContent(ctx context.Context, sess
 		return nil, err
 	}
 
-	input.Content = ai.BuildUserContent(content, attachments, c.localizedAttachmentPrompt(ctx))
+	content := input.ModelContent()
+	input.Content = ai.BuildUserContent(input.Content, attachments, c.localizedAttachmentPrompt(ctx))
 	if err = c.markAiMessageGenerating(ctx, session, message, input); err != nil {
 		return nil, err
 	}
@@ -2288,8 +2301,9 @@ func aiActionInt64Value(value any) int64 {
 // toAiInputContent 转换输入内容 JSON 为接口对象。
 func toAiInputContent(value ai.InputContentPayload) *basev1.AiInputContent {
 	return &basev1.AiInputContent{
-		Kind:    value.Kind,
-		Content: value.Content,
+		Kind:           value.Kind,
+		Content:        value.Content,
+		ShortcutPrompt: value.ShortcutPrompt,
 	}
 }
 
@@ -2353,7 +2367,7 @@ func buildHistoryFromMessages(list []*models.AiMessage) []ai.Message {
 		if input.Content != "" {
 			history = append(history, ai.Message{
 				Role:        ai.RoleUser,
-				Content:     input.Content,
+				Content:     input.ModelContent(),
 				Attachments: historyImageAttachments(item.Attachments),
 			})
 		}

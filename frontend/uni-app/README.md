@@ -179,7 +179,8 @@ pnpm --filter @liujitcn/kratos-uni-app build:app
 ```
 
 - H5 产物写入 `backend/web/uni-app`，后端通过 `/uni-app/` 挂载。
-- 微信小程序产物写入 `apps/uni-app/dist/build/mp-weixin`，使用微信开发者工具导入；构建后自动检查实际 WXML 引用的 `kratos-*` 组件是否注册到 `usingComponents`，防止组件漏注册却构建成功。
+- 微信小程序产物写入 `apps/uni-app/dist/build/mp-weixin`，使用微信开发者工具导入。`createKratosUniPlugin()` 自动下沉会员组件、去重依赖并优化默认图片，构建后检查组件注册、分包引用和底栏图标。上传前仍需在微信开发者工具的「代码依赖分析」确认包大小，磁盘字节数不等于上传大小。
+- 宿主与 CLI 模板默认开启按需加载和 JS、WXML、WXSS 压缩。已有项目升级时见 [微信小程序构建](packages/core/README.md#微信小程序构建)。
 
 ## RPC 生成
 
@@ -259,6 +260,8 @@ CLI 直接生成完整宿主、本地业务模块、四种语言源文件与注�
 构建日志使用 Turbo 普通文本界面，按任务分组输出并关闭颜色，适用于终端和 IDE 控制台。仓库统一构建入口会显示各平台的开始与完成阶段。
 
 应用配置加载成功后，core 会将 `i18n_customs` 按 `locale + key` 覆盖已注册的本地文案，并刷新页面翻译。仅覆盖已有 key 的非空文案；未配置或已删除的覆盖项恢复本地默认值，未知语言和未知 key 忽略。切换语言时沿用配置重载流程。
+
+AI 快捷提问选中后可补充问题，确认发送前和历史消息中的提示词均默认收起。
 
 AI 助手已统一定时任务、文件、插件只读工作区和明暗主题，详情见 [System AI 助手](packages/modules/system/README.md#ai-助手只读工作区)。
 

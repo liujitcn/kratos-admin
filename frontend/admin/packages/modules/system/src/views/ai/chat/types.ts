@@ -1,5 +1,6 @@
 import type { AiAction } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_message";
 import type { AiAttachment, AiMessage, AiSession } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_session";
+import type { AiShortcut } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_tool";
 
 /** 会话菜单动作类型。 */
 export type SessionAction = "rename" | "delete";
@@ -15,10 +16,12 @@ export type ChatMessageEditPayload = {
   content: string;
 };
 
-/** 聊天输入提交内容。 */
+/** 聊天输入草稿与提交内容。 */
 export type SubmitPayload = {
-  /** 用户输入文本。 */
+  /** 快捷草稿只保存补充文字，提交时才拼入标题。 */
   text: string;
+  /** 仅显式选择快捷入口时记录，不从输入文字推断。 */
+  shortcut?: Pick<AiShortcut, "key" | "title" | "prompt">;
   /** 已上传附件列表。 */
   attachments: AiAttachment[];
   /** 点击结构化卡片或快捷入口时携带的流程动作。 */
@@ -116,8 +119,8 @@ export type ChatMessageItem = AiMessage & {
   progressState?: MessageProgressState;
   /** 是否为前端临时消息，收到服务端最终消息后会被替换。 */
   localOnly?: boolean;
-  /** 前端本地发送失败后，重发时使用的原始流程动作。 */
-  localAction?: AiAction;
+  /** 本地发送失败时重用本轮提交内容，避免重新拼接标题或混入新草稿。 */
+  localPayload?: SubmitPayload;
   /** 回复来源标签。 */
   replySourceTag?: ReplySourceTag;
   /** 本地流式消息键，按会话和单轮消息拆分。 */

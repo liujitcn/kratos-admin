@@ -60,17 +60,6 @@ page {
   flex-shrink: 0;
   flex-direction: column;
   margin-bottom: 44px;
-  text-align: center;
-}
-
-.login-logo-shell {
-  overflow: hidden;
-}
-
-/* k-lg-logo 已提供渐变底板，这里只约束内部实际 Logo 图片尺寸 */
-.login-logo {
-  width: 100px;
-  height: 100px;
 }
 
 .login-hero-copy {

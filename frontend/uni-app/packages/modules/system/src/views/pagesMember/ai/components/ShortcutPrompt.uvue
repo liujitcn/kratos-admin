@@ -1,0 +1,112 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useI18n } from '@liujitcn/kratos-uni-app-core'
+
+defineProps<{ prompt: string; title?: string }>()
+const emit = defineEmits<{ remove: [] }>()
+const { t } = useI18n()
+// 输入区和各条用户消息分别管理提示词的展开状态。
+const expanded = ref(false)
+</script>
+
+<template>
+  <view class="ai-shortcut-prompt" :class="{ 'is-draft': title }">
+    <view class="ai-shortcut-prompt__row">
+      <view class="ai-shortcut-prompt__label" @tap="expanded = !expanded">
+        <text v-if="title" class="ai-shortcut-prompt__title">{{ title }}</text>
+        <slot v-else />
+      </view>
+      <button
+        class="ai-shortcut-prompt__action"
+        :aria-label="t(expanded ? 'system.ai.shortcut.hide_prompt' : 'system.ai.shortcut.show_prompt')"
+        :aria-expanded="expanded"
+        @tap="expanded = !expanded"
+      >
+        <uni-icons :type="expanded ? 'down' : 'right'" size="15" color="currentColor" />
+      </button>
+      <button
+        v-if="title"
+        class="ai-shortcut-prompt__action ai-shortcut-prompt__remove"
+        :aria-label="t('system.ai.shortcut.remove')"
+        @tap="emit('remove')"
+      >
+        ×
+      </button>
+    </view>
+    <scroll-view v-if="expanded && title" class="ai-shortcut-prompt__preview" scroll-y>
+      <text class="ai-shortcut-prompt__text" selectable>{{ prompt }}</text>
+    </scroll-view>
+    <text v-else-if="expanded" class="ai-shortcut-prompt__text" selectable>{{ prompt }}</text>
+  </view>
+</template>
+
+<style lang="scss" scoped>
+.ai-shortcut-prompt {
+  color: var(--kratos-color-on-primary);
+}
+
+.ai-shortcut-prompt.is-draft {
+  margin: 0 0 12rpx;
+  padding: 8rpx 16rpx;
+  border-radius: var(--kratos-page-radius);
+  background: var(--kratos-color-primary-soft);
+  color: var(--kratos-color-primary);
+}
+
+.ai-shortcut-prompt__row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6rpx;
+}
+
+.ai-shortcut-prompt__label {
+  min-width: 0;
+  flex-shrink: 1;
+  word-break: break-word;
+}
+
+.ai-shortcut-prompt__title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 26rpx;
+  font-weight: 500;
+}
+
+.ai-shortcut-prompt__action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 52rpx;
+  height: 52rpx;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 28rpx;
+}
+
+.ai-shortcut-prompt__action::after {
+  border: none;
+}
+
+.ai-shortcut-prompt__remove {
+  margin-left: auto;
+}
+
+.ai-shortcut-prompt__preview {
+  max-height: 200rpx;
+  color: var(--kratos-color-text);
+}
+
+.ai-shortcut-prompt__text {
+  color: inherit;
+  font-size: 24rpx;
+  line-height: 36rpx;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+</style>

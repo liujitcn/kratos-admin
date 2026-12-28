@@ -13,6 +13,9 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import test from 'node:test'
+import { pathToFileURL } from 'node:url'
+import webpack from 'webpack'
+import { buildModule, KratosWeixinPackagePlugin } from '../dist/build.mjs'
 
 const workspaceRoot = resolve(import.meta.dirname, '../../..')
 const runner = resolve(workspaceRoot, 'packages/core/dist/runner.mjs')
@@ -118,20 +121,31 @@ test('runner 准备类型检查后由清理模式恢复页面事务', () => {
   }
 })
 
-test('并行 runner 共享页面装配并在最后一个进程退出后恢复', async () => {
-  const fixture = createRunnerFixture()
+test('H5 和微信共享装配，微信仅优化未被宿主或模块覆盖的默认图，最后退出时恢复', async () => {
+  const fixture = createRunnerFixture({ includeCore: true })
+  write(resolve(fixture.inputDir, 'static/images/avatar.png'), 'host')
+  write(resolve(fixture.hostRoot, 'node_modules/@fixture/two/src/static/images/center_bg.png'), 'module')
   const firstSnapshot = resolve(fixture.root, 'first-snapshot.json')
   const secondSnapshot = resolve(fixture.root, 'second-snapshot.json')
   const first = runFixtureAsync(fixture, {
-    delay: '5000',
+    delay: '30000',
     snapshotFile: firstSnapshot,
   })
   let second
   try {
-    await waitForFile(fixture.transactionFile)
-    second = runFixtureAsync(fixture, { snapshotFile: secondSnapshot })
+    await waitForFile(firstSnapshot)
+    second = runFixtureAsync(fixture, { type: 'weapp', snapshotFile: secondSnapshot })
     const secondResult = await waitForExit(second)
     assert.equal(secondResult.status, 0, secondResult.stderr)
+    assert.deepEqual(JSON.parse(readFileSync(firstSnapshot)).coreStatic, [])
+    assert.deepEqual(JSON.parse(readFileSync(secondSnapshot)).coreStatic, [
+      'static/images/logo_icon.png',
+      'static/images/navigator_bg.png',
+    ])
+    assert.deepEqual(
+      readFileSync(resolve(fixture.inputDir, 'static/images/logo_icon.png')),
+      readFileSync(resolve(buildModule.root, 'src/static/images/logo_icon.png')),
+    )
     assert.ok(existsSync(fixture.transactionFile))
     assert.notEqual(readFileSync(fixture.appConfigFile, 'utf8'), fixture.originalAppConfig)
 
@@ -169,7 +183,69 @@ test('runner 按模式和平台隔离产物目录，并保留自定义目录', (
   }
 })
 
-function createRunnerFixture() {
+test('微信编译保留字面路径引用的背景与同名业务资源，只替换默认图并启用按需加载', async () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'kratos-weixin-'))
+  const previous = process.env.KRATOS_TARO_CORE_STATIC
+  const read = (path) => readFileSync(resolve(buildModule.root, 'src', path))
+  const images = ['avatar.png', 'logo_icon.png', 'center_bg.png', 'navigator_bg.png']
+  try {
+    process.env.KRATOS_TARO_CORE_STATIC = JSON.stringify(
+      images.map((image) => `static/images/${image}`),
+    )
+    await new Promise((done, reject) => {
+      webpack(
+        {
+          mode: 'production',
+          entry: {},
+          output: { path: root },
+          plugins: [
+            new KratosWeixinPackagePlugin(),
+            (compiler) => {
+              compiler.hooks.thisCompilation.tap('fixture', (compilation) => {
+                const { RawSource } = webpack.sources
+                compilation.emitAsset('app.json', new RawSource('{"pages":["pages/home"]}'))
+                compilation.emitAsset('pages/home.wxml', new RawSource('<image src="/static/images/navigator_bg.png" />'))
+                for (const image of images) {
+                  const path = `static/images/${image}`
+                  compilation.emitAsset(path, new RawSource(read(path)), {
+                    copied: image.endsWith('_bg.png'),
+                  })
+                }
+                compilation.emitAsset('business/avatar.png', new RawSource('custom'))
+              })
+            },
+          ],
+        },
+        (error, stats) => {
+          if (error) reject(error)
+          else if (stats.hasErrors()) reject(new Error(stats.toString()))
+          else done()
+        },
+      )
+    })
+    assert.deepEqual(JSON.parse(readFileSync(resolve(root, 'app.json'))), {
+      pages: ['pages/home'],
+      lazyCodeLoading: 'requiredComponents',
+    })
+    for (const name of ['avatar.png', 'logo_icon.png']) {
+      const image = readFileSync(resolve(root, 'static/images', name))
+      assert.deepEqual(image, read(`static-weixin/images/${name}`))
+      assert.ok(image.length < read(`static/images/${name}`).length)
+    }
+    assert.equal(existsSync(resolve(root, 'static/images/center_bg.png')), false)
+    assert.deepEqual(
+      readFileSync(resolve(root, 'static/images/navigator_bg.png')),
+      read('static/images/navigator_bg.png'),
+    )
+    assert.equal(readFileSync(resolve(root, 'business/avatar.png'), 'utf8'), 'custom')
+  } finally {
+    if (previous === undefined) delete process.env.KRATOS_TARO_CORE_STATIC
+    else process.env.KRATOS_TARO_CORE_STATIC = previous
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+function createRunnerFixture({ includeCore = false } = {}) {
   const root = realpathSync(mkdtempSync(resolve(tmpdir(), 'kratos-taro-runner-')))
   const hostRoot = resolve(root, 'app')
   const inputDir = resolve(hostRoot, 'src')
@@ -184,9 +260,18 @@ function createRunnerFixture() {
     resolve(inputDir, 'app.config.base.json'),
     '{"pages":["pages/bootstrap/index"],"window":{},"tabBar":{"custom":true,"list":[{"pagePath":"pages/index/index","text":""},{"pagePath":"pages/my/my","text":""}]}}\n',
   )
+  if (includeCore) {
+    const core = createFixtureModule(hostRoot, '@fixture/core', 'core', {})
+    const build = pathToFileURL(resolve(buildModule.root, 'dist/build.mjs'))
+    write(resolve(core, 'dist/build.mjs'), `export { buildModule } from '${build}'`)
+  }
   write(
     resolve(inputDir, 'module-manifest.ts'),
-    "import { firstModule } from '@fixture/one'\nimport secondModule from '@fixture/two'\nexport const moduleManifest = [firstModule, secondModule]\n",
+    `${includeCore ? "import core from '@fixture/core'" : ''}
+import { firstModule } from '@fixture/one'
+import secondModule from '@fixture/two'
+export const moduleManifest = [${includeCore ? 'core, ' : ''}firstModule, secondModule]
+`,
   )
   write(resolve(inputDir, 'static/host.txt'), 'host')
 
@@ -232,6 +317,7 @@ writeFileSync(process.env.KRATOS_RUNNER_SNAPSHOT, JSON.stringify({
   detailWrapper: read('src/pagesMember/orders/detail.tsx'),
   sharedStatic: read('src/static/shared.txt'),
   hostStatic: read('src/static/host.txt'),
+  coreStatic: JSON.parse(process.env.KRATOS_TARO_CORE_STATIC),
   outputRoot: process.env.KRATOS_TARO_OUTPUT_ROOT,
 }))
 const delay = Number(process.env.KRATOS_RUNNER_DELAY_MS || 0)
@@ -320,7 +406,7 @@ function waitForExit(child) {
 }
 
 async function waitForFile(file) {
-  const deadline = Date.now() + 2000
+  const deadline = Date.now() + 30_000
   while (!existsSync(file)) {
     if (Date.now() >= deadline) throw new Error(`等待文件超时：${file}`)
     await new Promise((complete) => setTimeout(complete, 10))

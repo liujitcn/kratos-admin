@@ -30,6 +30,7 @@ CLI 直接由 `src/index.mjs` 生成文件，不依赖外部模板目录。
 - core、system 和本地模块的 core 依赖版本统一跟随当前 CLI 包版本。
 - 固定 uni-app x、Vite 和 Vue 编译链版本，避免 `latest` 依赖漂移导致脚手架无法启动。
 - 生成 H5 环境配置、uni-app x 页面生成器、prepare:x 入口和独立 workspace 的 core/system 源码别名。
+- 生成的微信宿主默认开启按需加载和 JS、WXML、WXSS 压缩，分包和图片优化由 core 的 `createKratosUniPlugin()` 提供。
 - 生成空的生产环境 API 配置，生产构建前必须填写实际后端地址。
 - 生成的宿主在登录、退出和静默退出后重新加载当前身份的导航配置。
 - 为 workspace 根目录、`apps/uni-app` 和每个本地模块生成同级 `README.md`；每个包含

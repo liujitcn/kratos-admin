@@ -9,7 +9,9 @@
     "enhance": false,
     "compileHotReLoad": false,
     "postcss": false,
-    "minified": true
+    "minified": true,
+    "minifyWXML": true,
+    "minifyWXSS": true
   },
   "compileType": "miniprogram"
 }

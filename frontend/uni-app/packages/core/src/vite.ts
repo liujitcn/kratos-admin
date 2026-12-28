@@ -1,9 +1,10 @@
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import uniPlugin from '@dcloudio/vite-plugin-uni'
 import { defineConfig, loadEnv } from 'vite'
 import type { ConfigEnv, Plugin, UserConfig } from 'vite'
 import { viteMessage } from './vite-messages.js'
+import { createWeixinPackagePlugin } from './weixin-package.js'
 
 export { defineConfig, loadEnv, viteMessage }
 export type { ConfigEnv, UserConfig } from 'vite'
@@ -17,10 +18,7 @@ export type { ConfigEnv, UserConfig } from 'vite'
  */
 function createStyleIsolationPlugin(): Plugin | undefined {
   const outDir = process.env.UNI_OUTPUT_DIR
-  // 只处理微信小程序产物；H5/App 的输出目录不走该后处理。
-  if (!outDir || !outDir.includes('mp-weixin')) {
-    return undefined
-  }
+  if (!outDir) return undefined
   const patchJson = (file: string): boolean => {
     let data: Record<string, unknown>
     try {
@@ -71,12 +69,13 @@ export function createKratosUniPlugin(): Plugin | Plugin[] {
     typeof uniPlugin === 'function'
       ? uniPlugin
       : (uniPlugin as unknown as { default: typeof uniPlugin }).default
+  if (process.env.UNI_PLATFORM !== 'mp-weixin') return createPlugin()
+  // uni:copy 用绝对路径过滤文件，传入相对目录会漏掉运行时引用的底栏图标。
+  const appRoot = resolve(process.env.UNI_INPUT_DIR || '.')
+  process.env.UNI_INPUT_DIR = appRoot
   const uni = createPlugin()
-  const styleIsolation = createStyleIsolationPlugin()
-  if (!styleIsolation) {
-    return uni
-  }
-  // uni 官方插件可能返回插件数组，统一拍平后追加产物后处理插件。
   const list = Array.isArray(uni) ? uni : [uni]
-  return [...list, styleIsolation]
+  const styleIsolation = createStyleIsolationPlugin()
+  if (styleIsolation) list.push(styleIsolation)
+  return [createWeixinPackagePlugin(appRoot), ...list]
 }

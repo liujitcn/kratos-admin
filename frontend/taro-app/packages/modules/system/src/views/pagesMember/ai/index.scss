@@ -81,6 +81,73 @@ page {
   line-height: 1.65;
 }
 
+.ai-shortcut-prompt {
+  color: var(--kratos-color-on-primary);
+}
+
+.ai-shortcut-prompt.is-draft {
+  margin: 0 0 12px;
+  padding: 8px 16px;
+  border-radius: var(--kratos-page-radius);
+  background: var(--kratos-color-primary-soft);
+  color: var(--kratos-color-primary);
+}
+
+.ai-shortcut-prompt__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ai-shortcut-prompt__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ai-shortcut-prompt__title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 26px;
+  font-weight: 500;
+}
+
+.ai-shortcut-prompt__action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 28px;
+
+  &::after {
+    border: none;
+  }
+}
+
+.ai-shortcut-prompt__remove {
+  margin-left: auto;
+}
+
+.ai-shortcut-prompt__preview {
+  max-height: 200px;
+  color: var(--kratos-color-text);
+}
+
+.ai-shortcut-prompt__text {
+  color: inherit;
+  font-size: 24px;
+  line-height: 36px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .reply-meta {
   display: flex;
   align-items: center;

@@ -11687,6 +11687,9 @@ components:
                 content:
                     type: string
                     description: 內容正文
+                shortcut_prompt:
+                    type: string
+                    description: 傳送時的快捷提問提示詞
             description: AI 助手輸入內容
         base.v1.AiKnowledgeOption:
             type: object
@@ -13926,6 +13929,9 @@ components:
                     items:
                         type: string
                     description: 所選知識庫ID列表；非空時檢索注入上下文
+                shortcut_key:
+                    type: string
+                    description: 快捷提問標識，訊息首行為標題，其餘為補充內容
             description: AI 助手訊息傳送請求
         base.v1.SendAiMessageResponse:
             type: object

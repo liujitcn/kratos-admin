@@ -270,30 +270,10 @@
   box-sizing: border-box;
 }
 .k-lg-logo {
-  position: relative;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
+  display: block;
   width: 148rpx;
   height: 148rpx;
   margin: 0 auto;
-  border-radius: var(--kratos-page-radius);
-  background: linear-gradient(135deg, var(--kratos-color-primary-deep), var(--kratos-color-info));
-  color: var(--kratos-color-on-primary);
-  font-size: 48rpx;
-  font-weight: 800;
-  box-shadow: var(--kratos-glow);
-}
-.k-lg-logo__ring {
-  position: absolute;
-  top: -12rpx;
-  right: -12rpx;
-  bottom: -12rpx;
-  left: -12rpx;
-  border: 1px solid var(--kratos-color-border-accent);
-  border-radius: var(--kratos-page-radius);
-  opacity: 0.55;
 }
 .k-lg-title {
   margin-top: 32rpx;

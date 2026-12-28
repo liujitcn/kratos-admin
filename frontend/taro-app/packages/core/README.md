@@ -84,6 +84,23 @@ const combinedAction: KratosNavBarAction = { icon: 'history', label: '历史', d
 
 runner 支持命名导入和默认导入的模块，后注册模块可以覆盖相同物理路由。页面私有 `components` 不会成为路由，模块 static 会先合并到宿主再由 Taro 编译。H5 下，runner 根据页面 `navigationStyle` 和 `navigationBar*` 配置生成默认顶部导航栏；微信小程序继续使用原生导航栏。构建失败、正常退出和收到终止信号时都会执行恢复；传入 `--prepare-only` 时只装配页面供类型检查使用，配合 `--cleanup-only` 在检查结束后恢复，不启动 Taro 编译。
 
+## 微信小程序构建
+
+新脚手架已接入。已有项目升级 core 后，确认 workspace 已提供 Webpack 5（`^5.91.0`），继续使用 `@liujitcn/kratos-taro-app-core/runner` 和原有 `src/static` 别名与复制规则。在宿主 `config/index.ts` 从 `@liujitcn/kratos-taro-app-core/build` 导入 `KratosWeixinPackagePlugin`，将以下配置合入原 `mini`，保留其他 Webpack 配置：
+
+```ts
+mini: {
+  optimizeMainPackage: { enable: true },
+  webpackChain(chain) {
+    if (process.env.TARO_ENV === 'weapp') chain.plugin('kratos-weixin').use(KratosWeixinPackagePlugin)
+  },
+},
+```
+
+在 `project.config.json` 的 `setting` 中将 `minified`、`minifyWXML`、`minifyWXSS` 设为 `true`。Taro 负责按引用拆分分包；插件默认设置 `lazyCodeLoading: 'requiredComponents'`，不覆盖已有值。
+
+runner 通过内部变量 `KRATOS_TARO_CORE_STATIC` 传递未被宿主或模块覆盖的默认图片路径，无需手动配置。微信编译时将 `static/images/avatar.png` 和 `logo_icon.png` 原位替换为包内 `src/static-weixin/images` 的轻量图，不需要图片处理依赖，也不改 H5 共用的临时文件。`center_bg.png`、`navigator_bg.png` 仅在由 core 提供、只被复制且编译后的 JS、JSON、WXML、WXSS、WXS 中均没有文件名字面引用时省略；需要它们的页面请从 `@liujitcn/kratos-taro-app-core/static/images/...` 静态导入，不要拼接运行时路径。动态底栏图标保留。
+
 ## 验证
 
 ```bash

@@ -41,6 +41,26 @@
       </li>
     </ul>
 
+    <div v-if="draftValue.shortcut" class="chat-composer__shortcut">
+      <details v-if="draftValue.shortcut.prompt" :key="draftValue.shortcut.key">
+        <summary :aria-label="`${draftValue.shortcut.title} ${t('system.ai.chat.shortcut.details')}`">
+          <strong>{{ draftValue.shortcut.title }}</strong>
+          <ChevronDown :size="16" aria-hidden="true" />
+        </summary>
+        <div class="chat-composer__prompt">{{ draftValue.shortcut.prompt }}</div>
+      </details>
+      <strong v-else>{{ draftValue.shortcut.title }}</strong>
+      <button
+        type="button"
+        class="chat-composer__icon-button"
+        :disabled="sending"
+        :aria-label="t('system.ai.chat.shortcut.remove')"
+        :title="t('system.ai.chat.shortcut.remove')"
+        @click="removeShortcut"
+      >
+        <X :size="14" aria-hidden="true" />
+      </button>
+    </div>
     <div class="chat-composer__editor">
       <textarea
         ref="inputRef"
@@ -49,8 +69,8 @@
         rows="1"
         :disabled="sending"
         :readonly="recording"
-        :aria-label="t('system.ai.chat.placeholder.input')"
-        :placeholder="t('system.ai.chat.placeholder.input')"
+        :aria-label="inputPlaceholder"
+        :placeholder="inputPlaceholder"
         @keydown.enter="handleEnter"
         @paste="handlePaste"
       />
@@ -253,6 +273,9 @@ const authStore = useAuthStore();
 const aiKnowledgeRoute = computed(() => authStore.flatMenuListGet.find(item => item.name === "AiKnowledge" && item.path));
 const emptyDraft: SubmitPayload = { text: "", attachments: [] };
 const draftValue = shallowRef(props.draft ?? emptyDraft);
+const inputPlaceholder = computed(() =>
+  t(draftValue.value.shortcut ? "system.ai.chat.shortcut.supplement" : "system.ai.chat.placeholder.input")
+);
 const inputText = computed({
   get: () => draftValue.value.text,
   set: text => updateDraft({ ...draftValue.value, text })
@@ -295,7 +318,7 @@ const actionHintText = computed(() => {
 });
 const canSubmit = computed(() =>
   !props.sending && !props.blockedReason && !recording.value && !uploads.value.length &&
-  (Boolean(inputText.value.trim()) || Boolean(draftValue.value.attachments.length))
+  (Boolean(draftValue.value.shortcut) || Boolean(inputText.value.trim()) || Boolean(draftValue.value.attachments.length))
 );
 const knowledgeLabel = computed(() => {
   if (props.knowledgeIds.length === 1) {
@@ -336,18 +359,27 @@ function handlePrimaryAction() {
   submit();
 }
 
-/** 提交文本或单独附件，等待会话接受后更新草稿。 */
+/** 快捷提问只提交标题和补充文字，提示词由服务端按入口解析。 */
 function submit() {
   if (!canSubmit.value) return;
+  const { shortcut, attachments } = draftValue.value;
+  const text = inputText.value.trim();
   emit("submit", {
-    text: inputText.value.trim() || t("system.ai.chat.value.analyze_attachments"),
-    attachments: [...draftValue.value.attachments]
+    text: shortcut ? shortcut.title + (text ? `\n${text}` : "") : text || t("system.ai.chat.value.analyze_attachments"),
+    shortcut,
+    attachments: [...attachments]
   });
 }
 
-/** 清空文本并返回输入框，保留已选附件。 */
+/** 移除快捷入口，保留用户输入和附件。 */
+function removeShortcut() {
+  updateDraft({ ...draftValue.value, shortcut: undefined });
+  focus();
+}
+
+/** 清空文字和快捷选择，保留已选附件。 */
 function clearText() {
-  inputText.value = "";
+  updateDraft({ text: "", attachments: draftValue.value.attachments });
   focus();
 }
 
@@ -540,6 +572,56 @@ function removeAttachment(attachment: AiAttachment) {
       font-size: inherit;
     }
   }
+}
+
+.chat-composer__shortcut {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 3px 3px 3px 10px;
+  background: var(--el-color-primary-light-9);
+  border-radius: var(--admin-page-radius);
+  font-size: 14px;
+  line-height: 30px;
+  overflow-wrap: anywhere;
+
+  > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    color: var(--el-color-primary);
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  strong {
+    color: var(--admin-page-text-primary);
+  }
+
+  svg {
+    flex-shrink: 0;
+  }
+
+  details:not([open]) svg {
+    transform: rotate(-90deg);
+  }
+}
+
+.chat-composer__prompt {
+  max-height: min(22vh, 180px);
+  overflow: auto;
+  white-space: pre-wrap;
+  color: var(--admin-page-text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 .chat-composer__editor {

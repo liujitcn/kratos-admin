@@ -61,6 +61,7 @@ export function useAiChatStream(options: AiChatStreamOptions) {
         {
           session_id: sessionID,
           content: payload.text,
+          shortcut_key: payload.shortcut?.key,
           provider_id: request.providerID,
           model_name: request.modelName,
           knowledge_base_ids: request.knowledgeBaseIDs,

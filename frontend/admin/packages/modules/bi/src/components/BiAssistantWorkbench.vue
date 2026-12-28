@@ -1256,8 +1256,8 @@ async function handleMessageAction(payload: { action: ChatMessageAction; item: C
     }
     if (action !== "retry") return;
     if (item.localOnly) {
-      if (item.role !== "user") return;
-      const accepted = await sendMessage({ text: item.content, attachments: item.attachments ?? [], action: item.localAction });
+      if (item.role !== "user" || !item.localPayload) return;
+      const accepted = await sendMessage(item.localPayload);
       if (accepted) {
         messages.value[id] = (messages.value[id] ?? []).filter(message => message.key !== item.key);
         delete drafts.value[id];

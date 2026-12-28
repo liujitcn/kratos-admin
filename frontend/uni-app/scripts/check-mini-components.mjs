@@ -10,16 +10,28 @@ const app = JSON.parse(readFileSync(resolve(outputRoot, 'app.json'), 'utf8'))
 const violations = []
 let checked = 0
 
+const memberRoot = resolve(outputRoot, 'pagesMember')
+for (const icon of readdirSync(resolve(workspaceRoot, 'packages/core/src/static/tabs'))) {
+  if (!existsSync(resolve(outputRoot, 'static/tabs', icon)))
+    violations.push(`底栏图标缺失：${icon}`)
+}
+for (const name of ['avatar.png', 'logo_icon.png']) {
+  const file = resolve(outputRoot, 'static/images', name)
+  const expected = readFileSync(
+    resolve(workspaceRoot, 'packages/core/src/static-weixin/images', name),
+  )
+  if (!existsSync(file) || !expected.equals(readFileSync(file)))
+    violations.push(`微信轻量图缺失：${name}`)
+}
 for (const templateFile of collectTemplates(outputRoot)) {
   const template = readFileSync(templateFile, 'utf8')
   const tags = new Set([...template.matchAll(/<(kratos-[\w-]+)\b/g)].map((match) => match[1]))
-  if (!tags.size) continue
   const configFile = templateFile.replace(/\.wxml$/, '.json')
   if (!existsSync(configFile)) continue
   const config = JSON.parse(readFileSync(configFile, 'utf8'))
   const components = { ...app.usingComponents, ...config.usingComponents }
-  for (const tag of tags) {
-    checked++
+  const member = !relative(memberRoot, templateFile).startsWith('..')
+  for (const tag of new Set([...tags, ...Object.keys(components)])) {
     const target = components[tag]
     if (!target) {
       violations.push(`${relative(outputRoot, templateFile)}: ${tag} 未注册到 usingComponents`)
@@ -28,6 +40,18 @@ for (const templateFile of collectTemplates(outputRoot)) {
     const componentPath = target.startsWith('/')
       ? resolve(outputRoot, target.slice(1))
       : resolve(dirname(templateFile), target)
+    const inMember = !relative(memberRoot, componentPath).startsWith('..')
+    if (!member && inMember)
+      violations.push(`${relative(outputRoot, templateFile)}: 主包不能引用分包组件 ${tag}`)
+    if (
+      member &&
+      !inMember &&
+      ['kratos-page', 'kratos-settings-page', 'mfa-manage-dialog'].includes(tag)
+    ) {
+      violations.push(`${relative(outputRoot, templateFile)}: ${tag} 未进入会员分包`)
+    }
+    if (!tags.has(tag)) continue
+    checked++
     if (
       !componentOutputExists(outputRoot, componentPath, '.wxml') ||
       !componentOutputExists(outputRoot, componentPath, '.json')

@@ -11687,6 +11687,9 @@ components:
                 content:
                     type: string
                     description: content body
+                shortcut_prompt:
+                    type: string
+                    description: Shortcut prompt at the time of sending
             description: AI assistant input content
         base.v1.AiKnowledgeOption:
             type: object
@@ -13926,6 +13929,9 @@ components:
                     items:
                         type: string
                     description: Selected knowledge base IDs; non-empty enables retrieval context injection
+                shortcut_key:
+                    type: string
+                    description: Shortcut key. The first line is the title, followed by any additional text.
             description: AI assistant message Send request
         base.v1.SendAiMessageResponse:
             type: object

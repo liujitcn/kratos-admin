@@ -171,6 +171,8 @@ export interface AiInputContent {
   kind: string;
   /** 内容正文 */
   content: string;
+  /** 发送时的快捷提问提示词 */
+  shortcut_prompt?: string | undefined;
 }
 
 /** AI 助手输出内容 */

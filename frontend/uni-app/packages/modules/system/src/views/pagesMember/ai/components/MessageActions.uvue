@@ -1,0 +1,115 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from '@liujitcn/kratos-uni-app-core'
+import { useThemeStore } from '@liujitcn/kratos-uni-app-core/stores'
+import { messageActionIcon } from '../messageActionIcon'
+import type { MessageAction } from '../messageActions'
+
+const props = defineProps<{
+  actions: MessageAction[]
+  disabled: boolean
+  speaking: boolean
+  user: boolean
+}>()
+const emit = defineEmits<{ action: [action: MessageAction] }>()
+const { t } = useI18n()
+const theme = useThemeStore()
+const buttons = computed(() => {
+  const color = props.user ? theme.colors.onPrimary : theme.colors.aiTextMuted
+  return props.actions.map((action) => {
+    const icon = action === 'speak' && props.speaking ? 'stop_speaking' : action
+    return {
+      action,
+      label: t(`system.ai.action.${icon}`),
+      src: messageActionIcon(icon, color),
+      disabled: props.disabled && action !== 'copy' && icon !== 'stop_speaking',
+    }
+  })
+})
+</script>
+
+<template>
+  <view v-if="buttons.length" class="ai-message-actions">
+    <view v-for="button in buttons" :key="button.action" class="ai-message-action-wrap">
+      <button
+        class="ai-message-action"
+        :aria-label="button.label"
+        :disabled="button.disabled"
+        @tap.stop="emit('action', button.action)"
+        @longpress.stop
+      >
+        <image class="ai-message-action-icon" :src="button.src" mode="aspectFit" />
+      </button>
+      <!-- #ifdef H5 -->
+      <text class="ai-message-action-tip" aria-hidden="true">{{ button.label }}</text>
+      <!-- #endif -->
+    </view>
+  </view>
+</template>
+
+<style lang="scss" scoped>
+.ai-message-actions {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 4rpx;
+  margin: 10rpx -10rpx -10rpx;
+}
+.ai-message-action-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+.ai-message-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64rpx;
+  height: 64rpx;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 14rpx;
+  background: transparent;
+  color: inherit;
+}
+.ai-message-action::after {
+  border: none;
+}
+.ai-message-action[disabled] {
+  opacity: 0.45;
+}
+.ai-message-action-icon {
+  width: 34rpx;
+  height: 34rpx;
+}
+/* #ifdef H5 */
+.ai-message-action-tip {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  bottom: calc(100% + 6rpx);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8rpx 14rpx;
+  border-radius: 10rpx;
+  background: var(--kratos-color-text);
+  color: var(--kratos-color-surface);
+  font-size: 24rpx;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .ai-message-action-wrap:hover .ai-message-action-tip {
+    display: block;
+  }
+  .ai-message-action-wrap:hover .ai-message-action {
+    background: var(--kratos-color-primary-soft);
+  }
+}
+.ai-message-action:focus-visible + .ai-message-action-tip {
+  display: block;
+}
+/* #endif */
+</style>

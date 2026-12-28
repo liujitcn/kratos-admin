@@ -108,7 +108,6 @@ import { defAiMemoryService } from "@liujitcn/kratos-admin-system/api/base/v1/ai
 import { serializeRememberedContent } from "@liujitcn/kratos-admin-system/components/ai/memory";
 import type { AiAction } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_message";
 import type { AiSession } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_session";
-import type { AiShortcut } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_tool";
 import { AiMessageStatus } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_session";
 import { Terminal } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_tool";
 import AiFlowBlocks from "@liujitcn/kratos-admin-system/components/ai/AiFlowBlocks.vue";
@@ -538,30 +537,14 @@ async function handleRetryMessage(item: ChatMessageItem) {
   }
 }
 
-/** 从本地失败气泡还原可重新提交的输入内容。 */
+/** 使用失败轮次的提交快照重试，不读取当前草稿或重新解析快捷入口。 */
 function resolveLocalRetryPayload(item: ChatMessageItem): SubmitPayload | undefined {
-  if (item.role === "user") {
-    return {
-      text: String(item.content ?? ""),
-      attachments: item.attachments ?? [],
-      action: item.localAction
-    };
-  }
+  if (item.role === "user") return item.localPayload;
 
   const sortedList = sortMessages(messages.value[activeSessionID.value] ?? []);
   const targetIndex = sortedList.findIndex(message => resolveMessageBubbleKey(message) === resolveMessageBubbleKey(item));
-  const endIndex = targetIndex >= 0 ? targetIndex - 1 : sortedList.length - 1;
-  for (let index = endIndex; index >= 0; index--) {
-    const message = sortedList[index];
-    if (message.localOnly && message.role === "user") {
-      return {
-        text: String(message.content ?? ""),
-        attachments: message.attachments ?? [],
-        action: message.localAction
-      };
-    }
-  }
-  return undefined;
+  if (targetIndex < 0) return undefined;
+  return sortedList.slice(0, targetIndex).findLast(message => message.role === "user")?.localPayload;
 }
 
 /** 从当前消息处创建一个新的持久化分支会话。 */
@@ -701,7 +684,7 @@ async function loadAiShortcuts() {
       defAiModelService.ListAiProviderModelOptions({}),
       defAiKnowledgeService.ListAiKnowledgeOptions({})
     ]);
-    starterShortcuts.value = normalizeStarterShortcuts(response.shortcuts);
+    starterShortcuts.value = response.shortcuts ?? [];
     modelProviders.value = providerResponse.providers ?? [];
     knowledgeOptions.value = knowledgeResponse.options ?? [];
     // 知识库可能已被删除，剔除无效选择。
@@ -860,21 +843,6 @@ function buildBranchSessionTitle(item: ChatMessageItem) {
   return t("system.ai.chat.value.branch_title", {
     title: content.slice(0, 18) || t("system.ai.chat.value.new_conversation")
   });
-}
-
-/** 归一化快捷入口，保证空态展示稳定排序。 */
-function normalizeStarterShortcuts(list?: AiShortcut[] | null) {
-  return [...(list ?? [])]
-    .filter(item => Boolean(item?.key && (item.title || item.prompt)))
-    .map(item => ({
-      ...item,
-      title: item.title || item.prompt,
-      prompt: item.prompt || item.title,
-      required_tools: Array.isArray(item.required_tools) ? item.required_tools : [],
-      sort: Number(item.sort || 0),
-      group: String((item as AiShortcut & { group?: string }).group ?? "")
-    }))
-    .sort((left, right) => left.sort - right.sort);
 }
 
 /** 按聊天会话或自动化所需的工具能力读取目录与明确账号。 */

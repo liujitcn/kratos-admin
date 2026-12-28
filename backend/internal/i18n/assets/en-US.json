@@ -4379,6 +4379,9 @@
   "legacy.error.b4cbec7743df4bac": {
     "other": "Failed to read login policy"
   },
+  "legacy.error.b4d0a0906dd67fba": {
+    "other": "Shortcut questions cannot be edited after sending."
+  },
   "legacy.error.b4d563372fcfa9f9": {
     "other": "Failed to execute archive restore"
   },

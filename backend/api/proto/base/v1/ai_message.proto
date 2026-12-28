@@ -118,6 +118,8 @@ message SendAiMessageRequest {
   string model_name = 6 [(gnostic.openapi.v3.property) = {description: "所选模型名称"}]; // 所选模型名称
 
   repeated int64 knowledge_base_ids = 7 [(gnostic.openapi.v3.property) = {description: "所选知识库ID列表；非空时检索注入上下文"}]; // 所选知识库ID列表
+
+  optional string shortcut_key = 8 [(gnostic.openapi.v3.property) = {description: "快捷提问标识，消息首行为标题，其余为补充内容"}, (buf.validate.field).string = {max_len: 256}]; // 快捷提问标识，消息首行为标题，其余为补充内容
 }
 
 // AI 助手失败消息重试请求

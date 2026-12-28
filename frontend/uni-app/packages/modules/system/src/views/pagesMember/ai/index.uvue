@@ -20,9 +20,17 @@ import { Terminal } from '../../../rpc/base/v1/ai_tool'
 import { uploadFile } from '@liujitcn/kratos-uni-app-core/utils/file'
 import { isAuthExpiredError } from '@liujitcn/kratos-uni-app-core/utils/http'
 import Composer from './components/Composer.uvue'
+import ShortcutPrompt from './components/ShortcutPrompt.uvue'
 import SessionDrawer from './components/SessionDrawer.uvue'
 import WorkspacePanel from './components/WorkspacePanel.uvue'
 import DetailsSheet from './components/DetailsSheet.uvue'
+import MessageActions from './components/MessageActions.uvue'
+import {
+  createMessageSpeech,
+  type MessageAction,
+  requestMessageAction,
+  resolveMessageActions,
+} from './messageActions'
 import { type AiWorkspaceHandle, type AiWorkspaceView, workspaceTimestamp } from './workspace'
 import { openAiWorkspaceFile } from '../../../api/base/v1/ai_file'
 import { parseAiResultParams } from './resultLink'
@@ -64,6 +72,9 @@ type ChatMessageItem = AiMessage & {
   streamKey?: string
 }
 
+/** 快捷方式、补充文本和附件共同组成一份会话草稿。 */
+type ChatDraft = { text: string; attachments: AiAttachment[]; shortcut?: AiShortcut }
+
 type AttachmentUpload = {
   path: string
   name: string
@@ -102,8 +113,13 @@ const drawerTopPadding = `${safeAreaTop + 12}px`
 const activeFunction = ref<AiWorkspaceView>('chat')
 const workspacePanel = ref<AiWorkspaceHandle>()
 const workspaceTitle = ref('system.ai.workspace.automations')
-const replyMenu = ref<ChatMessageItem>()
-const replyDetails = ref(false)
+const replyKey = ref('')
+const replyMode = ref<'menu' | 'info' | 'edit'>('menu')
+const editingContent = ref('')
+const speech = createMessageSpeech()
+const speakingKey = ref('')
+const messageTasks = ref<Record<string, { generatingID?: string }>>({})
+let sessionRevision = 0
 const attachmentText = ref<{ name: string; content: string }>()
 const expandedTools = ref('')
 const pageVisible = ref(true)
@@ -111,8 +127,9 @@ const pendingCount = ref(0)
 const currentRun = ref<AiAutomationRun>()
 let resultRefreshTimer: ReturnType<typeof setInterval> | undefined
 const showSessionDrawer = ref(false)
+const showShortcuts = ref(false)
 const activeSessionID = ref('')
-const inputText = ref('')
+const draft = ref<ChatDraft>({ text: '', attachments: [] })
 const isRecording = ref(false)
 const starterPromptGroupIndex = ref(0)
 const sessionKeyword = ref('')
@@ -124,7 +141,6 @@ const sendingSessionMap = ref<Record<string, boolean>>({})
 const chatBottomAnchor = ref('')
 const sessions = ref<AiSession[]>([])
 const messages = ref<Record<string, ChatMessageItem[]>>({})
-const selectedAttachments = ref<AiAttachment[]>([])
 const modelProviders = ref<AiProviderModelOption[]>([])
 const selectedProviderId = ref(0)
 const selectedModelName = ref('')
@@ -134,46 +150,7 @@ const runningStreamTaskMap = new Map<string, StreamTask>()
 const pendingDeltaMap = new Map<string, AiStreamPayload>()
 let pendingDeltaTimer = 0
 
-/** 构建本地默认快捷指令，作为远端快捷入口加载前的兜底文案。 */
-const createStarterShortcuts = (): AiShortcut[] => [
-  {
-    key: 'summarize',
-    title: t('system.ai.prompt.summary'),
-    prompt: t('system.ai.prompt.summary_content'),
-    action: undefined,
-    required_tools: [],
-    sort: 1,
-    group: t('system.ai.text_assistant'),
-  },
-  {
-    key: 'rewrite',
-    title: t('system.ai.prompt.optimize'),
-    prompt: t('system.ai.prompt.optimize_content'),
-    action: undefined,
-    required_tools: [],
-    sort: 2,
-    group: t('system.ai.text_assistant'),
-  },
-  {
-    key: 'plan',
-    title: t('system.ai.prompt.plan'),
-    prompt: t('system.ai.prompt.plan_content'),
-    action: undefined,
-    required_tools: [],
-    sort: 3,
-    group: t('system.ai.efficiency_assistant'),
-  },
-  {
-    key: 'ideas',
-    title: t('system.ai.prompt.idea'),
-    prompt: t('system.ai.prompt.idea_content'),
-    action: undefined,
-    required_tools: [],
-    sort: 4,
-    group: t('system.ai.efficiency_assistant'),
-  },
-]
-const starterShortcuts = ref<AiShortcut[]>(createStarterShortcuts())
+const starterShortcuts = ref<AiShortcut[]>([])
 
 const filteredSessions = computed(() => {
   const keyword = sessionKeyword.value.trim()
@@ -192,6 +169,11 @@ const currentSession = computed(() =>
 const currentSessionReadOnly = computed(() => Boolean(currentSession.value?.read_only))
 const hasMessages = computed(() => currentMessages.value.length > 0)
 const currentSessionSending = computed(() => isSessionSending(activeSessionID.value))
+const currentMessageTask = computed(() => messageTasks.value[activeSessionID.value])
+const messageActionsDisabled = computed(() =>
+  Boolean(loadingSessionID.value || currentMessageTask.value),
+)
+const replyMenu = computed(() => currentMessages.value.find((item) => item.key === replyKey.value))
 const starterPromptPageCount = computed(() => {
   return Math.max(1, Math.ceil(starterShortcuts.value.length / STARTER_PROMPT_PAGE_SIZE))
 })
@@ -226,18 +208,30 @@ const composerPlaceholder = computed(() => {
   if (uploadingAttachment.value) {
     return t('system.ai.attachment_uploading')
   }
+  if (draft.value.shortcut) return t('system.ai.placeholder.supplement')
   return hasMessages.value
     ? t('system.ai.placeholder.continue')
     : t('system.ai.placeholder.default')
 })
-const isSubmitDisabled = computed(
+const sendBlocked = computed(
   () =>
     currentSessionReadOnly.value ||
+    loadingSessions.value ||
+    !!loadingSessionID.value ||
     uploadingAttachment.value ||
     currentSessionSending.value ||
+    !!currentMessageTask.value ||
     isRecording.value ||
-    (!inputText.value.trim() && selectedAttachments.value.length === 0),
+    currentMessages.value.some(
+      (item) => item.status === AiMessageStatus.AI_MESSAGE_STATUS_WAITING_APPROVAL,
+    ),
 )
+const isSubmitDisabled = computed(
+  () =>
+    sendBlocked.value ||
+    (!draft.value.shortcut && !draft.value.text.trim() && !draft.value.attachments.length),
+)
+const shortcutsDisabled = computed(() => sendBlocked.value || loadingShortcuts.value)
 
 onLoad((options) => {
   void loadAiShortcuts()
@@ -268,6 +262,7 @@ onShow(() => {
 })
 onHide(() => {
   pageVisible.value = false
+  stopSpeaking()
   if (resultRefreshTimer) clearInterval(resultRefreshTimer)
 })
 
@@ -281,11 +276,22 @@ watch(
 )
 
 watch(locale, () => {
-  starterShortcuts.value = createStarterShortcuts()
   void loadAiShortcuts()
 })
 
+watch(
+  [activeSessionID, activeFunction],
+  () => {
+    sessionRevision++
+    stopSpeaking()
+    replyKey.value = ''
+    editingContent.value = ''
+  },
+  { flush: 'sync' },
+)
+
 onBeforeUnmount(() => {
+  stopSpeaking()
   if (resultRefreshTimer) clearInterval(resultRefreshTimer)
   cancelAllStreamTasks()
   clearPendingDelta()
@@ -327,42 +333,145 @@ const createSession = async () => {
   }
 }
 
-/** 复制消息内容到剪贴板、收起操作层并提示结果。 */
-const copyMessage = (item: ChatMessageItem) => {
-  replyMenu.value = undefined
-  uni.setClipboardData({
-    data: item.content,
-    success: () => uni.showToast({ icon: 'none', title: t('system.ai.copy_success') }),
-  })
+/** 统一停止朗读并复位当前气泡的播放状态。 */
+function stopSpeaking() {
+  speech.stop()
+  speakingKey.value = ''
 }
 
-/** 消息菜单仅提供复制和回复信息，不修改历史消息。 */
-const handleMessageAction = (item: ChatMessageItem) => {
-  replyMenu.value = item
-  replyDetails.value = false
+/** 图标栏、长按菜单和实际点击共享同一份可用操作。 */
+function messageActions(item: ChatMessageItem): MessageAction[] {
+  const generatingID = currentMessageTask.value?.generatingID
+  if (generatingID === item.messageID) return []
+  const actions = resolveMessageActions(
+    item,
+    currentMessages.value,
+    currentSessionReadOnly.value,
+    speech.supported,
+  )
+  return currentSessionSending.value || generatingID
+    ? actions.filter((action) => action === 'copy')
+    : actions
 }
 
-/** 发送输入框内容；只有附件没有文字时用占位文案代替正文。 */
-const handleSend = async () => {
-  if (isSubmitDisabled.value) {
+/** 与图标栏一致，等待请求期间仍可复制和停止正在播放的语音。 */
+function actionDisabled(action: MessageAction, item: ChatMessageItem) {
+  return messageActionsDisabled.value && action !== 'copy' && !(action === 'speak' && speakingKey.value === item.key)
+}
+
+/** 长按时只展开当前消息允许的操作。 */
+function openMessageMenu(item: ChatMessageItem) {
+  if (!messageActions(item).some((action) => !actionDisabled(action, item))) return
+  replyKey.value = item.key
+  replyMode.value = 'menu'
+}
+
+/** 分派消息操作，编辑使用独立文本，不占用会话输入草稿。 */
+async function handleMessageAction(action: MessageAction, item?: ChatMessageItem, editedContent?: string) {
+  const session = currentSession.value
+  if (!session || !item || actionDisabled(action, item) || !messageActions(item).includes(action)) return
+  if (action === 'info' || (action === 'edit' && editedContent === undefined)) {
+    replyKey.value = item.key
+    replyMode.value = action
+    if (action === 'edit') editingContent.value = item.content
     return
   }
-  const text = inputText.value.trim() || t('system.ai.attachment_answer')
-  inputText.value = ''
-  const attachments = [...selectedAttachments.value]
-  selectedAttachments.value = []
-  await sendAiPayload({ text, attachments })
-}
-
-/** 直接将快捷指令的提示词作为一条消息发送。 */
-const handleStarterPrompt = async (shortcut: AiShortcut) => {
-  if (currentSessionReadOnly.value || currentSessionSending.value || loadingSessions.value) {
+  if (action !== 'edit') replyKey.value = ''
+  if (action === 'copy') {
+    uni.setClipboardData({
+      data: item.content,
+      success: () => uni.showToast({ icon: 'none', title: t('system.ai.copy_success') }),
+      fail: (error) => showError(error, t('system.ai.action.failed')),
+    })
     return
   }
-  await sendAiPayload({
-    text: shortcut.prompt || shortcut.title,
-    attachments: [],
-  })
+  if (action === 'speak') {
+    speech.toggle(item.key, item.content, (key) => {
+      speakingKey.value = key
+    })
+    return
+  }
+  if (action === 'edit' && !editedContent?.trim()) {
+    uni.showToast({ icon: 'none', title: t('system.ai.action.empty') })
+    return
+  }
+
+  await runMessageAction(action, session, item, editedContent)
+}
+
+/** 按发起会话串行确认和提交操作，切走后只更新原会话缓存，不抢占当前界面。 */
+async function runMessageAction(
+  action: MessageAction,
+  session: AiSession,
+  item: ChatMessageItem,
+  editedContent?: string,
+) {
+  const sessionID = session.id
+  const revision = sessionRevision
+  const isCurrent = () => revision === sessionRevision && activeSessionID.value === sessionID
+  messageTasks.value[sessionID] = {}
+  try {
+    if (action !== 'edit' && action !== 'branch') {
+      const result = await uni.showModal({
+        title: t(`system.ai.action.${action}`),
+        content: t(`system.ai.action.confirm_${action}`),
+        confirmText: t('common.action.confirm'),
+        cancelText: t('common.action.cancel'),
+        confirmColor: action === 'delete' ? themeStore.colors.danger : themeStore.colors.primary,
+        cancelColor: themeStore.colors.textMuted,
+      })
+      if (!result.confirm || !isCurrent() || !messageActions(item).includes(action)) return
+    }
+    if (action !== 'remember') stopSpeaking()
+    if (action === 'edit' || action === 'retry' || action === 'regenerate') {
+      messageTasks.value[sessionID] = { generatingID: item.messageID }
+    }
+    const response = item.localOnly
+      ? undefined
+      : await requestMessageAction(action, session, item, editedContent)
+    if (action === 'branch') {
+      if (!response?.session?.id) throw new Error(t('system.ai.action.failed'))
+      const branch = normalizeSession(response.session)
+      upsertSession(branch)
+      messages.value[branch.id] = normalizeMessageList(response.messages)
+      if (!isCurrent()) return
+      activeSessionID.value = branch.id
+      scrollChatToBottom()
+      uni.showToast({ icon: 'none', title: t('system.ai.action.branched') })
+      return
+    }
+    if (action !== 'remember') {
+      const replacement = normalizeMessageList(response?.messages)
+      if (action !== 'delete' && !replacement.length) throw new Error(t('system.ai.response_empty'))
+      const current = messages.value[sessionID]
+      const index = current.findIndex((row) => row.messageID === item.messageID)
+      if (index >= 0) {
+        const remaining = current.filter((row) => row.messageID !== item.messageID)
+        remaining.splice(index, 0, ...replacement)
+        messages.value[sessionID] = remaining
+      }
+      if (response?.session) upsertSession(normalizeSession(response.session))
+    }
+    if (!isCurrent()) return
+    if (action === 'edit') replyKey.value = ''
+    if (action === 'delete' || action === 'remember') {
+      uni.showToast({
+        icon: 'none',
+        title: t(action === 'delete' ? 'system.ai.action.deleted' : 'system.ai.action.remembered'),
+      })
+    }
+  } catch (error) {
+    if (isCurrent()) showError(error, t('system.ai.action.failed'))
+  } finally {
+    delete messageTasks.value[sessionID]
+  }
+}
+
+/** 欢迎区与菜单仅替换快捷方式，保留补充文本和附件。 */
+const handleStarterPrompt = (shortcut: AiShortcut) => {
+  if (shortcutsDisabled.value) return
+  showShortcuts.value = false
+  draft.value.shortcut = shortcut
 }
 
 /** 快捷指令翻页：循环切到下一组展示。 */
@@ -388,7 +497,8 @@ const handleAttachment = () => {
   if (currentSessionReadOnly.value || uploadingAttachment.value || currentSessionSending.value) {
     return
   }
-  if (selectedAttachments.value.length >= MAX_ATTACHMENT_COUNT) {
+  const target = draft.value
+  if (target.attachments.length >= MAX_ATTACHMENT_COUNT) {
     uni.showToast({
       icon: 'none',
       title: t('system.ai.attachment_limit', { count: MAX_ATTACHMENT_COUNT }),
@@ -397,7 +507,7 @@ const handleAttachment = () => {
   }
 
   uni.chooseImage({
-    count: MAX_ATTACHMENT_COUNT - selectedAttachments.value.length,
+    count: MAX_ATTACHMENT_COUNT - target.attachments.length,
     sourceType: ['album', 'camera'],
     success: async (result) => {
       const paths = Array.isArray(result.tempFilePaths)
@@ -425,7 +535,7 @@ const handleAttachment = () => {
           url: file.url,
           mime_type: 'image/*',
         }))
-        selectedAttachments.value = [...selectedAttachments.value, ...attachments].slice(
+        target.attachments = [...target.attachments, ...attachments].slice(
           0,
           MAX_ATTACHMENT_COUNT,
         )
@@ -440,7 +550,7 @@ const handleAttachment = () => {
 
 /** 从待发送列表中移除附件。 */
 const removeSelectedAttachment = (attachment: AiAttachment) => {
-  selectedAttachments.value = selectedAttachments.value.filter((item) => item !== attachment)
+  draft.value.attachments = draft.value.attachments.filter((item) => item !== attachment)
 }
 
 /** 预览附件图片：以当前图为起点预览全部可用图链。 */
@@ -468,18 +578,26 @@ async function loadAiShortcuts() {
     return
   }
   loadingShortcuts.value = true
+  showShortcuts.value = false
+  starterShortcuts.value = []
+  starterPromptGroupIndex.value = 0
   try {
     const [shortcutResult, providerResult, knowledgeResult] = await Promise.allSettled([
       defAiToolService.ListAiShortcut({ terminal: AI_TERMINAL }),
       defAiModelService.ListAiProviderModelOptions({}),
       defAiKnowledgeService.ListAiKnowledgeOptions({}),
     ])
-    if (shortcutResult.status === 'rejected') throw shortcutResult.reason
+    if (shortcutResult.status === 'fulfilled') {
+      starterShortcuts.value = (shortcutResult.value.shortcuts ?? []).filter(
+        (item) => item.key && item.title && item.prompt && !item.action,
+      )
+    } else {
+      showError(shortcutResult.reason, t('system.ai.load_shortcuts_failed'))
+    }
     if (providerResult.status === 'rejected') throw providerResult.reason
     if (knowledgeResult.status === 'rejected' && isAuthExpiredError(knowledgeResult.reason)) {
       throw knowledgeResult.reason
     }
-    const response = shortcutResult.value
     const providerResponse = providerResult.value
     modelProviders.value = providerResponse.providers ?? []
     knowledgeOptions.value =
@@ -488,11 +606,6 @@ async function loadAiShortcuts() {
       knowledgeOptions.value.some((option) => option.id === id),
     )
     applyModelSelection()
-    const shortcuts = normalizeStarterShortcuts(response.shortcuts).filter((item) => !item.action)
-    if (shortcuts.length) {
-      starterShortcuts.value = shortcuts
-      starterPromptGroupIndex.value = 0
-    }
   } catch (error) {
     modelProviders.value = []
     selectedProviderId.value = 0
@@ -537,15 +650,21 @@ function handleKnowledgeChange(knowledgeIds: number[]) {
   selectedKnowledgeIds.value = knowledgeIds
 }
 
-/** 发送消息主流程：确保会话存在后乐观插入本地用户消息与思考占位，再启动请求任务。 */
-async function sendAiPayload(payload: { text: string; attachments: AiAttachment[] }) {
+/** 仅确认发送时拼接标题和补充文本，提示词由服务端按快捷键解析。 */
+async function handleSend() {
+  if (isSubmitDisabled.value) return
   const sessionID = await ensureActiveSession()
-  if (!sessionID || isSessionSending(sessionID)) {
-    return false
-  }
-  // 发送前等待进行中的历史加载结束，避免本地消息与历史加载竞态。
+  if (!sessionID) return
   await waitForMessagesLoaded(sessionID)
-
+  if (sessionID !== activeSessionID.value || sendBlocked.value) return
+  stopSpeaking()
+  const { shortcut, attachments } = draft.value
+  const supplement = draft.value.text.trim()
+  const text = shortcut
+    ? shortcut.title + (supplement ? `\n${supplement}` : '')
+    : supplement || t('system.ai.attachment_answer')
+  const payload = { text, shortcut, attachments }
+  draft.value = { text: '', attachments: [] }
   const localUserMessage = createLocalUserMessage(payload)
   const thinkingMessage = createThinkingMessage({ sessionID })
   messages.value[sessionID] = sortMessages([
@@ -559,14 +678,12 @@ async function sendAiPayload(payload: { text: string; attachments: AiAttachment[
 }
 
 /** 执行一次消息请求任务：按平台选择 chunked/fetch 流式通道，失败时把占位消息标记为失败。 */
-async function runAiTask(
-  sessionID: string,
-  payload: { text: string; attachments: AiAttachment[] },
-) {
+async function runAiTask(sessionID: string, payload: ChatDraft) {
   let task: StreamTask | undefined
   const request = {
     session_id: sessionID,
     content: payload.text,
+    shortcut_key: payload.shortcut?.key,
     provider_id: selectedProviderId.value,
     model_name: selectedModelName.value,
     knowledge_base_ids: selectedKnowledgeIds.value,
@@ -770,9 +887,8 @@ function handleAiError(payload: AiStreamPayload, task?: StreamTask) {
     scrollChatToBottom()
     return
   }
-  messages.value[sessionID] = markStreamingError(
+  messages.value[sessionID] = markThinkingMessageFailed(
     ensureStreamingMessage(messages.value[sessionID] ?? [], payload),
-    payload,
   )
   scrollChatToBottom()
 }
@@ -863,7 +979,7 @@ function replacePendingMessages(
   const streamKey = payload?.message_id ? buildStreamMessageKey(sessionID, payload.message_id) : ''
   const pendingStreamKey = sessionID ? buildPendingStreamMessageKey(sessionID) : ''
   const stableMessages = current.filter((item) => {
-    if (!item.localOnly) {
+    if (!item.localOnly || item.status === AiMessageStatus.AI_MESSAGE_STATUS_FAILED) {
       return true
     }
     // 服务端已确认该用户消息时丢弃本地乐观副本，避免同一条消息出现两次。
@@ -974,7 +1090,7 @@ async function recoverSessionEvents(sessionID: string, messageID: string) {
 
 /** 加载指定会话的历史消息，并丢弃切换会话后返回的过期响应。 */
 async function loadMessages(sessionID: string) {
-  if (!sessionID) {
+  if (!sessionID || messageTasks.value[sessionID]) {
     return
   }
 
@@ -1053,20 +1169,6 @@ function normalizeSessionList(list?: AiSession[] | null) {
   return list.map((item) => normalizeSession(item)).filter((item) => item.id)
 }
 
-/** 清洗快捷指令列表：过滤无效项、补齐文案字段并按 sort 升序排列。 */
-function normalizeStarterShortcuts(list?: AiShortcut[] | null) {
-  return [...(list || [])]
-    .filter((item) => Boolean(item?.key && (item.title || item.prompt)))
-    .map((item) => ({
-      ...item,
-      title: item.title || item.prompt,
-      prompt: item.prompt || item.title,
-      required_tools: Array.isArray(item.required_tools) ? item.required_tools : [],
-      sort: Number(item.sort || 0),
-    }))
-    .sort((left, right) => left.sort - right.sort)
-}
-
 /** 将每条服务端消息拆分为 user 和 ai 两行视图消息并排序。 */
 function normalizeMessageList(list?: AiMessage[] | null) {
   if (!Array.isArray(list)) {
@@ -1090,6 +1192,7 @@ function mapMessageItem(message: AiMessage, role: ChatRole): ChatMessageItem {
   const inputContent = {
     kind: message.input_content?.kind || 'text',
     content: message.input_content?.content ?? '',
+    shortcut_prompt: message.input_content?.shortcut_prompt,
   }
   const outputContent = {
     kind: message.output_content?.kind || 'text',
@@ -1132,13 +1235,17 @@ function mapMessageItem(message: AiMessage, role: ChatRole): ChatMessageItem {
 }
 
 /** 构建乐观插入的本地用户消息，待服务端确认后由 replacePendingMessages 替换。 */
-function createLocalUserMessage(payload: { text: string; attachments: AiAttachment[] }) {
+function createLocalUserMessage(payload: ChatDraft) {
   const now = Date.now()
   const message = mapMessageItem(
     {
       id: `${LOCAL_USER_MESSAGE_PREFIX}-${now}`,
       tenant_id: 0,
-      input_content: { kind: 'text', content: payload.text },
+      input_content: {
+        kind: 'text',
+        content: payload.text,
+        shortcut_prompt: payload.shortcut?.prompt,
+      },
       output_content: undefined,
       attachments: payload.attachments,
       created_at: {
@@ -1244,31 +1351,23 @@ function appendStreamingDelta(current: ChatMessageItem[], payload: AiStreamPaylo
   })
 }
 
-/** 请求整体失败时把本地乐观消息标记为失败态。 */
-function markThinkingMessageFailed(current: ChatMessageItem[]) {
+/** 失败或停止时一起结束本轮问答，本地气泡共用问题编号，避免误删其他失败轮次。 */
+function markThinkingMessageFailed(current: ChatMessageItem[], stopped = false) {
+  const localQuestion = current.find(
+    (item) => item.localOnly && item.role === 'user' && item.status === AiMessageStatus.AI_MESSAGE_STATUS_GENERATING,
+  )
   return current.map((item) => {
-    if (!item.localOnly) {
-      return item
-    }
+    if (item.status !== AiMessageStatus.AI_MESSAGE_STATUS_GENERATING) return item
+    const messageID = item.localOnly && localQuestion ? localQuestion.messageID : item.messageID
+    const keepContent = item.role === 'user' || (stopped && item.content && item.content !== t('system.ai.thinking'))
     return {
       ...item,
+      id: messageID,
+      messageID,
+      key: `${messageID}:${item.role}`,
+      streamKey: undefined,
       status: AiMessageStatus.AI_MESSAGE_STATUS_FAILED,
-      content: item.role === 'ai' ? t('system.ai.failed_response') : item.content,
-    }
-  })
-}
-
-/** 把指定流式消息标记为失败并展示失败文案。 */
-function markStreamingError(current: ChatMessageItem[], payload: AiStreamPayload) {
-  const streamKey = buildStreamMessageKey(payload.session_id, payload.message_id)
-  return current.map((item) => {
-    if (!item.localOnly || item.streamKey !== streamKey) {
-      return item
-    }
-    return {
-      ...item,
-      status: AiMessageStatus.AI_MESSAGE_STATUS_FAILED,
-      content: t('system.ai.failed_response'),
+      content: keepContent ? item.content : t(stopped ? 'system.ai.workspace.generation_stopped' : 'system.ai.failed_response'),
     }
   })
 }
@@ -1357,8 +1456,9 @@ function formatTools(tools: AiToolCall[]) {
 
 /** 收起当前页面的会话和资料弹层。 */
 function closeWorkspaceOverlays() {
+  showShortcuts.value = false
   showSessionDrawer.value = false
-  replyMenu.value = undefined
+  replyKey.value = ''
   attachmentText.value = undefined
 }
 
@@ -1470,33 +1570,18 @@ async function stopGeneration() {
   }
   flushAiDelta()
   task.abort()
-  messages.value[id] = (messages.value[id] || []).map((item) =>
-    item.role === 'ai' && item.status === AiMessageStatus.AI_MESSAGE_STATUS_GENERATING
-      ? {
-          ...item,
-          status: AiMessageStatus.AI_MESSAGE_STATUS_FAILED,
-          content:
-            item.content && item.content !== t('system.ai.thinking')
-              ? item.content
-              : t('system.ai.workspace.generation_stopped'),
-        }
-      : item,
-  )
+  messages.value[id] = markThinkingMessageFailed(messages.value[id] ?? [], true)
 }
 
-/** 普通会话的输入和附件按会话保存，工作区切换不清空草稿。 */
-const draftCache = new Map<string, { text: string; attachments: AiAttachment[] }>()
+/** 保留每个会话自己的草稿对象，异步上传也只写入发起时的草稿。 */
+const draftCache = new Map<string, ChatDraft>()
 watch(
   activeSessionID,
   (next, previous) => {
-    if (previous)
-      draftCache.set(previous, {
-        text: inputText.value,
-        attachments: [...selectedAttachments.value],
-      })
-    const draft = draftCache.get(next)
-    inputText.value = draft?.text || ''
-    selectedAttachments.value = draft?.attachments || []
+    showShortcuts.value = false
+    if (!previous) return
+    draftCache.set(previous, draft.value)
+    draft.value = draftCache.get(next) ?? { text: '', attachments: [] }
   },
   { flush: 'sync' },
 )
@@ -1543,7 +1628,7 @@ watch(
         @refresh="refreshStarterPrompts"
         @shortcut-tap="handleStarterPrompt"
       />
-      <view v-else class="chat-list">
+      <view v-else :key="activeSessionID" class="chat-list">
         <view
           v-for="item in currentMessages"
           :id="item.key"
@@ -1557,7 +1642,7 @@ watch(
               item.role === 'ai' ? 'ai-bubble' : 'user-bubble',
               item.status === AiMessageStatus.AI_MESSAGE_STATUS_GENERATING ? 'is-streaming' : '',
             ]"
-            @longpress="handleMessageAction(item)"
+            @longpress="openMessageMenu(item)"
           >
             <view v-if="item.role === 'ai' && item.model" class="reply-meta"
               ><text class="reply-tag">{{ t('system.ai.model_reply') }}</text
@@ -1574,7 +1659,13 @@ watch(
                 formatTools(item.tools)
               }}</view></view
             >
-            <view class="bubble-content">{{ item.content }}</view>
+            <ShortcutPrompt
+              v-if="item.role === 'user' && item.input_content?.shortcut_prompt"
+              :prompt="item.input_content.shortcut_prompt"
+            >
+              <view class="bubble-content">{{ item.content }}</view>
+            </ShortcutPrompt>
+            <view v-else class="bubble-content">{{ item.content }}</view>
             <view v-if="item.attachments.length" class="attachment-list"
               ><view
                 v-for="attachment in item.attachments"
@@ -1605,13 +1696,13 @@ watch(
                 t('system.ai.workspace.approval_expired')
               }}</view></view
             >
-            <view class="ai-message-actions"
-              ><button class="ai-message-action" @tap="copyMessage(item)">
-                {{ t('system.ai.action.copy') }}</button
-              ><button class="ai-message-action" @tap="handleMessageAction(item)">
-                {{ t('system.ai.workspace.more') }}
-              </button></view
-            >
+            <MessageActions
+              :actions="messageActions(item)"
+              :user="item.role === 'user'"
+              :disabled="messageActionsDisabled"
+              :speaking="speakingKey === item.key"
+              @action="handleMessageAction($event, item)"
+            />
           </view>
         </view>
         <view id="chat-bottom" class="chat-bottom" />
@@ -1622,13 +1713,18 @@ watch(
     </scroll-view>
     <Composer
       v-if="activeFunction === 'chat' && !currentSessionReadOnly"
-      v-model="inputText"
-      :attachments="selectedAttachments"
+      :key="activeSessionID"
+      v-model="draft.text"
+      :attachments="draft.attachments"
+      :shortcut="draft.shortcut"
+      @remove-shortcut="draft.shortcut = undefined"
       :model-providers="modelProviders"
       :provider-id="selectedProviderId"
       :model-name="selectedModelName"
       :knowledge-options="knowledgeOptions"
       :knowledge-ids="selectedKnowledgeIds"
+      :has-shortcuts="starterShortcuts.length > 0"
+      :shortcuts-disabled="shortcutsDisabled"
       :model-placeholder="t('system.ai.model.model_placeholder')"
       :placeholder="composerPlaceholder"
       :recording="isRecording"
@@ -1640,8 +1736,26 @@ watch(
       @stop="stopGeneration"
       @model-change="handleModelChange"
       @knowledge-change="handleKnowledgeChange"
+      @open-shortcuts="showShortcuts = true"
       @remove-attachment="removeSelectedAttachment"
     />
+    <DetailsSheet
+      v-if="showShortcuts && starterShortcuts.length"
+      :title="t('system.ai.shortcuts')"
+      @close="showShortcuts = false"
+    >
+      <view
+        v-for="shortcut in starterShortcuts"
+        :key="shortcut.key"
+        class="ai-workspace-card"
+        @tap="handleStarterPrompt(shortcut)"
+      >
+        <view class="ai-workspace-head">
+          <text class="ai-workspace-title">{{ shortcut.title }}</text>
+          <text class="ai-workspace-tag">{{ t('system.ai.shortcut.select') }}</text>
+        </view>
+      </view>
+    </DetailsSheet>
     <SessionDrawer
       :open="showSessionDrawer"
       :top-padding="drawerTopPadding"
@@ -1658,22 +1772,50 @@ watch(
       @update:keyword="sessionKeyword = $event"
     />
     <DetailsSheet
-      v-if="replyMenu"
-      :title="
-        t(replyDetails ? 'system.ai.workspace.reply_info' : 'system.ai.workspace.message_actions')
-      "
-      @close="replyMenu = undefined"
-      ><view v-if="!replyDetails" class="ai-detail-menu"
-        ><button class="ai-workspace-button" @tap="copyMessage(replyMenu)">
-          {{ t('system.ai.action.copy') }}</button
-        ><button
-          v-if="replyMenu.role === 'ai'"
-          class="ai-workspace-button"
-          @tap="replyDetails = true"
+      v-if="replyMenu && replyMode === 'edit'"
+      :title="t('system.ai.action.edit')"
+      footer
+      @close="replyKey = ''"
+    >
+      <textarea
+        v-model="editingContent"
+        class="ai-message-editor"
+        :maxlength="16000"
+        :disabled="!!currentMessageTask"
+        :cursor-spacing="20"
+        focus
+      />
+      <template #footer>
+        <button class="ai-workspace-button" :disabled="!!currentMessageTask" @tap="replyKey = ''">
+          {{ t('common.action.cancel') }}
+        </button>
+        <button
+          class="ai-workspace-button is-primary"
+          :disabled="messageActionsDisabled"
+          :loading="!!currentMessageTask"
+          @tap="handleMessageAction('edit', replyMenu, editingContent)"
         >
-          {{ t('system.ai.workspace.reply_info') }}
-        </button></view
-      ><view v-else
+          {{ t('system.ai.action.save_edit') }}
+        </button>
+      </template>
+    </DetailsSheet>
+    <DetailsSheet
+      v-else-if="replyMenu"
+      :title="t(replyMode === 'info' ? 'system.ai.workspace.reply_info' : 'system.ai.workspace.message_actions')"
+      @close="replyKey = ''"
+    >
+      <view v-if="replyMode === 'menu'" class="ai-detail-menu">
+        <button
+          v-for="action in messageActions(replyMenu)"
+          :key="action"
+          class="ai-workspace-button"
+          :disabled="actionDisabled(action, replyMenu)"
+          @tap="handleMessageAction(action, replyMenu)"
+        >
+          {{ t(`system.ai.action.${action === 'speak' && speakingKey === replyMenu.key ? 'stop_speaking' : action}`) }}
+        </button>
+      </view>
+      <view v-else
         ><view class="ai-workspace-meta"
           >{{ t('system.ai.workspace.model') }}：{{
             resolveModelDisplayName(modelProviders, replyMenu.model)

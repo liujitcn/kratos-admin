@@ -11687,6 +11687,9 @@ components:
                 content:
                     type: string
                     description: 内容本文
+                shortcut_prompt:
+                    type: string
+                    description: 送信時のショートカットのプロンプト
             description: AI アシスタント入力内容
         base.v1.AiKnowledgeOption:
             type: object
@@ -13926,6 +13929,9 @@ components:
                     items:
                         type: string
                     description: 選択したナレッジベース ID 一覧。空でない場合に検索結果をコンテキストへ注入します
+                shortcut_key:
+                    type: string
+                    description: ショートカット識別子。メッセージの先頭行はタイトル、以降は補足内容です。
             description: AI アシスタントメッセージ送信リクエスト
         base.v1.SendAiMessageResponse:
             type: object

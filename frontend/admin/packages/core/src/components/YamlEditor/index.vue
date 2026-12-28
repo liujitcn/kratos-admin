@@ -41,7 +41,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { basicSetup, EditorView } from "codemirror";
-import { Compartment } from "@codemirror/state";
+import { Compartment, Transaction } from "@codemirror/state";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { tags } from "@lezer/highlight";
 import { yaml } from "@codemirror/lang-yaml";
@@ -50,6 +50,7 @@ import { CopyDocument, Document, Select } from "@element-plus/icons-vue";
 import { WrapText } from "@lucide/vue";
 import { t } from "@/locales";
 import { copyText } from "@/utils/clipboard";
+import { trimYamlBlankLines } from "@/components/YamlEditor/blankLines";
 
 /** YAML 编辑器组件属性。 */
 interface YamlEditorProps {
@@ -86,6 +87,7 @@ let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 let editor: EditorView | undefined;
 
 const wrapCompartment = new Compartment();
+const syncYaml = { userEvent: "yaml.trim", annotations: Transaction.addToHistory.of(false) };
 
 /** 与管理端配色一致的 YAML 高亮样式（键绿、串蓝、值橙、注释灰斜体）。 */
 const yamlHighlightStyle = HighlightStyle.define([
@@ -124,18 +126,24 @@ onMounted(() => {
     extensions: [
       basicSetup,
       yaml(),
+      trimYamlBlankLines,
       editorTheme,
       syntaxHighlighting(yamlHighlightStyle),
       wrapCompartment.of(wrapEnabled.value ? EditorView.lineWrapping : []),
       EditorView.contentAttributes.of({ "aria-label": "YAML editor", spellcheck: "false" }),
       EditorView.updateListener.of(update => {
-        if (!update.docChanged) return;
+        // 空文档回填纯空白时，清理后文档未变，仍需同步表单值。
+        if (!update.docChanged && !update.transactions.some(tr => tr.isUserEvent("yaml.trim"))) return;
         const value = update.state.doc.toString();
         lineCount.value = update.state.doc.lines;
         statusText.value = "";
-        emit("update:modelValue", value);
+        if (value !== props.modelValue) emit("update:modelValue", value);
       }),
       EditorView.domEventHandlers({
+        blur: (_event, view) => {
+          view.dispatch({ userEvent: "yaml.trim" });
+          return false;
+        },
         keyup: (_event, view) => {
           const cursor = view.state.selection.main.head;
           const line = view.state.doc.lineAt(cursor);
@@ -152,7 +160,7 @@ onMounted(() => {
       ...(props.placeholderText ? [placeholder(props.placeholderText)] : [])
     ]
   });
-  lineCount.value = editor.state.doc.lines;
+  editor.dispatch(syncYaml);
 });
 
 /** 切换自动换行，通过 Compartment 热更新编辑器扩展。 */
@@ -187,8 +195,7 @@ async function copyCode() {
 
 watch(() => props.modelValue, value => {
   if (!editor || value === editor.state.doc.toString()) return;
-  editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: value } });
-  lineCount.value = editor.state.doc.lines;
+  editor.dispatch({ ...syncYaml, changes: { from: 0, to: editor.state.doc.length, insert: value } });
 });
 
 onBeforeUnmount(() => {

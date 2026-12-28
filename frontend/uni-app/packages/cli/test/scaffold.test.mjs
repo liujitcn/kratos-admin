@@ -32,6 +32,11 @@ test('生成默认 system、本地模块和发布模块', () => {
   assert.equal(appManifest['mp-weixin'].darkmode, true)
   assert.ok(appManifest['uni-app-x'])
   assert.equal(appManifest['mp-weixin'].themeLocation, 'theme.json')
+  assert.equal(appManifest['mp-weixin'].lazyCodeLoading, 'requiredComponents')
+  for (const key of ['minified', 'minifyWXML', 'minifyWXSS']) {
+    assert.equal(appManifest['mp-weixin'].setting[key], true)
+  }
+  assert.match(viteConfig, /plugins: \[createKratosUniPlugin\(\)\]/)
   assert.ok(theme.light && theme.dark)
   assert.equal(pages.darkmode, undefined)
   assert.match(manifest, /kratos-uni-app-system/)

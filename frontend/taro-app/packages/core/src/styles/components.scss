@@ -261,30 +261,10 @@
   font-family: var(--kratos-font-mono);
 }
 .k-lg-logo {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
   width: 148px;
   height: 148px;
   margin: 0 auto;
-  border-radius: var(--kratos-page-radius);
-  background: linear-gradient(135deg, var(--kratos-color-primary-deep), var(--kratos-color-info));
-  color: var(--kratos-color-on-primary);
-  font-size: 48px;
-  font-weight: 800;
-  box-shadow: var(--kratos-glow);
-}
-.k-lg-logo::after {
-  content: '';
-  position: absolute;
-  top: -12px;
-  right: -12px;
-  bottom: -12px;
-  left: -12px;
-  border: 1PX solid var(--kratos-color-border-accent);
-  border-radius: var(--kratos-page-radius);
-  opacity: 0.55;
 }
 .k-lg-title {
   margin-top: 32px;

@@ -14,7 +14,7 @@ import { dirname, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { spawn } from 'node:child_process'
 import ts from 'typescript'
-import type { KratosTaroBuildModule } from './build'
+import { buildModule, type KratosTaroBuildModule } from './build'
 import { runnerMessage } from './runner-messages.js'
 
 type PageEntry = {
@@ -124,11 +124,24 @@ async function main(): Promise<void> {
       'VITE_APP_,TARO_APP_',
     ]
     if (options.watch) args.push('--watch')
+    // 并行构建共用原图。事务只记录非宿主文件，再按注册顺序排除业务模块覆盖的资源。
+    const coreStaticFiles: string[] = []
+    if (options.type === 'weapp') {
+      const generated = new Set(pageAssembly.transaction.generatedStaticFiles)
+      const priority = [...modules].reverse()
+      for (const image of scanFiles(resolve(buildModule.root, 'src/static/images'))) {
+        const path = relative(resolve(buildModule.root, 'src'), image).replace(/\\/g, '/')
+        if (!generated.has(resolve(inputDir, path))) continue
+        const owner = priority.find((module) => existsSync(resolve(module.root, 'src', path)))
+        if (owner?.root === buildModule.root) coreStaticFiles.push(path)
+      }
+    }
     child = spawn(process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm', args, {
       cwd: hostRoot,
       env: {
         ...process.env,
         NODE_ENV: options.mode === 'development' ? 'development' : 'production',
+        KRATOS_TARO_CORE_STATIC: JSON.stringify(coreStaticFiles),
         KRATOS_TARO_OUTPUT_ROOT:
           process.env.KRATOS_TARO_OUTPUT_ROOT ||
           `dist/${options.mode === 'development' ? 'dev' : 'build'}/${options.type === 'h5' ? 'h5' : 'mp-weixin'}`,

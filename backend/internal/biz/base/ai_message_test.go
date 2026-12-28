@@ -1129,6 +1129,7 @@ func TestAiShortcutResumeAndRetry(t *testing.T) {
 
 // gatedAiRunModel 在模型阶段阻塞，直到测试放行或运行上下文取消。
 type gatedAiRunModel struct {
+	lastInput string
 	startOnce sync.Once
 	started   chan struct{}
 	release   chan struct{}
@@ -1140,7 +1141,8 @@ func (m *gatedAiRunModel) markStarted() {
 }
 
 // Generate 阻塞到放行或上下文取消，供非流式路径使用。
-func (m *gatedAiRunModel) Generate(ctx context.Context, _ []*schema.AgenticMessage, _ ...model.Option) (*schema.AgenticMessage, error) {
+func (m *gatedAiRunModel) Generate(ctx context.Context, messages []*schema.AgenticMessage, _ ...model.Option) (*schema.AgenticMessage, error) {
+	m.lastInput = agentmessage.Text(messages[len(messages)-1])
 	m.markStarted()
 	select {
 	case <-m.release:
@@ -1151,7 +1153,8 @@ func (m *gatedAiRunModel) Generate(ctx context.Context, _ []*schema.AgenticMessa
 }
 
 // Stream 阻塞到放行或上下文取消，随后送出完整回复文本。
-func (m *gatedAiRunModel) Stream(ctx context.Context, _ []*schema.AgenticMessage, _ ...model.Option) (*schema.StreamReader[*schema.AgenticMessage], error) {
+func (m *gatedAiRunModel) Stream(ctx context.Context, messages []*schema.AgenticMessage, _ ...model.Option) (*schema.StreamReader[*schema.AgenticMessage], error) {
+	m.lastInput = agentmessage.Text(messages[len(messages)-1])
 	reader, writer := schema.Pipe[*schema.AgenticMessage](1)
 	go func() {
 		defer writer.Close()
@@ -1169,7 +1172,7 @@ func (m *gatedAiRunModel) Stream(ctx context.Context, _ []*schema.AgenticMessage
 // newGatedAiRuntimeCase 构造带阻塞模型的内存库消息链路，用于验证生成解耦与停止语义。
 func newGatedAiRuntimeCase(t *testing.T) (*AiMessageCase, context.Context, *models.AiSession, *gatedAiRunModel) {
 	t.Helper()
-	c, ctx, session, message := newAiEventTestCase(t, &models.BaseUser{})
+	c, ctx, session, message := newAiEventTestCase(t, &models.BaseUser{}, &models.AiShortcut{})
 	store := c.tx.(*gendata.Data)
 	var err error
 	// SQLite 测试表没有 BIGINT 自增，为后续生成的助手消息与运行记录显式分配主键。
@@ -1211,6 +1214,68 @@ func newGatedAiRuntimeCase(t *testing.T) (*AiMessageCase, context.Context, *mode
 		CheckPointStore: checkpointStore,
 	})}
 	return c, ctx, session, runModel
+}
+
+// TestAiShortcutPromptSnapshot 验证快捷提问的展示内容、模型输入、历史与重试互不混淆。
+func TestAiShortcutPromptSnapshot(t *testing.T) {
+	c, ctx, session, runModel := newGatedAiRuntimeCase(t)
+	close(runModel.release)
+	store := c.tx.(*gendata.Data)
+	repo := gendata.NewAiShortcutRepository(store)
+	c.aiToolCase = NewAiToolCase(c.BaseCase, c.aiRuntime, repo, nil)
+	const prompt = "请按菜单路径给出操作指引"
+	const extra = "\n怎么新增用户？\n列出步骤"
+	record := &models.AiShortcut{ID: 8, TenantID: session.TenantID, Terminal: ai.TerminalAdmin, Status: int32(commonv1.Status_STATUS_ENABLE), ShortcutKey: "guide", Title: "导航助手", Prompt: prompt}
+	err := repo.Create(ctx, record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := &basev1.SendAiMessageRequest{SessionId: "101", Content: record.Title + extra, ShortcutKey: new("managed:guide")}
+	if _, err = c.aiToolCase.resolveShortcutPrompt(ctx, ai.TerminalApp, req); err == nil {
+		t.Fatal("不应使用其他终端的快捷入口")
+	}
+	var response *basev1.SendAiMessageResponse
+	response, err = c.SendAiMessage(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	message := response.GetMessages()[0]
+	if message.GetInputContent().GetContent() != req.Content || message.GetInputContent().GetShortcutPrompt() != prompt || runModel.lastInput != prompt+extra {
+		t.Fatalf("展示或模型输入不正确：%v / %q", message.GetInputContent(), runModel.lastInput)
+	}
+	query := repo.Query(ctx).AiShortcut
+	if _, err = query.WithContext(ctx).Where(query.ID.Eq(record.ID)).UpdateSimple(query.Prompt.Value("新提示词")); err != nil {
+		t.Fatal(err)
+	}
+	var history []ai.Message
+	history, err = c.buildHistory(ctx, session.TenantID, session.ID)
+	if err != nil || len(history) < 2 || history[len(history)-2].Content != prompt+extra {
+		t.Fatalf("历史未使用原始提示词：%v / %v", history, err)
+	}
+	runModel.lastInput = ""
+	_, err = c.UpdateAiMessage(ctx, &basev1.UpdateAiMessageRequest{SessionId: req.SessionId, MessageId: message.GetId(), Content: record.Title})
+	if !errors.Is(err, errorsx.Conflict("")) || runModel.lastInput != "" {
+		t.Fatalf("快捷提问不应允许编辑或触发模型：%q / %v", runModel.lastInput, err)
+	}
+	response, err = c.RegenerateAiMessage(ctx, &basev1.RegenerateAiMessageRequest{SessionId: req.SessionId, MessageId: message.GetId()})
+	if err != nil || runModel.lastInput != prompt+extra || response.GetMessages()[0].GetInputContent().GetShortcutPrompt() != prompt || response.GetMessages()[0].GetInputContent().GetContent() != req.Content {
+		t.Fatalf("编辑被拒后重试未保留原始提示词和补充内容：%q / %v", runModel.lastInput, err)
+	}
+}
+
+// TestAiPlainMessageEdit 验证手动输入快捷标题的普通消息仍可编辑并重新生成。
+func TestAiPlainMessageEdit(t *testing.T) {
+	c, ctx, _, runModel := newGatedAiRuntimeCase(t)
+	close(runModel.release)
+	response, err := c.SendAiMessage(ctx, &basev1.SendAiMessageRequest{SessionId: "101", Content: "导航助手"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := &basev1.UpdateAiMessageRequest{SessionId: "101", MessageId: response.GetMessages()[0].GetId(), Content: "如何新增用户？"}
+	response, err = c.UpdateAiMessage(ctx, req)
+	if err != nil || runModel.lastInput != req.Content || response.GetMessages()[0].GetInputContent().GetContent() != req.Content {
+		t.Fatalf("普通消息编辑未生效：%q / %v", runModel.lastInput, err)
+	}
 }
 
 // TestAiMessageRunSurvivesDisconnectedRequest 验证浏览器请求取消后生成继续完成并落成功终态。

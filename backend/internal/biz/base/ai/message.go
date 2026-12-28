@@ -13,8 +13,10 @@ import (
 type InputContentPayload struct {
 	// Kind 输入内容类型。
 	Kind string `json:"kind"`
-	// Content 输入正文。
+	// Content 用户可见正文，快捷提问首行为标题。
 	Content string `json:"content"`
+	// ShortcutPrompt 发送时的快捷提示词，供详情、重试和模型上下文使用。
+	ShortcutPrompt *string `json:"shortcut_prompt,omitempty"`
 	// ProviderID 本轮选择的供应商编号。
 	ProviderID int64 `json:"provider_id,omitempty"`
 	// ProviderName 本轮选择的供应商名称。
@@ -31,6 +33,18 @@ type InputContentPayload struct {
 	FixedFlow bool `json:"fixed_flow,omitempty"`
 	// BranchOrigin 随复制的锚点保存，独立于可以重新生成的输出。
 	BranchOrigin *dto.AiBranchOriginBlock `json:"branch_origin,omitempty"`
+}
+
+// ModelContent 用快照中的提示词替换快捷标题，保留用户补充的多行文本。
+func (input InputContentPayload) ModelContent() string {
+	if input.ShortcutPrompt == nil {
+		return input.Content
+	}
+	_, extra, ok := strings.Cut(input.Content, "\n")
+	if !ok {
+		return *input.ShortcutPrompt
+	}
+	return *input.ShortcutPrompt + "\n" + extra
 }
 
 // OutputContentPayload 表示 AI 助手输出内容 JSON 结构。

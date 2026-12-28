@@ -220,7 +220,8 @@ export function createLocalUserMessage(payload: SubmitPayload) {
       tenant_id: 0,
       input_content: {
         kind: "text",
-        content: payload.text
+        content: payload.text,
+        shortcut_prompt: payload.shortcut?.prompt
       },
       output_content: undefined,
       attachments: payload.attachments,
@@ -238,7 +239,7 @@ export function createLocalUserMessage(payload: SubmitPayload) {
   );
   // 本地回显消息只用于等待服务端响应，收到正式消息后需要被替换掉，避免同一问题展示两遍。
   message.localOnly = true;
-  message.localAction = payload.action;
+  message.localPayload = payload;
   // 用户消息只是本地回显，不参与助手流式动画，避免用户气泡出现思考中的省略点。
   message.progressState = "idle";
   return message;

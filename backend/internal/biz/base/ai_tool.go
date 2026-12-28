@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/go-kratos/kratos/v3/log"
 	"github.com/liujitcn/gorm-kit/repository"
@@ -39,7 +40,11 @@ func (c *AiToolCase) ListAiShortcut(ctx context.Context, req *basev1.ListAiShort
 	terminal := ai.NormalizeTerminal(req.GetTerminal())
 	terminalName := ai.NormalizeTerminalString(terminal)
 	enabledTools := c.aiRuntime.EnabledToolNames(ctx, terminalName)
-	shortcuts := c.aiRuntime.FixedFlowShortcuts(terminal, enabledTools)
+	// 应用端只展示数据库配置的快捷入口，固定流程仅供管理端使用。
+	var shortcuts []*basev1.AiShortcut
+	if terminal == ai.TerminalAdmin {
+		shortcuts = c.aiRuntime.FixedFlowShortcuts(terminal, enabledTools)
+	}
 	identity, err := c.GetAuthInfo(ctx)
 	if err != nil {
 		return nil, err
@@ -95,6 +100,29 @@ func (c *AiToolCase) ListAiShortcut(ctx context.Context, req *basev1.ListAiShort
 		shortcuts = append(shortcuts, shortcut)
 	}
 	return &basev1.ListAiShortcutResponse{Shortcuts: shortcuts}, nil
+}
+
+// resolveShortcutPrompt 从当前身份可使用的入口解析提示词，拒绝失效入口及不匹配的动作。
+func (c *AiToolCase) resolveShortcutPrompt(ctx context.Context, terminal int32, req *basev1.SendAiMessageRequest) (string, error) {
+	key := req.GetShortcutKey()
+	title, _, _ := strings.Cut(req.GetContent(), "\n")
+	action := req.GetAction()
+	list, err := c.ListAiShortcut(ctx, &basev1.ListAiShortcutRequest{Terminal: ai.NormalizeTerminalEnum(terminal)})
+	if err != nil {
+		return "", err
+	}
+	for _, item := range list.GetShortcuts() {
+		if item.GetKey() != key {
+			continue
+		}
+		expected := item.GetAction()
+		if item.GetTitle() != title || (expected == nil) != (action == nil) || expected.GetFlow() != action.GetFlow() ||
+			expected.GetStep() != action.GetStep() || expected.GetType() != action.GetType() {
+			return "", errorsx.Conflict("快捷入口已修改，请刷新后重试")
+		}
+		return item.GetPrompt(), nil
+	}
+	return "", errorsx.Conflict("快捷入口已修改，请刷新后重试")
 }
 
 // ShortcutAPIOptions 返回当前终端和用户可使用的已登记只读 API 工具。

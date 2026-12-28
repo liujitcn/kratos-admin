@@ -941,10 +941,7 @@ onUnload(() => {
       </KratosNavBar>
     </view>
     <view class="login-hero">
-      <view class="k-lg-logo login-logo-shell">
-        <view class="k-lg-logo__ring" aria-hidden="true" />
-        <image class="login-logo" :src="appLogo" @error="handleLogoError" />
-      </view>
+      <image class="k-lg-logo" :src="appLogo" mode="aspectFit" @error="handleLogoError" />
       <view class="login-hero-copy">
         <text class="k-lg-title login-title">{{ configuredMainTitle }}</text>
         <text class="k-lg-sub login-subtitle">{{ configuredSubTitle }}</text>
@@ -1256,12 +1253,6 @@ onUnload(() => {
 .login-hero {
   margin-bottom: 44rpx;
   text-align: center;
-
-  /* k-lg-logo 已提供渐变底板，这里只约束内部实际 Logo 图片尺寸 */
-  .login-logo {
-    width: 100rpx;
-    height: 100rpx;
-  }
 
   .login-hero-copy {
     display: flex;

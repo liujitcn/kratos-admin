@@ -5,6 +5,8 @@ import { useThemeStore } from '@liujitcn/kratos-uni-app-core/stores'
 import type { AiAttachment } from '../../../../rpc/base/v1/ai_session'
 import type { AiProviderModelOption } from '../../../../rpc/base/v1/ai_provider'
 import type { AiKnowledgeOption } from '../../../../rpc/base/v1/ai_knowledge'
+import type { AiShortcut } from '../../../../rpc/base/v1/ai_tool'
+import ShortcutPrompt from './ShortcutPrompt.uvue'
 import { fallbackModelDisplayName } from '../modelDisplay'
 import ModelPicker from './ModelPicker.uvue'
 import KnowledgePicker from './KnowledgePicker.uvue'
@@ -29,6 +31,9 @@ const props = defineProps<{
   knowledgeOptions: AiKnowledgeOption[]
   /** 当前选择的知识库编号列表。 */
   knowledgeIds: number[]
+  shortcut?: AiShortcut
+  hasShortcuts: boolean
+  shortcutsDisabled: boolean
   modelPlaceholder: string
   placeholder: string
   recording: boolean
@@ -45,6 +50,8 @@ const emit = defineEmits<{
   'remove-attachment': [attachment: AiAttachment]
   'model-change': [providerId: number, modelName: string]
   'knowledge-change': [knowledgeIds: number[]]
+  'open-shortcuts': []
+  'remove-shortcut': []
 }>()
 
 const showModelPicker = ref(false)
@@ -128,7 +135,24 @@ function handleKnowledgeToggle(knowledgeId: number) {
         }}</text>
         <uni-icons type="down" size="12" :color="iconColor" />
       </view>
+      <view
+        v-if="hasShortcuts"
+        class="composer-model-chip composer-shortcuts"
+        :class="{ 'is-disabled': shortcutsDisabled }"
+        @tap="!shortcutsDisabled && emit('open-shortcuts')"
+      >
+        <text class="composer-model-chip__spark">⚡</text>
+        <text class="composer-model-chip__label">{{ t('system.ai.shortcuts') }}</text>
+        <uni-icons type="down" size="12" :color="iconColor" />
+      </view>
     </view>
+    <ShortcutPrompt
+      v-if="shortcut"
+      :key="shortcut.key"
+      :title="shortcut.title"
+      :prompt="shortcut.prompt"
+      @remove="emit('remove-shortcut')"
+    />
     <view class="composer-main">
       <button class="attach-button" hover-class="none" @tap="emit('attach')">
         <uni-icons type="plusempty" size="30" :color="iconColor" />
@@ -239,11 +263,12 @@ function handleKnowledgeToggle(knowledgeId: number) {
   display: inline-flex;
   flex-direction: row;
   align-items: center;
-  gap: 10rpx;
-  max-width: 100%;
+  gap: 6rpx;
+  min-width: 0;
+  max-width: 42%;
   height: 56rpx;
-  padding: 0 24rpx;
-  margin: 0 8rpx 12rpx;
+  padding: 0 12rpx;
+  margin: 0 0 12rpx;
   color: var(--kratos-color-text, #102232);
   background: var(--kratos-color-surface, #fff);
   border: 1rpx solid var(--kratos-color-border-accent, rgba(0, 150, 134, 0.28));
@@ -263,7 +288,8 @@ function handleKnowledgeToggle(knowledgeId: number) {
 }
 
 .composer-model-chip__label {
-  max-width: 320rpx;
+  flex-shrink: 1;
+  min-width: 0;
   overflow: hidden;
   color: inherit;
   font-size: 24rpx;
@@ -389,10 +415,9 @@ function handleKnowledgeToggle(knowledgeId: number) {
   align-items: center;
   gap: 10rpx;
 }
-.composer-options .composer-model-chip {
-  min-width: 0;
-  max-width: 62%;
-  margin: 0 0 12rpx;
+.composer-shortcuts {
+  flex-shrink: 0;
+  max-width: 38%;
 }
 .composer-stop-icon {
   width: 24rpx;

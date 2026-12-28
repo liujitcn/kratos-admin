@@ -4379,6 +4379,9 @@
   "legacy.error.b4cbec7743df4bac": {
     "other": "讀取登入策略失敗"
   },
+  "legacy.error.b4d0a0906dd67fba": {
+    "other": "快捷提問傳送後無法編輯"
+  },
   "legacy.error.b4d563372fcfa9f9": {
     "other": "執行封存還原失敗"
   },

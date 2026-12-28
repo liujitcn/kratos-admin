@@ -41,40 +41,39 @@ export default function WelcomePanel(props: WelcomePanelProps) {
         <View className='welcome-bubble is-hello'>{t('system.ai.greeting_hello')}</View>
       </View>
       <View className='welcome-bubble is-intro'>{props.greetingMessage}</View>
-      <View className='prompt-card'>
-        <View className='prompt-card__head'>
-          <View>
-            <View className='prompt-card__eyebrow'>{t('system.ai.quick_actions')}</View>
-            <View className='prompt-card__title'>{t('system.ai.shortcut_question')}</View>
-          </View>
-          {props.canRefresh ? (
-            <Button className='prompt-refresh' hoverClass='none' onClick={props.onRefresh}>
-              <Text>{t('system.ai.refresh')}</Text><UniIcon type='refresh' size={25} color={primaryIconColor} />
-            </Button>
-          ) : null}
-        </View>
-        {props.loading ? <View className='prompt-loading'>{t('common.message.loading')}</View> : null}
-        {!props.loading && !props.shortcuts.length ? (
-          <View className='prompt-loading'>{t('system.ai.no_shortcuts')}</View>
-        ) : null}
-        {!props.loading
-          ? props.shortcuts.map((shortcut, index) => (
-              <Button
-                key={shortcut.key || shortcut.title}
-                className='prompt-item'
-                hoverClass='none'
-                onClick={() => props.onShortcutTap(shortcut)}
-              >
-                <Text className='prompt-index'>{index + 1}</Text>
-                <View className='prompt-content'>
-                  <Text className='prompt-text'>{shortcut.title}</Text>
-                  <Text className='prompt-meta'>{shortcut.group || t('system.ai.general_assistant')}</Text>
-                </View>
-                <UniIcon type='right' size={20} color={mutedIconColor} />
+      {props.shortcuts.length ? (
+        <View className='prompt-card'>
+          <View className='prompt-card__head'>
+            <View>
+              <View className='prompt-card__eyebrow'>{t('system.ai.quick_actions')}</View>
+              <View className='prompt-card__title'>{t('system.ai.shortcut_question')}</View>
+            </View>
+            {props.canRefresh ? (
+              <Button className='prompt-refresh' hoverClass='none' onClick={props.onRefresh}>
+                <Text>{t('system.ai.refresh')}</Text><UniIcon type='refresh' size={25} color={primaryIconColor} />
               </Button>
-            ))
-          : null}
-      </View>
+            ) : null}
+          </View>
+          {props.loading ? <View className='prompt-loading'>{t('common.message.loading')}</View> : null}
+          {!props.loading
+            ? props.shortcuts.map((shortcut, index) => (
+                <Button
+                  key={shortcut.key || shortcut.title}
+                  className='prompt-item'
+                  hoverClass='none'
+                  onClick={() => props.onShortcutTap(shortcut)}
+                >
+                  <Text className='prompt-index'>{index + 1}</Text>
+                  <View className='prompt-content'>
+                    <Text className='prompt-text'>{shortcut.title}</Text>
+                    {shortcut.group ? <Text className='prompt-meta'>{shortcut.group}</Text> : null}
+                  </View>
+                  <UniIcon type='right' size={20} color={mutedIconColor} />
+                </Button>
+              ))
+            : null}
+        </View>
+      ) : null}
     </View>
   )
 }

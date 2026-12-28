@@ -358,6 +358,8 @@ func (x *AiInputContent) Redact() {
 	// Safe field: Kind
 
 	// Safe field: Content
+
+	// Safe field: ShortcutPrompt
 }
 
 // Ensure AiOutputContent implements the Redactor interface at compile time.

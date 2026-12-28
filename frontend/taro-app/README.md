@@ -98,6 +98,10 @@ make -C .. package-taro-app
 
 模块内需要固定路径的打包资源统一放在 `src/static`。页面直接展示的图片通过所属包的 `static/*` export 静态导入，例如 `@liujitcn/kratos-taro-app-core/static/images/avatar.png`，确保 Webpack 在 H5 与微信页面 chunk 中生成正确引用；`resolveBundledAsset('static/...')` 只用于动态菜单图标等无法静态导入的运行时路径。
 
+### 微信主包与分包
+
+宿主与新建 CLI 项目都使用 [core 微信构建插件](packages/core/README.md#微信小程序构建)。`pagesMember` 等分包的专属组件和依赖应从分包页面导入，不要从启动入口引入；Taro 根据引用拆包，登录和设置共用的 MFA 组件仍在主包。微信构建开启组件按需加载和开发者工具压缩，默认头像、标志各保留一份 160px 图，H5 仍用原图。上传前在微信开发者工具的「代码依赖分析」复核，磁盘字节数不等于上传大小。
+
 ## 国际化
 
 Taro 支持的语言由 core 和 System JSON 语言包自动发现，模块注册时校验 key 与占位符集合；登录、首页、状态页、WebView、个人中心、设置、资料和 AI 页面都通过 `t(key)` 使用固定文案。语言偏好保存为 `kratos-app:locale`，切换后不改变稳定路由和业务字段。
@@ -167,6 +171,8 @@ H5 宿主通过 `esnextModules` 将已装配 npm 源码包加入 Taro 样式处�
 构建日志使用 Turbo 普通文本界面，按任务分组输出并关闭颜色，适用于终端和 IDE 控制台。仓库统一构建入口会显示各平台的开始与完成阶段。
 
 应用配置加载成功后，core 会将 `i18n_customs` 按 `locale + key` 覆盖已注册的本地文案，并刷新页面翻译。仅覆盖已有 key 的非空文案；未配置或已删除的覆盖项恢复本地默认值，未知语言和未知 key 忽略。切换语言时沿用配置重载流程。
+
+AI 快捷提问选中后可补充问题，确认发送前和历史消息中的提示词均默认收起。
 
 AI 助手已统一定时任务、文件、插件只读工作区和明暗主题，详情见 [System AI 助手](packages/modules/system/README.md#ai-助手只读工作区)。
 

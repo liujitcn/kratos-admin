@@ -19,6 +19,8 @@ pnpm dlx @liujitcn/kratos-taro-app-cli create customer-app --with @acme/customer
 
 JavaScript 调用方也可以直接使用 `scaffoldKratosTaroApp(target, options)`。
 
+生成宿主在 `mini.webpackChain` 中接入 core 的 `KratosWeixinPackagePlugin`，由 Taro 提取分包依赖，微信默认开启按需加载、压缩和轻量图替换。已有项目升级请参照 core README 的「微信小程序构建」，无需重新生成宿主。
+
 ## 发布验证
 
 发布包必须包含 `assets/favicon.ico`，供生成项目的 H5 静态资源使用。

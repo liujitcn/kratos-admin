@@ -640,9 +640,7 @@ export default function LoginPage() {
         </KratosNavBar>
       </View>
       <View className='login-hero'>
-        <View className='k-lg-logo login-logo-shell'>
-          <Image className='login-logo' src={appLogo} onError={() => setAppLogo(defaultLogo)} />
-        </View>
+        <Image className='k-lg-logo' src={appLogo} mode='aspectFit' onError={() => setAppLogo(defaultLogo)} />
         <View className='login-hero-copy'>
           <Text className='k-lg-title login-title'>{mainTitle}</Text>
           <Text className='k-lg-sub login-subtitle'>{subTitle}</Text>

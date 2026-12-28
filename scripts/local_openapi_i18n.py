@@ -3481,6 +3481,24 @@ JA_EXACT.update({
 })
 
 EN_EXACT.update({
+    "快捷提问标识，消息首行为标题，其余为补充内容": "Shortcut key. The first line is the title, followed by any additional text.",
+    "发送时的快捷提问提示词": "Shortcut prompt at the time of sending",
+    "记忆ID": "Memory ID",
+    "作用域ID": "Scope ID",
+    "提取置信度": "Extraction confidence",
+    "审计ID": "Audit ID",
+})
+JA_EXACT.update({
+    "快捷提问标识，消息首行为标题，其余为补充内容": "ショートカット識別子。メッセージの先頭行はタイトル、以降は補足内容です。",
+    "发送时的快捷提问提示词": "送信時のショートカットのプロンプト",
+    "记忆ID": "メモリーID",
+    "作用域ID": "スコープID",
+    "提取置信度": "抽出の信頼度",
+    "审计ID": "監査 ID",
+    "操作者ID": "オペレーターID",
+})
+
+EN_EXACT.update({
     "基于本人成功的问数记录调整分组和时间范围。": "Adjust grouping and the time range for one of your successful BI queries.",
     "支持的日期粒度": "Supported date granularities",
     "支持的层级": "Supported hierarchy levels",

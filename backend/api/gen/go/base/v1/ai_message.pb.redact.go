@@ -233,6 +233,8 @@ func (x *SendAiMessageRequest) Redact() {
 	// Safe field: ModelName
 
 	// Safe field: KnowledgeBaseIds
+
+	// Safe field: ShortcutKey
 }
 
 // Ensure RetryAiUserMessageRequest implements the Redactor interface at compile time.

@@ -26,11 +26,12 @@
 .composer-model-chip {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  max-width: 100%;
+  gap: 6px;
+  min-width: 0;
+  max-width: 42%;
   height: 56px;
-  padding: 0 24px;
-  margin: 0 8px 12px;
+  padding: 0 12px;
+  margin: 0 0 12px;
   color: var(--kratos-color-text, #102232);
   background: var(--kratos-color-surface, #fff);
   border: 1px solid var(--kratos-color-border-accent, rgba(0, 150, 134, 0.28));
@@ -50,7 +51,8 @@
 }
 
 .composer-model-chip__label {
-  max-width: 320px;
+  flex-shrink: 1;
+  min-width: 0;
   overflow: hidden;
   color: inherit;
   font-size: 24px;
@@ -207,10 +209,9 @@
   align-items: center;
   gap: 10px;
 }
-.composer-options .composer-model-chip {
-  min-width: 0;
-  max-width: 62%;
-  margin: 0 0 12px;
+.composer-shortcuts {
+  flex-shrink: 0;
+  max-width: 38%;
 }
 .composer-stop-icon {
   width: 24px;

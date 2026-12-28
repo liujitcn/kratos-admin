@@ -67,6 +67,8 @@ export interface SendAiMessageRequest {
   model_name: string;
   /** 所选知识库ID列表 */
   knowledge_base_ids: number[];
+  /** 快捷提问标识，消息首行为标题，其余为补充内容 */
+  shortcut_key?: string | undefined;
 }
 
 /** AI 助手失败消息重试请求 */
