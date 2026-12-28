@@ -8853,5 +8853,53 @@
   },
   "system.workflow.script.error.lease_expired": {
     "other": "執行租約已過期，自動重試次數已用盡，請人工重試"
+  },
+  "legacy.error.40e181ef09ed0522": {
+    "other": "報告建構器設定不合法"
+  },
+  "legacy.error.ef2286f53e07f6ba": {
+    "other": "報告建構器已註冊"
+  },
+  "legacy.error.242630b9b3cb7813": {
+    "other": "報告引用工具與本輪工具重名"
+  },
+  "legacy.error.8ebff4ae709e0480": {
+    "other": "報告建構器與本輪工具重名"
+  },
+  "legacy.error.e6cb5b4c58cccc1b": {
+    "other": "工具池身分或終端已變更"
+  },
+  "legacy.error.fc57226d9b8323d9": {
+    "other": "報告請求不符合契約"
+  },
+  "legacy.error.8949a1c830c96db6": {
+    "other": "報告建構器已失效"
+  },
+  "legacy.error.49dc015afce0a5da": {
+    "other": "報告必須通過本輪工具執行門禁"
+  },
+  "legacy.error.7357d5003cc45189": {
+    "other": "報告僅可讀取無需審批的業務工具"
+  },
+  "legacy.error.03fd27ceb0a6ca64": {
+    "other": "本輪報告建構次數已達上限"
+  },
+  "legacy.error.5a4b43285dc9f138": {
+    "other": "報告摘要或授權依據無效"
+  },
+  "legacy.error.22157d6769fc071b": {
+    "other": "報告不符合標準契約"
+  },
+  "legacy.error.337c85cb60497ae4": {
+    "other": "報告建構器已變更"
+  },
+  "legacy.error.a4074f0335f00010": {
+    "other": "報告引用參數無效"
+  },
+  "legacy.error.2c1cabccc7d525c6": {
+    "other": "報告引用不屬於本輪工具池"
+  },
+  "legacy.error.4047642ce397849b": {
+    "other": "報告補充只能引用有效且不重複的章節並提供定性建議"
   }
 }

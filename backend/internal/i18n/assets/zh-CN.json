@@ -8853,5 +8853,53 @@
   },
   "system.workflow.script.error.lease_expired": {
     "other": "执行租约已过期，自动重试次数已耗尽，请人工重试"
+  },
+  "legacy.error.40e181ef09ed0522": {
+    "other": "报告构建器配置不合法"
+  },
+  "legacy.error.ef2286f53e07f6ba": {
+    "other": "报告构建器已注册"
+  },
+  "legacy.error.242630b9b3cb7813": {
+    "other": "报告引用工具与本轮工具重名"
+  },
+  "legacy.error.8ebff4ae709e0480": {
+    "other": "报告构建器与本轮工具重名"
+  },
+  "legacy.error.e6cb5b4c58cccc1b": {
+    "other": "工具池身份或终端已变化"
+  },
+  "legacy.error.fc57226d9b8323d9": {
+    "other": "报告请求不符合契约"
+  },
+  "legacy.error.8949a1c830c96db6": {
+    "other": "报告构建器已失效"
+  },
+  "legacy.error.49dc015afce0a5da": {
+    "other": "报告必须通过本轮工具执行门禁"
+  },
+  "legacy.error.7357d5003cc45189": {
+    "other": "报告仅可读取无需审批的业务工具"
+  },
+  "legacy.error.03fd27ceb0a6ca64": {
+    "other": "本轮报告构建次数已达上限"
+  },
+  "legacy.error.5a4b43285dc9f138": {
+    "other": "报告摘要或授权依据无效"
+  },
+  "legacy.error.22157d6769fc071b": {
+    "other": "报告不符合标准契约"
+  },
+  "legacy.error.337c85cb60497ae4": {
+    "other": "报告构建器已变化"
+  },
+  "legacy.error.a4074f0335f00010": {
+    "other": "报告引用参数无效"
+  },
+  "legacy.error.2c1cabccc7d525c6": {
+    "other": "报告引用不属于本轮工具池"
+  },
+  "legacy.error.4047642ce397849b": {
+    "other": "报告补充只能引用有效且不重复的章节并提供定性建议"
   }
 }

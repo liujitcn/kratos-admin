@@ -8853,5 +8853,53 @@
   },
   "system.workflow.script.error.lease_expired": {
     "other": "実行リースの有効期限が切れ、自動再試行も上限に達しました。手動で再試行してください。"
+  },
+  "legacy.error.40e181ef09ed0522": {
+    "other": "レポートビルダーの設定が不正です"
+  },
+  "legacy.error.ef2286f53e07f6ba": {
+    "other": "レポートビルダーは既に登録されています"
+  },
+  "legacy.error.242630b9b3cb7813": {
+    "other": "レポート参照ツールが今回のツールと重複しています"
+  },
+  "legacy.error.8ebff4ae709e0480": {
+    "other": "レポートビルダーが今回のツールと重複しています"
+  },
+  "legacy.error.e6cb5b4c58cccc1b": {
+    "other": "ツールプールの認証情報または端末が変更されました"
+  },
+  "legacy.error.fc57226d9b8323d9": {
+    "other": "レポート要求が契約に一致しません"
+  },
+  "legacy.error.8949a1c830c96db6": {
+    "other": "レポートビルダーは利用できなくなりました"
+  },
+  "legacy.error.49dc015afce0a5da": {
+    "other": "レポートは今回のツール実行ゲートを通じて実行する必要があります"
+  },
+  "legacy.error.7357d5003cc45189": {
+    "other": "承認を必要としない読み取り専用の業務ツールのみレポートに使用できます"
+  },
+  "legacy.error.03fd27ceb0a6ca64": {
+    "other": "今回のレポート構築回数の上限に達しました"
+  },
+  "legacy.error.5a4b43285dc9f138": {
+    "other": "レポートの要約または認証根拠が無効です"
+  },
+  "legacy.error.22157d6769fc071b": {
+    "other": "レポートが標準契約に準拠していません"
+  },
+  "legacy.error.337c85cb60497ae4": {
+    "other": "レポートビルダーが変更されました"
+  },
+  "legacy.error.a4074f0335f00010": {
+    "other": "レポート参照引数が無効です"
+  },
+  "legacy.error.2c1cabccc7d525c6": {
+    "other": "レポート参照は今回のツールプールに属していません"
+  },
+  "legacy.error.4047642ce397849b": {
+    "other": "レポート補足には有効で重複しない章を参照し、定性的な提案を記載してください"
   }
 }

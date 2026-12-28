@@ -8853,5 +8853,53 @@
   },
   "system.workflow.script.error.lease_expired": {
     "other": "The execution lease expired and all automatic retries were exhausted. Please retry manually."
+  },
+  "legacy.error.40e181ef09ed0522": {
+    "other": "The report builder configuration is invalid"
+  },
+  "legacy.error.ef2286f53e07f6ba": {
+    "other": "The report builder is already registered"
+  },
+  "legacy.error.242630b9b3cb7813": {
+    "other": "The report reference tool conflicts with a tool in this round"
+  },
+  "legacy.error.8ebff4ae709e0480": {
+    "other": "The report builder conflicts with a tool in this round"
+  },
+  "legacy.error.e6cb5b4c58cccc1b": {
+    "other": "The tool pool identity or terminal has changed"
+  },
+  "legacy.error.fc57226d9b8323d9": {
+    "other": "The report request does not match the contract"
+  },
+  "legacy.error.8949a1c830c96db6": {
+    "other": "The report builder is no longer available"
+  },
+  "legacy.error.49dc015afce0a5da": {
+    "other": "The report must be executed through the current-round tool gate"
+  },
+  "legacy.error.7357d5003cc45189": {
+    "other": "Reports may only use read-only business tools that require no approval"
+  },
+  "legacy.error.03fd27ceb0a6ca64": {
+    "other": "The report build limit for this round has been reached"
+  },
+  "legacy.error.5a4b43285dc9f138": {
+    "other": "The report summary or authorization evidence is invalid"
+  },
+  "legacy.error.22157d6769fc071b": {
+    "other": "The report does not comply with the standard contract"
+  },
+  "legacy.error.337c85cb60497ae4": {
+    "other": "The report builder has changed"
+  },
+  "legacy.error.a4074f0335f00010": {
+    "other": "The report reference arguments are invalid"
+  },
+  "legacy.error.2c1cabccc7d525c6": {
+    "other": "The report reference does not belong to the current tool pool"
+  },
+  "legacy.error.4047642ce397849b": {
+    "other": "Report insights must reference valid, non-duplicate sections and provide qualitative suggestions"
   }
 }
