@@ -19,6 +19,18 @@ type ApprovalInfo struct {
 	Title string `json:"title"`
 	// Arguments 是经过校验和租户补全的冻结参数。
 	Arguments string `json:"arguments"`
+	// Original 仅在服务端检查点绑定展开前的模型输入。
+	Original string `json:"-"`
+	// Metadata 仅供受信工具复核冻结参数的业务权限，不进入审批展示或模型消息。
+	Metadata string `json:"-"`
+}
+
+type callSnapshotKey struct{}
+
+// CallSnapshot 返回本次增强工具调用私有的参数快照；直接调用没有审批上下文。
+func CallSnapshot(ctx context.Context) *ApprovalInfo {
+	call, _ := ctx.Value(callSnapshotKey{}).(*ApprovalInfo)
+	return call
 }
 
 // ApprovalCall 是一个需要用户决策的 Eino 中断点。
@@ -113,6 +125,8 @@ func (t *guardedTool) InvokableRun(ctx context.Context, arguments string, option
 
 // InvokableRun 在授权和审批后执行增强工具，保留全部结构化结果。
 func (t *guardedEnhancedTool) InvokableRun(ctx context.Context, arguments *schema.ToolArgument, options ...Option) (*schema.ToolResult, error) {
+	call := &ApprovalInfo{}
+	ctx = context.WithValue(ctx, callSnapshotKey{}, call)
 	prepared, denied, err := t.authorize(ctx, arguments.Text)
 	if err != nil {
 		return nil, err
@@ -128,6 +142,7 @@ func (t *guardedEnhancedTool) InvokableRun(ctx context.Context, arguments *schem
 	if err = beforeExecution(ctx, info.Name); err != nil {
 		return nil, err
 	}
+	call.Name, call.Arguments = info.Name, prepared
 	var output *schema.ToolResult
 	output, err = t.value.InvokableRun(ctx, &schema.ToolArgument{Text: prepared}, options...)
 	return output, errors.Join(err, afterExecution(ctx, info.Name, err))
@@ -135,14 +150,24 @@ func (t *guardedEnhancedTool) InvokableRun(ctx context.Context, arguments *schem
 
 // authorize 校验最新权限与冻结参数，只有指定中断点的明确确认才允许写入。
 func (t *guardedBase) authorize(ctx context.Context, arguments string) (string, bool, error) {
+	isTarget, hasData, decision := compose.GetResumeContext[ApprovalDecision](ctx)
+	_, hasState, frozen := compose.GetInterruptState[ApprovalInfo](ctx)
+	original := arguments
+	call := CallSnapshot(ctx)
+	if hasState && frozen.Metadata != "" {
+		// 重新建池后引用已失效，只接受检查点绑定的同一份模型输入与已展开参数。
+		if call == nil || frozen.Original != original {
+			return "", false, fmt.Errorf("approval input does not match the pending tool call")
+		}
+		call.Metadata = frozen.Metadata
+		arguments = frozen.Arguments
+	}
 	var requiresApproval bool
 	var err error
 	arguments, requiresApproval, err = t.prepare(ctx, arguments)
 	if err != nil {
 		return "", false, err
 	}
-	isTarget, hasData, decision := compose.GetResumeContext[ApprovalDecision](ctx)
-	_, hasState, frozen := compose.GetInterruptState[ApprovalInfo](ctx)
 	if !requiresApproval && !isTarget && !hasState {
 		return arguments, false, nil
 	}
@@ -155,10 +180,14 @@ func (t *guardedBase) authorize(ctx context.Context, arguments string) (string, 
 		return "", false, err
 	}
 	approval := ApprovalInfo{Name: info.Name, Title: Title(info), Arguments: arguments}
-	if !isTarget || !hasData {
-		return "", false, compose.StatefulInterrupt(ctx, approval, approval)
+	state := approval
+	if call != nil && call.Metadata != "" {
+		state.Original, state.Metadata = original, call.Metadata
 	}
-	if !hasState || frozen != approval || decision.ApprovalInfo != frozen {
+	if !isTarget || !hasData {
+		return "", false, compose.StatefulInterrupt(ctx, approval, state)
+	}
+	if !hasState || frozen != state || decision.ApprovalInfo != approval {
 		return "", false, fmt.Errorf("approval does not match the pending tool call")
 	}
 	if !decision.Approved {

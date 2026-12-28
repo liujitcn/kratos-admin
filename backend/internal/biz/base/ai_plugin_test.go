@@ -3,6 +3,7 @@ package biz
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/dto"
@@ -21,6 +23,9 @@ import (
 	gendata "github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
 	"github.com/liujitcn/kratos-admin/backend/pkg/agent"
+	"github.com/liujitcn/kratos-core/biz"
+	"github.com/liujitcn/kratos-kit/auth/authn/engine"
+	authdata "github.com/liujitcn/kratos-kit/auth/data"
 	"github.com/liujitcn/kratos-kit/oss/local"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -279,6 +284,229 @@ func TestGotenbergReportTool(t *testing.T) {
 	ref.Snapshot.InputSchema = strings.Replace(gotenbergTestSchema, `"html_content":{"type":"string"}`, `"html_content":{"type":"string","maxLength":100}`, 1)
 	if _, err = renderGotenbergReportArguments(gotenbergTestInput, ref.Snapshot.InputSchema); err == nil {
 		t.Fatal("渲染后的网页超过远端长度限制时应停止调用")
+	}
+}
+
+type reportCheckpoint map[string][]byte
+
+// Get 从测试内存读取原生审批检查点。
+func (s reportCheckpoint) Get(_ context.Context, id string) ([]byte, bool, error) {
+	value, ok := s[id]
+	return value, ok, nil
+}
+
+// Set 保存本次测试的原生审批检查点。
+func (s reportCheckpoint) Set(_ context.Context, id string, value []byte) error {
+	s[id] = value
+	return nil
+}
+
+type reportTestModel struct {
+	approvalTestModel
+	ref   string
+	pdf   string
+	first string
+}
+
+// Generate 动态发现构建器，验证模型收到的摘要和引用契约，再选择第二个账号转换。
+func (m *reportTestModel) Generate(ctx context.Context, messages []*schema.AgenticMessage, opts ...model.Option) (*schema.AgenticMessage, error) {
+	if m.calls == 2 {
+		var output struct {
+			Ref     string   `json:"report_ref"`
+			Tools   []string `json:"report_tools"`
+			Summary string   `json:"summary"`
+		}
+		for _, block := range messages[len(messages)-1].ContentBlocks {
+			if result := block.FunctionToolResult; result != nil && result.Name == m.toolName {
+				text := result.Content[0].Text.Text
+				if strings.Contains(text, "private") || strings.Contains(text, "业务数据") {
+					return nil, errors.New("模型收到完整文档或授权依据")
+				}
+				if err := json.Unmarshal([]byte(text), &output); err != nil {
+					return nil, err
+				}
+			}
+		}
+		if output.Ref == "" || len(output.Tools) != 2 || output.Tools[0] != m.first || output.Tools[1] != m.pdf || m.first == m.pdf || output.Summary != "S1 摘要" {
+			return nil, errors.New("模型未获得摘要和两个可用的派生账号")
+		}
+		m.ref = output.Ref
+		m.calls++
+		return &schema.AgenticMessage{Role: schema.AgenticRoleTypeAssistant, ContentBlocks: []*schema.ContentBlock{schema.NewContentBlock(&schema.FunctionToolCall{CallID: "search-pdf", Name: "tool_search", Arguments: `{"query":"select:` + m.pdf + `"}`})}}, nil
+	}
+	if m.calls == 3 {
+		loaded := false
+		for _, info := range model.GetCommonOptions(&model.Options{}, opts...).Tools {
+			if info.Name != m.pdf {
+				continue
+			}
+			params, err := info.ParamsOneOf.ToJSONSchema()
+			if err != nil {
+				return nil, err
+			}
+			_, hasRef := params.Properties.Get("report_ref")
+			_, hasInsights := params.Properties.Get("insights")
+			loaded = hasRef && hasInsights && params.Properties.Len() == 2 && len(params.Required) == 1 && params.Required[0] == "report_ref"
+		}
+		if !loaded {
+			return nil, errors.New("模型没有收到独立的引用式 PDF 契约")
+		}
+		m.calls++
+		return &schema.AgenticMessage{Role: schema.AgenticRoleTypeAssistant, ContentBlocks: []*schema.ContentBlock{schema.NewContentBlock(&schema.FunctionToolCall{CallID: "pdf", Name: m.pdf, Arguments: `{"report_ref":"` + m.ref + `","insights":[{"evidence":"S1","text":"请核实重点项目"}]}`})}}, nil
+	}
+	return m.approvalTestModel.Generate(ctx, messages, opts...)
+}
+
+// TestReportBuilderApproval 在无数据库和外部服务的环境验证动态发现、权限、重建池和模拟转换。
+func TestReportBuilderApproval(t *testing.T) {
+	for _, scenario := range []string{"确认", "拒绝", "撤权", "执行前撤权", "参数篡改", "连接重建", "构建器失效"} {
+		t.Run(scenario, func(t *testing.T) {
+			const name = "scp_operation_report"
+			const grant = `{"private":"read"}`
+			var builds, checks, conversions atomic.Int32
+			client := newGotenbergMCPClient(t, "https://example.invalid/download", &conversions)
+			owner := engine.ContextWithAuthClaims(t.Context(), (&authdata.UserTokenPayload{TenantId: 7, UserId: 3}).MakeAuthClaims())
+			plugins := &AiPluginCase{BaseCase: &biz.BaseCase{}}
+			builder := report.Builder{Name: name, Description: "经营报告", Build: func(_ context.Context, input string, _ report.Authorize) (string, string, string, error) {
+				builds.Add(1)
+				if input != `{"period":"daily"}` {
+					return "", "", "", errors.New("构建器参数错误")
+				}
+				return gotenbergTestInput, "S1 摘要", grant, nil
+			}, Recheck: func(_ context.Context, value string, _ report.Authorize) error {
+				n := checks.Add(1)
+				if value != grant || scenario == "撤权" && n >= 2 || scenario == "执行前撤权" && n >= 3 {
+					return errors.New("业务读取权限已撤销")
+				}
+				return nil
+			}}
+			err := plugins.RegisterReportBuilder(builder)
+			if err != nil || plugins.RegisterReportBuilder(builder) == nil {
+				t.Fatalf("注册或重复注册检查失败: %v", err)
+			}
+			var refs []dto.AiPluginResolvedTool
+			for _, id := range []int64{11, 12} {
+				ref, ok := deriveGotenbergReportTool(dto.AiPluginResolvedTool{Name: "mcp_" + strconv.FormatInt(id, 10), Plugin: &models.AiPlugin{Source: "MCP", Code: "gotenberg"}, Snapshot: &models.AiPluginTool{SourceName: "html_to_pdf", InputSchema: gotenbergTestSchema}, Policy: &models.AiPluginToolPolicy{Effect: "write"}, Connection: &models.AiPluginConnection{ID: id}})
+				if !ok {
+					t.Fatal("报告未派生")
+				}
+				refs = append(refs, ref)
+			}
+			refs[0].Policy.Effect = "read"
+			var approved string
+			makePool := func(terminal string, selected []dto.AiPluginResolvedTool) agent.ToolPool {
+				pool, err := plugins.assembleToolPool(owner, terminal, func(context.Context) ([]dto.AiPluginResolvedTool, error) { return selected, nil }, func(ctx context.Context, _ string, ref dto.AiPluginResolvedTool, arguments string) (*mcp.CallToolResult, error) {
+					if ref.Connection.ID != 12 || ref.Name != refs[1].Name || arguments != approved {
+						return nil, errors.New("执行账号或冻结参数被替换")
+					}
+					return callResolvedMCPTool(ctx, client, ref, arguments)
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return pool
+			}
+			pool := makePool("admin", refs)
+			if len(pool.Tools) != 5 || len(makePool("admin", nil).Tools) != 0 || len(makePool("app", refs).Tools) != 2 {
+				t.Fatal("构建器注入范围错误")
+			}
+			ctx := agent.ContextWithToolPool(owner, pool)
+			input := agent.RuntimeInput{CheckPointID: "report", Terminal: "admin", Content: "生成日报"}
+			if scenario == "确认" {
+				full := &approvalTestModel{toolName: refs[1].Name, arguments: gotenbergTestInput}
+				runtime := agent.NewRuntime(agent.RuntimeConfig{Client: &agent.AssistantClient{AgenticModel: full, ContextWindow: 32768, MaxOutputTokens: 1024, DisableStreaming: true}, CheckPointStore: reportCheckpoint{}})
+				var reply *agent.Response
+				reply, err = runtime.Run(ctx, input)
+				if err != nil || reply.Pending == nil || len(reply.Pending.Calls) != 1 || reply.Pending.Calls[0].Name != full.toolName || reply.Pending.Calls[0].Arguments != gotenbergTestInput || conversions.Load() != 0 {
+					t.Fatalf("通用报告审批异常: %v %+v", err, reply)
+				}
+				approved = gotenbergTestInput
+				_, err = runtime.Resume(ctx, input.CheckPointID, reply.Pending.State, reply.Pending.Calls, true)
+				if err != nil || conversions.Swap(0) != 1 || checks.Load() != 0 {
+					t.Fatalf("通用报告未独立完成转换: %v", err)
+				}
+			}
+			model := &reportTestModel{approvalTestModel: approvalTestModel{toolName: name, arguments: `{"period":"daily"}`}, first: refs[0].Name + "_ref", pdf: refs[1].Name + "_ref"}
+			runtime := agent.NewRuntime(agent.RuntimeConfig{Client: &agent.AssistantClient{AgenticModel: model, ContextWindow: 32768, MaxOutputTokens: 1024, DisableStreaming: true}, CheckPointStore: reportCheckpoint{}})
+			var reply *agent.Response
+			reply, err = runtime.Run(ctx, input)
+			if err != nil || reply.Pending == nil || len(reply.Pending.Calls) != 1 || conversions.Load() != 0 || checks.Load() != 1 {
+				t.Fatalf("审批前未正确冻结：%v %+v", err, reply)
+			}
+			pending := reply.Pending
+			approved = pending.Calls[0].Arguments
+			if !strings.Contains(approved, "业务数据") || !strings.Contains(approved, "请核实重点项目") || strings.Contains(approved, "private") || strings.Contains(approved, "report_ref") {
+				t.Fatalf("审批中不是纯完整报告：%s", approved)
+			}
+			if scenario == "确认" {
+				// 复用完全相同的工具池和引用，仅改变身份，验证发现、提交和审批恢复均被拒绝。
+				for _, stranger := range []*authdata.UserTokenPayload{{TenantId: 7, UserId: 4}, {TenantId: 8, UserId: 3}} {
+					other := engine.ContextWithAuthClaims(ctx, stranger.MakeAuthClaims())
+					if runtime.EnabledToolNames(other, "admin")[name] {
+						t.Fatal("跨身份仍可发现构建器")
+					}
+					if _, _, err = pool.Checker.PrepareToolCall(other, "admin", model.pdf, `{"report_ref":"`+model.ref+`"}`); err == nil {
+						t.Fatal("跨身份仍可提交本轮引用")
+					}
+					if _, err = runtime.Resume(other, input.CheckPointID, pending.State, pending.Calls, true); err == nil || conversions.Load() != 0 {
+						t.Fatal("跨身份仍可恢复审批")
+					}
+				}
+				remote := pool.Tools[3].(*plugin.RemoteTool)
+				full := pool.Tools[4].(*plugin.RemoteTool)
+				if remote.Name != model.pdf || pending.Calls[0].Name != model.pdf || full.Name != refs[1].Name || full.Description != report.Description || full.InputSchema != report.Schema || strings.Contains(full.InputSchema, `"report_ref"`) || strings.Contains(full.InputSchema, `"insights"`) {
+					t.Fatal("引用式与通用报告的工具名称、契约或审批绑定错误")
+				}
+				short := `{"report_ref":"` + model.ref + `"}`
+				mixed := `{"report_ref":"` + model.ref + `","insights":[],"title":"","datasets":[],"filename":"","period":"","sections":[{"title":"","blocks":[]}],"source":""}`
+				for _, bad := range []string{`{}`, `{"insights":[]}`, gotenbergTestInput, mixed} {
+					if _, _, err = pool.Checker.PrepareToolCall(ctx, "admin", model.pdf, bad); err == nil {
+						t.Fatal("引用工具接受了缺失引用、完整报告或混合参数")
+					}
+				}
+				for _, bad := range []string{short, `{"report_ref":"` + model.ref + `",` + gotenbergTestInput[1:]} {
+					if _, _, err = pool.Checker.PrepareToolCall(ctx, "admin", full.Name, bad); err == nil {
+						t.Fatal("通用工具接受了报告引用")
+					}
+				}
+				for _, bad := range []string{`"metadata":"fake"`, `"insights":[{"evidence":"S6","text":"建议"}]`, `"insights":[{"evidence":"S1","text":"收入９９元"}]`, `"insights":[{"evidence":"S1","text":"收益壹万元"}]`} {
+					if _, _, err = pool.Checker.PrepareToolCall(ctx, "admin", model.pdf, `{"report_ref":"`+model.ref+`",`+bad+`}`); err == nil {
+						t.Fatalf("错误接受 %s", bad)
+					}
+				}
+				for _, alias := range []string{model.first, model.pdf} {
+					var prepared string
+					var requires bool
+					prepared, requires, err = pool.Checker.PrepareToolCall(ctx, "admin", alias, short)
+					if err != nil || !requires || prepared != gotenbergTestInput {
+						t.Fatalf("省略补充时原文被改写或未要求审批: %v", err)
+					}
+				}
+				if _, err = remote.Invoke(ctx, approved); err == nil {
+					t.Fatal("原始执行器可跳过审批")
+				}
+				if _, err = runtime.InvokeTool(ctx, "admin", model.pdf, `{"report_ref":"`+model.ref+`"}`); err == nil {
+					t.Fatal("直接调用可跳过审批")
+				}
+			}
+			switch scenario {
+			case "参数篡改":
+				pending.Calls[0].Arguments = gotenbergTestInput
+			case "连接重建":
+				refs[1].Revision += ":new"
+			case "构建器失效":
+				plugins = &AiPluginCase{BaseCase: &biz.BaseCase{}}
+			}
+			pool = makePool("admin", refs)
+			ctx = agent.ContextWithToolPool(owner, pool)
+			if _, _, err = pool.Checker.PrepareToolCall(ctx, "admin", model.pdf, `{"report_ref":"`+model.ref+`"}`); err == nil {
+				t.Fatal("旧引用可以跨轮使用")
+			}
+			_, err = runtime.Resume(ctx, input.CheckPointID, pending.State, pending.Calls, scenario != "拒绝")
+			if builds.Load() != 1 || scenario == "确认" && (err != nil || conversions.Load() != 1) || scenario != "确认" && conversions.Load() != 0 || scenario == "拒绝" && err != nil {
+				t.Fatalf("审批结果错误: %v 取数=%d 复权=%d 转换=%d", err, builds.Load(), checks.Load(), conversions.Load())
+			}
+		})
 	}
 }
 

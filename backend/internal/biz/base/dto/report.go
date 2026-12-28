@@ -2,6 +2,21 @@ package dto
 
 import "html/template"
 
+// ReportReference 是模型可提交的本轮报告引用和分节定性补充。
+type ReportReference struct {
+	Ref      string `json:"report_ref"`
+	Insights []struct {
+		Evidence string `json:"evidence"`
+		Text     string `json:"text"`
+	} `json:"insights"`
+}
+
+// ReportSnapshot 仅在本轮工具池内保存完整原文和宿主授权依据。
+type ReportSnapshot struct {
+	Document string
+	Grant    string
+}
+
 // Report 描述单份分析报告，数据集仅在本次渲染内共享。
 type Report struct {
 	Title    string          `json:"title"`

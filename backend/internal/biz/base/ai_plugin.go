@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,6 +28,7 @@ import (
 	"github.com/liujitcn/gorm-kit/repository"
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/agent/middleware"
+	agenttool "github.com/liujitcn/kratos-admin/backend/internal/biz/agent/tool"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/ai"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/dto"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/plugin"
@@ -63,11 +65,26 @@ type AiPluginCase struct {
 	mcpCase          *McpCase
 	manifestMu       sync.RWMutex
 	manifests        map[string]aiplugin.Manifest
+	reportBuilder    report.Builder
 }
 
 // NewAiPluginCase 创建插件业务并注入生成仓储与原有 API 权限边界。
 func NewAiPluginCase(baseCase *biz.BaseCase, tx data.Transaction, pluginRepo *data.AiPluginRepository, installationRepo *data.AiPluginInstallationRepository, toolRepo *data.AiPluginToolRepository, policyRepo *data.AiPluginToolPolicyRepository, connectionRepo *data.AiPluginConnectionRepository, baseTenantRepo *data.BaseTenantRepository, aiRuntime *ai.Runtime, mcpCase *McpCase) *AiPluginCase {
 	return &AiPluginCase{BaseCase: baseCase, AiPluginRepository: pluginRepo, tx: tx, installationRepo: installationRepo, toolRepo: toolRepo, policyRepo: policyRepo, connectionRepo: connectionRepo, baseTenantRepo: baseTenantRepo, aiRuntime: aiRuntime, mcpCase: mcpCase, manifests: make(map[string]aiplugin.Manifest)}
+}
+
+// RegisterReportBuilder 注册唯一的宿主只读构建器，不改变内置 API 或外部插件目录。
+func (c *AiPluginCase) RegisterReportBuilder(builder report.Builder) error {
+	if !regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`).MatchString(builder.Name) || builder.Name == "tool_search" || builder.Description == "" || builder.Build == nil || builder.Recheck == nil {
+		return errorsx.InvalidArgument("报告构建器配置不合法")
+	}
+	c.manifestMu.Lock()
+	defer c.manifestMu.Unlock()
+	if c.reportBuilder.Name != "" {
+		return errorsx.Conflict("报告构建器已注册")
+	}
+	c.reportBuilder = builder
+	return nil
 }
 
 // RegisterManifest 启动时登记唯一工具归属，并同步本地装配的持久化目录与契约快照。
@@ -1436,7 +1453,6 @@ func (c *AiPluginCase) ResolveAutomaticAdminDocumentToolPool(ctx context.Context
 
 // ResolveToolPool 对当前身份、安装、终端、账号和审核策略取交集；空选择产生空工具池。
 func (c *AiPluginCase) ResolveToolPool(ctx context.Context, terminal string, selections []*basev1.AiPluginSelection) (agent.ToolPool, error) {
-	var err error
 	if terminal != "admin" && terminal != "app" {
 		return agent.ToolPool{}, errorsx.PermissionDenied("执行终端无效")
 	}
@@ -1446,11 +1462,6 @@ func (c *AiPluginCase) ResolveToolPool(ctx context.Context, terminal string, sel
 	if selections == nil {
 		selections = []*basev1.AiPluginSelection{{PluginId: "1"}}
 	}
-	var identity *authdata.UserTokenPayload
-	identity, err = c.GetAuthInfo(ctx)
-	if err != nil {
-		return agent.ToolPool{}, err
-	}
 	frozen := make([]*basev1.AiPluginSelection, 0, len(selections))
 	for _, selection := range selections {
 		if selection == nil {
@@ -1458,33 +1469,82 @@ func (c *AiPluginCase) ResolveToolPool(ctx context.Context, terminal string, sel
 		}
 		frozen = append(frozen, &basev1.AiPluginSelection{PluginId: selection.PluginId, ConnectionId: selection.ConnectionId})
 	}
+	return c.assembleToolPool(ctx, terminal, func(callCtx context.Context) ([]dto.AiPluginResolvedTool, error) {
+		return c.resolveToolRefs(callCtx, terminal, frozen)
+	}, c.invokeRemoteTool)
+}
+
+// assembleToolPool 将已授权引用、复核入口和远端执行器绑定到同一身份的本轮工具池。
+func (c *AiPluginCase) assembleToolPool(ctx context.Context, terminal string, resolve func(context.Context) ([]dto.AiPluginResolvedTool, error), invoke func(context.Context, string, dto.AiPluginResolvedTool, string) (*mcp.CallToolResult, error)) (agent.ToolPool, error) {
+	identity, err := c.GetAuthInfo(ctx)
+	if err != nil {
+		return agent.ToolPool{}, err
+	}
+	tenantID, userID := identity.TenantId, identity.UserId
 	var refs []dto.AiPluginResolvedTool
-	refs, err = c.resolveToolRefs(ctx, terminal, frozen)
+	refs, err = resolve(ctx)
 	if err != nil {
 		return agent.ToolPool{}, err
 	}
 	pool := agent.ToolPool{Tools: make([]agent.Tool, 0, len(refs)), Revision: pluginPoolRevision(refs)}
-	guard := &plugin.AccessGuard{}
-	guard.Configs = func(callCtx context.Context, callTerminal string, names []string) (map[string]agent.ToolConfig, error) {
-		var err error
-		var caller *authdata.UserTokenPayload
-		caller, err = c.GetAuthInfo(callCtx)
+	c.manifestMu.RLock()
+	builder := c.reportBuilder
+	c.manifestMu.RUnlock()
+	var reports *report.Scope
+	referenceNames := make(map[string]string)
+	if terminal == "admin" && builder.Name != "" {
+		var names []string
+		for _, ref := range refs {
+			if !ref.ReportPDF {
+				continue
+			}
+			// 结构化工具名固定为 mcp_ 加 48 位摘要，后缀保留账号绑定且不超过模型长度限制。
+			name := ref.Name + "_ref"
+			if name == builder.Name || slices.ContainsFunc(refs, func(item dto.AiPluginResolvedTool) bool { return item.Name == name }) {
+				return agent.ToolPool{}, errorsx.Conflict("报告引用工具与本轮工具重名")
+			}
+			referenceNames[ref.Name] = name
+			names = append(names, name)
+		}
+		if len(names) != 0 {
+			if slices.ContainsFunc(refs, func(ref dto.AiPluginResolvedTool) bool { return ref.Name == builder.Name }) {
+				return agent.ToolPool{}, errorsx.Conflict("报告构建器与本轮工具重名")
+			}
+			reports = &report.Scope{Builder: builder, Tools: names, Authorize: c.authorizeReportTool}
+		}
+	}
+	currentRefs := func(callCtx context.Context, callTerminal string) ([]dto.AiPluginResolvedTool, error) {
+		caller, err := c.GetAuthInfo(callCtx)
 		if err != nil {
 			return nil, err
 		}
-		if caller.TenantId != identity.TenantId || caller.UserId != identity.UserId {
-			return nil, errorsx.PermissionDenied("工具池身份已变化")
+		if callTerminal != terminal || caller.TenantId != tenantID || caller.UserId != userID {
+			return nil, errorsx.PermissionDenied("工具池身份或终端已变化")
 		}
 		var current []dto.AiPluginResolvedTool
-		current, err = c.resolveToolRefs(callCtx, callTerminal, frozen)
+		current, err = resolve(callCtx)
 		if err != nil {
 			return nil, err
 		}
-		if callTerminal != terminal || pluginPoolRevision(current) != pool.Revision {
+		if pluginPoolRevision(current) != pool.Revision {
 			return nil, errorsx.PermissionDenied("插件配置或授权已变化，请重新发起")
 		}
+		return current, nil
+	}
+	guard := &plugin.AccessGuard{}
+	guard.Configs = func(callCtx context.Context, callTerminal string, names []string) (map[string]agent.ToolConfig, error) {
+		current, err := currentRefs(callCtx, callTerminal)
+		if err != nil {
+			return nil, err
+		}
 		result := make(map[string]agent.ToolConfig)
+		if reports != nil && slices.Contains(names, builder.Name) {
+			result[builder.Name] = agent.ToolConfig{Enabled: true}
+		}
 		for _, ref := range current {
+			if name, ok := referenceNames[ref.Name]; ok && slices.Contains(names, name) {
+				result[name] = agent.ToolConfig{Enabled: true}
+			}
 			if !slices.Contains(names, ref.Name) {
 				continue
 			}
@@ -1514,46 +1574,78 @@ func (c *AiPluginCase) ResolveToolPool(ctx context.Context, terminal string, sel
 		return result, nil
 	}
 	guard.Prepare = func(callCtx context.Context, callTerminal, name, arguments string) (string, bool, error) {
-		var err error
-		var caller *authdata.UserTokenPayload
-		caller, err = c.GetAuthInfo(callCtx)
+		current, err := currentRefs(callCtx, callTerminal)
 		if err != nil {
 			return "", false, err
 		}
-		if caller.TenantId != identity.TenantId || caller.UserId != identity.UserId {
-			return "", false, errorsx.PermissionDenied("工具池身份已变化")
-		}
-		var current []dto.AiPluginResolvedTool
-		current, err = c.resolveToolRefs(callCtx, callTerminal, frozen)
-		if err != nil {
-			return "", false, err
-		}
-		if callTerminal != terminal || pluginPoolRevision(current) != pool.Revision {
-			return "", false, errorsx.PermissionDenied("插件配置或授权已变化，请重新发起")
+		if reports != nil && name == builder.Name {
+			if err = plugin.ValidateArguments(report.BuilderSchema, arguments); err != nil {
+				return "", false, errorsx.InvalidArgument("报告请求不符合契约").WithCause(err)
+			}
+			return arguments, false, nil
 		}
 		for _, ref := range current {
-			if ref.Name == name {
-				return c.prepareResolvedTool(callCtx, callTerminal, ref, arguments)
+			if alias, ok := referenceNames[ref.Name]; ok && alias == name {
+				arguments, err = reports.Prepare(callCtx, arguments)
+				if err != nil {
+					return "", false, err
+				}
+				// 导出始终需要审批，即使底层转换工具被标为只读。
+				arguments, _, err = c.prepareResolvedTool(callCtx, callTerminal, ref, arguments)
+				return arguments, true, err
 			}
+			if ref.Name != name {
+				continue
+			}
+			if call := agenttool.CallSnapshot(callCtx); call != nil && call.Metadata != "" {
+				return "", false, errorsx.PermissionDenied("报告构建器已失效")
+			}
+			return c.prepareResolvedTool(callCtx, callTerminal, ref, arguments)
 		}
 		return "", false, errorsx.PermissionDenied("工具未在本轮授权范围内")
 	}
 	pool.Checker = guard
+	if reports != nil {
+		pool.Tools = append(pool.Tools, &plugin.RemoteTool{Name: builder.Name, Description: builder.Description + "。返回 summary、report_ref 和 report_tools。用 tool_search 的 select: 加载其中一个报告工具，提交 report_ref 即可生成 PDF，不要重写原始数据。", InputSchema: report.BuilderSchema, Invoke: func(callCtx context.Context, arguments string) (*mcp.CallToolResult, error) {
+			prepared, _, err := guard.PrepareToolCall(callCtx, terminal, builder.Name, arguments)
+			if err != nil {
+				return nil, err
+			}
+			var output string
+			output, err = reports.Collect(callCtx, prepared)
+			if err != nil {
+				return nil, err
+			}
+			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: output}}}, nil
+		}})
+	}
 	for _, ref := range refs {
 		var base agent.Tool
 		if ref.Plugin.Source == "MCP" {
-			description, inputSchema := ref.Snapshot.Description, ref.Snapshot.InputSchema
-			if ref.ReportPDF {
-				description, inputSchema = report.Description, report.Schema
+			// 审批绑定模型实际调用的名称，远端复核和转换仍使用同一份已授权账号快照。
+			remote := func(name, description, inputSchema string) *plugin.RemoteTool {
+				return &plugin.RemoteTool{Name: name, Description: description, InputSchema: inputSchema, Invoke: func(callCtx context.Context, arguments string) (*mcp.CallToolResult, error) {
+					if ref.ReportPDF && reports != nil {
+						call := agenttool.CallSnapshot(callCtx)
+						if call == nil || call.Name != name || call.Arguments != arguments {
+							return nil, errorsx.PermissionDenied("报告必须通过本轮工具执行门禁")
+						}
+					}
+					prepared, _, err := guard.PrepareToolCall(callCtx, terminal, name, arguments)
+					if err != nil {
+						return nil, err
+					}
+					return invoke(callCtx, terminal, ref, prepared)
+				}}
 			}
-			base = &plugin.RemoteTool{Name: ref.Name, Description: description, InputSchema: inputSchema, Invoke: func(callCtx context.Context, arguments string) (*mcp.CallToolResult, error) {
-				var err error
-				_, _, err = guard.PrepareToolCall(callCtx, terminal, ref.Name, arguments)
-				if err != nil {
-					return nil, err
+			if ref.ReportPDF {
+				if alias, ok := referenceNames[ref.Name]; ok {
+					pool.Tools = append(pool.Tools, remote(alias, report.ReferenceDescription, report.ReferenceSchema))
 				}
-				return c.invokeRemoteTool(callCtx, terminal, ref, arguments)
-			}}
+				base = remote(ref.Name, report.Description, report.Schema)
+			} else {
+				base = remote(ref.Name, ref.Snapshot.Description, ref.Snapshot.InputSchema)
+			}
 		} else {
 			base = ref.Binding.Tool
 			if ref.Plugin.Source == "API" {
@@ -1566,6 +1658,18 @@ func (c *AiPluginCase) ResolveToolPool(ctx context.Context, terminal string, sel
 		pool.Tools = append(pool.Tools, base)
 	}
 	return pool, nil
+}
+
+// authorizeReportTool 复用管理端业务工具的实时授权、租户补全与参数校验，禁止代为执行写入。
+func (c *AiPluginCase) authorizeReportTool(ctx context.Context, name, arguments string) (string, error) {
+	prepared, requiresApproval, err := c.mcpCase.PrepareToolCall(ctx, "admin", name, arguments)
+	if err != nil {
+		return "", err
+	}
+	if requiresApproval {
+		return "", errorsx.PermissionDenied("报告仅可读取无需审批的业务工具")
+	}
+	return prepared, nil
 }
 
 // resolveToolRefs 重建当前可执行引用；配置缺失或账号越权绝不扩大到其他连接。

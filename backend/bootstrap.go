@@ -8,6 +8,7 @@ import (
 
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/agent/model"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/ai"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/report"
 	"github.com/liujitcn/kratos-admin/backend/pkg/agent"
 	"github.com/liujitcn/kratos-admin/backend/pkg/aiautomation"
 	"github.com/liujitcn/kratos-admin/backend/pkg/aiplugin"
@@ -87,6 +88,16 @@ func (modules AdminModules) RegisterAIPlugin(manifest aiplugin.Manifest) error {
 		registrar, ok := item.(interface{ RegisterAIPlugin(aiplugin.Manifest) error })
 		if ok {
 			return registrar.RegisterAIPlugin(manifest)
+		}
+	}
+	return nil
+}
+
+// RegisterReportBuilder 注册宿主只读报告构建器，构建结果依次为标准报告、证据摘要和授权快照。
+func (modules AdminModules) RegisterReportBuilder(name string, description string, build func(context.Context, string, func(context.Context, string, string) (string, error)) (string, string, string, error), recheck func(context.Context, string, func(context.Context, string, string) (string, error)) error) error {
+	for _, item := range modules {
+		if registrar, ok := item.(interface{ RegisterReportBuilder(report.Builder) error }); ok {
+			return registrar.RegisterReportBuilder(report.Builder{Name: name, Description: description, Build: build, Recheck: recheck})
 		}
 	}
 	return nil
