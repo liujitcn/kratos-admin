@@ -2,316 +2,284 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
+import { setImmediate } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import test from 'node:test'
 import { build } from 'esbuild'
 
-test('登录页失效请求不重复弹窗，公共接口不携带旧令牌，业务页仍提示重新登录', async () => {
+const TOKEN_URL = '/v1/base/token'
+const MENU_URL = '/v1/app/base/menu'
+const BILLS_URL = '/v1/app/ledger/bills'
+const renewal = {
+  token_type: 'Bearer',
+  access_token: 'renewed',
+  refresh_token: 'renewed-refresh',
+  expires_in: 3600,
+}
+
+/** 加载真实请求层，并用内存和可控回调代替平台 API。 */
+async function loadRuntime(t) {
   const root = mkdtempSync(resolve(tmpdir(), 'kratos-uni-http-'))
-  const originalUni = globalThis.uni
-  const originalPages = globalThis.getCurrentPages
-  const storage = new Map([['access_token', 'Bearer stale']])
+  const output = resolve(root, 'http.mjs')
+  const storage = new Map()
   const requests = []
   const modals = []
   const launches = []
-  let page = 'pages/login/login'
-  let responseStatus = 200
   let requestInterceptor
-  let pendingModalResolve
-  try {
-    const output = resolve(root, 'http.mjs')
-    await build({
-      entryPoints: [resolve(import.meta.dirname, '../src/utils/http.ts')],
-      bundle: true,
-      platform: 'node',
-      format: 'esm',
-      outfile: output,
-      define: { 'import.meta.env': '{}' },
-      plugins: [
-        {
-          name: 'runtime-stubs',
-          setup(builder) {
-            builder.onResolve({ filter: /^\.\.\/locales$/ }, () => ({
-              path: 'locales',
-              namespace: 'stub',
-            }))
-            builder.onResolve({ filter: /^\.\/navigation$/ }, () => ({
-              path: 'navigation',
-              namespace: 'stub',
-            }))
-            builder.onLoad({ filter: /.*/, namespace: 'stub' }, ({ path }) => ({
-              contents:
-                path === 'locales'
-                  ? 'export const t = (key) => key; export const getLocaleRequestHeaders = () => ({})'
-                  : 'export const saveCurrentRoute = () => {}',
-            }))
-          },
-        },
-      ],
-    })
-    globalThis.getCurrentPages = () => [{ route: page }]
-    globalThis.uni = {
-      getStorageSync: (key) => storage.get(key),
-      setStorageSync: (key, value) => storage.set(key, value),
-      removeStorageSync: (key) => storage.delete(key),
-      $emit() {},
-      addInterceptor(name, interceptor) {
-        if (name === 'request') requestInterceptor = interceptor
-      },
-      request(options) {
-        requestInterceptor.invoke(options)
-        requests.push(options)
-        options.success({ statusCode: responseStatus, data: {} })
-      },
-      async showModal(options) {
-        modals.push(options)
-        if (!pendingModalResolve) {
-          return { confirm: true }
-        }
-        return new Promise((resolve) => {
-          pendingModalResolve = resolve
-        })
-      },
-      async showToast() {},
-      reLaunch(options) {
-        launches.push(options)
-      },
-    }
-    const runtime = await import(pathToFileURL(output).href)
-    storage.clear()
-    await runtime.http({ url: '/v1/app/base/menu', method: 'GET', authMode: 'optional' })
-    assert.equal(modals.length, 0, '游客启动时可选鉴权请求不得触发重新登录弹窗')
-    assert.equal(
-      requests.at(-1).header.Authorization,
-      undefined,
-      '游客可选鉴权请求不得携带访问令牌',
-    )
-    storage.set('access_token', 'Bearer stale')
-    await runtime.http({ url: '/v1/base/config', method: 'GET' })
-    assert.equal(
-      requests.at(-1).header.Authorization,
-      undefined,
-      '公共请求不得被拦截器重新附加旧令牌',
-    )
-    storage.clear()
-    for (let index = 0; index < 3; index++) {
-      await assert.rejects(runtime.getRequestAccessToken('required'))
-    }
-    assert.equal(modals.length, 0, '登录页不得弹出会话失效对话框')
-    assert.equal(launches.length, 0, '登录页不得反复重启页面栈')
-    storage.set('access_token', 'Bearer expired')
-    storage.set('refresh_token', 'expired-refresh')
-    storage.set('expiresIn', String(Date.now() - 1000))
-    responseStatus = 401
-    await assert.rejects(runtime.getRequestAccessToken('required'))
-    assert.equal(requests.at(-1).header.Authorization, undefined, '刷新接口不能携带旧访问令牌')
-    assert.equal(modals.length, 0, '登录页刷新失败也不能触发重新登录弹窗')
-    assert.equal(storage.has('access_token'), false, '登录页应清理过期登录态')
-
-    page = 'pages/index/index'
-    storage.set('access_token', 'Bearer expired')
-    storage.set('refresh_token', 'expired-refresh')
-    storage.set('expiresIn', String(Date.now() - 1000))
-    await assert.rejects(
-      runtime.http({
-        url: '/v1/base/notification/summary',
-        method: 'GET',
-        authMode: 'optional',
-      }),
-    )
-    assert.equal(modals.length, 0, '首页后台请求失效时不得弹出重新登录对话框')
-    assert.equal(storage.has('access_token'), false, '首页后台请求失效时应清理过期登录态')
-
-    page = 'pages/profile/index'
-    storage.set('access_token', 'Bearer expired')
-    storage.set('refresh_token', 'expired-refresh')
-    storage.set('expiresIn', String(Date.now() - 1000))
-    pendingModalResolve = true
-    const refreshAttempt = runtime.getRequestAccessToken('required')
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    assert.equal(modals.length, 1, '业务页的必要鉴权失败仍应提示用户')
-    assert.equal(storage.has('access_token'), false, '刷新失败后应在弹窗确认前清理访问令牌')
-    assert.equal(storage.has('refresh_token'), false, '刷新失败后应在弹窗确认前清理刷新令牌')
-    pendingModalResolve({ confirm: true })
-    await assert.rejects(refreshAttempt)
-    assert.equal(launches.length, 1)
-  } finally {
-    globalThis.uni = originalUni
-    globalThis.getCurrentPages = originalPages
-    rmSync(root, { recursive: true, force: true })
+  const platform = {
+    page: 'pages/ledger/bills/index',
+    respondTo: (request) => request.success({ statusCode: 200, data: {} }),
+    confirmModal: () => Promise.resolve({ confirm: true }),
   }
-})
 
-test('本地令牌有效但服务端返回 401 时静默刷新令牌', async () => {
-  const root = mkdtempSync(resolve(tmpdir(), 'kratos-uni-http-refresh-'))
   const originalUni = globalThis.uni
   const originalPages = globalThis.getCurrentPages
-  const storage = new Map([
-    ['access_token', 'Bearer stale'],
-    ['refresh_token', 'valid-refresh'],
-    ['expiresIn', String(Date.now() + 60 * 60_000)],
-  ])
-  const requests = []
-  const modals = []
-  let requestInterceptor
-  try {
-    const output = resolve(root, 'http.mjs')
-    await build({
-      entryPoints: [resolve(import.meta.dirname, '../src/utils/http.ts')],
-      bundle: true,
-      platform: 'node',
-      format: 'esm',
-      outfile: output,
-      define: { 'import.meta.env': '{}' },
-      plugins: [
-        {
-          name: 'runtime-stubs',
-          setup(builder) {
-            builder.onResolve({ filter: /^\.\.\/locales$/ }, () => ({
-              path: 'locales',
-              namespace: 'stub',
-            }))
-            builder.onResolve({ filter: /^\.\/navigation$/ }, () => ({
-              path: 'navigation',
-              namespace: 'stub',
-            }))
-            builder.onLoad({ filter: /.*/, namespace: 'stub' }, ({ path }) => ({
-              contents:
-                path === 'locales'
-                  ? 'export const t = (key) => key; export const getLocaleRequestHeaders = () => ({})'
-                  : 'export const saveCurrentRoute = () => {}',
-            }))
-          },
-        },
-      ],
-    })
-    globalThis.getCurrentPages = () => [{ route: 'pages/profile/index' }]
-    globalThis.uni = {
-      getStorageSync: (key) => storage.get(key),
-      setStorageSync: (key, value) => storage.set(key, value),
-      removeStorageSync: (key) => storage.delete(key),
-      $emit() {},
-      addInterceptor(name, interceptor) {
-        if (name === 'request') requestInterceptor = interceptor
-      },
-      request(options) {
-        requestInterceptor.invoke(options)
-        requests.push(options)
-        if (options.url.endsWith('/v1/base/token')) {
-          options.success({
-            statusCode: 200,
-            data: {
-              token_type: 'Bearer',
-              access_token: 'renewed',
-              refresh_token: 'renewed-refresh',
-              // 有效期需大于预刷新阈值（5 分钟），否则续签后立即触发下一次预刷新，干扰“只刷新一次”断言
-              expires_in: 3600,
-            },
-          })
-          return
-        }
-        options.success({ statusCode: 401, data: { reason: 'UNAUTHENTICATED' } })
-      },
-      async showModal(options) {
-        modals.push(options)
-        return { confirm: true }
-      },
-      async showToast() {},
-      reLaunch() {},
-    }
-    const runtime = await import(pathToFileURL(output).href)
-    await assert.rejects(runtime.http({ url: '/v1/app/base/menu', method: 'GET' }))
-    assert.equal(
-      requests.filter((request) => request.url.endsWith('/v1/base/token')).length,
-      1,
-      '服务端拒绝本地有效令牌时应只刷新一次',
-    )
-    assert.equal(storage.get('access_token'), 'Bearer renewed')
-    assert.equal(storage.get('refresh_token'), 'renewed-refresh')
-    assert.equal(modals.length, 0, '刷新成功后不应弹出重新登录提示')
-  } finally {
+  t.after(() => {
     globalThis.uni = originalUni
     globalThis.getCurrentPages = originalPages
     rmSync(root, { recursive: true, force: true })
+  })
+  globalThis.getCurrentPages = () => [{ route: platform.page }]
+  globalThis.uni = {
+    getStorageSync: (key) => storage.get(key),
+    setStorageSync: (key, value) => storage.set(key, value),
+    removeStorageSync: (key) => storage.delete(key),
+    $emit() {},
+    addInterceptor(name, interceptor) {
+      if (name === 'request') requestInterceptor = interceptor
+    },
+    request(options) {
+      requestInterceptor.invoke(options)
+      requests.push(options)
+      platform.respondTo(options)
+    },
+    showModal(options) {
+      modals.push(options)
+      return platform.confirmModal()
+    },
+    async showToast() {},
+    reLaunch(options) {
+      launches.push(options.url)
+    },
   }
+
+  await build({
+    stdin: {
+      contents: "export * from './http.ts'; export * from './auth.ts'",
+      resolveDir: resolve(import.meta.dirname, '../src/utils'),
+    },
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    outfile: output,
+    define: { 'import.meta.env': '{}' },
+    plugins: [
+      {
+        name: 'runtime-stubs',
+        setup(builder) {
+          builder.onResolve({ filter: /^\.\.\/locales$/ }, () => ({
+            path: 'locales',
+            namespace: 'stub',
+          }))
+          builder.onResolve({ filter: /^\.\/navigation$/ }, () => ({
+            path: 'navigation',
+            namespace: 'stub',
+          }))
+          builder.onLoad({ filter: /.*/, namespace: 'stub' }, ({ path }) => ({
+            contents:
+              path === 'locales'
+                ? 'export const t = (key) => key; export const getLocaleRequestHeaders = () => ({})'
+                : 'export const saveCurrentRoute = () => {}',
+          }))
+        },
+      },
+    ],
+  })
+  const runtime = await import(pathToFileURL(output).href)
+  return {
+    runtime,
+    platform,
+    storage,
+    requests,
+    modals,
+    launches,
+    signIn(expires = 3600) {
+      runtime.setToken('Bearer stale')
+      runtime.setRefreshToken('stored-refresh')
+      runtime.setTokenExpiresIn(expires)
+    },
+  }
+}
+
+test('游客与公共请求不携带访问令牌，登录页缺少会话时不弹窗', async (t) => {
+  const { runtime, requests, modals, launches, storage, platform, signIn } = await loadRuntime(t)
+  await runtime.http({ url: MENU_URL, method: 'GET', authMode: 'optional' })
+  assert.equal(requests.at(-1).header.Authorization, undefined)
+  signIn()
+  platform.respondTo = (request) => request.success({ statusCode: 401, data: {} })
+  await assert.rejects(runtime.http({ url: '/v1/base/session', method: 'POST' }))
+  assert.equal(requests.at(-1).header.Authorization, undefined)
+  assert.equal(storage.get('refresh_token'), 'stored-refresh')
+  platform.page = 'pages/login/login'
+  runtime.clearToken()
+  await assert.rejects(runtime.getRequestAccessToken(), runtime.AuthPromptError)
+  assert.equal(modals.length, 0)
+  assert.equal(launches.length, 0)
 })
 
-test('用户关闭重新登录提示时清理本地认证', async () => {
-  const root = mkdtempSync(resolve(tmpdir(), 'kratos-uni-http-dismiss-'))
-  const originalUni = globalThis.uni
-  const originalPages = globalThis.getCurrentPages
-  const originalSetTimeout = globalThis.setTimeout
-  const storage = new Map([
-    ['access_token', 'Bearer expired'],
-    ['refresh_token', 'expired-refresh'],
-  ])
-  const launches = []
-  let requestInterceptor
-  try {
-    const output = resolve(root, 'http.mjs')
-    await build({
-      entryPoints: [resolve(import.meta.dirname, '../src/utils/http.ts')],
-      bundle: true,
-      platform: 'node',
-      format: 'esm',
-      outfile: output,
-      define: { 'import.meta.env': '{}' },
-      plugins: [
-        {
-          name: 'runtime-stubs',
-          setup(builder) {
-            builder.onResolve({ filter: /^\.\.\/locales$/ }, () => ({
-              path: 'locales',
-              namespace: 'stub',
-            }))
-            builder.onResolve({ filter: /^\.\/navigation$/ }, () => ({
-              path: 'navigation',
-              namespace: 'stub',
-            }))
-            builder.onLoad({ filter: /.*/, namespace: 'stub' }, ({ path }) => ({
-              contents:
-                path === 'locales'
-                  ? 'export const t = (key) => key; export const getLocaleRequestHeaders = () => ({})'
-                  : 'export const saveCurrentRoute = () => {}',
-            }))
-          },
-        },
-      ],
-    })
-    globalThis.getCurrentPages = () => [{ route: 'pages/profile/index' }]
-    globalThis.setTimeout = (callback, delay, ...args) =>
-      originalSetTimeout(callback, delay === 60_000 ? 0 : delay, ...args)
-    globalThis.uni = {
-      getStorageSync: (key) => storage.get(key),
-      setStorageSync: (key, value) => storage.set(key, value),
-      removeStorageSync: (key) => storage.delete(key),
-      $emit() {},
-      addInterceptor(name, interceptor) {
-        if (name === 'request') requestInterceptor = interceptor
-      },
-      request(options) {
-        requestInterceptor.invoke(options)
-        options.fail(new Error('unexpected request'))
-      },
-      async showModal() {
-        return { confirm: false }
-      },
-      async showToast() {},
-      reLaunch(options) {
-        launches.push(options)
-      },
-      redirectTo() {},
+test('访问令牌缺失时，可选鉴权仍能凭刷新令牌续期', async (t) => {
+  const { runtime, platform, storage } = await loadRuntime(t)
+  runtime.setRefreshToken('stored-refresh')
+  platform.respondTo = (request) => {
+    if (request.url.endsWith(TOKEN_URL)) {
+      assert.equal(request.header.Authorization, undefined)
+      request.success({ statusCode: 200, data: renewal })
+      return
     }
-    const runtime = await import(pathToFileURL(output).href)
-    await assert.rejects(runtime.getRequestAccessToken('required'))
-    assert.equal(storage.has('access_token'), false)
-    assert.equal(storage.has('refresh_token'), false)
-    assert.equal(launches.length, 1)
-    assert.equal(launches[0].url, '/pages/login/login?redirect=1')
-  } finally {
-    globalThis.uni = originalUni
-    globalThis.getCurrentPages = originalPages
-    globalThis.setTimeout = originalSetTimeout
-    rmSync(root, { recursive: true, force: true })
+    assert.equal(request.header.Authorization, 'Bearer renewed')
+    request.success({ statusCode: 200, data: { authenticated: true } })
   }
+  assert.deepEqual(await runtime.http({ url: MENU_URL, authMode: 'optional' }), {
+    authenticated: true,
+  })
+  assert.equal(storage.get('refresh_token'), 'renewed-refresh')
+})
+
+test('后台和账单接口的 401 共用一次续期，迟到的 401 直接用轮换后的令牌重放', async (t) => {
+  const { runtime, platform, requests, modals, signIn } = await loadRuntime(t)
+  signIn()
+  const staleRequests = []
+  platform.respondTo = (request) => {
+    if (request.url.endsWith(TOKEN_URL)) return
+    if (request.header.Authorization === 'Bearer stale') {
+      staleRequests.push(request)
+    } else {
+      assert.equal(request.header.Authorization, 'Bearer renewed')
+      request.success({ statusCode: 200, data: { ok: true } })
+    }
+  }
+  const menu = runtime.http({ url: MENU_URL, authMode: 'optional' })
+  const bills = runtime.http({ url: BILLS_URL })
+  const lateBills = runtime.http({ url: BILLS_URL })
+  await setImmediate()
+  assert.equal(staleRequests.length, 3)
+  staleRequests[0].success({ statusCode: 200, data: { reason: 'UNAUTHENTICATED' } })
+  staleRequests[1].success({ statusCode: 401, data: {} })
+  await setImmediate()
+  const refresh = requests.filter((request) => request.url.endsWith(TOKEN_URL))
+  assert.equal(refresh.length, 1)
+  assert.equal(refresh[0].header.Authorization, undefined)
+  refresh[0].success({ statusCode: 200, data: renewal })
+  assert.deepEqual(await menu, { ok: true })
+  assert.deepEqual(await bills, { ok: true })
+  staleRequests[2].success({ statusCode: 401, data: {} })
+  assert.deepEqual(await lateBills, { ok: true })
+  assert.equal(requests.filter((request) => request.url.endsWith(TOKEN_URL)).length, 1)
+  assert.equal(modals.length, 0)
+})
+
+test('访问令牌过期后遇到续期超时，保留凭据且重新加载可以成功', async (t) => {
+  const { runtime, platform, modals, storage, signIn } = await loadRuntime(t)
+  signIn(-1)
+  platform.respondTo = (request) => {
+    assert.ok(request.url.endsWith(TOKEN_URL))
+    request.fail({ errMsg: 'request:fail timeout' })
+  }
+  await assert.rejects(runtime.http({ url: BILLS_URL }), (error) => {
+    return !runtime.isAuthExpiredError(error)
+  })
+  assert.equal(modals.length, 0)
+  assert.equal(storage.get('refresh_token'), 'stored-refresh')
+  platform.respondTo = (request) => {
+    if (request.url.endsWith(TOKEN_URL)) {
+      request.success({ statusCode: 200, data: renewal })
+      return
+    }
+    assert.equal(request.header.Authorization, 'Bearer renewed')
+    request.success({ statusCode: 200, data: {} })
+  }
+  await runtime.http({ url: BILLS_URL })
+  assert.equal(storage.get('refresh_token'), 'renewed-refresh')
+})
+
+test('临时续期故障允许后台匿名读取，业务请求保留会话并提示本次错误', async (t) => {
+  const { runtime, platform, modals, storage, signIn } = await loadRuntime(t)
+  signIn()
+  platform.respondTo = (request) => {
+    if (request.url.endsWith(TOKEN_URL)) {
+      request.success({ statusCode: 503, data: null })
+    } else if (request.header.Authorization) {
+      request.success({ statusCode: 401, data: {} })
+    } else {
+      request.success({ statusCode: 200, data: { anonymous: true } })
+    }
+  }
+  assert.deepEqual(await runtime.http({ url: MENU_URL, authMode: 'optional' }), { anonymous: true })
+  await assert.rejects(runtime.http({ url: BILLS_URL }), (error) => {
+    return !runtime.isAuthExpiredError(error)
+  })
+  assert.equal(modals.length, 0)
+  assert.equal(storage.get('refresh_token'), 'stored-refresh')
+})
+
+test('续期被明确拒绝时清理凭据，必要鉴权请求引导重登', async (t) => {
+  const { runtime, platform, modals, launches, storage, signIn } = await loadRuntime(t)
+  signIn(-1)
+  platform.respondTo = (request) => request.success({ statusCode: 401, data: {} })
+  let closeModal
+  platform.confirmModal = () => new Promise((resolve) => (closeModal = resolve))
+  const attempt = runtime.getRequestAccessToken()
+  await setImmediate()
+  assert.equal(modals.length, 1)
+  assert.equal(storage.has('access_token'), false)
+  assert.equal(storage.has('refresh_token'), false)
+  closeModal({ confirm: true })
+  await assert.rejects(attempt, runtime.AuthPromptError)
+  assert.deepEqual(launches, ['/pages/login/login?redirect=1'])
+})
+
+test('关闭重登提示时清理无效的访问令牌', async (t) => {
+  const { runtime, platform, launches, storage } = await loadRuntime(t)
+  runtime.setToken('Bearer expired')
+  platform.confirmModal = async () => ({ confirm: false })
+  await assert.rejects(runtime.getRequestAccessToken(), runtime.AuthPromptError)
+  assert.equal(storage.has('access_token'), false)
+  assert.deepEqual(launches, ['/pages/login/login?redirect=1'])
+})
+
+test('403 和续期后仍返回 401 的接口都不会清掉可续期会话', async (t) => {
+  const { runtime, platform, modals, requests, storage, signIn } = await loadRuntime(t)
+  signIn()
+  platform.respondTo = (request) => request.success({ statusCode: 403, data: null })
+  await assert.rejects(runtime.http({ url: BILLS_URL }), (error) => {
+    return !runtime.isAuthExpiredError(error)
+  })
+  assert.equal(requests.length, 1)
+
+  platform.respondTo = (request) =>
+    request.url.endsWith(TOKEN_URL)
+      ? request.success({ statusCode: 200, data: renewal })
+      : request.success({ statusCode: 401, data: null })
+  await assert.rejects(runtime.http({ url: BILLS_URL }))
+  assert.equal(requests.filter((request) => request.url.endsWith(TOKEN_URL)).length, 1)
+  assert.equal(storage.get('refresh_token'), 'renewed-refresh')
+  assert.equal(modals.length, 0)
+})
+
+test('退出或切换账号后，旧会话的续期结果不会写回或重放业务请求', async (t) => {
+  const { runtime, platform, requests, storage, signIn, modals } = await loadRuntime(t)
+  signIn(-1)
+  platform.respondTo = () => {}
+  const attempt = runtime.http({ url: BILLS_URL })
+  await setImmediate()
+  assert.ok(requests[0].url.endsWith(TOKEN_URL))
+  runtime.clearToken()
+  runtime.setToken('Bearer another-account')
+  runtime.setRefreshToken('another-refresh')
+  runtime.setTokenExpiresIn(3600)
+  requests[0].success({ statusCode: 200, data: renewal })
+  await assert.rejects(attempt)
+  assert.equal(requests.length, 1)
+  assert.equal(modals.length, 0)
+  assert.equal(storage.get('refresh_token'), 'another-refresh')
 })

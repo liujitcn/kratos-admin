@@ -1,7 +1,7 @@
 import { computed, readonly, ref } from 'vue'
 import { defBaseMenuService } from './api/system/app/v1/base_menu'
 import type { BaseMenu, ListBaseMenuResponse } from './rpc/system/app/v1/base_menu'
-import { hasValidToken } from './utils/auth'
+import { getRefreshToken, hasValidToken } from './utils/auth'
 import { redirectToLogin } from './utils/navigation'
 import { resolveStaticView } from './module'
 import { matchLogicalPath, parseLogicalQuery } from './navigation-pattern.mjs'
@@ -261,7 +261,8 @@ export function navigateAppRoute(rawRoute: string, options: { replace?: boolean 
     return
   }
   // 守卫拦截用替换式跳转：登录页顶掉当前页，返回时不再弹回被拦截的页面形成循环。
-  if (resolved.menu.access === 'AUTHENTICATED' && !hasValidToken()) {
+  // 访问令牌可由业务请求续期，路由守卫只拦截未持有任何可续期凭据的用户。
+  if (resolved.menu.access === 'AUTHENTICATED' && !hasValidToken() && !getRefreshToken()) {
     redirectToLogin(`/pages/bootstrap/index?route=${encodeURIComponent(rawRoute)}`)
     return
   }

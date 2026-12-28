@@ -15,3 +15,15 @@ test('启动状态页不阻塞 uni-app 页面生命周期等待导航请求', ()
     /void useSettingStore\(\)[\s\S]*?\.loadData\(\)[\s\S]*?initializeAppNavigation\(\)/,
   )
 })
+
+test('启动状态页使用配置 Logo，加载失败时隐藏图片', () => {
+  const component = readFileSync(
+    resolve(import.meta.dirname, '../src/components/BootstrapStatus.uvue'),
+    'utf8',
+  )
+  assert.match(component, /formatSrc\(settingStore\.appLogo\)/)
+  assert.match(component, /v-if="logoSrc && logoSrc !== failedLogo"/)
+  assert.match(component, /:src="logoSrc"/)
+  assert.match(component, /@error="failedLogo = logoSrc"/)
+  assert.doesNotMatch(component, /logo_icon\.png/)
+})

@@ -10,6 +10,7 @@ import { defMfaService } from '../../api/base/v1/mfa'
 import { defAuthService } from '../../api/system/app/v1/auth'
 import { defLoginService } from '../../api/base/v1/login'
 import { defOauthService } from '../../api/base/v1/oauth'
+import { refreshSessionToken } from '../../utils/http'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import {
@@ -200,30 +201,6 @@ export const useUserStore = defineStore(
     }
 
     /**
-     * 刷新 token
-     */
-    function refreshToken() {
-      const refreshToken = getRefreshToken()
-      return new Promise<void>((resolve, reject) => {
-        defLoginService
-          .RefreshToken({
-            refresh_token: refreshToken,
-          })
-          .then((data) => {
-            const { token_type, access_token, refresh_token, expires_in } = data
-            setToken(token_type + ' ' + access_token)
-            setRefreshToken(refresh_token)
-            setTokenExpiresIn(expires_in)
-            resolve()
-          })
-          .catch((error) => {
-            console.log('Token refresh failed:', error)
-            reject(error)
-          })
-      })
-    }
-
-    /**
      * 清理用户数据
      *
      * @returns
@@ -249,8 +226,8 @@ export const useUserStore = defineStore(
       if (isAuthenticated()) {
         return true
       }
-      // token 仍在有效期而用户资料缺失（如整页加载竞态）时不清理登录态，让调用方用有效 token 继续加载数据。
-      if (hasValidToken()) {
+      // 用户资料可能尚未加载，访问令牌也可以由下一次请求续期。
+      if (hasValidToken() || getRefreshToken()) {
         return true
       }
       silentLogout()
@@ -279,7 +256,7 @@ export const useUserStore = defineStore(
       clearUserData,
       silentLogout,
       ensureAuthenticated,
-      refreshToken,
+      refreshToken: refreshSessionToken,
     }
   },
   {

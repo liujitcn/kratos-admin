@@ -1,15 +1,27 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import { useI18n } from '../locales'
-import { useThemeStore } from '../stores'
+import { useSettingStore, useThemeStore } from '../stores'
+import { formatSrc } from '../utils'
 
 defineProps<{ title?: string; detail?: string }>()
 const { t } = useI18n()
 const themeStore = useThemeStore()
+const settingStore = useSettingStore()
+const logoSrc = computed(() => formatSrc(settingStore.appLogo))
+const failedLogo = ref('')
 </script>
 
 <template>
   <view class="bootstrap-status" :class="themeStore.themeClass">
-    <image class="bootstrap-status__logo" src="../static/images/logo_icon.png" mode="aspectFit" />
+    <image
+      v-if="logoSrc && logoSrc !== failedLogo"
+      :key="logoSrc"
+      class="bootstrap-status__logo"
+      :src="logoSrc"
+      mode="aspectFit"
+      @error="failedLogo = logoSrc"
+    />
     <text class="bootstrap-status__title">{{ title || t('core.status.loading') }}</text>
     <text v-if="detail" class="bootstrap-status__detail">{{ detail }}</text>
   </view>

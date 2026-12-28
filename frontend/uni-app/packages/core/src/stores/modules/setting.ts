@@ -9,9 +9,11 @@ const REQUIRED_APP_CONFIGS = [
   { key: 'privacyProtocol', nameKey: 'core.protocol.privacy' },
   { key: 'captchaType', nameKey: 'core.login.captcha_type_name' },
 ] as const
+const APP_LOGO_CACHE_KEY = 'kratos-uni-app:app-logo'
 
 export const useSettingStore = defineStore('setting', () => {
   const data = ref<Map<string, string>>()
+  const appLogo = ref<string>(uni.getStorageSync(APP_LOGO_CACHE_KEY) || '')
   const aiEnabled = ref(false)
   let loading: Promise<void> | undefined
 
@@ -40,6 +42,12 @@ export const useSettingStore = defineStore('setting', () => {
       res.configs.forEach((item) => {
         nextData.set(item.key, item.value)
       })
+      appLogo.value = nextData.get('appLogo') || ''
+      if (appLogo.value) {
+        uni.setStorageSync(APP_LOGO_CACHE_KEY, appLogo.value)
+      } else {
+        uni.removeStorageSync(APP_LOGO_CACHE_KEY)
+      }
 
       const missingConfigs = REQUIRED_APP_CONFIGS.filter(({ key }) => !nextData.get(key))
       if (missingConfigs.length) {
@@ -77,6 +85,7 @@ export const useSettingStore = defineStore('setting', () => {
 
   return {
     getData,
+    appLogo,
     aiEnabled,
     loadData,
     loadI18nCustom,

@@ -17,8 +17,8 @@ async function loadNavigationRuntime(state) {
   if (state.isH5) globalThis.window = {}
   else Reflect.deleteProperty(globalThis, 'window')
   globalThis.uni = {
-    getStorageSync() {
-      return undefined
+    getStorageSync(key) {
+      return key === 'refresh_token' ? state.refreshToken : undefined
     },
     setStorageSync() {},
     removeStorageSync() {},
@@ -88,14 +88,6 @@ async function loadNavigationRuntime(state) {
             path: 'menu-test-runtime',
             namespace: 'test',
           }))
-          buildApi.onResolve({ filter: /\/utils\/auth(?:\.ts)?$/ }, () => ({
-            path: 'auth-test-runtime',
-            namespace: 'test',
-          }))
-          buildApi.onResolve({ filter: /\/utils\/navigation(?:\.ts)?$/ }, () => ({
-            path: 'navigation-utils-test-runtime',
-            namespace: 'test',
-          }))
           buildApi.onResolve({ filter: /\/module(?:\.ts)?$/ }, () => ({
             path: 'module-test-runtime',
             namespace: 'test',
@@ -134,16 +126,6 @@ async function loadNavigationRuntime(state) {
                 loader: 'js',
                 contents:
                   'export const defBaseMenuService = { ListBaseMenu: async () => globalThis.__menuResponse }',
-              }
-            }
-            if (args.path === 'auth-test-runtime') {
-              return { loader: 'js', contents: 'export function hasValidToken() { return false }' }
-            }
-            if (args.path === 'navigation-utils-test-runtime') {
-              return {
-                loader: 'js',
-                contents:
-                  'export function navigateToLogin() {}\nexport function redirectToLogin() {}',
               }
             }
             if (args.path === 'module-test-runtime') {
@@ -509,4 +491,23 @@ test('启动或身份变化要求 replace 时保留整栈替换行为', async ()
 
   assert.equal(state.reLaunchCalls.length, 1)
   assert.equal(state.reLaunchCalls[0].url, '/pages/index/index')
+})
+
+test('访问令牌过期时保留可续期的业务路由，无刷新令牌时进入登录页', async () => {
+  const state = {
+    ...createState([{ route: 'pages/index/index' }]),
+    refreshToken: 'stored-refresh',
+  }
+  const runtime = await loadNavigationRuntime(state)
+  runtime.installAppNavigation(
+    menus.map((menu) =>
+      menu.path === 'app/message' ? { ...menu, access: 'AUTHENTICATED' } : menu,
+    ),
+  )
+  runtime.navigateAppRoute('app/message')
+  assert.equal(state.redirectCalls[0].url, '/pagesMember/message/index')
+
+  state.refreshToken = ''
+  runtime.navigateAppRoute('app/message')
+  assert.equal(state.redirectCalls.at(-1).url, '/pages/login/login?redirect=1')
 })

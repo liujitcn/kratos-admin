@@ -6,6 +6,12 @@ const ACCESS_TOKEN_EXPIRES_IN = 'expiresIn'
 const REFRESH_TOKEN_KEY = 'refresh_token'
 
 const TOKEN_REFRESH_THRESHOLD = 5 * 60 * 1000
+let sessionVersion = 0
+
+/** 区分当前进程中的登录会话，令牌轮换不改变会话版本。 */
+function getSessionVersion(): number {
+  return sessionVersion
+}
 
 /** 读取本地缓存的访问令牌（含类型前缀）。 */
 function getToken(): string {
@@ -35,13 +41,15 @@ function getRefreshToken(): string {
   return uni.getStorageSync(REFRESH_TOKEN_KEY) || ''
 }
 
-/** 保存刷新令牌到本地缓存。 */
-function setRefreshToken(token: string) {
+/** 保存刷新令牌，重新登录时更新会话版本。 */
+function setRefreshToken(token: string, rotated = false) {
   uni.setStorageSync(REFRESH_TOKEN_KEY, token)
+  if (!rotated) sessionVersion++
 }
 
 /** 清空全部本地登录令牌（访问令牌、刷新令牌、过期时间）。 */
 function clearToken() {
+  sessionVersion++
   uni.removeStorageSync(ACCESS_TOKEN_KEY)
   uni.removeStorageSync(REFRESH_TOKEN_KEY)
   uni.removeStorageSync(ACCESS_TOKEN_EXPIRES_IN)
@@ -54,11 +62,12 @@ function hasValidToken(): boolean {
   return Boolean(token && expiresIn && expiresIn > new Date().getTime())
 }
 
-/** 判断访问令牌是否即将过期，供请求层提前刷新。 */
+/** 判断是否有刷新令牌且访问令牌缺失、过期或即将过期。 */
 function shouldRefreshToken(): boolean {
-  const expiresIn = getTokenExpiresIn()
-  const remain = expiresIn - new Date().getTime()
-  return Boolean(getToken() && expiresIn && remain <= TOKEN_REFRESH_THRESHOLD)
+  return Boolean(
+    getRefreshToken() &&
+      (!hasValidToken() || getTokenExpiresIn() - Date.now() <= TOKEN_REFRESH_THRESHOLD),
+  )
 }
 
 export {
@@ -66,6 +75,7 @@ export {
   setToken,
   clearToken,
   getRefreshToken,
+  getSessionVersion,
   setRefreshToken,
   setTokenExpiresIn,
   getTokenExpiresIn,
