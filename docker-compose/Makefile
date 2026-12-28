@@ -75,41 +75,57 @@ build-gotenberg-mcp:
 push-harbor-gotenberg:
 	@"$(DOCKER)" image inspect "$(HARBOR_PUSH_PREFIX)/$(GOTENBERG_IMAGE)" >/dev/null 2>&1 || (echo "未找到镜像 $(HARBOR_PUSH_PREFIX)/$(GOTENBERG_IMAGE)，请先执行 make build-gotenberg" && exit 1)
 	@"$(DOCKER)" push "$(HARBOR_PUSH_PREFIX)/$(GOTENBERG_IMAGE)"
+	@"$(DOCKER)" image rm "$(HARBOR_PUSH_PREFIX)/$(GOTENBERG_IMAGE)" >/dev/null
+	@echo "==> 已删除本地推送标签: $(HARBOR_PUSH_PREFIX)/$(GOTENBERG_IMAGE)"
 
 # 推送 xberg:latest 到 Harbor。
 push-harbor-xberg:
 	@"$(DOCKER)" image inspect "$(HARBOR_PUSH_PREFIX)/$(XBERG_IMAGE)" >/dev/null 2>&1 || (echo "未找到镜像 $(HARBOR_PUSH_PREFIX)/$(XBERG_IMAGE)，请先执行 make build-xberg" && exit 1)
 	@"$(DOCKER)" push "$(HARBOR_PUSH_PREFIX)/$(XBERG_IMAGE)"
+	@"$(DOCKER)" image rm "$(HARBOR_PUSH_PREFIX)/$(XBERG_IMAGE)" >/dev/null
+	@echo "==> 已删除本地推送标签: $(HARBOR_PUSH_PREFIX)/$(XBERG_IMAGE)"
 
 # 推送 markitdown-mcp 到 Harbor。
 push-harbor-markitdown:
 	@"$(DOCKER)" image inspect "$(HARBOR_PUSH_PREFIX)/$(MARKITDOWN_IMAGE)" >/dev/null 2>&1 || (echo "未找到镜像 $(HARBOR_PUSH_PREFIX)/$(MARKITDOWN_IMAGE)，请先执行 make build-markitdown" && exit 1)
 	@"$(DOCKER)" push "$(HARBOR_PUSH_PREFIX)/$(MARKITDOWN_IMAGE)"
+	@"$(DOCKER)" image rm "$(HARBOR_PUSH_PREFIX)/$(MARKITDOWN_IMAGE)" >/dev/null
+	@echo "==> 已删除本地推送标签: $(HARBOR_PUSH_PREFIX)/$(MARKITDOWN_IMAGE)"
 
 # 推送 gotenberg-mcp 到 Harbor。
 push-harbor-gotenberg-mcp:
 	@"$(DOCKER)" image inspect "$(HARBOR_PUSH_PREFIX)/$(GOTENBERG_MCP_IMAGE)" >/dev/null 2>&1 || (echo "未找到镜像 $(HARBOR_PUSH_PREFIX)/$(GOTENBERG_MCP_IMAGE)，请先执行 make build-gotenberg-mcp" && exit 1)
 	@"$(DOCKER)" push "$(HARBOR_PUSH_PREFIX)/$(GOTENBERG_MCP_IMAGE)"
+	@"$(DOCKER)" image rm "$(HARBOR_PUSH_PREFIX)/$(GOTENBERG_MCP_IMAGE)" >/dev/null
+	@echo "==> 已删除本地推送标签: $(HARBOR_PUSH_PREFIX)/$(GOTENBERG_MCP_IMAGE)"
 
 # 推送 gotenberg:9 到华为云 SWR。
 push-hw-gotenberg:
 	@"$(DOCKER)" image inspect "$(SWR_PUSH_PREFIX)/$(GOTENBERG_IMAGE)" >/dev/null 2>&1 || (echo "未找到镜像 $(SWR_PUSH_PREFIX)/$(GOTENBERG_IMAGE)，请先执行 make build-gotenberg" && exit 1)
 	@"$(DOCKER)" push "$(SWR_PUSH_PREFIX)/$(GOTENBERG_IMAGE)"
+	@"$(DOCKER)" image rm "$(SWR_PUSH_PREFIX)/$(GOTENBERG_IMAGE)" >/dev/null
+	@echo "==> 已删除本地推送标签: $(SWR_PUSH_PREFIX)/$(GOTENBERG_IMAGE)"
 
 # 推送 xberg:latest 到华为云 SWR。
 push-hw-xberg:
 	@"$(DOCKER)" image inspect "$(SWR_PUSH_PREFIX)/$(XBERG_IMAGE)" >/dev/null 2>&1 || (echo "未找到镜像 $(SWR_PUSH_PREFIX)/$(XBERG_IMAGE)，请先执行 make build-xberg" && exit 1)
 	@"$(DOCKER)" push "$(SWR_PUSH_PREFIX)/$(XBERG_IMAGE)"
+	@"$(DOCKER)" image rm "$(SWR_PUSH_PREFIX)/$(XBERG_IMAGE)" >/dev/null
+	@echo "==> 已删除本地推送标签: $(SWR_PUSH_PREFIX)/$(XBERG_IMAGE)"
 
 # 推送 markitdown-mcp 到华为云 SWR。
 push-hw-markitdown:
 	@"$(DOCKER)" image inspect "$(SWR_PUSH_PREFIX)/$(MARKITDOWN_IMAGE)" >/dev/null 2>&1 || (echo "未找到镜像 $(SWR_PUSH_PREFIX)/$(MARKITDOWN_IMAGE)，请先执行 make build-markitdown" && exit 1)
 	@"$(DOCKER)" push "$(SWR_PUSH_PREFIX)/$(MARKITDOWN_IMAGE)"
+	@"$(DOCKER)" image rm "$(SWR_PUSH_PREFIX)/$(MARKITDOWN_IMAGE)" >/dev/null
+	@echo "==> 已删除本地推送标签: $(SWR_PUSH_PREFIX)/$(MARKITDOWN_IMAGE)"
 
 # 推送 gotenberg-mcp 到华为云 SWR。
 push-hw-gotenberg-mcp:
 	@"$(DOCKER)" image inspect "$(SWR_PUSH_PREFIX)/$(GOTENBERG_MCP_IMAGE)" >/dev/null 2>&1 || (echo "未找到镜像 $(SWR_PUSH_PREFIX)/$(GOTENBERG_MCP_IMAGE)，请先执行 make build-gotenberg-mcp" && exit 1)
 	@"$(DOCKER)" push "$(SWR_PUSH_PREFIX)/$(GOTENBERG_MCP_IMAGE)"
+	@"$(DOCKER)" image rm "$(SWR_PUSH_PREFIX)/$(GOTENBERG_MCP_IMAGE)" >/dev/null
+	@echo "==> 已删除本地推送标签: $(SWR_PUSH_PREFIX)/$(GOTENBERG_MCP_IMAGE)"
 
 # 输出目标速览。
 help:

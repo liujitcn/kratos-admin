@@ -234,6 +234,10 @@ docker-build: docker-buildx-check
 
 # 默认只推送到华为云 SWR，推送两个仓库时显式指定两个目标。
 docker-push: docker-push-hw
+	@if [ "$(IMAGE):$(TAG)" != "$(DOCKER_PUSH_IMAGE):$(TAG)" ] && "$(DOCKER)" image inspect "$(IMAGE):$(TAG)" >/dev/null 2>&1; then \
+		"$(DOCKER)" image rm "$(IMAGE):$(TAG)" >/dev/null; \
+		echo "==> 已删除本地构建镜像标签: $(IMAGE):$(TAG)"; \
+	fi
 
 # 将本地镜像推送到华为云 SWR。
 docker-push-hw: PUSH_IMAGE = $(DOCKER_PUSH_IMAGE)
@@ -247,6 +251,12 @@ docker-push-hw docker-push-harbor: docker-check
 	@"$(DOCKER)" tag "$(IMAGE):$(TAG)" "$(PUSH_IMAGE):$(TAG)"
 	@"$(DOCKER)" push "$(PUSH_IMAGE):$(TAG)"
 	@echo "==> Docker 镜像已推送: $(PUSH_IMAGE):$(TAG)"
+	@"$(DOCKER)" image rm "$(PUSH_IMAGE):$(TAG)" >/dev/null
+	@echo "==> 已删除本地推送标签: $(PUSH_IMAGE):$(TAG)"
+	@if [ "$(lastword $(filter docker-push-hw docker-push-harbor,$(MAKECMDGOALS)))" = "$@" ] && [ "$(IMAGE):$(TAG)" != "$(PUSH_IMAGE):$(TAG)" ]; then \
+		"$(DOCKER)" image rm "$(IMAGE):$(TAG)" >/dev/null; \
+		echo "==> 已删除本地构建镜像标签: $(IMAGE):$(TAG)"; \
+	fi
 
 # 使用宿主机数据和配置目录启动容器。
 docker-run: docker-check docker-config

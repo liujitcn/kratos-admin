@@ -201,6 +201,7 @@ Docker 镜像 `TAG` 默认读取 `backend/internal/const/project.go` 中的服�
 - `make docker-push` 等同于 `make docker-push-hw`，只推送到华为云 SWR。`DOCKER_PUSH_IMAGE` 默认为 `swr.cn-north-4.myhuaweicloud.com/liujitcn/$(IMAGE)`。
 - `make docker-push-harbor` 只推送到 Harbor。`HARBOR_PUSH_IMAGE` 默认为 `harbor.newcapec.cn/zhihuinengyuan/$(IMAGE)`。
 - 要推送到两个仓库，执行 `make docker-push-hw docker-push-harbor`。
+- 推送成功后会删除本地推送标签，最后一个推送目标完成后会删除本地构建镜像标签。
 
 Docker 内的 Go 模块下载默认使用官方代理并允许 direct 回源，以保持模块校验一致；需要使用其他代理时可通过 `DOCKER_GOPROXY` 显式覆盖。构建命令先检查 Docker，再重新构建管理后台、uni-app x H5、Taro H5，后端程序由 Docker 多阶段构建按目标架构编译。三个 H5 构建会并行执行；Dockerfile 会复用项目独立的 Go 模块和编译缓存。运行命令发布宿主机 `7001/6001` 端口，将 `backend/data`、`backend/logs`、`backend/backups` 和 `backend/configs` 分别映射到容器的 `/app/data`、`/app/logs`、`/app/backups` 和 `/app/configs`。镜像内包含默认 `configs` 和三端静态资源；容器启动时仅将镜像中的缺失配置补充到宿主机的 `backend/configs`，不会覆盖宿主机已修改的配置，再使用该目录启动服务。静态站点启动时补充到 `backend/data`，已有上传文件不会被清空；后端根据 `oss.root_directory` 将本地对象统一映射到 `/data/`。完整构建参数和运行示例见本节。
 
@@ -258,7 +259,7 @@ Harbor Compose 与本地聚合 Compose 复用同一项目名称、容器名称�
 
 四个容器共享 Pod 网络，Gotenberg MCP 通过 `http://127.0.0.1:3000` 调用 Gotenberg。生产 ACK 通过 Traefik 仅暴露签名文件下载路径 `https://shfwpt2.jxmaster.cn/gotenberg-mcp/files/...`，MCP API 仍只走集群内 Service；AI 出站安全配置需允许 `shfwpt2.jxmaster.cn`，不能把集群私网 URL 作为生成文件回取地址。MarkItDown MCP 的容器端口调整为 `8002`，Service 端口仍为 `8000`，避免和 Gotenberg MCP 冲突。清单使用单副本部署，各容器使用镜像内的工作目录。四个服务共享 Pod 生命周期和就绪状态。
 
-这批镜像可用 `make -C docker-compose docker-build` 构建 amd64/arm64 双架构版本（上游镜像经 FROM 换壳转为 Docker manifest list，自建镜像按上述提交 pin 源码构建），再经 `make -C docker-compose docker-push` 推送华为云 SWR 与 Harbor（tag 与 Compose 引用一致）；支持按仓库 `docker-push-harbor` / `docker-push-hw` 或按镜像单独推送，速览见 `make -C docker-compose help`。
+这批镜像可用 `make -C docker-compose docker-build` 构建 amd64/arm64 双架构版本（上游镜像经 FROM 换壳转为 Docker manifest list，自建镜像按上述提交 pin 源码构建），再经 `make -C docker-compose docker-push` 推送华为云 SWR 与 Harbor（tag 与 Compose 引用一致），推送成功后会删除对应的本地镜像标签。支持按仓库 `docker-push-harbor` / `docker-push-hw` 或按镜像单独推送，速览见 `make -C docker-compose help`。
 
 `I18N_LOCALES` 使用逗号分隔的 BCP 47 语言代码列表（默认从后端语言包自动发现，排除主语言），控制 OpenAPI 的目标语言。`make i18n` 生成 OpenAPI 多语言 YAML。离线生成使用 `I18N_OFFLINE=1 make i18n`。
 
