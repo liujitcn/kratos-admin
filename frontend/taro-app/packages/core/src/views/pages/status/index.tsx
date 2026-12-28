@@ -8,7 +8,7 @@ import {
 } from '../../../navigation'
 import type { BootstrapViewKey } from '../../../module'
 import { useI18n } from '../../../locales'
-import { useSettingStore } from '../../../stores'
+import { useSettingStore, useUserStore } from '../../../stores'
 
 /** 启动与错误状态页。 */
 export default function StatusPage() {
@@ -21,11 +21,18 @@ export default function StatusPage() {
     setState(nextState)
     setDetail(options?.detail ? decodeURIComponent(options.detail) : '')
     if (options?.bootstrap !== '1') return
-    void useSettingStore
-      .getState()
-      .loadData()
+    const settings = useSettingStore.getState()
+    void settings.loadData()
       .catch(() => undefined)
-      .then(() => initializeAppNavigation())
+      .then(() => {
+        if (process.env.TARO_ENV === 'weapp') {
+          void useUserStore
+            .getState()
+            .restoreWechatSession(settings.getData('agreementVersion'))
+            .catch(() => undefined)
+        }
+        return initializeAppNavigation()
+      })
       .then(() => {
         navigateAppRoute(options?.route ? decodeURIComponent(options.route) : 'app/home', {
           replace: true,

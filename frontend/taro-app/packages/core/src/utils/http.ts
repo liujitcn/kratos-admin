@@ -2,6 +2,7 @@ import Taro, { getCurrentPages } from '@tarojs/taro'
 import {
   clearToken,
   getRefreshToken,
+  getSessionVersion,
   getToken,
   hasValidToken,
   setRefreshToken,
@@ -55,9 +56,9 @@ export const AUTH_SILENT_LOGOUT_EVENT = 'auth:silent-logout'
 /** 接口认证模式。 */
 export type AuthMode = 'none' | 'optional' | 'required'
 /** Taro 请求参数扩展。 */
-export type HttpRequestOptions = Taro.request.Option & { authMode?: AuthMode }
+export type HttpRequestOptions = Taro.request.Option & { authMode?: AuthMode; showError?: boolean }
 
-/** 认证缺失或失效错误：抛出前请求层已弹窗引导重新登录，页面侧无需重复提示。 */
+/** 请求层处理过的认证缺失或失效错误，页面无需重复提示。 */
 export class AuthPromptError extends Error {
   constructor() {
     super(t('core.auth.session_expired'))
@@ -82,7 +83,7 @@ type ErrorData = {
 
 const authErrorCodeSet = new Set(['401', '403'])
 const authErrorReasonSet = new Set(['UNAUTHENTICATED', 'PERMISSION_DENIED'])
-let refreshTokenPromise: Promise<void> | null = null
+let pendingRefresh: { token: string; session: number; promise: Promise<void> } | undefined
 let isPromptingRelogin = false
 
 function isAuthErrorResponse(data: unknown): boolean {
@@ -128,27 +129,13 @@ async function sendRequest<T>(
 ): Promise<T> {
   const requestUrl = String(options.url)
   const authMode = resolveAuthMode(options, requestUrl)
-  // 401 时单飞刷新令牌并重放原请求一次，返回 true 表示应重放；仍失败才引导重新登录。
-  const retryAfterTokenRefresh = async (): Promise<boolean> => {
-    if (authRetried || authMode !== 'required') return false
-    try {
-      await handleTokenRefresh()
-    } catch {
-      return false
-    }
-    return true
-  }
-  let accessToken = ''
-  try {
-    accessToken = await getAccessTokenByMode(
-      retriedAsAnonymous && authMode === 'optional' ? 'none' : authMode,
-    )
-  } catch (error) {
-    if (authMode === 'optional' && !retriedAsAnonymous) {
-      silentClearAuthData()
-      return sendRequest<T>(options, true, authRetried)
-    }
-    throw error
+  const showError = options.showError !== false
+  const session = getSessionVersion()
+  const accessToken = authRetried
+    ? getToken()
+    : await getAccessTokenByMode(retriedAsAnonymous ? 'none' : authMode, showError)
+  if (accessToken && session !== getSessionVersion()) {
+    throw new Error(t('common.message.request_error'))
   }
 
   try {
@@ -165,52 +152,38 @@ async function sendRequest<T>(
       },
     })
     const responseData = response.data as ErrorData | null | undefined
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      if (isUnauthenticatedResponse(responseData)) {
-        if (authMode === 'optional' && !retriedAsAnonymous) {
-          silentClearAuthData()
-          return sendRequest<T>(options, true, authRetried)
+    const ok = response.statusCode >= 200 && response.statusCode < 300
+    const unauthorized = response.statusCode === 401 || (ok && isUnauthenticatedResponse(responseData))
+    if (unauthorized && accessToken) {
+      if (session !== getSessionVersion()) throw response
+      if (!authRetried && getRefreshToken()) {
+        try {
+          if (accessToken === getToken() || !hasValidToken()) await handleTokenRefresh()
+          if (session === getSessionVersion() && hasValidToken()) {
+            return sendRequest<T>(options, false, true)
+          }
+        } catch (error) {
+          // 网络失败时保留可续期会话，公共接口可以暂时匿名读取。
+          if (!isRefreshTokenUnauthorized(error) && authMode === 'required') throw response
         }
-        if (await retryAfterTokenRefresh()) {
-          return sendRequest<T>(options, retriedAsAnonymous, true)
+      }
+      if (getToken() && session !== getSessionVersion()) throw response
+      if (!getRefreshToken()) {
+        if (accessToken === getToken()) silentClearAuthData()
+        if (authMode === 'required' && showError && !AUTH_EXPIRED_EXCLUDED_URL_SET.has(requestUrl)) {
+          void promptRelogin()
         }
-        handleAuthExpiredByMode(authMode, requestUrl, responseData)
-        throw response
       }
-      if (isAuthErrorResponse(responseData)) {
-        // 403/PERMISSION_DENIED 属权限不足：按普通业务错误提示，不触发重新登录。
-        await Taro.showToast({
-          icon: 'none',
-          title: responseData?.message || t('common.message.request_error'),
-        })
-        throw response
-      }
-      return response.data as T
-    }
-    if (response.statusCode === 401) {
-      // 401 先刷新令牌重放一次；仍失效才清理用户信息，跳转到登录页
-      if (authMode === 'optional' && !retriedAsAnonymous) {
-        silentClearAuthData()
-        return sendRequest<T>(options, true, authRetried)
-      }
-      if (await retryAfterTokenRefresh()) {
-        return sendRequest<T>(options, retriedAsAnonymous, true)
-      }
-      handleAuthExpiredByMode(authMode, requestUrl, responseData)
+      if (authMode === 'optional') return sendRequest<T>(options, true, false)
       throw response
     }
-    if (response.statusCode === 403) {
-      // 403 属权限不足：按普通业务错误提示，不触发重新登录。
+    if (ok && !unauthorized && !isAuthErrorResponse(responseData)) return response.data as T
+    if (showError) {
       await Taro.showToast({
         icon: 'none',
         title: responseData?.message || t('common.message.request_error'),
       })
-      throw response
     }
-    await Taro.showToast({
-      icon: 'none',
-      title: responseData?.message || t('common.message.request_error'),
-    })
     throw response
   } catch (error) {
     if (
@@ -220,7 +193,7 @@ async function sendRequest<T>(
     ) {
       throw error
     }
-    await Taro.showToast({ icon: 'none', title: t('common.message.network_error') })
+    if (showError) await Taro.showToast({ icon: 'none', title: t('common.message.network_error') })
     throw error
   }
 }
@@ -236,46 +209,40 @@ export function handleAuthExpired(authMode: AuthMode = 'required'): void {
   else silentClearAuthData()
 }
 
-async function getAccessTokenByMode(authMode: AuthMode): Promise<string> {
+async function getAccessTokenByMode(authMode: AuthMode, showError = true): Promise<string> {
   if (authMode === 'none') return ''
-  if (!getToken()) {
-    if (authMode === 'required') {
-      await promptRelogin()
-      throw new AuthPromptError()
-    }
-    return ''
-  }
   if (shouldRefreshToken()) {
     try {
       await handleTokenRefresh()
     } catch {
-      // 刷新失败已撤销本地认证，交由下方 hasValidToken 分支按当前调用方 authMode 处理。
+      // 仅明确失效时清除刷新令牌，网络失败可以留待下次续期。
     }
   }
   if (hasValidToken()) return getToken()
   if (authMode === 'required') {
-    await promptRelogin()
+    if (showError && !getRefreshToken()) await promptRelogin()
     throw new AuthPromptError()
   }
-  silentClearAuthData()
+  if (getToken() && !getRefreshToken()) silentClearAuthData()
   return ''
 }
 
 function handleTokenRefresh(): Promise<void> {
-  if (refreshTokenPromise) return refreshTokenPromise
-  refreshTokenPromise = refreshAccessTokenWithCrossTabLock()
+  const token = getRefreshToken()
+  const session = getSessionVersion()
+  if (pendingRefresh?.token === token && pendingRefresh.session === session) return pendingRefresh.promise
+  const promise = refreshAccessTokenWithCrossTabLock(session)
     .catch((error) => {
-      // 仅当刷新接口明确判定令牌失效时才撤销本地认证；网络抖动/超时保留令牌下次再试，
-      // 避免一次瞬时失败把用户踢回登录页。
-      if (isRefreshTokenUnauthorized(error)) {
+      if (session === getSessionVersion() && token === getRefreshToken() && isRefreshTokenUnauthorized(error)) {
         silentClearAuthData()
       }
       throw error
     })
     .finally(() => {
-      refreshTokenPromise = null
+      if (pendingRefresh?.promise === promise) pendingRefresh = undefined
     })
-  return refreshTokenPromise
+  pendingRefresh = { token, session, promise }
+  return promise
 }
 
 /** 供流式请求在 401 后强制续签一次；成功后用 getRequestAccessToken 取新令牌重放。 */
@@ -288,16 +255,16 @@ type WebLocksManager = {
 }
 
 /** H5 端用 Web Locks 串行化跨标签页的刷新令牌轮换，避免并发刷新在后端轮换式刷新下互相踢下线。 */
-async function refreshAccessTokenWithCrossTabLock(): Promise<void> {
+async function refreshAccessTokenWithCrossTabLock(session: number): Promise<void> {
   const locks =
     typeof navigator !== 'undefined'
       ? (navigator as unknown as { locks?: WebLocksManager }).locks
       : undefined
   if (locks) {
-    await locks.request('kratos-taro-app:refresh-token', () => refreshAccessToken())
+    await locks.request('kratos-taro-app:refresh-token', () => refreshAccessToken(session))
     return
   }
-  await refreshAccessToken()
+  await refreshAccessToken(session)
 }
 
 /** 判断刷新失败是否源于刷新令牌被服务端明确拒绝；其余失败一律保留本地登录态。 */
@@ -308,7 +275,8 @@ function isRefreshTokenUnauthorized(error: unknown): boolean {
   return response.statusCode === 401 || isUnauthenticatedResponse(response.data)
 }
 
-async function refreshAccessToken(): Promise<void> {
+async function refreshAccessToken(session: number): Promise<void> {
+  if (session !== getSessionVersion()) return
   const refreshToken = getRefreshToken()
   if (!refreshToken) throw new Error('refresh token missing')
   const response = await Taro.request({
@@ -317,6 +285,7 @@ async function refreshAccessToken(): Promise<void> {
     data: { refresh_token: refreshToken },
     header: { 'source-client': sourceClient, ...getLocaleRequestHeaders() },
   })
+  if (session !== getSessionVersion() || refreshToken !== getRefreshToken()) return
   const data = response.data as ErrorData & {
     token_type?: string
     access_token?: string
@@ -335,7 +304,7 @@ async function refreshAccessToken(): Promise<void> {
     throw response
   }
   setToken(`${data.token_type} ${data.access_token}`)
-  setRefreshToken(data.refresh_token)
+  setRefreshToken(data.refresh_token, true)
   setTokenExpiresIn(data.expires_in)
 }
 
@@ -357,6 +326,8 @@ async function promptRelogin(): Promise<void> {
   }
   if (isPromptingRelogin) return
   isPromptingRelogin = true
+  const session = getSessionVersion()
+  let promptTimeout: ReturnType<typeof setTimeout> | undefined
   try {
     const colors = useThemeStore.getState().colors
     const modal = await Promise.race([
@@ -368,35 +339,19 @@ async function promptRelogin(): Promise<void> {
         confirmText: t('common.action.confirm'),
         confirmColor: colors.primary,
       }).catch(() => undefined as undefined),
-      new Promise<undefined>((resolve) =>
-        setTimeout(() => resolve(undefined), RELOGIN_PROMPT_TIMEOUT),
-      ),
+      new Promise<undefined>((resolve) => {
+        promptTimeout = setTimeout(() => resolve(undefined), RELOGIN_PROMPT_TIMEOUT)
+      }),
     ])
     if (!modal?.confirm) return
     await new Promise((resolve) => setTimeout(resolve, 80))
+    if (session !== getSessionVersion() || hasValidToken()) return
     silentClearAuthData()
     saveCurrentRoute()
     await Taro.reLaunch({ url: '/pages/login/login?redirect=1' })
   } finally {
+    if (promptTimeout !== undefined) clearTimeout(promptTimeout)
     isPromptingRelogin = false
-  }
-}
-
-function handleAuthExpiredByMode(
-  authMode: AuthMode,
-  url: string,
-  responseData: ErrorData | null | undefined,
-): void {
-  if (authMode === 'required' && !AUTH_EXPIRED_EXCLUDED_URL_SET.has(url)) {
-    void promptRelogin()
-    return
-  }
-  silentClearAuthData()
-  if (authMode !== 'optional') {
-    void Taro.showToast({
-      icon: 'none',
-      title: responseData?.message || t('common.message.request_error'),
-    })
   }
 }
 

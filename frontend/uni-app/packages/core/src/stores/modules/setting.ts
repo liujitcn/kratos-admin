@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { BaseConfigSite } from '../../rpc/base/v1/config'
 import { applyCustomLocaleMessages, t } from '../../locales'
+import { getSessionVersion } from '../../utils/auth'
 
 const REQUIRED_APP_CONFIGS = [
   { key: 'serviceProtocol', nameKey: 'core.protocol.service' },
@@ -71,11 +72,13 @@ export const useSettingStore = defineStore('setting', () => {
   }
 
   /** 登录成功后加载当前租户的自定义国际化覆盖项。 */
-  const loadI18nCustom = async () => {
-    const response = await defConfigService.GetI18nCustom({
-      site: BaseConfigSite.BASE_CONFIG_SITE_APP,
-    })
-    applyCustomLocaleMessages(response.items ?? [])
+  const loadI18nCustom = async (quiet = false) => {
+    const sessionVersion = getSessionVersion()
+    const response = await defConfigService.GetI18nCustom(
+      { site: BaseConfigSite.BASE_CONFIG_SITE_APP },
+      quiet,
+    )
+    if (sessionVersion === getSessionVersion()) applyCustomLocaleMessages(response.items ?? [])
   }
 
   /** 清空租户自定义翻译并恢复静态语言包。 */

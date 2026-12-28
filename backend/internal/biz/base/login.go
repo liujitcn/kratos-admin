@@ -371,7 +371,7 @@ func (c *LoginCase) VerifyMfa(ctx context.Context, req *basev1.VerifyMfaRequest)
 	if err != nil {
 		return nil, err
 	}
-	return c.IssueUserToken(ctx, user)
+	return c.issueUserToken(ctx, user, false)
 }
 
 // BeginMfaEnrollment 开始登录阶段的强制 MFA 绑定。
@@ -466,8 +466,25 @@ func (c *LoginCase) FindUserByPassword(ctx context.Context, tenantCode string, u
 	return user, nil
 }
 
-// IssueUserToken 校验账号关联状态，并按统一并发登录策略签发会话令牌。
-func (c *LoginCase) IssueUserToken(ctx context.Context, user *models.BaseUser) (response *basev1.LoginResponse, err error) {
+// IssueUserLogin 根据 MFA 状态决定返回登录挑战或签发正式令牌。
+func (c *LoginCase) IssueUserLogin(ctx context.Context, user *models.BaseUser) (*basev1.LoginResponse, error) {
+	decision, err := c.mfaCase.PrepareLogin(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+	if decision != nil {
+		return decision, nil
+	}
+	return c.issueUserToken(ctx, user, false)
+}
+
+// IssueWechatMiniLogin 在微信凭证已验证后签发仅用于应用端的会话。
+func (c *LoginCase) IssueWechatMiniLogin(ctx context.Context, user *models.BaseUser) (*basev1.LoginResponse, error) {
+	return c.issueUserToken(ctx, user, true)
+}
+
+// issueUserToken 校验账号关联状态，并按统一并发登录策略签发指定用途的会话令牌。
+func (c *LoginCase) issueUserToken(ctx context.Context, user *models.BaseUser, wechatMini bool) (response *basev1.LoginResponse, err error) {
 	var lease locker.Lease
 	lease, err = c.loginLocker.Acquire(ctx, fmt.Sprintf("shared:auth:login:lock:%d", user.ID), 5*time.Minute)
 	if err != nil {
@@ -510,6 +527,7 @@ func (c *LoginCase) IssueUserToken(ctx context.Context, user *models.BaseUser) (
 	}
 	record := sessionregistry.NewRecord(authInfo.UserId, authInfo.UserName, authInfo.TenantCode, loginClientIP(ctx), loginDevice(ctx), loginUserAgent(ctx), accessToken, refreshToken, time.Now())
 	record.SessionID = sessionID
+	record.WechatMini = wechatMini
 	err = c.setRefreshTokenAuth(refreshToken, authInfo, c.userToken.GetRefreshTokenExpires())
 	if err != nil {
 		cleanupErr := sessionregistry.Remove(c.Cache, c.userToken, record)
@@ -553,18 +571,6 @@ func (c *LoginCase) IssueUserToken(ctx context.Context, user *models.BaseUser) (
 		ExpiresIn:    c.userToken.GetAccessTokenExpires(),
 		Status:       status,
 	}, nil
-}
-
-// IssueUserLogin 根据 MFA 状态决定返回登录挑战或签发正式令牌。
-func (c *LoginCase) IssueUserLogin(ctx context.Context, user *models.BaseUser) (*basev1.LoginResponse, error) {
-	decision, err := c.mfaCase.PrepareLogin(ctx, user)
-	if err != nil {
-		return nil, err
-	}
-	if decision != nil {
-		return decision, nil
-	}
-	return c.IssueUserToken(ctx, user)
 }
 
 // RefreshTokenExpiresIn 返回刷新令牌有效期，供 HTTP Cookie 生命周期使用。

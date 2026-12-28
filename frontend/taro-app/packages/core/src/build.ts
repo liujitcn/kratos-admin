@@ -2,13 +2,14 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Compiler } from 'webpack'
+import type { KratosTaroPageConfig } from './module'
 import { corePages } from './pages'
 
 /** 构建期模块描述。 */
 export interface KratosTaroBuildModule {
   name: string
   root: string
-  pages: Record<string, { route?: string; style?: Record<string, unknown> }>
+  pages: Record<string, KratosTaroPageConfig>
 }
 
 /** 声明构建期模块描述。 */

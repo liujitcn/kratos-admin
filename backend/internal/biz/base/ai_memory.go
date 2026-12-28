@@ -16,6 +16,7 @@ import (
 	"github.com/liujitcn/go-utils/id"
 	"github.com/liujitcn/gorm-kit/repository"
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/sessionregistry"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
 	"github.com/liujitcn/kratos-core/biz"
@@ -65,7 +66,7 @@ func (c *AiMemoryCase) PageAiMemory(ctx context.Context, req *basev1.PageAiMemor
 	}
 	query := c.aiMemoryRepo.Query(ctx).AiMemory
 	opts := make([]repository.QueryOption, 0, 7)
-	opts = append(opts, repository.Where(query.TenantID.Eq(authInfo.TenantId)), repository.Where(aiMemoryAccessCondition(query.ScopeType, query.ScopeID, authInfo)))
+	opts = append(opts, repository.Where(query.TenantID.Eq(authInfo.TenantId)), repository.Where(aiMemoryAccessCondition(ctx, query.ScopeType, query.ScopeID, authInfo)))
 	opts = append(opts, repository.Where(field.Or(query.Status.Neq(aiMemoryStatusActive), field.Or(query.ExpiresAt.IsNull(), query.ExpiresAt.Gt(time.Now())))))
 	if req.GetStatus() != basev1.AiMemoryStatus_AI_MEMORY_STATUS_UNSPECIFIED {
 		opts = append(opts, repository.Where(query.Status.Eq(int32(req.GetStatus()))))
@@ -109,7 +110,7 @@ func (c *AiMemoryCase) BuildMemoryContext(ctx context.Context, keyword string, p
 		}
 		accessCondition = field.Or(accessCondition, field.And(query.ScopeType.Eq(aiMemoryScopeProject), query.ScopeID.Eq(projectID)))
 	}
-	if isAiMemoryTenantManager(authInfo) {
+	if isAiMemoryTenantManager(ctx, authInfo) {
 		accessCondition = field.Or(accessCondition, field.And(query.ScopeType.Eq(aiMemoryScopeTenant), query.ScopeID.Eq(authInfo.TenantId)))
 	}
 	opts := []repository.QueryOption{
@@ -179,7 +180,7 @@ func (c *AiMemoryCase) CreateAiMemory(ctx context.Context, req *basev1.CreateAiM
 	if req.GetMemoryType() == basev1.AiMemoryType_AI_MEMORY_TYPE_UNSPECIFIED {
 		return nil, errorsx.InvalidArgument("记忆类型不能为空")
 	}
-	scopeID, err := c.validateMemoryScope(authInfo, req.GetScopeType(), req.GetScopeId())
+	scopeID, err := c.validateMemoryScope(ctx, authInfo, req.GetScopeType(), req.GetScopeId())
 	if err != nil {
 		return nil, err
 	}
@@ -392,12 +393,12 @@ func (c *AiMemoryCase) ClearAiMemory(ctx context.Context, req *basev1.ClearAiMem
 	if err != nil {
 		return nil, err
 	}
-	scopeID, err := c.validateMemoryScope(authInfo, req.GetScopeType(), req.GetScopeId())
+	scopeID, err := c.validateMemoryScope(ctx, authInfo, req.GetScopeType(), req.GetScopeId())
 	if err != nil {
 		return nil, err
 	}
 	query := c.aiMemoryRepo.Query(ctx).AiMemory
-	accessCondition := aiMemoryAccessCondition(query.ScopeType, query.ScopeID, authInfo)
+	accessCondition := aiMemoryAccessCondition(ctx, query.ScopeType, query.ScopeID, authInfo)
 	rows, err := c.aiMemoryRepo.List(ctx, repository.Where(query.TenantID.Eq(authInfo.TenantId)), repository.Where(accessCondition), repository.Where(query.ScopeType.Eq(int32(req.GetScopeType()))), repository.Where(query.ScopeID.Eq(scopeID)), repository.Where(query.Status.In(aiMemoryStatusCandidate, aiMemoryStatusActive)))
 	if err != nil {
 		return nil, err
@@ -412,7 +413,7 @@ func (c *AiMemoryCase) ClearAiMemory(ctx context.Context, req *basev1.ClearAiMem
 			return nil
 		}
 		query = c.aiMemoryRepo.Query(txCtx).AiMemory
-		_, err = query.WithContext(txCtx).Where(query.TenantID.Eq(authInfo.TenantId), aiMemoryAccessCondition(query.ScopeType, query.ScopeID, authInfo), query.ScopeType.Eq(int32(req.GetScopeType())), query.ScopeID.Eq(scopeID), query.Status.In(aiMemoryStatusCandidate, aiMemoryStatusActive)).Delete()
+		_, err = query.WithContext(txCtx).Where(query.TenantID.Eq(authInfo.TenantId), aiMemoryAccessCondition(txCtx, query.ScopeType, query.ScopeID, authInfo), query.ScopeType.Eq(int32(req.GetScopeType())), query.ScopeID.Eq(scopeID), query.Status.In(aiMemoryStatusCandidate, aiMemoryStatusActive)).Delete()
 		return err
 	}); err != nil {
 		return nil, err
@@ -448,7 +449,7 @@ func (c *AiMemoryCase) PageAiMemoryJob(ctx context.Context, req *basev1.PageAiMe
 	if err != nil {
 		return nil, err
 	}
-	if !isAiMemoryTenantManager(authInfo) {
+	if !isAiMemoryTenantManager(ctx, authInfo) {
 		return nil, errorsx.PermissionDenied("当前用户无权查看AI记忆任务")
 	}
 	query := c.aiMemoryJobRepo.Query(ctx).AiMemoryJob
@@ -475,7 +476,7 @@ func (c *AiMemoryCase) RetryAiMemoryJob(ctx context.Context, req *basev1.RetryAi
 	if err != nil {
 		return nil, err
 	}
-	if !isAiMemoryTenantManager(authInfo) {
+	if !isAiMemoryTenantManager(ctx, authInfo) {
 		return nil, errorsx.PermissionDenied("当前用户无权重试AI记忆任务")
 	}
 	jobID := parsePositiveID(req.GetId())
@@ -526,7 +527,7 @@ func (c *AiMemoryCase) findOwnedAiMemory(ctx context.Context, rawID string) (*mo
 	row, err := c.aiMemoryRepo.Find(ctx,
 		repository.Where(query.ID.Eq(memoryID)),
 		repository.Where(query.TenantID.Eq(authInfo.TenantId)),
-		repository.Where(aiMemoryAccessCondition(query.ScopeType, query.ScopeID, authInfo)),
+		repository.Where(aiMemoryAccessCondition(ctx, query.ScopeType, query.ScopeID, authInfo)),
 		repository.Where(field.Or(query.Status.Neq(aiMemoryStatusActive), field.Or(query.ExpiresAt.IsNull(), query.ExpiresAt.Gt(time.Now())))),
 	)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -549,7 +550,7 @@ func (c *AiMemoryCase) findOwnedAiMemoryIncludingDeleted(ctx context.Context, ra
 		return nil, errorsx.InvalidArgument("记忆编号不合法")
 	}
 	query := c.aiMemoryRepo.Query(ctx).AiMemory
-	row, err := query.WithContext(ctx).Unscoped().Where(query.ID.Eq(memoryID), query.TenantID.Eq(authInfo.TenantId), aiMemoryAccessCondition(query.ScopeType, query.ScopeID, authInfo)).First()
+	row, err := query.WithContext(ctx).Unscoped().Where(query.ID.Eq(memoryID), query.TenantID.Eq(authInfo.TenantId), aiMemoryAccessCondition(ctx, query.ScopeType, query.ScopeID, authInfo)).First()
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, errorsx.ResourceNotFound("记忆不存在")
 	}
@@ -560,7 +561,7 @@ func (c *AiMemoryCase) findOwnedAiMemoryIncludingDeleted(ctx context.Context, ra
 }
 
 // validateMemoryScope 校验当前用户创建或清空记忆时的作用域。
-func (c *AiMemoryCase) validateMemoryScope(authInfo *authdata.UserTokenPayload, scopeType basev1.AiMemoryScopeType, rawScopeID string) (int64, error) {
+func (c *AiMemoryCase) validateMemoryScope(ctx context.Context, authInfo *authdata.UserTokenPayload, scopeType basev1.AiMemoryScopeType, rawScopeID string) (int64, error) {
 	if scopeType == basev1.AiMemoryScopeType_AI_MEMORY_SCOPE_TYPE_USER && (rawScopeID == "" || rawScopeID == "0") {
 		return authInfo.UserId, nil
 	}
@@ -574,7 +575,7 @@ func (c *AiMemoryCase) validateMemoryScope(authInfo *authdata.UserTokenPayload, 
 			return 0, errorsx.PermissionDenied("不能操作其他用户的记忆")
 		}
 	case basev1.AiMemoryScopeType_AI_MEMORY_SCOPE_TYPE_TENANT:
-		if scopeID != authInfo.TenantId || !isAiMemoryTenantManager(authInfo) {
+		if scopeID != authInfo.TenantId || !isAiMemoryTenantManager(ctx, authInfo) {
 			return 0, errorsx.PermissionDenied("当前用户无权操作租户记忆")
 		}
 	case basev1.AiMemoryScopeType_AI_MEMORY_SCOPE_TYPE_PROJECT:
@@ -764,8 +765,9 @@ func validateAiMemoryContent(content string) error {
 }
 
 // isAiMemoryTenantManager 判断当前用户是否可以管理租户级记忆。
-func isAiMemoryTenantManager(authInfo *authdata.UserTokenPayload) bool {
-	return authInfo.RoleCode == "tenant" || authInfo.RoleCode == "mgr" || authInfo.TenantId == 1 && (authInfo.RoleCode == "super" || authInfo.RoleCode == "admin")
+func isAiMemoryTenantManager(ctx context.Context, authInfo *authdata.UserTokenPayload) bool {
+	return !sessionregistry.IsWechatMini(ctx) && (authInfo.RoleCode == "tenant" || authInfo.RoleCode == "mgr" ||
+		authInfo.TenantId == 1 && (authInfo.RoleCode == "super" || authInfo.RoleCode == "admin"))
 }
 
 // aiMemoryProjectAllowed 判断当前用户是否拥有目标项目的授权范围。
@@ -782,7 +784,7 @@ func aiMemoryProjectAllowed(authInfo *authdata.UserTokenPayload, projectID int64
 }
 
 // aiMemoryAccessCondition 构建当前用户对用户、项目和租户记忆的可见条件。
-func aiMemoryAccessCondition(scopeType field.Int32, scopeID field.Int64, authInfo *authdata.UserTokenPayload) gen.Condition {
+func aiMemoryAccessCondition(ctx context.Context, scopeType field.Int32, scopeID field.Int64, authInfo *authdata.UserTokenPayload) gen.Condition {
 	conditions := make([]field.Expr, 0, 3)
 	conditions = append(conditions, field.And(scopeType.Eq(aiMemoryScopeUser), scopeID.Eq(authInfo.UserId)))
 	projectIDs := make([]int64, 0)
@@ -800,7 +802,7 @@ func aiMemoryAccessCondition(scopeType field.Int32, scopeID field.Int64, authInf
 	if len(projectIDs) > 0 {
 		conditions = append(conditions, field.And(scopeType.Eq(aiMemoryScopeProject), scopeID.In(projectIDs...)))
 	}
-	if isAiMemoryTenantManager(authInfo) {
+	if isAiMemoryTenantManager(ctx, authInfo) {
 		conditions = append(conditions, field.And(scopeType.Eq(aiMemoryScopeTenant), scopeID.Eq(authInfo.TenantId)))
 	}
 	return field.Or(conditions...)

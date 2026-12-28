@@ -1,7 +1,7 @@
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineKratosTaroBuildModule } from '@liujitcn/kratos-taro-app-core/build'
-import { systemPages } from './pages'
+import { systemAiPages, systemPages } from './pages'
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -9,5 +9,5 @@ const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 export const buildModule = defineKratosTaroBuildModule({
   name: '@liujitcn/kratos-taro-app-system',
   root: packageRoot,
-  pages: systemPages,
+  pages: { ...systemPages, ...systemAiPages },
 })

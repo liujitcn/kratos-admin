@@ -325,9 +325,12 @@ export default function LoginPage() {
   }
 
   /** 完成用户资料加载并恢复登录前页面。 */
-  const loginSuccess = async () => {
+  const loginSuccess = async (wechatAgreementVersion?: string) => {
     setLoginAgreement('')
     await userStore.getUserProfile()
+    if (wechatAgreementVersion && userStore.isAuthenticated()) {
+      userStore.rememberWechatLoginAgreement(wechatAgreementVersion)
+    }
     await Taro.showToast({ icon: 'success', title: t('core.login.login_success') })
     await new Promise<void>((resolve) => setTimeout(resolve, 500))
     await restoreLoginRedirect()
@@ -527,6 +530,7 @@ export default function LoginPage() {
 
   const wxLogin = async () => {
     if (!(await checkedAgreePrivacy()) || loading) return
+    const agreementVersion = useSettingStore.getState().getData('agreementVersion')
     setLoading(true)
     try {
       const code = (await Taro.login()).code
@@ -536,7 +540,7 @@ export default function LoginPage() {
         await refreshMiniCaptcha()
         return
       }
-      if (await handleLoginResponse(session)) await loginSuccess()
+      if (await handleLoginResponse(session)) await loginSuccess(agreementVersion)
     } catch (error) {
       if (isWechatUnboundError(error)) {
         setMiniBinding(true)
@@ -563,6 +567,7 @@ export default function LoginPage() {
       await Taro.showToast({ icon: 'none', title: String(failed[1]) })
       return
     }
+    const agreementVersion = useSettingStore.getState().getData('agreementVersion')
     setLoading(true)
     try {
       const encrypted = await encryptPassword(miniPassword)
@@ -576,7 +581,7 @@ export default function LoginPage() {
         captcha_code: miniForm.captcha_code,
         captcha_id: miniForm.captcha_id,
       })
-      if (await handleLoginResponse(response)) await loginSuccess()
+      if (await handleLoginResponse(response)) await loginSuccess(agreementVersion)
     } catch (error) {
       await refreshMiniCaptcha()
       await Taro.showToast({

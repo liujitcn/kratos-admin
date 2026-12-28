@@ -28,6 +28,7 @@ import (
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/dto"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/loginpolicy"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/sessionregistry"
 	_const "github.com/liujitcn/kratos-admin/backend/internal/const"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/dbmeta"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
@@ -625,7 +626,7 @@ func (c *MfaCase) GetMfaStatus(ctx context.Context) (*basev1.MfaStatusResponse, 
 	return &basev1.MfaStatusResponse{Enabled: enabled, Policy: policy, Method: method}, nil
 }
 
-// BeginMfaSetup 开始绑定当前配置的多因素认证方式。
+// BeginMfaSetup 开始绑定多因素认证方式，限制小程序会话添加替代因子。
 func (c *MfaCase) BeginMfaSetup(ctx context.Context, req *basev1.BeginMfaSetupRequest) (*basev1.BeginMfaSetupResponse, error) {
 	var user *models.BaseUser
 	var err error
@@ -668,6 +669,12 @@ func (c *MfaCase) BeginMfaSetup(ctx context.Context, req *basev1.BeginMfaSetupRe
 		password := req.GetPassword().GetText()
 		if err = crypto.Verify(password, user.Password); err != nil {
 			return nil, errorsx.InvalidArgument("当前密码错误")
+		}
+		if sessionregistry.IsWechatMini(ctx) {
+			method, err = c.resolveEnabledMethod(ctx, user.ID, method)
+			if err != nil {
+				return nil, err
+			}
 		}
 	}
 	if method == mfaMethodWebAuthn && !mfaWebAuthnAvailable(ctx) {

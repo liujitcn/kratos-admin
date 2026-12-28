@@ -8,6 +8,8 @@ import test from 'node:test'
 import { build } from 'esbuild'
 
 const TOKEN_URL = '/v1/base/token'
+const WECHAT_SESSION_URL = '/v1/base/oauth/session'
+const PROFILE_URL = '/v1/app/auth/profile'
 const MENU_URL = '/v1/app/base/menu'
 const BILLS_URL = '/v1/app/ledger/bills'
 const renewal = {
@@ -24,27 +26,40 @@ async function loadRuntime(t) {
   const storage = new Map()
   const requests = []
   const modals = []
+  const toasts = []
   const launches = []
   let requestInterceptor
+  let wechatLoginCalls = 0
   const platform = {
     page: 'pages/ledger/bills/index',
     respondTo: (request) => request.success({ statusCode: 200, data: {} }),
     confirmModal: () => Promise.resolve({ confirm: true }),
+    wechatLogin: () => Promise.resolve({ code: 'wechat-code' }),
   }
 
   const originalUni = globalThis.uni
   const originalPages = globalThis.getCurrentPages
+  const originalWx = globalThis.wx
   t.after(() => {
     globalThis.uni = originalUni
     globalThis.getCurrentPages = originalPages
+    globalThis.wx = originalWx
     rmSync(root, { recursive: true, force: true })
   })
   globalThis.getCurrentPages = () => [{ route: platform.page }]
+  globalThis.wx = {
+    login: () => {
+      wechatLoginCalls++
+      return platform.wechatLogin()
+    },
+  }
   globalThis.uni = {
     getStorageSync: (key) => storage.get(key),
     setStorageSync: (key, value) => storage.set(key, value),
     removeStorageSync: (key) => storage.delete(key),
     $emit() {},
+    $off() {},
+    $on() {},
     addInterceptor(name, interceptor) {
       if (name === 'request') requestInterceptor = interceptor
     },
@@ -57,7 +72,9 @@ async function loadRuntime(t) {
       modals.push(options)
       return platform.confirmModal()
     },
-    async showToast() {},
+    async showToast(options) {
+      toasts.push(options)
+    },
     reLaunch(options) {
       launches.push(options.url)
     },
@@ -65,7 +82,14 @@ async function loadRuntime(t) {
 
   await build({
     stdin: {
-      contents: "export * from './http.ts'; export * from './auth.ts'",
+      contents: `
+        export * from './http.ts'
+        export * from './auth.ts'
+        export { useUserStore } from '../stores/modules/user.ts'
+        export { registerUserStoreExtension } from '../stores/modules/user.ts'
+        export { LoginStatus } from '../rpc/base/v1/login.ts'
+        export { createPinia } from 'pinia'
+      `,
       resolveDir: resolve(import.meta.dirname, '../src/utils'),
     },
     bundle: true,
@@ -77,7 +101,7 @@ async function loadRuntime(t) {
       {
         name: 'runtime-stubs',
         setup(builder) {
-          builder.onResolve({ filter: /^\.\.\/locales$/ }, () => ({
+          builder.onResolve({ filter: /^\.\.\/(\.\.\/)?locales$/ }, () => ({
             path: 'locales',
             namespace: 'stub',
           }))
@@ -88,7 +112,9 @@ async function loadRuntime(t) {
           builder.onLoad({ filter: /.*/, namespace: 'stub' }, ({ path }) => ({
             contents:
               path === 'locales'
-                ? 'export const t = (key) => key; export const getLocaleRequestHeaders = () => ({})'
+                ? `export const t = (key) => key
+                   export const getLocaleRequestHeaders = () => ({})
+                   export const applyCustomLocaleMessages = () => {}`
                 : 'export const saveCurrentRoute = () => {}',
           }))
         },
@@ -102,7 +128,10 @@ async function loadRuntime(t) {
     storage,
     requests,
     modals,
+    toasts,
     launches,
+    getWechatLoginCalls: () => wechatLoginCalls,
+    createUserStore: () => runtime.useUserStore(runtime.createPinia()),
     signIn(expires = 3600) {
       runtime.setToken('Bearer stale')
       runtime.setRefreshToken('stored-refresh')
@@ -110,6 +139,113 @@ async function loadRuntime(t) {
     },
   }
 }
+
+test('静默恢复只请求已绑定账号、去重且加载已登录资料，不冒记协议确认', async (t) => {
+  const { runtime, platform, requests, modals, toasts, createUserStore, getWechatLoginCalls } =
+    await loadRuntime(t)
+  const user = createUserStore()
+  let loginEvents = 0
+  runtime.registerUserStoreExtension({
+    onLogin: () => {
+      loginEvents++
+    },
+  })
+  user.rememberWechatLoginAgreement('current')
+  platform.respondTo = (request) => {
+    const data = request.url.endsWith(WECHAT_SESSION_URL)
+      ? { ...renewal, status: runtime.LoginStatus.LOGIN_STATUS_AUTHENTICATED }
+      : request.url.endsWith(PROFILE_URL)
+        ? { user_name: 'wechat-user' }
+        : { items: [] }
+    request.success({ statusCode: 200, data })
+  }
+
+  const restoring = user.restoreWechatSession('current')
+  assert.equal(await user.restoreWechatSession('current'), false)
+  assert.equal(await restoring, true)
+  assert.equal(getWechatLoginCalls(), 1)
+  assert.equal(user.userInfo.user_name, 'wechat-user')
+  assert.equal(user.isAuthenticated(), true)
+  assert.equal(loginEvents, 1)
+  assert.deepEqual(requests[0].data, {
+    provider: 'wechatmini',
+    code: 'wechat-code',
+    existing_account_only: true,
+  })
+  assert.equal(requests[0].header['X-Agreement-Accepted'], undefined)
+  assert.equal(
+    requests.find((request) => request.url.endsWith(PROFILE_URL)).header.Authorization,
+    'Bearer renewed',
+  )
+  assert.deepEqual([modals, toasts], [[], []])
+})
+
+test('未曾确认协议、协议变更、可续期或主动退出时不调用微信登录', async (t) => {
+  const { runtime, createUserStore, getWechatLoginCalls } = await loadRuntime(t)
+  const user = createUserStore()
+  assert.equal(await user.restoreWechatSession('current'), false)
+  user.rememberWechatLoginAgreement('previous')
+  assert.equal(await user.restoreWechatSession('current'), false)
+  user.rememberWechatLoginAgreement('current')
+  runtime.setRefreshToken('stored-refresh')
+  assert.equal(await user.restoreWechatSession('current'), false)
+  await user.clearUserData()
+  assert.equal(await createUserStore().restoreWechatSession('current'), false)
+  assert.equal(getWechatLoginCalls(), 0)
+})
+
+test('未绑定、二次验证、改密要求与请求失败均保留游客身份且无提示', async (t) => {
+  const { runtime, platform, requests, modals, toasts, createUserStore } = await loadRuntime(t)
+  for (const respondTo of [
+    (request) => request.success({ statusCode: 200, data: { binding_required: true } }),
+    (request) =>
+      request.success({
+        statusCode: 200,
+        data: { status: runtime.LoginStatus.LOGIN_STATUS_MFA_REQUIRED },
+      }),
+    (request) =>
+      request.success({
+        statusCode: 200,
+        data: { ...renewal, status: runtime.LoginStatus.LOGIN_STATUS_PASSWORD_CHANGE_REQUIRED },
+      }),
+    (request) => request.success({ statusCode: 403, data: { message: '账号已禁用' } }),
+    (request) => request.fail({ errMsg: 'request:fail' }),
+  ]) {
+    const user = createUserStore()
+    user.rememberWechatLoginAgreement('current')
+    platform.respondTo = respondTo
+    assert.equal(await user.restoreWechatSession('current'), false)
+    assert.equal(runtime.getRefreshToken(), '')
+    assert.equal(user.isAuthenticated(), false)
+  }
+  assert.equal(requests.length, 5)
+  assert.deepEqual([modals, toasts], [[], []])
+})
+
+test('静默请求发出后退出或进入主动登录页，忽略晚到的登录结果', async (t) => {
+  const { runtime, platform, createUserStore } = await loadRuntime(t)
+  for (const abort of [
+    (user) => user.clearUserData(),
+    () => {
+      platform.page = 'pages/login/login'
+    },
+  ]) {
+    platform.page = 'pages/index/index'
+    const user = createUserStore()
+    user.rememberWechatLoginAgreement('current')
+    const pending = Promise.withResolvers()
+    platform.respondTo = pending.resolve
+    const restoring = user.restoreWechatSession('current')
+    const request = await pending.promise
+    await abort(user)
+    request.success({
+      statusCode: 200,
+      data: { ...renewal, status: runtime.LoginStatus.LOGIN_STATUS_AUTHENTICATED },
+    })
+    assert.equal(await restoring, false)
+    assert.equal(runtime.getToken(), '')
+  }
+})
 
 test('游客与公共请求不携带访问令牌，登录页缺少会话时不弹窗', async (t) => {
   const { runtime, requests, modals, launches, storage, platform, signIn } = await loadRuntime(t)

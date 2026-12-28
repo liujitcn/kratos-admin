@@ -21,6 +21,7 @@ type PageEntry = {
   route: string
   source: string
   style?: Record<string, unknown>
+  excludeFromWeixin?: boolean
 }
 
 type AppManifest = {
@@ -81,6 +82,7 @@ async function main(): Promise<void> {
         route,
         source: `${module.name}/views/${page.route}`,
         style: config.style,
+        excludeFromWeixin: config.excludeFromWeixin,
       })
     })
   })
@@ -335,7 +337,7 @@ function preparePageAssembly(options: {
       })
       writeFileSync(
         options.appConfigFile,
-        `export default defineAppConfig(${JSON.stringify(options.baseManifest, null, 2)})\n`,
+        createAppConfig(options.baseManifest, options.pageMap),
       )
       transaction.ready = true
       writeBuildTransaction(options.transactionFile, transaction)
@@ -348,6 +350,26 @@ function preparePageAssembly(options: {
   } finally {
     releasePageAssemblyLock(lockFile)
   }
+}
+
+/** H5 和微信共享生成事务，各自读取与目标平台匹配的页面清单。 */
+function createAppConfig(manifest: AppManifest, pages: PageEntry[]): string {
+  const h5Config = JSON.stringify(manifest, null, 2)
+  const excluded = new Set(pages.filter((page) => page.excludeFromWeixin).map((page) => page.route))
+  if (!excluded.size) return `export default defineAppConfig(${h5Config})\n`
+
+  const weixinManifest = {
+    ...manifest,
+    pages: manifest.pages.filter((route) => !excluded.has(route)),
+    subpackages: manifest.subpackages
+      ?.map((group) => ({
+        ...group,
+        pages: group.pages.filter((route) => !excluded.has(`${group.root}/${route}`)),
+      }))
+      .filter((group) => group.pages.length > 0),
+  }
+  const weixinConfig = JSON.stringify(weixinManifest, null, 2)
+  return `export default defineAppConfig(process.env.TARO_ENV === 'weapp' ? ${weixinConfig} : ${h5Config})\n`
 }
 
 function readBuildTransaction(

@@ -83,6 +83,7 @@ export class OauthServiceImpl implements OauthService {
       url: `${OAUTH_SESSION_URL}`,
       method: 'POST',
       authMode: 'none',
+      showError: !request.existing_account_only,
       data: request,
       header: { Authorization: 'no-auth' },
     })

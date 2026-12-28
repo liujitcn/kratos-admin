@@ -12808,6 +12808,9 @@ components:
                 code:
                     type: string
                     description: サードパーティー認可コード
+                existing_account_only:
+                    type: boolean
+                    description: 連携済みのアカウントのセッションのみを復元し、自動登録は行いません。
             description: サードパーティーログインセッション作成リクエスト
         base.v1.CreateOauthSessionResponse:
             type: object

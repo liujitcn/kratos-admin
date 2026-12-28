@@ -23,10 +23,12 @@ export class ConfigServiceImpl implements ConfigService {
   }
 
   /** 获取当前租户的自定义国际化覆盖项。 */
-  GetI18nCustom(request: GetI18nCustomRequest): Promise<GetI18nCustomResponse> {
+  GetI18nCustom(request: GetI18nCustomRequest, quiet = false): Promise<GetI18nCustomResponse> {
     return http<GetI18nCustomResponse>({
       url: `${CONFIG_URL}/i18n-custom`,
       method: 'GET',
+      authMode: quiet ? 'optional' : 'required',
+      showError: !quiet,
       data: request,
     })
   }

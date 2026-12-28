@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/go-kratos/kratos/v3/middleware"
+	"github.com/go-kratos/kratos/v3/transport"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/sessionregistry"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/sessionstate"
 	"github.com/liujitcn/kratos-core/biz"
@@ -15,7 +16,7 @@ import (
 	"github.com/liujitcn/kratos-kit/auth/data"
 )
 
-// NewMiddleware 创建服务端空闲超时和绝对生命周期拦截器。
+// NewMiddleware 校验会话用途、空闲超时和绝对生命周期。
 func NewMiddleware(baseCase *biz.BaseCase, userToken *data.UserToken) middleware.Middleware {
 	return func(handler middleware.Handler) middleware.Handler {
 		return func(ctx context.Context, req any) (any, error) {
@@ -27,6 +28,13 @@ func NewMiddleware(baseCase *biz.BaseCase, userToken *data.UserToken) middleware
 			record, err = sessionregistry.FindByAccessToken(baseCase.Cache, userToken, authInfo.UserId, sessionregistry.AccessToken(ctx))
 			if err != nil {
 				return nil, errorsx.Unauthenticated("当前会话已失效").WithCause(err)
+			}
+			if record.WechatMini {
+				tr, ok := transport.FromServerContext(ctx)
+				if !ok || !sessionregistry.WechatMiniAllowsOperation(tr.Operation()) {
+					return nil, errorsx.PermissionDenied("微信小程序会话仅可访问应用端接口")
+				}
+				ctx = sessionregistry.ContextWithWechatMini(ctx)
 			}
 			if authInfo.RoleCode == _const.BASE_ROLE_CODE_USER || authInfo.RoleCode == _const.BASE_ROLE_CODE_AUTHUSER {
 				return handler(ctx, req)

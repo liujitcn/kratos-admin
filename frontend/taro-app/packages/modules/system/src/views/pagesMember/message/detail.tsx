@@ -1,28 +1,39 @@
 import { useLoad } from '@tarojs/taro'
 import { Button, RichText, Text, View } from '@tarojs/components'
 import { useMemo, useState } from 'react'
-import { KratosNavBar, navigateAppView, t, useThemeStore } from '@liujitcn/kratos-taro-app-core'
+import { KratosNavBar, navigateAppView, t, useSettingStore, useThemeStore } from '@liujitcn/kratos-taro-app-core'
+import { resolveStaticView } from '@liujitcn/kratos-taro-app-core/module'
 import { UniIcon } from '@liujitcn/kratos-taro-app-ui'
 import { defNotificationService } from '../../../api/base/v1/notification'
 import type { NotificationDetail } from '../../../rpc/base/v1/notification'
 import { MessageActionType, MessageContentFormat } from '../../../rpc/base/v1/notification'
 import { resolvePersistedMessage } from '../../../utils/persisted-message'
 import { resolveMessageCategoryIcon } from './icons'
-import { parseAiResultParams } from '../ai/resultLink'
 import './message.scss'
+
+// 将依赖放在静态平台分支内，微信开发构建也不会解析 AI 模块。
+const parseAiResultParams: typeof import('../ai/resultLink').parseAiResultParams | undefined =
+  process.env.TARO_ENV === 'weapp' ? undefined : require('../ai/resultLink').parseAiResultParams
 
 /** MessageDetailPage 展示站内信详情与通知操作。 */
 export default function MessageDetailPage() {
   const themeStore = useThemeStore()
+  const aiEnabled = useSettingStore((state) => state.aiEnabled)
   const [detail, setDetail] = useState<NotificationDetail>()
   const aiResultTarget = useMemo(() => {
-    if (detail?.action_type !== MessageActionType.MESSAGE_ACTION_TYPE_VIEW_KEY || detail.action_target !== 'AI') return undefined
+    if (
+      !parseAiResultParams ||
+      !aiEnabled ||
+      !resolveStaticView('AI') ||
+      detail?.action_type !== MessageActionType.MESSAGE_ACTION_TYPE_VIEW_KEY ||
+      detail.action_target !== 'AI'
+    ) return undefined
     try {
       return parseAiResultParams(JSON.parse(detail.action_params))
     } catch {
       return undefined
     }
-  }, [detail])
+  }, [aiEnabled, detail])
 
   useLoad((options) => {
     const id = Number(options?.id)
@@ -61,7 +72,7 @@ export default function MessageDetailPage() {
           ) : (
             <Text className='detail-content'>{resolvePersistedMessage(detail.content)}</Text>
           )}
-          {aiResultTarget ? <Button onClick={() => navigateAppView('AI', aiResultTarget)}>{t('system.ai.workspace.view_result')}</Button> : null}
+          {process.env.TARO_ENV !== 'weapp' && aiResultTarget ? <Button onClick={() => navigateAppView('AI', aiResultTarget)}>{t('system.ai.workspace.view_result')}</Button> : null}
         </>
       ) : (
         <View className='detail-loading'>{t('core.status.loading')}</View>

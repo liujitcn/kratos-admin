@@ -10,12 +10,6 @@ export const systemPages: Record<string, KratosTaroPageConfig> = {
   },
   'pagesMember/settings/settings': { style: { navigationStyle: 'custom', navigationBarTitleText: '' } },
   'pagesMember/password/password': { style: { navigationStyle: 'custom', navigationBarTitleText: '' } },
-  'pagesMember/ai/index': {
-    style: {
-      navigationStyle: 'custom',
-      navigationBarTitleText: '',
-    },
-  },
   'pagesMember/profile/profile': {
     style: {
       navigationStyle: 'custom',
@@ -29,4 +23,12 @@ export const systemPages: Record<string, KratosTaroPageConfig> = {
     },
   },
   'pagesMember/message/detail': { style: { navigationStyle: 'custom', navigationBarTitleText: '' } },
+}
+
+/** system 仅在 H5 编译的 AI 页面。 */
+export const systemAiPages: Record<string, KratosTaroPageConfig> = {
+  'pagesMember/ai/index': {
+    excludeFromWeixin: true,
+    style: { navigationStyle: 'custom', navigationBarTitleText: '' },
+  },
 }

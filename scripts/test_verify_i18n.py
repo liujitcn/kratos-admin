@@ -73,6 +73,28 @@ class I18nVerificationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "共享词条内容不一致"):
             sync_locales.validate_locale_sets(files)
 
+    def test_backend_messages_require_other_string(self) -> None:
+        """每份后端语言包都必须使用启动时能解析的文案结构。"""
+        key = "legacy.error.test"
+        messages = {
+            "system.code.gen.test": {"other": "Test"},
+            key: {"other": "Access denied"},
+        }
+        for path in self.directories["backend"].glob("*.json"):
+            self.write(path, json.dumps(messages))
+        for path in self.directories["admin-core"].glob("*.json"):
+            self.write(path, '{"common.action.back": "Back"}')
+        files = {name: sync_locales.locale_files(directory) for name, directory in self.directories.items()}
+        sync_locales.validate_locale_sets(files)
+
+        path = files["backend"]["en-US"]
+        for invalid in ("Access denied", None, {}, {"other": 123}):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(
+                ValueError, r"backend/en-US.*legacy\.error\.test.*other"
+            ):
+                self.write(path, json.dumps({**messages, key: invalid}))
+                sync_locales.validate_locale_sets(files)
+
     def test_all_placeholder_shapes_are_validated(self) -> None:
         """Go 模板与 printf 占位符必须和单花括号一样参与一致性校验。"""
         # 三类占位符都能被提取

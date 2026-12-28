@@ -144,6 +144,9 @@ def validate_locale_sets(file_sets: dict[str, dict[str, Path]]) -> list[str]:
     if not codegen_keys:
         raise ValueError(f"后端语言目录缺少 {CODEGEN_MESSAGE_PREFIX} 前缀的代码生成文案")
     for locale, messages in backend_messages.items():
+        for key, message in messages.items():
+            if not isinstance(message, dict) or not isinstance(message.get("other"), str):
+                raise ValueError(f"backend/{locale} 的 {key} 必须为包含字符串 other 字段的对象")
         actual_keys = sorted(key for key in messages if key.startswith(CODEGEN_MESSAGE_PREFIX))
         if actual_keys != codegen_keys:
             raise ValueError(f"后端代码生成文案键集合不一致: {locale}")

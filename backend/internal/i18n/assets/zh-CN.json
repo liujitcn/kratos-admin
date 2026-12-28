@@ -2192,6 +2192,9 @@
   "legacy.error.45a39797c58eacad": {
     "other": "操作角色失败，不能修改默认角色状态"
   },
+  "legacy.error.45b0af81dcc45ed3": {
+    "other": "微信小程序会话仅可访问应用端接口"
+  },
   "legacy.error.45c4719a2654ded5": {
     "other": "检查重复问数失败"
   },

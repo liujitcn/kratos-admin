@@ -82,6 +82,7 @@ const handleLogoError = () => {
 
 // 是否同意协议
 const isAgreePrivacy = ref(false)
+let confirmedAgreementVersion = ''
 const isAgreePrivacyShakeY = ref(false)
 const loading = ref(false)
 const mfaVisible = ref(false)
@@ -816,6 +817,11 @@ const onSubmit = async () => {
 const loginSuccess = async () => {
   setLoginAgreement('')
   await userStore.getUserProfile()
+  // #ifdef MP-WEIXIN
+  if (isAgreePrivacy.value && userStore.isAuthenticated()) {
+    userStore.rememberWechatLoginAgreement(confirmedAgreementVersion)
+  }
+  // #endif
   // 成功提示
   await uni.showToast({ icon: 'success', title: t('core.login.login_success') })
   if (loginSuccessTimer) clearTimeout(loginSuccessTimer)
@@ -837,7 +843,8 @@ const checkedAgreePrivacy = async () => {
   }
 
   if (isAgreePrivacy.value) {
-    setLoginAgreement(settingStore.getData('agreementVersion') || '')
+    confirmedAgreementVersion = settingStore.getData('agreementVersion') || ''
+    setLoginAgreement(confirmedAgreementVersion)
     return true
   }
 
@@ -854,7 +861,8 @@ const checkedAgreePrivacy = async () => {
       success: ({ confirm }) => {
         if (confirm) {
           isAgreePrivacy.value = true
-          setLoginAgreement(settingStore.getData('agreementVersion') || '')
+          confirmedAgreementVersion = settingStore.getData('agreementVersion') || ''
+          setLoginAgreement(confirmedAgreementVersion)
           resolve(true)
           return
         }

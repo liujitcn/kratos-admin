@@ -2192,6 +2192,9 @@
   "legacy.error.45a39797c58eacad": {
     "other": "操作角色失敗，不能修改預設角色狀態"
   },
+  "legacy.error.45b0af81dcc45ed3": {
+    "other": "微信小程式工作階段僅可存取應用程式端介面"
+  },
   "legacy.error.45c4719a2654ded5": {
     "other": "檢查重複問數失敗"
   },

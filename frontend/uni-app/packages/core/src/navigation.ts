@@ -1,7 +1,7 @@
 import { computed, readonly, ref } from 'vue'
 import { defBaseMenuService } from './api/system/app/v1/base_menu'
 import type { BaseMenu, ListBaseMenuResponse } from './rpc/system/app/v1/base_menu'
-import { getRefreshToken, hasValidToken } from './utils/auth'
+import { getRefreshToken, getSessionVersion, hasValidToken } from './utils/auth'
 import { redirectToLogin } from './utils/navigation'
 import { resolveStaticView } from './module'
 import { matchLogicalPath, parseLogicalQuery } from './navigation-pattern.mjs'
@@ -146,6 +146,7 @@ const createDefaultMenus = (): AppMenu[] => [
     access: 'AUTHENTICATED',
     inTabBar: false,
   },
+  // #ifndef MP-WEIXIN
   {
     id: 99090300,
     parentId: 99090000,
@@ -156,6 +157,7 @@ const createDefaultMenus = (): AppMenu[] => [
     access: 'AUTHENTICATED',
     inTabBar: false,
   },
+  // #endif
   {
     id: 99010200,
     parentId: 99010000,
@@ -173,6 +175,7 @@ const ready = ref(false)
 const appMenuBadges = ref<Record<string, number>>({})
 const isH5Runtime = typeof window !== 'undefined'
 let tabNavigationTarget: string | undefined
+let navigationRequest = 0
 let adapter: AppNavigationAdapter = {
   list: () => defBaseMenuService.ListBaseMenu(),
 }
@@ -182,7 +185,9 @@ const pageTitleKeys: Record<string, string> = {
   'pages/login/login': 'common.action.login',
   'pages/login/protocal': 'core.navigation.protocol',
   'pages/my/my': 'core.navigation.my',
+  // #ifndef MP-WEIXIN
   'pagesMember/ai/index': 'system.ai.chat_title',
+  // #endif
   'pagesMember/message/detail': 'system.notification.title',
   'pagesMember/message/index': 'system.notification.title',
   'pagesMember/profile/profile': 'system.profile.title',
@@ -204,6 +209,8 @@ export function setAppNavigationAdapter(nextAdapter: AppNavigationAdapter): void
 
 /** 初始化导航，远端失败时保留当前身份最后成功配置。 */
 export async function initializeAppNavigation(): Promise<void> {
+  const request = ++navigationRequest
+  const sessionVersion = getSessionVersion()
   const cacheKey = resolveCacheKey()
   const cached = readCachedMenus(cacheKey)
   menus.value = filterUnavailableMenus(cached ?? createDefaultMenus())
@@ -211,6 +218,8 @@ export async function initializeAppNavigation(): Promise<void> {
     const nextMenus = validateMenus(
       filterUnavailableMenus(normalizeMenuResponse(await adapter.list())),
     )
+    // 启动时匿名菜单的迟到响应不能盖过静默登录后的菜单。
+    if (request !== navigationRequest || sessionVersion !== getSessionVersion()) return
     uni.setStorageSync(cacheKey, nextMenus)
     menus.value = nextMenus
   } catch (error) {
@@ -222,9 +231,9 @@ export async function initializeAppNavigation(): Promise<void> {
   }
 }
 
-/** 根据运行时能力过滤不可用的移动端入口。 */
+/** 根据已注册视图和服务端开关过滤 AI 菜单。 */
 function filterUnavailableMenus(nextMenus: AppMenu[]): AppMenu[] {
-  if (useSettingStore().aiEnabled) return nextMenus
+  if (resolveStaticView('AI') && useSettingStore().aiEnabled) return nextMenus
   return nextMenus.filter((menu) => menu.viewKey !== 'AI')
 }
 

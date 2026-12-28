@@ -2192,6 +2192,9 @@
   "legacy.error.45a39797c58eacad": {
     "other": "ロール操作に失敗しました。デフォルトロールの状態は変更できません"
   },
+  "legacy.error.45b0af81dcc45ed3": {
+    "other": "WeChatミニプログラムのセッションはアプリ向けAPIにのみアクセスできます。"
+  },
   "legacy.error.45c4719a2654ded5": {
     "other": "既存の質問の確認に失敗しました。"
   },

@@ -2,6 +2,8 @@ import { defineKratosAppModule } from '@liujitcn/kratos-uni-app-core/module'
 import { systemPages } from './pages'
 import { LOCALE_MESSAGES } from './locales/generated'
 
+declare const __KRATOS_UNI_WEIXIN__: boolean
+
 /** system 内置模块，声明页面、视图和语言资源。 */
 export const systemModule = defineKratosAppModule({
   name: '@liujitcn/kratos-uni-app-system',
@@ -11,7 +13,9 @@ export const systemModule = defineKratosAppModule({
     PROFILE: 'pagesMember/profile/profile',
     PASSWORD: 'pagesMember/password/password',
     SETTINGS: 'pagesMember/settings/settings',
-    AI: 'pagesMember/ai/index',
+    ...(typeof __KRATOS_UNI_WEIXIN__ === 'undefined' || !__KRATOS_UNI_WEIXIN__
+      ? { AI: 'pagesMember/ai/index' }
+      : {}),
     MESSAGE_INBOX: 'pagesMember/message/index',
     MESSAGE_DETAIL: 'pagesMember/message/detail',
   },

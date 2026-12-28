@@ -16,6 +16,7 @@ import (
 	"github.com/liujitcn/gorm-kit/repository"
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/ai"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/sessionregistry"
 	admindata "github.com/liujitcn/kratos-admin/backend/internal/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
@@ -286,8 +287,11 @@ func (h *McpCase) findEnabledBaseAPI(ctx context.Context, req mcp.CallToolReques
 	return list[0], nil
 }
 
-// authorizeToolCall 按当前登录主体重新校验 MCP 工具对应的 API 权限。
+// authorizeToolCall 按登录主体和会话用途重新校验工具权限。
 func (h *McpCase) authorizeToolCall(ctx context.Context, api *models.BaseAPI) error {
+	if sessionregistry.IsWechatMini(ctx) && !sessionregistry.WechatMiniAllowsOperation(api.Operation) {
+		return errorsx.PermissionDenied("无权调用 MCP 工具")
+	}
 	if h.authorizer == nil {
 		return errorsx.Internal("MCP鉴权引擎未初始化")
 	}

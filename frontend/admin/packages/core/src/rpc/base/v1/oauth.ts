@@ -63,6 +63,8 @@ export interface CreateOauthSessionRequest {
   provider: string;
   /** 三方授权码 */
   code: string;
+  /** 仅恢复已绑定账号的会话，不自动注册 */
+  existing_account_only?: boolean | undefined;
 }
 
 /** 绑定已有账号的三方登录会话创建条件 */

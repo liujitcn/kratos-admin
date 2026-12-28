@@ -5,7 +5,7 @@ import type { BaseMenu, ListBaseMenuResponse } from './rpc/system/app/v1/base_me
 import { resolveStaticView } from './module'
 import { matchLogicalPath, parseLogicalQuery } from './navigation-pattern.mjs'
 import { buildMenuTree, resolveRootMenuId } from './navigation-tree.mjs'
-import { hasValidToken } from './utils/auth'
+import { getSessionVersion, hasValidToken } from './utils/auth'
 import { redirectToLogin } from './utils/navigation'
 import { getCurrentLocale, t } from './locales'
 import { useSettingStore } from './stores'
@@ -163,16 +163,18 @@ export const defaultAppMenus: AppMenu[] = [
     access: 'AUTHENTICATED',
     inTabBar: false,
   },
-  {
-    id: 99090300,
-    parentId: 99090000,
-    name: 'AppAi',
-    path: 'app/ai',
-    viewKey: 'AI',
-    title: '',
-    access: 'AUTHENTICATED',
-    inTabBar: false,
-  },
+  ...(process.env.TARO_ENV !== 'weapp'
+    ? [{
+        id: 99090300,
+        parentId: 99090000,
+        name: 'AppAi',
+        path: 'app/ai',
+        viewKey: 'AI',
+        title: '',
+        access: 'AUTHENTICATED' as const,
+        inTabBar: false,
+      }]
+    : []),
   {
     id: 99010200,
     parentId: 99010000,
@@ -193,10 +195,11 @@ const defaultMenuTitleKeys: Record<string, string> = {
   AppProtocol: 'core.navigation.protocol',
   AppProfile: 'system.profile.title',
   AppSettings: 'system.settings.title',
-  AppAi: 'system.ai.chat_title',
+  ...(process.env.TARO_ENV !== 'weapp' ? { AppAi: 'system.ai.chat_title' } : {}),
 }
 
 let tabNavigationTarget: string | undefined
+let navigationRequest = 0
 
 function localizedDefaultAppMenus(): AppMenu[] {
   return defaultAppMenus.map((menu) => ({
@@ -239,6 +242,8 @@ export function setAppNavigationAdapter(nextAdapter: AppNavigationAdapter): void
 
 /** 初始化导航，远端失败时保留当前身份最后成功配置。 */
 export async function initializeAppNavigation(): Promise<void> {
+  const request = ++navigationRequest
+  const session = getSessionVersion()
   const cacheKey = resolveCacheKey()
   const cached = readCachedMenus(cacheKey)
   useAppNavigation.setState(createNavigationState(filterUnavailableMenus(cached ?? localizedDefaultAppMenus()), false))
@@ -246,23 +251,27 @@ export async function initializeAppNavigation(): Promise<void> {
     const nextMenus = validateMenus(
       filterUnavailableMenus(normalizeMenuResponse(await adapter.list())),
     )
-    Taro.setStorageSync(cacheKey, nextMenus)
+    // 启动时匿名菜单的迟到响应不能盖过静默登录后的菜单。
+    if (request !== navigationRequest || session !== getSessionVersion()) return
+    Taro.setStorageSync(resolveCacheKey(), nextMenus)
     useAppNavigation.setState(createNavigationState(nextMenus, true))
   } catch (error) {
+    if (request !== navigationRequest || session !== getSessionVersion()) return
     if (!cached) console.warn('navigation fallback to local defaults', error)
     useAppNavigation.setState((state) => ({ ...state, ready: true }))
   }
 }
 
-/** 根据运行时能力过滤不可用的移动端入口。 */
+/** 根据已注册视图和服务端开关过滤 AI 菜单。 */
 function filterUnavailableMenus(nextMenus: AppMenu[]): AppMenu[] {
-  if (useSettingStore.getState().aiEnabled) return nextMenus
+  if (resolveStaticView('AI') && useSettingStore.getState().aiEnabled) return nextMenus
   return nextMenus.filter((menu) => menu.viewKey !== 'AI')
 }
 
 /** 使用已经校验的整份配置进行原子切换。 */
 export function installAppNavigation(nextMenus: AppMenu[]): void {
   const snapshot = validateMenus(nextMenus).map((menu) => ({ ...menu }))
+  navigationRequest++
   Taro.setStorageSync(resolveCacheKey(), snapshot)
   useAppNavigation.setState(createNavigationState(snapshot, true))
 }

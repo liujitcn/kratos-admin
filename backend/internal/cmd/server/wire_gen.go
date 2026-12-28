@@ -12,9 +12,9 @@ import (
 	"github.com/liujitcn/kratos-admin/backend"
 	"github.com/liujitcn/kratos-admin/backend/adapter/core"
 	"github.com/liujitcn/kratos-admin/backend/adapter/kit"
+	"github.com/liujitcn/kratos-admin/backend/internal/server/middleware/sessionpolicy"
 	"github.com/liujitcn/kratos-admin/backend/pkg/aiautomation"
 	"github.com/liujitcn/kratos-admin/backend/pkg/projectaccess"
-	kratoscore "github.com/liujitcn/kratos-core"
 	biz2 "github.com/liujitcn/kratos-core/biz"
 	"github.com/liujitcn/kratos-core/config"
 	"github.com/liujitcn/kratos-core/data"
@@ -48,7 +48,7 @@ import (
 
 // Injectors from wire.go:
 
-// NewApp 通过 Core、Admin 和宿主 ProviderSet 注入并创建应用。
+// NewApp 组装宿主与 Core 组件，为原生 SSE 使用与 RPC 一致的会话用途校验。
 func NewApp(ctx *bootstrap.Context) (*kratos.App, func(), error) {
 	configv1Bootstrap, err := config.ParseBootstrap(ctx)
 	if err != nil {
@@ -223,7 +223,7 @@ func NewApp(ctx *bootstrap.Context) (*kratos.App, func(), error) {
 		return nil, nil, err
 	}
 	sseRegistry := sse.NewRegistry()
-	streamIDResolver := sse.NewStreamResolver(sseRegistry, authenticator, userToken)
+	streamIDResolver := sessionpolicy.NewStreamResolver(sseRegistry, authenticator, userToken, baseCase)
 	v3 := backend.NewCodeGenManager()
 	mqttServer, err := mqtt.NewServer(configv1Bootstrap)
 	if err != nil {
@@ -420,7 +420,7 @@ func NewApp(ctx *bootstrap.Context) (*kratos.App, func(), error) {
 		return nil, nil, err
 	}
 	jobServer := job.NewServer(scheduler)
-	app := kratoscore.NewApp(ctx, syncResult, transportServer, grpcServer, mcpServer, sseServer, queueServer, jobServer, mqttServer)
+	app := provideApp(ctx, syncResult, transportServer, grpcServer, mcpServer, sseServer, queueServer, jobServer, mqttServer)
 	return app, func() {
 		cleanup13()
 		cleanup12()

@@ -6,6 +6,7 @@ import re
 
 
 EN_EXACT = {
+    "仅恢复已绑定账号的会话，不自动注册": "Restore sessions only for linked accounts. Automatic registration is disabled.",
     "是否确认执行": "Whether execution is approved",
     "列表视角": "List view",
     "Admin脚本执行日志服务。": "Admin script execution log service.",
@@ -598,6 +599,7 @@ EN_EXACT = {
 
 
 JA_EXACT = {
+    "仅恢复已绑定账号的会话，不自动注册": "連携済みのアカウントのセッションのみを復元し、自動登録は行いません。",
     "是否确认执行": "実行を承認するか",
     "列表视角": "一覧表示",
     "Admin脚本执行日志服务。": "Adminスクリプト実行ログサービス。",

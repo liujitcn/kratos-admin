@@ -1,4 +1,4 @@
-import Taro from '@tarojs/taro'
+import Taro, { getCurrentPages } from '@tarojs/taro'
 import { create } from 'zustand'
 import { defLoginService } from '../api/base/v1/login'
 import { defOauthService } from '../api/base/v1/oauth'
@@ -15,15 +15,17 @@ import type { UserProfileForm } from '../rpc/system/app/v1/auth'
 import {
   clearToken,
   getRefreshToken,
+  getSessionVersion,
   hasValidToken,
   setRefreshToken,
   setToken,
   setTokenExpiresIn,
 } from '../utils/auth'
-import { AUTH_SILENT_LOGOUT_EVENT } from '../utils/http'
+import { AUTH_SILENT_LOGOUT_EVENT, refreshSessionToken } from '../utils/http'
 import { useSettingStore } from './setting'
 
 const USER_STORAGE_KEY = 'user'
+const WECHAT_LOGIN_AGREEMENT_KEY = 'kratos-taro-app:wechat-login-agreement'
 
 /** 用户状态扩展生命周期处理器。 */
 export interface UserStoreExtension {
@@ -41,14 +43,18 @@ export interface UserStoreState {
   hydrated: boolean
   hydrate: () => void
   isAuthenticated: () => boolean
-  applyLoginToken: (data: LoginResponse | CreateOauthSessionResponse) => Promise<void>
+  applyLoginToken: (data: LoginResponse | CreateOauthSessionResponse, quiet?: boolean) => Promise<void>
   login: (request: LoginRequest) => Promise<LoginResponse>
   verifyMfa: (request: VerifyMfaRequest) => Promise<LoginResponse>
   createOauthSession: (
     request: CreateOauthSessionRequest,
   ) => Promise<CreateOauthSessionResponse>
+  /** 记录当前设备已主动确认并完成微信登录的协议版本。 */
+  rememberWechatLoginAgreement: (version: string) => void
+  /** 静默恢复已绑定的微信会话。 */
+  restoreWechatSession: (agreementVersion: string | undefined) => Promise<boolean>
   bindOauthSession: (request: BindOauthSessionRequest) => Promise<CreateOauthSessionResponse>
-  getUserProfile: () => Promise<UserProfileForm>
+  getUserProfile: (quiet?: boolean) => Promise<UserProfileForm>
   logout: () => Promise<void>
   refreshToken: () => Promise<void>
   clearUserData: () => Promise<void>
@@ -58,6 +64,7 @@ export interface UserStoreState {
 
 const userStoreExtensions = new Set<UserStoreExtension>()
 let eventBridgeStarted = false
+let wechatRestoreAttempted = false
 
 /** 注册用户 Store 的业务扩展，返回注销函数。 */
 export function registerUserStoreExtension(extension: UserStoreExtension): () => void {
@@ -100,17 +107,18 @@ export const useUserStore = create<UserStoreState>((set, get) => ({
   isAuthenticated() {
     return Boolean(get().userInfo && hasValidToken())
   },
-  async applyLoginToken(data) {
+  async applyLoginToken(data, quiet = false) {
     setToken(`${data.token_type} ${data.access_token}`)
     setRefreshToken(data.refresh_token)
     setTokenExpiresIn(data.expires_in)
+    const session = getSessionVersion()
     const settingStore = useSettingStore.getState()
     try {
-      await settingStore.loadI18nCustom()
+      await settingStore.loadI18nCustom(quiet)
     } catch {
-      settingStore.resetI18nCustom()
+      if (session === getSessionVersion()) settingStore.resetI18nCustom()
     }
-    await runUserStoreExtensions('onLogin')
+    if (session === getSessionVersion()) await runUserStoreExtensions('onLogin')
   },
   async login(request) {
     const response = await defLoginService.Login(request)
@@ -127,34 +135,81 @@ export const useUserStore = create<UserStoreState>((set, get) => ({
     if (!response.binding_required && shouldApplyLoginToken(response)) await get().applyLoginToken(response)
     return response
   },
+  rememberWechatLoginAgreement(version) {
+    if (process.env.TARO_ENV === 'weapp' && version) {
+      Taro.setStorageSync(WECHAT_LOGIN_AGREEMENT_KEY, version)
+    }
+  },
+  async restoreWechatSession(agreementVersion) {
+    if (process.env.TARO_ENV !== 'weapp' || wechatRestoreAttempted || !agreementVersion) return false
+    const session = getSessionVersion()
+    const canRestore = () => {
+      const pages = getCurrentPages()
+      return (
+        session === getSessionVersion() &&
+        agreementVersion === Taro.getStorageSync(WECHAT_LOGIN_AGREEMENT_KEY) &&
+        !hasValidToken() &&
+        !getRefreshToken() &&
+        pages[pages.length - 1]?.route !== 'pages/login/login'
+      )
+    }
+    if (!canRestore()) return false
+    wechatRestoreAttempted = true
+    try {
+      const { code } = await Taro.login({ timeout: 3000 })
+      if (!code || !canRestore()) return false
+      const response = await defOauthService.CreateOauthSession({
+        provider: 'wechatmini',
+        code,
+        existing_account_only: true,
+      })
+      if (
+        !canRestore() ||
+        response.binding_required ||
+        response.status !== LoginStatus.LOGIN_STATUS_AUTHENTICATED ||
+        !shouldApplyLoginToken(response)
+      ) {
+        return false
+      }
+      persistUserInfo()
+      set({ userInfo: undefined })
+      const login = get().applyLoginToken(response, true)
+      const appliedSession = getSessionVersion()
+      await Promise.all([login, get().getUserProfile(true).catch(() => undefined)])
+      return appliedSession === getSessionVersion() && hasValidToken()
+    } catch {
+      // 微信凭证或服务端暂时不可用时，保留现有的主动登录入口。
+      return false
+    }
+  },
   async bindOauthSession(request) {
     const response = await defOauthService.BindOauthSession(request)
     if (shouldApplyLoginToken(response)) await get().applyLoginToken(response)
     return response
   },
-  async getUserProfile() {
-    const profile = await defAuthService.GetUserProfile({})
+  async getUserProfile(quiet = false) {
+    const session = getSessionVersion()
+    const profile = await defAuthService.GetUserProfile({}, quiet)
     if (!profile) throw new Error('Verification failed, please Login again.')
-    set({ userInfo: profile })
-    persistUserInfo(profile)
+    if (session === getSessionVersion()) {
+      set({ userInfo: profile })
+      persistUserInfo(profile)
+    }
     return profile
   },
   async logout() {
+    Taro.removeStorageSync(WECHAT_LOGIN_AGREEMENT_KEY)
     try {
-      await defLoginService.Logout({})
+      if (hasValidToken() || getRefreshToken()) await defLoginService.Logout({})
     } finally {
       // 登出接口失败时仍清理本地登录态，避免残留有效 token 造成“假登录”。
       await get().clearUserData()
     }
   },
-  async refreshToken() {
-    const response = await defLoginService.RefreshToken({ refresh_token: getRefreshToken() })
-    setToken(`${response.token_type} ${response.access_token}`)
-    setRefreshToken(response.refresh_token)
-    setTokenExpiresIn(response.expires_in)
-  },
+  refreshToken: refreshSessionToken,
   async clearUserData() {
     clearToken()
+    Taro.removeStorageSync(WECHAT_LOGIN_AGREEMENT_KEY)
     persistUserInfo()
     set({ userInfo: undefined })
     useSettingStore.getState().resetI18nCustom()
@@ -168,7 +223,7 @@ export const useUserStore = create<UserStoreState>((set, get) => ({
     void runUserStoreExtensions('onSilentLogout')
   },
   ensureAuthenticated() {
-    if (get().isAuthenticated()) return true
+    if (hasValidToken() || getRefreshToken()) return true
     get().silentLogout()
     return false
   },

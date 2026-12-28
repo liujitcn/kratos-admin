@@ -1,6 +1,6 @@
 # @liujitcn/kratos-taro-app-core
 
-账号密码、OAuth 票据兑换和微信登录统一返回 `mfa_remember_days`，表示当前登录策略允许的 MFA 设备免验证天数；为 `0` 时不提供记住设备选项。
+账号密码登录和 OAuth 票据兑换沿用 MFA 策略，`mfa_remember_days` 为 `0` 时不提供记住设备选项。微信小程序登录和绑定入口免 MFA，签发的令牌仅用于应用端及指定公共接口。
 
 `Login` 与 `CreateOauthAuthorization` 使用管理端共用入口，登录认证和权限跨端共享；并发登录由服务端现有登录策略控制。
 
@@ -34,6 +34,8 @@ registerThemeColors({
 ## 公开入口
 
 登录页返回会清理本次回跳并替换到首页；直接打开登录页清理旧 `lastRoute`，登录成功默认进入首页。主动登录、路由守卫和会话过期重登通过 `redirect=1` 标记保留本次业务目标及查询参数，成功跳转后才清理目标。登录页每次显示都会检查有效登录态，已登录则替换回首页，避免浏览器回退重新停留在登录页。H5 与微信小程序统一使用 `reLaunch` 替换登录入口并重置应用页面栈。
+
+微信小程序引导页并行尝试恢复已绑定的会话。游客首页照常打开，恢复成功后更新资料及菜单。静默请求携带 `existing_account_only=true`，即使后台允许自动注册也只会恢复已绑定的账号。部署时先更新全部后端实例，再发布包含静默恢复的小程序。
 
 - `@liujitcn/kratos-taro-app-core`：启动、模块、导航、状态和常用工具，包含动态路径使用的 `resolveBundledAsset()`。
 - `@liujitcn/kratos-taro-app-core/static/*`：页面图片等可由 Webpack 静态分析的打包资源。
@@ -85,6 +87,8 @@ const combinedAction: KratosNavBarAction = { icon: 'history', label: '历史', d
 runner 支持命名导入和默认导入的模块，后注册模块可以覆盖相同物理路由。页面私有 `components` 不会成为路由，模块 static 会先合并到宿主再由 Taro 编译。H5 下，runner 根据页面 `navigationStyle` 和 `navigationBar*` 配置生成默认顶部导航栏；微信小程序继续使用原生导航栏。构建失败、正常退出和收到终止信号时都会执行恢复；传入 `--prepare-only` 时只装配页面供类型检查使用，配合 `--cleanup-only` 在检查结束后恢复，不启动 Taro 编译。
 
 ## 微信小程序构建
+
+模块可在构建期页面配置中声明 `excludeFromWeixin: true`。runner 会在生成配置中保留两端的页面清单，微信编译器只读取裁剪后的清单，H5 并行构建仍可加载完整清单。
 
 新脚手架已接入。已有项目升级 core 后，确认 workspace 已提供 Webpack 5（`^5.91.0`），继续使用 `@liujitcn/kratos-taro-app-core/runner` 和原有 `src/static` 别名与复制规则。在宿主 `config/index.ts` 从 `@liujitcn/kratos-taro-app-core/build` 导入 `KratosWeixinPackagePlugin`，将以下配置合入原 `mini`，保留其他 Webpack 配置：
 

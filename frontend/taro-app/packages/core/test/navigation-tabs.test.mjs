@@ -125,7 +125,7 @@ async function loadNavigationRuntime(state, environment = 'weapp') {
               }
             }
             if (args.path === 'auth-test-runtime') {
-              return { loader: 'js', contents: 'export function hasValidToken() { return false }' }
+              return { loader: 'js', contents: 'export const hasValidToken = () => false; export const getSessionVersion = () => 0' }
             }
             if (args.path === 'navigation-utils-test-runtime') {
               return {

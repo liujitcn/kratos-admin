@@ -17,6 +17,7 @@ import {
   setToken,
   setRefreshToken,
   getRefreshToken,
+  getSessionVersion,
   clearToken,
   setTokenExpiresIn,
   hasValidToken,
@@ -24,6 +25,7 @@ import {
 import { useSettingStore } from './setting'
 
 const AUTH_SILENT_LOGOUT_EVENT = 'auth:silent-logout'
+const WECHAT_LOGIN_AGREEMENT_KEY = 'kratos-uni-app:wechat-login-agreement'
 let silentLogoutEventHandler: (() => void) | undefined
 
 /** 用户状态扩展生命周期处理器。 */
@@ -65,6 +67,7 @@ export const useUserStore = defineStore(
   () => {
     // 会员信息
     const userInfo = ref<UserProfileForm>()
+    let wechatRestoreAttempted = false
 
     /** 判断当前本地登录态是否仍然可用。 */
     function isAuthenticated() {
@@ -81,18 +84,22 @@ export const useUserStore = defineStore(
     }
 
     /** 保存登录接口返回的认证令牌，并通知已注册的业务扩展。 */
-    async function applyLoginToken(data: LoginResponse | CreateOauthSessionResponse) {
+    async function applyLoginToken(
+      data: LoginResponse | CreateOauthSessionResponse,
+      quiet = false,
+    ) {
       const { token_type, access_token, refresh_token, expires_in } = data
       setToken(token_type + ' ' + access_token)
       setRefreshToken(refresh_token)
       setTokenExpiresIn(expires_in)
+      const sessionVersion = getSessionVersion()
       const settingStore = useSettingStore()
       try {
-        await settingStore.loadI18nCustom()
+        await settingStore.loadI18nCustom(quiet)
       } catch {
-        settingStore.resetI18nCustom()
+        if (sessionVersion === getSessionVersion()) settingStore.resetI18nCustom()
       }
-      await runUserStoreExtensions('onLogin')
+      if (sessionVersion === getSessionVersion()) await runUserStoreExtensions('onLogin')
     }
 
     /**
@@ -152,6 +159,56 @@ export const useUserStore = defineStore(
       })
     }
 
+    /** 记录当前设备已主动确认的协议版本，供后续微信启动时恢复会话。 */
+    function rememberWechatLoginAgreement(version: string) {
+      if (version) uni.setStorageSync(WECHAT_LOGIN_AGREEMENT_KEY, version)
+    }
+
+    /** 后台只恢复已绑定的微信会话，失败或需要交互时保持游客态。 */
+    async function restoreWechatSession(agreementVersion: string | undefined): Promise<boolean> {
+      // #ifdef MP-WEIXIN
+      if (wechatRestoreAttempted || !agreementVersion) return false
+      const sessionVersion = getSessionVersion()
+      const canRestore = () => {
+        const pages = getCurrentPages()
+        return (
+          sessionVersion === getSessionVersion() &&
+          agreementVersion === uni.getStorageSync(WECHAT_LOGIN_AGREEMENT_KEY) &&
+          !hasValidToken() &&
+          !getRefreshToken() &&
+          pages[pages.length - 1]?.route !== 'pages/login/login'
+        )
+      }
+      if (!canRestore()) return false
+      wechatRestoreAttempted = true
+      try {
+        const { code } = await wx.login({ timeout: 3000 })
+        if (!code || !canRestore()) return false
+        const data = await defOauthService.CreateOauthSession({
+          provider: 'wechatmini',
+          code,
+          existing_account_only: true,
+        })
+        if (
+          !canRestore() ||
+          data.binding_required ||
+          data.status !== LoginStatus.LOGIN_STATUS_AUTHENTICATED ||
+          !shouldApplyLoginToken(data)
+        ) {
+          return false
+        }
+        userInfo.value = undefined
+        const login = applyLoginToken(data, true)
+        const appliedSession = getSessionVersion()
+        await Promise.all([login, getUserProfile(true).catch(() => undefined)])
+        return appliedSession === getSessionVersion() && hasValidToken()
+      } catch {
+        // 微信凭证或服务端暂时不可用时，保留现有的主动登录入口。
+      }
+      // #endif
+      return false
+    }
+
     /** 绑定已有账号并创建三方登录会话。 */
     function bindOauthSession(request: BindOauthSessionRequest) {
       return new Promise<CreateOauthSessionResponse>((resolve, reject) => {
@@ -167,19 +224,18 @@ export const useUserStore = defineStore(
       })
     }
 
-    /**
-     * 获取用户资料
-     */
-    function getUserProfile() {
+    /** 获取当前会话的用户资料，后台恢复失败时不提示。 */
+    function getUserProfile(quiet = false) {
+      const sessionVersion = getSessionVersion()
       return new Promise<UserProfileForm>((resolve, reject) => {
         defAuthService
-          .GetUserProfile({})
+          .GetUserProfile({}, quiet)
           .then((data) => {
             if (!data) {
               reject('Verification failed, please Login again.')
               return
             }
-            userInfo.value = data
+            if (sessionVersion === getSessionVersion()) userInfo.value = data
             resolve(data)
           })
           .catch((error) => {
@@ -192,8 +248,9 @@ export const useUserStore = defineStore(
      * 登出
      */
     async function logout() {
+      uni.removeStorageSync(WECHAT_LOGIN_AGREEMENT_KEY)
       try {
-        await defLoginService.Logout({})
+        if (hasValidToken() || getRefreshToken()) await defLoginService.Logout({})
       } finally {
         // 登出接口失败时仍清理本地登录态，避免残留有效 token 造成“假登录”。
         await clearUserData()
@@ -207,6 +264,7 @@ export const useUserStore = defineStore(
      */
     async function clearUserData() {
       clearToken()
+      uni.removeStorageSync(WECHAT_LOGIN_AGREEMENT_KEY)
       userInfo.value = undefined
       useSettingStore().resetI18nCustom()
       await runUserStoreExtensions('onLogout')
@@ -251,6 +309,8 @@ export const useUserStore = defineStore(
       login,
       verifyMfa,
       createOauthSession,
+      rememberWechatLoginAgreement,
+      restoreWechatSession,
       bindOauthSession,
       logout,
       clearUserData,

@@ -2,9 +2,9 @@
 
 登录保留主动协议确认与正文查看，确认摘要通过公共请求层随本次登录和 MFA 请求发送，成功后清除；确认框不自动恢复为勾选。
 
-账号密码、OAuth 票据兑换和微信登录统一返回 `mfa_remember_days`，表示当前登录策略允许的 MFA 设备免验证天数；为 `0` 时不提供记住设备选项。
+账号密码登录和 OAuth 票据兑换沿用 MFA 策略，`mfa_remember_days` 为 `0` 时不提供记住设备选项。微信小程序登录入口免 MFA，同一账号的管理端登录策略保持不变。
 
-账号密码登录与管理端共用 `POST /api/v1/base/session`，三方跳转授权共用 `/api/v1/base/oauth/authorization`，认证、Token 权限和本人 AI 对话均共享，可跨端查看和继续。并发登录遵循现有登录策略：允许时可同时使用，禁止时后登录撤销已有会话。应用端新普通空配置对话自动匹配已授权只读工具，已有显式配置继续沿用；权限始终由服务端校验。
+账号密码登录与管理端共用 `POST /api/v1/base/session`，三方跳转授权共用 `/api/v1/base/oauth/authorization`。账号和本人 AI 对话可跨端使用，接口权限由服务端按会话用途及授权校验。并发登录遵循现有登录策略，禁止并发时后登录会撤销已有会话。应用端新普通空配置对话自动匹配已授权只读工具，已有显式配置继续沿用。
 
 `frontend/uni-app` 是独立的 pnpm workspace，提供可直接运行的 uni-app x 宿主、可发布应用底座、system 业务模块和项目脚手架。技术栈为 `uni-app x + Vue 3 + TypeScript + Vite + Pinia + Sass`，当前支持 H5、微信小程序和 x App 构建。
 
@@ -93,6 +93,8 @@ export const moduleManifest = [coreModule, systemModule]
 - `icons`：动态导航可引用的模块内图标。
 
 `pnpm run prepare:x` 扫描各模块的 `src/views/**/*.uvue`，把页面 wrapper、`pages.json` 和静态资源生成到 x 宿主根目录；开发和构建命令都会先执行该步骤。后注册模块可以用相同物理路由或 `viewKey` 替换前面模块的静态页面。
+
+页面生成器为 AI 路由生成 `#ifndef MP-WEIXIN`。微信构建不打包 AI 助手页面、个人中心 AI 卡片和站内信 AI 结果入口。H5 与 x App 保留这些功能，并使用服务端 AI 开关。H5 和微信仍可共用生成的页面清单。
 
 自定义顶部导航统一使用 core 的 `KratosNavBar`：普通页、tabBar 页和有无操作按钮共用相同标题栏高度，组件负责安全区、返回行为、按钮尺寸与微信胶囊避让。新页面只传标题和操作，外层不要重复添加顶部安全区或导航栏高度；具体用法见 [通用顶部导航](packages/core/README.md#通用顶部导航)。
 

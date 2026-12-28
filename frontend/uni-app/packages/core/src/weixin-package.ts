@@ -23,6 +23,7 @@ export function createWeixinPackagePlugin(appRoot: string): Plugin {
     enforce: 'pre',
     config() {
       return {
+        define: { __KRATOS_UNI_WEIXIN__: true },
         resolve: { dedupe },
         css: {
           preprocessorOptions: {

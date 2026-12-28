@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { defConfigService } from '../api/base/v1/config'
 import { applyCustomLocaleMessages, t } from '../locales'
 import { BaseConfigSite } from '../rpc/base/v1/config'
+import { getSessionVersion } from '../utils/auth'
 
 const REQUIRED_APP_CONFIGS = [
   { key: 'serviceProtocol', nameKey: 'core.login.service' },
@@ -15,7 +16,7 @@ export interface SettingStoreState {
   aiEnabled: boolean
   getData: (key: string) => string | undefined
   loadData: () => Promise<void>
-  loadI18nCustom: () => Promise<void>
+  loadI18nCustom: (quiet?: boolean) => Promise<void>
   resetI18nCustom: () => void
 }
 
@@ -55,9 +56,10 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
       loading = undefined
     }
   },
-  async loadI18nCustom() {
-    const response = await defConfigService.GetI18nCustom({ site: BaseConfigSite.BASE_CONFIG_SITE_APP })
-    applyCustomLocaleMessages(response.items ?? [])
+  async loadI18nCustom(quiet = false) {
+    const session = getSessionVersion()
+    const response = await defConfigService.GetI18nCustom({ site: BaseConfigSite.BASE_CONFIG_SITE_APP }, quiet)
+    if (session === getSessionVersion()) applyCustomLocaleMessages(response.items ?? [])
   },
   resetI18nCustom() {
     applyCustomLocaleMessages([])

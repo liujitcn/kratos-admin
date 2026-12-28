@@ -13,6 +13,8 @@ export type BootstrapViewKey =
 export interface KratosTaroPageConfig {
   route?: string
   style?: Record<string, unknown>
+  /** 仅从微信小程序的页面清单排除。 */
+  excludeFromWeixin?: boolean
 }
 
 /** Taro 模块定义。 */

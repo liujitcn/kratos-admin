@@ -12,6 +12,7 @@ import (
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
 	adminv1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/system/admin/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/ai"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/sessionregistry"
 	admindata "github.com/liujitcn/kratos-admin/backend/internal/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
@@ -38,6 +39,9 @@ func NewAiToolCase(baseCase *biz.BaseCase, aiRuntime *ai.Runtime, aiShortcutRepo
 // ListAiShortcut 汇总当前租户、终端与身份可使用的快捷入口。
 func (c *AiToolCase) ListAiShortcut(ctx context.Context, req *basev1.ListAiShortcutRequest) (*basev1.ListAiShortcutResponse, error) {
 	terminal := ai.NormalizeTerminal(req.GetTerminal())
+	if sessionregistry.IsWechatMini(ctx) {
+		terminal = ai.TerminalApp
+	}
 	terminalName := ai.NormalizeTerminalString(terminal)
 	enabledTools := c.aiRuntime.EnabledToolNames(ctx, terminalName)
 	// 应用端只展示数据库配置的快捷入口，固定流程仅供管理端使用。

@@ -12808,6 +12808,9 @@ components:
                 code:
                     type: string
                     description: third-party authorization code
+                existing_account_only:
+                    type: boolean
+                    description: Restore sessions only for linked accounts. Automatic registration is disabled.
             description: third-party login session Create request
         base.v1.CreateOauthSessionResponse:
             type: object

@@ -2192,6 +2192,9 @@
   "legacy.error.45a39797c58eacad": {
     "other": "Role operation failed: the default role status cannot be modified"
   },
+  "legacy.error.45b0af81dcc45ed3": {
+    "other": "WeChat Mini Program sessions can only access app APIs."
+  },
   "legacy.error.45c4719a2654ded5": {
     "other": "Failed to check for an existing query."
   },

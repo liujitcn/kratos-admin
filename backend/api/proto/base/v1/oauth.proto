@@ -133,6 +133,8 @@ message CreateOauthSessionRequest {
   string provider = 1 [(gnostic.openapi.v3.property) = {description: "登录方式标识"}, (buf.validate.field).cel = {id: "base.oauth.create_session.provider.required" message: "登录方式标识不能为空" expression: "this.size() > 0"}]; // 登录方式标识
 
   string code = 2 [(gnostic.openapi.v3.property) = {description: "三方授权码"}, (buf.validate.field).cel = {id: "base.oauth.create_session.code.required" message: "三方授权码不能为空" expression: "this.size() > 0"}]; // 三方授权码
+
+  optional bool existing_account_only = 3 [(gnostic.openapi.v3.property) = {description: "仅恢复已绑定账号的会话，不自动注册"}]; // 仅恢复已绑定账号的会话，不自动注册
 }
 
 // 绑定已有账号的三方登录会话创建条件

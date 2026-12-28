@@ -12808,6 +12808,9 @@ components:
                 code:
                     type: string
                     description: 三方授权码
+                existing_account_only:
+                    type: boolean
+                    description: 仅恢复已绑定账号的会话，不自动注册
             description: 三方登录会话创建请求
         base.v1.CreateOauthSessionResponse:
             type: object

@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/sessionregistry"
 	"github.com/liujitcn/kratos-core/biz"
 	_const "github.com/liujitcn/kratos-core/const"
 	"github.com/liujitcn/kratos-core/errorsx"
@@ -28,11 +29,14 @@ func NewSseCase(baseCase *biz.BaseCase, sse *coresse.SSE) *SseCase {
 	}
 }
 
-// SubscribeSse 订阅 SSE 事件流。
+// SubscribeSse 订阅 SSE 事件流，小程序会话仅可订阅个人通知。
 func (h *SseCase) SubscribeSse(ctx context.Context, req *basev1.SubscribeSseRequest) (*emptypb.Empty, error) {
 	authInfo, err := h.GetAuthInfo(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if sessionregistry.IsWechatMini(ctx) && req.GetStream() != sessionregistry.WechatMiniNotificationStream {
+		return nil, errorsx.PermissionDenied("微信小程序会话仅可访问应用端接口")
 	}
 	channelID := req.GetChannelId()
 	switch req.GetStream() {

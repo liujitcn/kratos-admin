@@ -154,6 +154,8 @@ Taro 开发产物位于 `frontend/taro-app/apps/taro-app/dist/dev/<平台>`，�
 
 uni-app x 微信小程序通过 `frontend/uni-app` 的 `pnpm build:mp-weixin` 构建，产物位于 `apps/uni-app/dist/build/mp-weixin`；构建完成后会检查自定义组件在小程序配置中的注册，避免页面引用了组件却未渲染。
 
+uni-app x 和 Taro 的微信小程序构建会排除 AI 助手页面、个人中心 AI 卡片和站内信 AI 结果入口。H5 和 uni-app x App 仍可使用 AI 助手，入口继续受服务端开关控制。
+
 uni-app x 和 Taro H5 默认分别使用 `5004` 与 `5002`，可以同时启动。局域网设备访问 uni-app 时，将 `localhost` 替换为开发机局域网 IP。
 
 局域网 HTTPS 联调时，在仓库根目录生成共享证书，并让后端使用 HTTPS 环境：

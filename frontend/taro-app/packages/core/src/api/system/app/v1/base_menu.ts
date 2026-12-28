@@ -9,6 +9,7 @@ export class BaseMenuServiceImpl {
       url: '/v1/app/base/menu',
       method: 'GET',
       authMode: 'optional',
+      showError: false,
     })
   }
 }

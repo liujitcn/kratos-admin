@@ -1,20 +1,31 @@
 <script setup lang="ts">
 import KratosNavBar from '@liujitcn/kratos-uni-app-core/components/KratosNavBar.uvue'
 import { onLoad } from '@dcloudio/uni-app'
-import { computed, ref } from 'vue'
-import { navigateAppView, t } from '@liujitcn/kratos-uni-app-core'
+import { ref } from 'vue'
+import { t } from '@liujitcn/kratos-uni-app-core'
 import { useThemeStore } from '@liujitcn/kratos-uni-app-core/stores'
 import { defNotificationService } from '../../../api/base/v1/notification'
 import type { NotificationDetail } from '../../../rpc/base/v1/notification'
-import { MessageActionType, MessageContentFormat } from '../../../rpc/base/v1/notification'
+import { MessageContentFormat } from '../../../rpc/base/v1/notification'
 import { resolvePersistedMessage } from '../../../utils/persisted-message'
 import { resolveMessageCategoryIcon } from './icons'
+// #ifndef MP-WEIXIN
+import { computed } from 'vue'
+import { navigateAppView } from '@liujitcn/kratos-uni-app-core'
+import { resolveStaticView } from '@liujitcn/kratos-uni-app-core/module'
+import { useSettingStore } from '@liujitcn/kratos-uni-app-core/stores'
+import { MessageActionType } from '../../../rpc/base/v1/notification'
 import { parseAiResultParams } from '../ai/resultLink'
+// #endif
 
 const themeStore = useThemeStore()
 const detail = ref<NotificationDetail>()
+// #ifndef MP-WEIXIN
+const settingStore = useSettingStore()
 const aiResultTarget = computed(() => {
   if (
+    !settingStore.aiEnabled ||
+    !resolveStaticView('AI') ||
     detail.value?.action_type !== MessageActionType.MESSAGE_ACTION_TYPE_VIEW_KEY ||
     detail.value.action_target !== 'AI'
   )
@@ -25,6 +36,7 @@ const aiResultTarget = computed(() => {
     return undefined
   }
 })
+// #endif
 
 onLoad((options) => {
   const id = Number(options?.id)
@@ -62,9 +74,11 @@ async function loadDetail(id: number) {
         :nodes="resolvePersistedMessage(detail.content)"
       />
       <text v-else class="detail-content">{{ resolvePersistedMessage(detail.content) }}</text>
+      <!-- #ifndef MP-WEIXIN -->
       <button v-if="aiResultTarget" @tap="navigateAppView('AI', aiResultTarget)">
         {{ t('system.ai.workspace.view_result') }}
       </button>
+      <!-- #endif -->
     </template>
     <text v-else class="detail-loading">{{ t('core.status.loading') }}</text>
   </view>

@@ -24,6 +24,8 @@ packages/modules/system
 
 ## 功能
 
+AI 助手页面和入口仅在 H5 与 x App 编译。微信小程序仍保留个人中心和站内信正文。
+
 - 注册 `PROFILE_HOME`、`PROFILE`、`SETTINGS` 和 `AI` 四个稳定 `viewKey`。
 - 提供个人中心、资料维护（昵称、邮箱和证件信息）、默认应用设置包装和 AI 助手页面。
 - 默认设置页直接装配 core 的 `KratosSettingsPage`；产品模块可用顶部 `extensions` 或账户安全分组的 `security` 插槽追加业务设置。H5 下默认提供修改密码入口，调用 Base 账户安全接口。

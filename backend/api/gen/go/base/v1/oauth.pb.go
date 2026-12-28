@@ -390,11 +390,12 @@ func (x *CreateOauthBindingAuthorizationResponse) GetAuthorizationUrl() string {
 
 // 三方登录会话创建请求
 type CreateOauthSessionRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Provider      string                 `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"` // 登录方式标识
-	Code          string                 `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`         // 三方授权码
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Provider            string                 `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`                                                           // 登录方式标识
+	Code                string                 `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`                                                                   // 三方授权码
+	ExistingAccountOnly *bool                  `protobuf:"varint,3,opt,name=existing_account_only,json=existingAccountOnly,proto3,oneof" json:"existing_account_only,omitempty"` // 仅恢复已绑定账号的会话，不自动注册
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *CreateOauthSessionRequest) Reset() {
@@ -439,6 +440,13 @@ func (x *CreateOauthSessionRequest) GetCode() string {
 		return x.Code
 	}
 	return ""
+}
+
+func (x *CreateOauthSessionRequest) GetExistingAccountOnly() bool {
+	if x != nil && x.ExistingAccountOnly != nil {
+		return *x.ExistingAccountOnly
+	}
+	return false
 }
 
 // 绑定已有账号的三方登录会话创建条件
@@ -1296,12 +1304,14 @@ const file_base_v1_oauth_proto_rawDesc = "" +
 	"\fredirect_url\x18\x02 \x01(\tB\xa0\x01\xbaG\x1e\x92\x02\x1b绑定完成后回跳地址\xbaH|\xba\x01y\n" +
 	"=base.oauth.create_binding_authorization.redirect_url.required\x12'绑定完成后回跳地址不能为空\x1a\x0fthis.size() > 0R\vredirectUrl\"p\n" +
 	"'CreateOauthBindingAuthorizationResponse\x12E\n" +
-	"\x11authorization_url\x18\x01 \x01(\tB\x18\xbaG\x15\x92\x02\x12三方授权地址R\x10authorizationUrl\"\xbf\x02\n" +
+	"\x11authorization_url\x18\x01 \x01(\tB\x18\xbaG\x15\x92\x02\x12三方授权地址R\x10authorizationUrl\"\xcd\x03\n" +
 	"\x19CreateOauthSessionRequest\x12\x98\x01\n" +
 	"\bprovider\x18\x01 \x01(\tB|\xbaG\x15\x92\x02\x12登录方式标识\xbaHa\xba\x01^\n" +
 	"+base.oauth.create_session.provider.required\x12\x1e登录方式标识不能为空\x1a\x0fthis.size() > 0R\bprovider\x12\x86\x01\n" +
 	"\x04code\x18\x02 \x01(\tBr\xbaG\x12\x92\x02\x0f三方授权码\xbaHZ\xba\x01W\n" +
-	"'base.oauth.create_session.code.required\x12\x1b三方授权码不能为空\x1a\x0fthis.size() > 0R\x04code\"\x9c\b\n" +
+	"'base.oauth.create_session.code.required\x12\x1b三方授权码不能为空\x1a\x0fthis.size() > 0R\x04code\x12r\n" +
+	"\x15existing_account_only\x18\x03 \x01(\bB9\xbaG6\x92\x023仅恢复已绑定账号的会话，不自动注册H\x00R\x13existingAccountOnly\x88\x01\x01B\x18\n" +
+	"\x16_existing_account_only\"\x9c\b\n" +
 	"\x17BindOauthSessionRequest\x12\x96\x01\n" +
 	"\bprovider\x18\x01 \x01(\tBz\xbaG\x15\x92\x02\x12登录方式标识\xbaH_\xba\x01\\\n" +
 	")base.oauth.bind_session.provider.required\x12\x1e登录方式标识不能为空\x1a\x0fthis.size() > 0R\bprovider\x12\x84\x01\n" +
@@ -1485,6 +1495,7 @@ func file_base_v1_oauth_proto_init() {
 		return
 	}
 	file_base_v1_login_proto_init()
+	file_base_v1_oauth_proto_msgTypes[8].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

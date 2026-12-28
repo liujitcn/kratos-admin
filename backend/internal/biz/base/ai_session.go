@@ -12,6 +12,7 @@ import (
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/ai"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/dto"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/sessionregistry"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
 	"github.com/liujitcn/kratos-core/biz"
@@ -65,7 +66,7 @@ func NewAiSessionCase(
 	}
 }
 
-// ListAiSession 查询当前租户与用户在所有客户端共享的 AI 对话。
+// ListAiSession 查询本人对话，小程序会话仅查询应用端对话。
 func (c *AiSessionCase) ListAiSession(ctx context.Context, req *basev1.ListAiSessionRequest) (*basev1.ListAiSessionResponse, error) {
 	authInfo, err := c.GetAuthInfo(ctx)
 	if err != nil {
@@ -75,6 +76,9 @@ func (c *AiSessionCase) ListAiSession(ctx context.Context, req *basev1.ListAiSes
 	query := c.Query(ctx).AiSession
 	opts := make([]repository.QueryOption, 0, 4)
 	opts = append(opts, repository.Where(query.UserID.Eq(authInfo.UserId)))
+	if sessionregistry.IsWechatMini(ctx) {
+		opts = append(opts, repository.Where(query.Terminal.Eq(ai.TerminalApp)))
+	}
 	opts = append(opts, repository.Order(query.UpdatedAt.Desc(), query.ID.Desc()))
 	var list []*models.AiSession
 	list, err = c.List(ctx, opts...)
@@ -97,6 +101,9 @@ func (c *AiSessionCase) CreateAiSession(ctx context.Context, req *basev1.CreateA
 	}
 
 	terminal := ai.NormalizeTerminal(req.GetTerminal())
+	if sessionregistry.IsWechatMini(ctx) {
+		terminal = ai.TerminalApp
+	}
 	selections := req.Plugins
 	// 契约约定"留空默认系统工具"：nil 与空数组等价，管理端归一到内置插件，应用端交给运行时自动匹配。
 	if len(selections) == 0 {
@@ -147,6 +154,9 @@ func (c *AiSessionCase) CreateAiSessionBranch(ctx context.Context, req *basev1.C
 		return nil, errorsx.PermissionDenied("自动化结果已冻结，请使用继续讨论创建普通会话")
 	}
 	terminal := ai.NormalizeTerminal(req.GetTerminal())
+	if sessionregistry.IsWechatMini(ctx) {
+		terminal = ai.TerminalApp
+	}
 	var selections []*basev1.AiPluginSelection
 	selections, err = c.Plugins(sourceSession)
 	if err != nil {
@@ -367,7 +377,7 @@ func (c *AiSessionCase) lockAiSession(ctx context.Context, session *models.AiSes
 	return nil
 }
 
-// FindCurrentUserSessionByRawID 按当前用户与字符串会话编号查询会话。
+// FindCurrentUserSessionByRawID 按用户与会话编号查询对话，并应用小程序会话范围。
 func (c *AiSessionCase) FindCurrentUserSessionByRawID(ctx context.Context, rawID string) (*models.AiSession, error) {
 	authInfo, err := c.GetAuthInfo(ctx)
 	if err != nil {
@@ -383,6 +393,9 @@ func (c *AiSessionCase) FindCurrentUserSessionByRawID(ctx context.Context, rawID
 	opts := make([]repository.QueryOption, 0, 2)
 	opts = append(opts, repository.Where(query.ID.Eq(sessionID)))
 	opts = append(opts, repository.Where(query.UserID.Eq(authInfo.UserId)))
+	if sessionregistry.IsWechatMini(ctx) {
+		opts = append(opts, repository.Where(query.Terminal.Eq(ai.TerminalApp)))
+	}
 	var session *models.AiSession
 	session, err = c.Find(ctx, opts...)
 	if err != nil {

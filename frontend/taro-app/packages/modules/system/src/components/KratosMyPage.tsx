@@ -81,7 +81,7 @@ export default function KratosMyPage({ children }: KratosMyPageProps) {
             <View className='k-pfx__ent'>{t('system.profile.title')} ›</View>
           </View>
 
-          {aiEnabled ? (
+          {process.env.TARO_ENV !== 'weapp' && aiEnabled ? (
             <View className='k-aix' onClick={() => openAuthenticatedPage('app/ai')}>
               <View className='k-aix__ic'>AI</View>
               <View className='my-aix-copy'>

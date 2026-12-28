@@ -2,12 +2,13 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import test from 'node:test'
+import { readPagesManifest } from './pages-manifest.mjs'
 
 const hostRoot = resolve(import.meta.dirname, '../../../apps/uni-app')
 
 test('宿主使用 uni-app x 根目录结构', () => {
   const manifest = JSON.parse(readFileSync(resolve(hostRoot, 'manifest.json'), 'utf8'))
-  const pages = JSON.parse(readFileSync(resolve(hostRoot, 'pages.json'), 'utf8'))
+  const pages = readPagesManifest()
 
   assert.ok(manifest['uni-app-x'])
   assert.equal(
@@ -20,6 +21,21 @@ test('宿主使用 uni-app x 根目录结构', () => {
   assert.equal(app.includes('script setup'), true)
   assert.doesNotMatch(app, /<style[\s\S]*base\.scss/)
   assert.match(main, /@liujitcn\/kratos-uni-app-core\/styles\/base\.scss/)
+})
+
+test('微信小程序省略 AI 页面，其他会员页和 H5、原生 App 的 AI 页面仍保留', () => {
+  const memberRoutes = (platform) =>
+    readPagesManifest(platform)
+      .subPackages.find((group) => group.root === 'pagesMember')
+      .pages.map(({ path }) => path)
+  const h5Routes = memberRoutes('h5')
+  assert.ok(h5Routes.includes('ai/index'))
+  assert.deepEqual(memberRoutes('app'), h5Routes)
+  assert.deepEqual(
+    memberRoutes('mp-weixin'),
+    h5Routes.filter((path) => path !== 'ai/index'),
+  )
+  assert.ok(memberRoutes('mp-weixin').includes('message/detail'))
 })
 
 test('x 页面生成器使用 uvue 页面和静态页面配置', () => {

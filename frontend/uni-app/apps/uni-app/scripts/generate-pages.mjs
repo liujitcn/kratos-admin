@@ -64,7 +64,12 @@ const pagesManifest = {
     },
   ],
 }
-writeFileSync(resolve(appRoot, 'pages.json'), `${JSON.stringify(pagesManifest, null, 2)}\n`, 'utf8')
+// H5 和微信可并行使用同一份清单，AI 路由由各自的编译器按平台裁剪。
+const pagesJson = JSON.stringify(pagesManifest, null, 2).replace(
+  /^        \{\n          "path": "ai\/index",\n[\s\S]*?^        \},?$/m,
+  '        // #ifndef MP-WEIXIN\n$&\n        // #endif',
+)
+writeFileSync(resolve(appRoot, 'pages.json'), `${pagesJson}\n`, 'utf8')
 
 const staticRoot = resolve(appRoot, 'static')
 rmSync(staticRoot, { recursive: true, force: true })

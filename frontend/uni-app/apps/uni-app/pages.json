@@ -66,6 +66,7 @@
     {
       "root": "pagesMember",
       "pages": [
+        // #ifndef MP-WEIXIN
         {
           "path": "ai/index",
           "style": {
@@ -73,6 +74,7 @@
             "navigationBarTitleText": ""
           }
         },
+        // #endif
         {
           "path": "message/detail",
           "style": {

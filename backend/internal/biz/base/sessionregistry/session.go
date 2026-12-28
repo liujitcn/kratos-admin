@@ -43,6 +43,7 @@ type Record struct {
 	AccessToken  string    `json:"access_token"`
 	RefreshToken string    `json:"refresh_token"`
 	IssuedAt     time.Time `json:"issued_at"`
+	WechatMini   bool      `json:"wechat_mini,omitempty"`
 }
 
 // NewRecord 创建一个新的登录会话记录。

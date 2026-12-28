@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { useSettingStore, useThemeStore, useUserStore } from '@liujitcn/kratos-uni-app-core/stores'
+import { useThemeStore, useUserStore } from '@liujitcn/kratos-uni-app-core/stores'
+// #ifndef MP-WEIXIN
+import { useSettingStore } from '@liujitcn/kratos-uni-app-core/stores'
+// #endif
 import { computed } from 'vue'
 import { formatSrc } from '@liujitcn/kratos-uni-app-core/utils/index'
 import { navigateToLogin } from '@liujitcn/kratos-uni-app-core/utils/navigation'
@@ -15,9 +18,10 @@ defineSlots<{
   extensions?: () => unknown
 }>()
 
-// 公共个人中心统一复用用户、设置和主题状态。
 const userStore = useUserStore()
+// #ifndef MP-WEIXIN
 const settingStore = useSettingStore()
+// #endif
 const themeStore = useThemeStore()
 const { t } = useI18n()
 const isLoggedIn = computed(() => userStore.isAuthenticated())
@@ -34,6 +38,7 @@ const accountText = computed(() => {
   return t('system.profile.login_prompt')
 })
 
+// #ifndef MP-WEIXIN
 /** 打开移动端 AI 助手静态页，未登录时先进入登录流程。 */
 const navigateToAi = () => {
   if (!userStore.ensureAuthenticated()) {
@@ -42,6 +47,7 @@ const navigateToAi = () => {
   }
   navigateAppRoute('app/ai')
 }
+// #endif
 
 /** 打开设置页，未登录时先进入登录流程。 */
 const navigateToSettings = () => {
@@ -90,7 +96,7 @@ const navigateToProfile = () => navigateAppRoute('app/profile')
           <text class="k-pfx__ent">{{ t('system.profile.title') }} ›</text>
         </view>
 
-        <!-- AI 助手入口 -->
+        <!-- #ifndef MP-WEIXIN -->
         <view v-if="settingStore.aiEnabled" class="k-aix" @tap="navigateToAi">
           <text class="k-aix__ic">AI</text>
           <view class="my-aix-copy">
@@ -99,6 +105,7 @@ const navigateToProfile = () => navigateAppRoute('app/profile')
           </view>
           <text class="k-aix__b">{{ t('system.settings.go_ask') }}</text>
         </view>
+        <!-- #endif -->
 
         <slot name="extensions" />
       </view>
@@ -141,9 +148,10 @@ const navigateToProfile = () => navigateAppRoute('app/profile')
   min-width: 0;
 }
 
-/* k-aix 中部文案占位伸展 */
+/* #ifndef MP-WEIXIN */
 .my-aix-copy {
   flex: 1;
   min-width: 0;
 }
+/* #endif */
 </style>

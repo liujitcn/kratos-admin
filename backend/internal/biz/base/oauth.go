@@ -40,6 +40,11 @@ const oauthSceneAdminBind = "admin_bind"
 const oauthLoginTicketKeyPrefix = "admin:oauth:login:ticket"
 const oauthLoginTicketExpire = 2 * time.Minute
 
+type oauthProviders interface {
+	Get(oauth.Type) (provider.OAuth, error)
+	Providers() []oauth.Type
+}
+
 // OauthCase 处理三方登录授权业务。
 type OauthCase struct {
 	*biz.BaseCase
@@ -53,7 +58,7 @@ type OauthCase struct {
 	baseOauthProviderRepo *data.BaseOauthProviderRepository
 	baseI18nRepo          *data.BaseI18NRepository
 	catalog               *i18n.I18n
-	oauthManager          *oauth.Manager
+	oauthManager          oauthProviders
 }
 
 // NewOauthCase 创建三方登录授权业务实例并注入错误本地化目录。
@@ -276,15 +281,19 @@ func (c *OauthCase) CreateOauthBindingAuthorization(ctx context.Context, req *ba
 	return &basev1.CreateOauthBindingAuthorizationResponse{AuthorizationUrl: authorizationURL}, nil
 }
 
-// CreateOauthSession 使用非跳转型 OAuth 授权码创建登录会话。
+// CreateOauthSession 使用非跳转型 OAuth 授权码创建登录会话，静默恢复仅接受已绑定账号。
 func (c *OauthCase) CreateOauthSession(ctx context.Context, req *basev1.CreateOauthSessionRequest) (*basev1.CreateOauthSessionResponse, error) {
 	// 当前非跳转登录只开放微信小程序，其他 Provider 继续走授权地址回调流程。
 	if req.GetProvider() != string(oauth.WechatMini) {
 		return nil, errorsx.InvalidArgument("登录方式不支持")
 	}
-	autoRegister, err := c.oauthAutoRegisterEnabled(ctx)
-	if err != nil {
-		return nil, err
+	var err error
+	autoRegister := false
+	if !req.GetExistingAccountOnly() {
+		autoRegister, err = c.oauthAutoRegisterEnabled(ctx)
+		if err != nil {
+			return nil, err
+		}
 	}
 	var openID string
 	openID, err = c.getWechatMiniOpenID(ctx, req.GetCode())
@@ -308,23 +317,11 @@ func (c *OauthCase) CreateOauthSession(ctx context.Context, req *basev1.CreateOa
 		return nil, err
 	}
 	var loginRes *basev1.LoginResponse
-	loginRes, err = c.loginCase.IssueUserLogin(ctx, user)
+	loginRes, err = c.loginCase.IssueWechatMiniLogin(ctx, user)
 	if err != nil {
 		return nil, err
 	}
-	return &basev1.CreateOauthSessionResponse{
-		AccessToken:            loginRes.GetAccessToken(),
-		RefreshToken:           loginRes.GetRefreshToken(),
-		TokenType:              loginRes.GetTokenType(),
-		ExpiresIn:              loginRes.GetExpiresIn(),
-		Status:                 loginRes.GetStatus(),
-		MfaChallengeId:         loginRes.GetMfaChallengeId(),
-		MfaSetupTicket:         loginRes.GetMfaSetupTicket(),
-		MfaExpiresIn:           loginRes.GetMfaExpiresIn(),
-		MfaMethod:              loginRes.GetMfaMethod(),
-		MfaWebauthnOptionsJson: loginRes.GetMfaWebauthnOptionsJson(),
-		MfaRememberDays:        loginRes.GetMfaRememberDays(),
-	}, nil
+	return wechatMiniSessionResponse(loginRes), nil
 }
 
 // oauthAutoRegisterEnabled 读取微信未绑定时是否允许自动注册。
@@ -383,20 +380,13 @@ func (c *OauthCase) BindOauthSession(ctx context.Context, req *basev1.BindOauthS
 				return err
 			}
 		}
-		loginRes, err = c.loginCase.IssueUserLogin(txCtx, user)
+		loginRes, err = c.loginCase.IssueWechatMiniLogin(txCtx, user)
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &basev1.CreateOauthSessionResponse{
-		AccessToken: loginRes.GetAccessToken(), RefreshToken: loginRes.GetRefreshToken(),
-		TokenType: loginRes.GetTokenType(), ExpiresIn: loginRes.GetExpiresIn(),
-		Status: loginRes.GetStatus(), MfaChallengeId: loginRes.GetMfaChallengeId(),
-		MfaSetupTicket: loginRes.GetMfaSetupTicket(), MfaExpiresIn: loginRes.GetMfaExpiresIn(),
-		MfaMethod: loginRes.GetMfaMethod(), MfaWebauthnOptionsJson: loginRes.GetMfaWebauthnOptionsJson(),
-		MfaRememberDays: loginRes.GetMfaRememberDays(),
-	}, nil
+	return wechatMiniSessionResponse(loginRes), nil
 }
 
 // HandleOauthCallback 校验一次性授权状态并回跳原登录页。
@@ -807,6 +797,17 @@ func (c *OauthCase) oauthBindingRedirectPayload(ctx context.Context, payload *oa
 	errorMessage := c.localizedOAuthRedirectError(ctx, redirectErr)
 	redirectURL := appendOauthBindingRedirectQuery(payload.RedirectURL, providerName, errorMessage)
 	return kratosHTTP.NewRedirect(redirectURL, http.StatusFound)
+}
+
+// wechatMiniSessionResponse 转换微信小程序登录结果。
+func wechatMiniSessionResponse(loginRes *basev1.LoginResponse) *basev1.CreateOauthSessionResponse {
+	return &basev1.CreateOauthSessionResponse{
+		AccessToken:  loginRes.GetAccessToken(),
+		RefreshToken: loginRes.GetRefreshToken(),
+		TokenType:    loginRes.GetTokenType(),
+		ExpiresIn:    loginRes.GetExpiresIn(),
+		Status:       loginRes.GetStatus(),
+	}
 }
 
 // appendOauthRedirectQuery 为登录页地址追加 OAuth 登录结果参数。

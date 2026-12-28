@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import test from 'node:test'
 import { build } from 'esbuild'
+import { readPagesManifest } from './pages-manifest.mjs'
 
 async function loadNavigationRuntime(state) {
-  const manifest = JSON.parse(
-    readFileSync(resolve(import.meta.dirname, '../../../apps/uni-app/pages.json'), 'utf8'),
-  )
+  const manifest = readPagesManifest(state.isH5 ? 'h5' : 'mp-weixin')
   const nativeTabRoutes = new Set(manifest.tabBar?.list.map((item) => `/${item.pagePath}`))
   const root = mkdtempSync(resolve(tmpdir(), 'kratos-uni-tabs-'))
   const output = resolve(root, 'navigation.mjs')
@@ -212,9 +211,7 @@ test('微信端 tab 切换替换当前页面，避免页面入栈动画闪烁', 
 })
 
 test('自绘 tab 页面不声明缺少 custom-tab-bar 组件的原生 tabBar', () => {
-  const manifest = JSON.parse(
-    readFileSync(resolve(import.meta.dirname, '../../../apps/uni-app/pages.json'), 'utf8'),
-  )
+  const manifest = readPagesManifest()
 
   assert.equal(manifest.tabBar, undefined)
 })

@@ -33,6 +33,7 @@ import (
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/dto"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/plugin"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/report"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/sessionregistry"
 	admindata "github.com/liujitcn/kratos-admin/backend/internal/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
@@ -206,21 +207,26 @@ func (c *AiPluginCase) ListAiPlugin(ctx context.Context, req *basev1.ListAiPlugi
 		return nil, err
 	}
 	result := &basev1.ListAiPluginResponse{}
-	result.CanManageTools = pluginPlatform(identity) || identity.RoleCode == "tenant"
+	miniSession := sessionregistry.IsWechatMini(ctx)
+	terminal := ai.NormalizeTerminal(req.Terminal)
+	if miniSession {
+		terminal = ai.TerminalApp
+	}
+	result.CanManageTools = !miniSession && (pluginPlatform(identity) || identity.RoleCode == "tenant")
 	result.CanManageCatalog = result.CanManageTools
 	for _, row := range rows {
-		if !pluginVisible(row, identity) {
+		if !pluginVisible(row, identity) || (miniSession && !pluginCanUse(row, identity)) {
 			continue
 		}
 		if req.Keyword != "" && !strings.Contains(row.Name, req.Keyword) && !strings.Contains(row.Code, req.Keyword) {
 			continue
 		}
 		var item *basev1.AiPlugin
-		item, err = c.pluginDTO(ctx, row, identity.TenantId, ai.NormalizeTerminalString(ai.NormalizeTerminal(req.Terminal)))
+		item, err = c.pluginDTO(ctx, row, identity.TenantId, ai.NormalizeTerminalString(terminal))
 		if err != nil {
 			return nil, err
 		}
-		if row.Source == "MCP" && row.Visibility == "system" && row.Enabled == 1 && item.Installation != nil && item.Installation.Enabled && pluginTerminalAllowed(strings.Join(item.Installation.Terminals, ","), "admin") {
+		if !miniSession && row.Source == "MCP" && row.Visibility == "system" && row.Enabled == 1 && item.Installation != nil && item.Installation.Enabled && pluginTerminalAllowed(strings.Join(item.Installation.Terminals, ","), "admin") {
 			result.CanCreatePrivate = true
 		}
 		result.Plugins = append(result.Plugins, item)
@@ -237,7 +243,7 @@ func (c *AiPluginCase) CountAiPlugin(ctx context.Context, req *basev1.CountAiPlu
 	query := c.Query(ctx).AiPlugin
 	// 与 pluginVisible 保持一致：租户管理员与平台身份可见本租户全部定义，其余身份仅可见本人私有定义。
 	var visible repository.QueryOption
-	if identity.RoleCode == "tenant" || pluginPlatform(identity) {
+	if !sessionregistry.IsWechatMini(ctx) && (identity.RoleCode == "tenant" || pluginPlatform(identity)) {
 		visible = repository.Where(field.Or(query.Visibility.Eq("system"), field.And(query.TenantID.Eq(identity.TenantId), query.Visibility.In("tenant", "private"))))
 	} else {
 		visible = repository.Where(field.Or(
@@ -565,7 +571,7 @@ func (c *AiPluginCase) pluginDTO(ctx context.Context, row *models.AiPlugin, tena
 	if err != nil {
 		return nil, err
 	}
-	result.CanManage = pluginCanManageDefinition(row, identity)
+	result.CanManage = !sessionregistry.IsWechatMini(ctx) && pluginCanManageDefinition(row, identity)
 	if pluginPlatform(identity) && result.CanManage {
 		result.ConfigJson = row.ConfigJSON
 	}
@@ -2034,6 +2040,13 @@ func (c *AiPluginCase) ListAiPluginTool(ctx context.Context, req *basev1.ListAiP
 		return nil, err
 	}
 	terminal := ai.NormalizeTerminalString(ai.NormalizeTerminal(req.Terminal))
+	miniSession := sessionregistry.IsWechatMini(ctx)
+	if miniSession {
+		if !pluginCanUse(row, identity) {
+			return nil, errorsx.PermissionDenied("无权访问插件")
+		}
+		terminal = "app"
+	}
 	approvalUnavailable := ""
 	_, err = c.approvedMCPRevision(ctx, row, identity.TenantId, terminal)
 	if err != nil {
@@ -2047,7 +2060,7 @@ func (c *AiPluginCase) ListAiPluginTool(ctx context.Context, req *basev1.ListAiP
 		if snapshot.DiscoveryScope != "local" {
 			_, err = c.ownedConnection(ctx, snapshot.DiscoveryScope, false)
 			if err != nil {
-				if !pluginPlatform(identity) && identity.RoleCode != "tenant" {
+				if miniSession || (!pluginPlatform(identity) && identity.RoleCode != "tenant") {
 					continue
 				}
 				var connectionID int64

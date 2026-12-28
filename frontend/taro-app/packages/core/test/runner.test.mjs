@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import test from 'node:test'
 import { pathToFileURL } from 'node:url'
+import { runInNewContext } from 'node:vm'
 import webpack from 'webpack'
 import { buildModule, KratosWeixinPackagePlugin } from '../dist/build.mjs'
 
@@ -137,11 +138,21 @@ test('H5 和微信共享装配，微信仅优化未被宿主或模块覆盖的�
     second = runFixtureAsync(fixture, { type: 'weapp', snapshotFile: secondSnapshot })
     const secondResult = await waitForExit(second)
     assert.equal(secondResult.status, 0, secondResult.stderr)
-    assert.deepEqual(JSON.parse(readFileSync(firstSnapshot)).coreStatic, [])
-    assert.deepEqual(JSON.parse(readFileSync(secondSnapshot)).coreStatic, [
+    const h5 = JSON.parse(readFileSync(firstSnapshot))
+    const weixin = JSON.parse(readFileSync(secondSnapshot))
+    assert.deepEqual(h5.coreStatic, [])
+    assert.deepEqual(weixin.coreStatic, [
       'static/images/logo_icon.png',
       'static/images/navigator_bg.png',
     ])
+    assert.equal(h5.appConfig, weixin.appConfig)
+    const memberRoutes = (platform) =>
+      runInNewContext(h5.appConfig.replace(/^export default /, ''), {
+        defineAppConfig: (config) => config,
+        process: { env: { TARO_ENV: platform } },
+      }).subpackages.find((group) => group.root === 'pagesMember').pages.join(',')
+    assert.equal(memberRoutes('h5'), 'ai/index,orders/detail')
+    assert.equal(memberRoutes('weapp'), 'orders/detail')
     assert.deepEqual(
       readFileSync(resolve(fixture.inputDir, 'static/images/logo_icon.png')),
       readFileSync(resolve(buildModule.root, 'src/static/images/logo_icon.png')),
@@ -278,12 +289,14 @@ export const moduleManifest = [${includeCore ? 'core, ' : ''}firstModule, second
   const firstRoot = createFixtureModule(hostRoot, '@fixture/one', 'one', {
     'pages/home/index': { route: 'pages/index/index', style: { title: 'first' } },
     'pagesMember/orders/detail': { style: { title: 'detail' } },
+    'pagesMember/ai/index': { excludeFromWeixin: true },
   })
   write(resolve(firstRoot, 'src/views/pages/home/index.tsx'), 'export default function Page() {}\n')
   write(
     resolve(firstRoot, 'src/views/pagesMember/orders/detail.tsx'),
     'export default function Page() {}\n',
   )
+  write(resolve(firstRoot, 'src/views/pagesMember/ai/index.tsx'), 'export default function Page() {}\n')
   write(
     resolve(firstRoot, 'src/views/pagesMember/orders/components/Editor.tsx'),
     'export default function Editor() {}\n',

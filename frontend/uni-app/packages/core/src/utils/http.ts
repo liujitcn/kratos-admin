@@ -66,6 +66,8 @@ export type AuthMode = 'none' | 'optional' | 'required'
 type HttpRequestOptions = UniApp.RequestOptions & {
   /** none: 游客接口；optional: 可选登录；required: 必须登录。 */
   authMode?: AuthMode
+  /** 后台请求可交由调用方处理失败，关闭通用错误提示。 */
+  showError?: boolean
 }
 
 /** 认证缺失或失效错误：抛出前请求层已弹窗引导重新登录，页面侧无需重复提示。 */
@@ -199,7 +201,9 @@ async function sendRequest<T>(
       fail: reject,
     } as HttpRequestOptions)
   }).catch((error) => {
-    void uni.showToast({ icon: 'none', title: t('common.message.network_error') })
+    if (options.showError !== false) {
+      void uni.showToast({ icon: 'none', title: t('common.message.network_error') })
+    }
     throw error
   })
   const data = response.data as Data | null | undefined
@@ -234,7 +238,9 @@ async function sendRequest<T>(
   }
   if (ok && !unauthorized && !isAuthErrorResponse(data)) return response.data as T
 
-  void uni.showToast({ icon: 'none', title: data?.message || t('common.message.request_error') })
+  if (options.showError !== false) {
+    void uni.showToast({ icon: 'none', title: data?.message || t('common.message.request_error') })
+  }
   throw response
 }
 

@@ -14,11 +14,12 @@ const AUTH_URL = '/v1/app/auth'
 /** 用户认证资料服务 */
 export class AuthServiceImpl implements AuthService {
   /** 获取已登录用户资料 */
-  GetUserProfile(request: GetUserProfileRequest): Promise<UserProfileForm> {
+  GetUserProfile(request: GetUserProfileRequest, quiet = false): Promise<UserProfileForm> {
     return http<UserProfileForm>({
       url: `${AUTH_URL}/profile`,
       method: 'GET',
-      authMode: 'required',
+      authMode: quiet ? 'optional' : 'required',
+      showError: !quiet,
       data: request,
     })
   }

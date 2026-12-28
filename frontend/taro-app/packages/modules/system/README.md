@@ -9,7 +9,9 @@
 | `pages/my/my` | `PROFILE_HOME` | 我的 tab 与登录概览。 |
 | `pagesMember/profile/profile` | `PROFILE` | 头像、昵称、性别、邮箱和证件资料。 |
 | `pagesMember/settings/settings` | `SETTINGS` | MFA 状态、设置与退出登录。 |
-| `pagesMember/ai/index` | `AI` | AI 会话、流式消息、附件和快捷入口。 |
+| `pagesMember/ai/index` | `AI` | H5 的 AI 会话、流式消息、附件和快捷入口。 |
+
+微信小程序保留个人中心和站内信正文，编译时省略 AI 助手页面及相关入口。
 
 页面配置统一登记在 `src/pages.ts`，运行时映射位于 `src/index.ts`，构建期描述位于 `src/build.ts`。页面私有组件放在页面目录的 `components` 中，不会被 runner 扫描为路由。
 
