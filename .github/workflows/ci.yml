@@ -17,8 +17,8 @@ permissions:
 jobs:
   backend:
     name: 后端检查与编译
-    # go-scripts 的隔离测试需要支持 --size 的 Bubblewrap。
-    runs-on: ubuntu-24.04
+    # 使用支持非特权用户命名空间的运行环境，保留脚本进程隔离。
+    runs-on: ubuntu-22.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,12 +38,22 @@ jobs:
           # 冷缓存下加载 Go 工作区可能超过本地默认的 5 分钟。
           args: --timeout=20m ./...
           working-directory: backend
-      - name: 安装脚本隔离测试所需的 Bubblewrap
+      # Ubuntu 22.04 自带的 Bubblewrap 0.6.1 不支持 go-scripts 要求的 --size。
+      - name: 构建脚本隔离测试所需的 Bubblewrap
+        working-directory: ${{ runner.temp }}
         run: |
           sudo apt-get update
-          sudo apt-get install -y bubblewrap
+          sudo apt-get install -y libcap-dev meson ninja-build
+          curl -fsSL --retry 3 https://github.com/containers/bubblewrap/releases/download/v0.13.1/bubblewrap-0.13.1.tar.xz -o bwrap.tar.xz
+          echo '0e85c8702248b8dd64144f594147553650cdd0e4c951690345faace79c217c4d  bwrap.tar.xz' | sha256sum --check
+          tar -xf bwrap.tar.xz
+          meson setup bwrap-build bubblewrap-0.13.1 -Dman=disabled -Dtests=false -Dbash_completion=disabled
+          ninja -C bwrap-build bwrap
+          echo "$RUNNER_TEMP/bwrap-build" >> "$GITHUB_PATH"
+      - name: 验证脚本隔离运行环境
+        run: |
           bwrap --version
-          bwrap --help | grep -F -- --size
+          bwrap --unshare-all --die-with-parent --ro-bind /usr /usr --ro-bind /lib /lib --ro-bind /lib64 /lib64 -- /usr/bin/true
       - run: make -C backend test
       - name: 检查 API 和客户端模块
         run: go test ./backend/api/... ./backend/client/...
