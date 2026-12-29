@@ -5,16 +5,21 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 
+	"buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	"github.com/cloudwego/eino/components/tool"
 	"github.com/cloudwego/eino/schema"
 	"github.com/eino-contrib/jsonschema"
 	"github.com/go-kratos/kratos/v3/errors"
 	"github.com/go-kratos/kratos/v3/log"
 	kratosHTTP "github.com/go-kratos/kratos/v3/transport/http"
+	openapi_v3 "github.com/google/gnostic/openapiv3"
 	"github.com/liujitcn/gorm-kit/repository"
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
+	agentmiddleware "github.com/liujitcn/kratos-admin/backend/internal/biz/agent/middleware"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/ai"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/sessionregistry"
 	admindata "github.com/liujitcn/kratos-admin/backend/internal/data"
@@ -32,6 +37,7 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 	"google.golang.org/protobuf/types/known/emptypb"
@@ -436,7 +442,7 @@ func mcpTerminal(ctx context.Context, header http.Header) string {
 	return terminal
 }
 
-// prepareAgentToolArguments 在进程内调用边界应用 HTTP/gRPC 同等的 Proto 校验和租户补全。
+// prepareAgentToolArguments 补齐工具缺省分页参数，复用 HTTP/gRPC 的租户限制和 Proto 校验。
 func prepareAgentToolArguments(ctx context.Context, operation string, arguments string) (string, error) {
 	descriptor, err := agentToolRequestDescriptor(operation)
 	if err != nil {
@@ -448,18 +454,68 @@ func prepareAgentToolArguments(ctx context.Context, operation string, arguments 
 		return "", errorsx.Internal("工具请求契约不存在").WithCause(err)
 	}
 	request := messageType.New().Interface()
-	if err = protojson.Unmarshal([]byte(arguments), request); err != nil {
-		return "", errorsx.InvalidArgument("工具参数无效").WithCause(err)
+	raw := []byte(arguments)
+	if err = protojson.Unmarshal(raw, request); err != nil {
+		return "", agentmiddleware.WithToolArgumentError(errorsx.InvalidArgument("工具参数无效").WithCause(err))
 	}
-	validate := middleware.NewTenantScopeMiddleware()(middleware.NewValidateMiddleware()(func(_ context.Context, request any) (any, error) {
+	// Proto 标量无法区分缺省和显式 0，只有原始请求中两种字段名都不存在时才补默认值。
+	var supplied map[string]json.RawMessage
+	for _, name := range []protoreflect.Name{"page_num", "page_size"} {
+		field := descriptor.Fields().ByName(name)
+		if field == nil || request.ProtoReflect().Has(field) {
+			continue
+		}
+		number, ok := agentPageDefault(field)
+		if !ok {
+			continue
+		}
+		if supplied == nil {
+			if err = json.Unmarshal(raw, &supplied); err != nil {
+				return "", errorsx.InvalidArgument("工具参数无效").WithCause(err)
+			}
+		}
+		_, hasProtoKey := supplied[string(name)]
+		_, hasJSONKey := supplied[field.JSONName()]
+		if !hasProtoKey && !hasJSONKey {
+			request.ProtoReflect().Set(field, protoreflect.ValueOfInt64(number))
+		}
+	}
+	validateRequest := middleware.NewTenantScopeMiddleware()(middleware.NewValidateMiddleware()(func(_ context.Context, request any) (any, error) {
 		return json.Marshal(request)
 	}))
 	var value any
-	value, err = validate(ctx, request)
+	value, err = validateRequest(ctx, request)
 	if err != nil {
-		return "", err
+		return "", agentmiddleware.WithToolArgumentError(err)
 	}
 	return string(value.([]byte)), nil
+}
+
+// agentPageDefault 让工具契约与执行共用分页默认值，允许零值或显式要求必填的字段不推断默认值。
+func agentPageDefault(field protoreflect.FieldDescriptor) (int64, bool) {
+	if field.Kind() != protoreflect.Int64Kind || field.IsList() || (field.Name() != "page_num" && field.Name() != "page_size") {
+		return 0, false
+	}
+	rules, _ := proto.GetExtension(field.Options(), validate.E_Field).(*validate.FieldRules)
+	if rules.GetRequired() {
+		return 0, false
+	}
+	property, _ := proto.GetExtension(field.Options(), openapi_v3.E_Property).(*openapi_v3.Schema)
+	if number, ok := property.GetDefault().GetOneof().(*openapi_v3.DefaultType_Number); ok {
+		return int64(number.Number), true
+	}
+	// 部分分页接口只声明了从 1 开始的校验范围，沿用公共分页约定。
+	bounds := rules.GetInt64()
+	if field.HasPresence() || bounds.GetGte() != 1 {
+		return 0, false
+	}
+	if field.Name() == "page_num" {
+		return 1, true
+	}
+	if bounds.HasLte() {
+		return min(10, bounds.GetLte()), true
+	}
+	return 10, true
 }
 
 // agentToolReadOnly 仅自动放行具有读取语义的 HTTP 接口，其他接口保守要求确认。
@@ -508,7 +564,7 @@ func agentToolRequestDescriptor(operation string) (protoreflect.MessageDescripto
 	return method.Input(), nil
 }
 
-// agentToolSchema 用 Proto 枚举约束反射得到的工具 Schema，避免向模型声明任意字符串均合法。
+// agentToolSchema 将 Proto 约束和请求分页默认值合并到模型可见的工具契约。
 func agentToolSchema(operation string, raw []byte) ([]byte, error) {
 	descriptor, err := agentToolRequestDescriptor(operation)
 	if err != nil {
@@ -518,24 +574,43 @@ func agentToolSchema(operation string, raw []byte) ([]byte, error) {
 	if err = json.Unmarshal(raw, &value); err != nil {
 		return nil, err
 	}
-	constrainAgentToolEnums(&value, descriptor)
+	constrainAgentToolFields(&value, descriptor, true)
 	return json.Marshal(&value)
 }
 
-// constrainAgentToolEnums 递归约束消息、列表和映射中的枚举，保持工具声明与 ProtoJSON 一致。
-func constrainAgentToolEnums(value *jsonschema.Schema, descriptor protoreflect.MessageDescriptor) {
+// constrainAgentToolFields 递归发布必填项、整数范围和枚举，仅顶层请求应用分页默认值。
+func constrainAgentToolFields(value *jsonschema.Schema, descriptor protoreflect.MessageDescriptor, root bool) {
 	if value == nil || value.Properties == nil {
 		return
 	}
 	fields := descriptor.Fields()
 	for index := range fields.Len() {
 		field := fields.Get(index)
-		property, ok := value.Properties.Get(string(field.Name()))
+		key := string(field.Name())
+		property, ok := value.Properties.Get(key)
 		if !ok {
-			property, ok = value.Properties.Get(field.JSONName())
+			key = field.JSONName()
+			property, ok = value.Properties.Get(key)
 		}
 		if !ok {
 			continue
+		}
+		rules, _ := proto.GetExtension(field.Options(), validate.E_Field).(*validate.FieldRules)
+		if rules.GetRequired() && !slices.Contains(value.Required, key) {
+			value.Required = append(value.Required, key)
+		}
+		if root {
+			if number, hasDefault := agentPageDefault(field); hasDefault {
+				property.Default = number
+			}
+		}
+		if bounds := rules.GetInt64(); bounds != nil {
+			if bounds.HasGte() {
+				property.Minimum = json.Number(strconv.FormatInt(bounds.GetGte(), 10))
+			}
+			if bounds.HasLte() {
+				property.Maximum = json.Number(strconv.FormatInt(bounds.GetLte(), 10))
+			}
 		}
 		if field.IsMap() {
 			property = property.AdditionalProperties
@@ -559,7 +634,7 @@ func constrainAgentToolEnums(value *jsonschema.Schema, descriptor protoreflect.M
 			property.TypeEnhanced = nil
 			property.OneOf = []*jsonschema.Schema{{Type: "string", Enum: names}, {Type: "integer", Enum: numbers}}
 		} else if field.Kind() == protoreflect.MessageKind {
-			constrainAgentToolEnums(property, field.Message())
+			constrainAgentToolFields(property, field.Message(), false)
 		}
 	}
 }
