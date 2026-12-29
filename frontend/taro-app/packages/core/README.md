@@ -45,6 +45,35 @@ registerThemeColors({
 
 业务模块只能通过这些 exports 使用底座，不得相对引用 core 源码。RPC 由 `make -C frontend ts-taro-app` 生成，不能手工编辑。
 
+## 密码输入框
+
+从 `@liujitcn/kratos-taro-app-core/components/KratosPasswordField` 默认导入组件。用 `kind` 指定当前密码（`current`）、新密码（`new`）或确认密码（`confirm`），用 `value` 和 `onChange` 绑定输入。每个输入框默认隐藏密码，显隐状态互相独立。
+
+新密码框通过 `policy` 接收 `CurrentPasswordPolicy`，展示强度、最小长度、字符类别数、历史密码限制和有效期。找回页使用 `InspectPasswordRecovery` 返回的策略，微信设密和修改密码页通过 `GetCurrentPasswordPolicy` 获取策略。强度条仅供参考，提交时由服务端校验。
+
+## 通用提交按钮
+
+`KratosSubmitButton`、`KratosSubmitButtonProps` 和 `KratosSubmitButtonRef` 从包根公开导出。默认样式为 `k-save`，用 `className` 可替换。按钮在提交期间轻微变淡，保留文案，不显示加载动画。任务成功或失败后自动恢复，外部 `disabled` 仍然有效。
+
+```tsx
+import { Input } from '@tarojs/components'
+import { useRef } from 'react'
+import { KratosSubmitButton, type KratosSubmitButtonRef, useI18n } from '@liujitcn/kratos-taro-app-core'
+
+function SaveForm({ save }: { save: () => Promise<void> }) {
+  const { t } = useI18n()
+  const saveButton = useRef<KratosSubmitButtonRef>(null)
+  return (
+    <>
+      <Input onConfirm={() => void saveButton.current?.submit()} />
+      <KratosSubmitButton ref={saveButton} onSubmit={save}>{t('common.action.save')}</KratosSubmitButton>
+    </>
+  )
+}
+```
+
+`save` 应返回完整的提交 Promise，自行处理校验和错误提示。仅使用点击时可以省略 `ref`。支持通过 `@liujitcn/kratos-taro-app-core/components/KratosSubmitButton` 默认导入。
+
 ## 通用顶部导航
 
 所有自定义顶部导航统一使用公开组件 `KratosNavBar`，页面只提供标题和业务操作，不再定义导航高度、安全区、标题居中、按钮尺寸或微信胶囊避让。普通页与 tabBar 页的标题栏使用相同高度，按钮显隐不会改变标题位置。页面外层只维护水平与底部留白，顶部留白由组件处理；tabBar 页的导航栏还统一预留内容间距。

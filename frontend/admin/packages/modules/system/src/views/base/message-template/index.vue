@@ -61,6 +61,7 @@ const contentFormatOptions = computed<ProFormOption[]>(() => [
 ]);
 const categoryOptions = computed<ProFormOption[]>(() => categories.value.map(item => ({ label: item.name, value: item.id })));
 const providerOptions = computed<ProFormOption[]>(() => providers.value.map(item => ({ label: item.name, value: item.id, disabled: item.status !== 1 })));
+const fixedConfigKeys = computed(() => dialog.editing && Object.keys(formData.config ?? {}).length > 0);
 const rules = computed(() => ({ category_id: [{ required: true, message: t("system.base.message_template.validation.category"), trigger: "change" }], provider_id: [{ required: true, message: t("system.base.message_template.validation.provider"), trigger: "change" }], title: [{ required: true, message: t("system.base.message_template.validation.title"), trigger: "blur" }] }));
 const formFields = computed<ProFormField[]>(() => [
   { prop: "category_id", label: t("system.base.message_template.field.category"), component: "select", options: categoryOptions.value, props: { disabled: dialog.editing, filterable: true } },
@@ -68,7 +69,7 @@ const formFields = computed<ProFormField[]>(() => [
   { prop: "title", label: t("system.base.message_template.field.title"), component: "input", props: { maxlength: 200 } },
   { prop: "content", label: t("system.base.message_template.field.content"), component: "textarea", colSpan: 24, props: { maxlength: 20000, rows: 8, showWordLimit: true } },
   { prop: "content_format", label: t("system.base.message_template.field.content_format"), component: "select", options: contentFormatOptions.value },
-  { prop: "config_items", label: t("system.base.message_template.field.config"), component: "kv-list", props: { keyInputProps: { maxlength: 128 } } }
+  { prop: "config_items", label: t("system.base.message_template.field.config"), component: "kv-list", props: { keyInputProps: { maxlength: 128, disabled: fixedConfigKeys.value } } }
 ]);
 const columns = computed<ColumnProps[]>(() => [
   { type: "selection", width: 55 },

@@ -1,6 +1,9 @@
 package _const
 
 const (
+	// MessageCategoryPasswordRecovery 是 H5 密码重置邮件的固定分类编码。
+	MessageCategoryPasswordRecovery = "PASSWORD_RECOVERY"
+
 	// MessageDeliveryTypeInbox 表示站内信收件记录。
 	MessageDeliveryTypeInbox int32 = 1
 	// MessageDeliveryTypeProvider 表示外部 Provider 投递记录。

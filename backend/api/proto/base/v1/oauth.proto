@@ -58,6 +58,14 @@ service OauthService {
     };
   }
 
+  // 核验微信绑定并首次设置应用端密码。
+  rpc SetWechatMiniPassword(SetWechatMiniPasswordRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      put: "/api/v1/base/oauth/wechat/password"
+      body: "*"
+    };
+  }
+
   // 处理三方登录回调
   rpc HandleOauthCallback(HandleOauthCallbackRequest) returns (HandleOauthCallbackResponse) {
     option (google.api.http) = {
@@ -188,6 +196,14 @@ message CreateOauthSessionResponse {
   string mfa_webauthn_options_json = 11 [(gnostic.openapi.v3.property) = {description: "WebAuthn认证选项JSON"}]; // WebAuthn认证选项JSON
 
   int32 mfa_remember_days = 12 [(gnostic.openapi.v3.property) = {description: "当前登录策略允许的MFA设备免验证天数"}]; // 当前登录策略允许的MFA设备免验证天数
+}
+
+// 首次设置微信小程序用户密码请求。
+message SetWechatMiniPasswordRequest {
+  string code = 1 [(gnostic.openapi.v3.property) = {description: "新取得的微信登录授权码"}, (buf.validate.field).cel = {id: "base.oauth.set_wechat_password.code.required" message: "微信登录授权码不能为空" expression: "this.size() > 0 && this.size() <= 256"}]; // 新取得的微信登录授权码
+
+  .common.v1.SecretCrypto password = 2 [(gnostic.openapi.v3.property) = {description: "新密码"}, (buf.validate.field).required = true]; // 新密码
+
 }
 
 // 三方登录回调请求

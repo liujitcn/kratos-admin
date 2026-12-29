@@ -16,7 +16,9 @@ import (
 
 	adminv1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/system/admin/v1"
 	baseBiz "github.com/liujitcn/kratos-admin/backend/internal/biz/base"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/useridentity"
 	_const "github.com/liujitcn/kratos-admin/backend/internal/const"
+
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
 
 	"github.com/go-kratos/kratos/v3/log"
@@ -25,6 +27,7 @@ import (
 	"github.com/liujitcn/gorm-kit/repository"
 	"github.com/liujitcn/kratos-kit/auth/authn/engine"
 	kitgorm "github.com/liujitcn/kratos-kit/database/gorm"
+	"gorm.io/gen/field"
 	"gorm.io/gorm"
 )
 
@@ -370,28 +373,9 @@ func (c *AuthCase) UpdateUserPhone(ctx context.Context, req *adminv1.UserPhoneFo
 		return errorsx.InvalidArgument("验证码错误")
 	}
 
-	var userID int64
-	userID, err = c.findUserIDByPhone(ctx, req.GetPhone())
-	// 手机号占用查询异常时，统一返回修改失败。
-	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-		return errorsx.Internal("修改手机号失败").WithCause(err)
-	}
-	// 手机号已绑定其他用户时，不允许继续修改。
-	if userID > 0 && userID != authInfo.UserId {
-		return errorsx.Conflict("手机号已被占用").WithMetadata(map[string]string{
-			errorsx.METADATA_KEY_CONFLICT_TYPE: errorsx.CONFLICT_TYPE_UNIQUE_VIOLATION,
-			errorsx.METADATA_KEY_RESOURCE:      "base_user",
-			errorsx.METADATA_KEY_FIELD:         "phone",
-		})
-	}
-
-	err = c.baseUserCase.UpdateByID(ctx, &models.BaseUser{
-		ID:       authInfo.UserId,
-		TenantID: authInfo.TenantId,
-		Phone:    req.GetPhone(),
-	})
+	err = useridentity.UpdatePhone(ctx, c.baseUserCase.tx, c.baseUserCase.BaseUserRepository, authInfo.UserId, authInfo.TenantId, req.GetPhone())
 	if err != nil {
-		return errorsx.Internal("修改手机号失败").WithCause(err)
+		return errorsx.WrapInternal(err, "修改手机号失败")
 	}
 
 	err = c.Cache.Del(cacheKey)
@@ -441,9 +425,28 @@ func (c *AuthCase) UpdateUserProfile(ctx context.Context, req *adminv1.UserProfi
 		IDType:   int32(req.GetIdType()),
 		IDCode:   req.GetIdCode(),
 	}
-	err = c.baseUserCase.UpdateByID(ctx, &baseUser)
+	err = c.baseUserCase.tx.Transaction(ctx, func(txCtx context.Context) error {
+		if err = useridentity.CheckUnique(txCtx, c.baseUserCase.BaseUserRepository, &baseUser); err != nil {
+			return err
+		}
+		query := c.baseUserCase.Query(txCtx).BaseUser
+		columns := []field.Expr{query.UserName, query.Email, query.IDType, query.IDCode}
+		if baseUser.NickName != "" {
+			columns = append(columns, query.NickName)
+		}
+		if baseUser.Avatar != "" {
+			columns = append(columns, query.Avatar)
+		}
+		if baseUser.Gender != 0 {
+			columns = append(columns, query.Gender)
+		}
+		return c.baseUserCase.Update(txCtx, &baseUser, repository.Select(columns...), repository.Where(query.ID.Eq(baseUser.ID), query.TenantID.Eq(baseUser.TenantID)))
+	})
 	if err != nil {
-		return errorsx.WrapInternal(baseUserUniqueConflict(err), "修改个人中心用户信息失败")
+		if errorsx.IsDuplicateKey(err) {
+			return baseUserUniqueConflict(err)
+		}
+		return errorsx.WrapInternal(err, "修改个人中心用户信息失败")
 	}
 	// 删除图片
 	c.fileCase.DeleteFile(oldBaseUser.Avatar, baseUser.Avatar)
@@ -459,13 +462,13 @@ func (c *AuthCase) SendPhoneCode(ctx context.Context, req *adminv1.SendPhoneCode
 	}
 	ctx = selfServiceContext(ctx, authInfo)
 	var userID int64
-	userID, err = c.findUserIDByPhone(ctx, req.GetPhone())
+	userID, err = c.findUserIDByPhone(ctx, authInfo.TenantId, authInfo.UserId, req.GetPhone())
 	// 手机号占用查询异常时，统一返回发送失败。
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return errorsx.Internal("发送验证码失败").WithCause(err)
 	}
 	// 手机号已绑定其他用户时，不允许继续发送验证码。
-	if userID > 0 && userID != authInfo.UserId {
+	if userID > 0 {
 		return errorsx.Conflict("手机号已被占用").WithMetadata(map[string]string{
 			errorsx.METADATA_KEY_CONFLICT_TYPE: errorsx.CONFLICT_TYPE_UNIQUE_VIOLATION,
 			errorsx.METADATA_KEY_RESOURCE:      "base_user",
@@ -483,12 +486,12 @@ func (c *AuthCase) SendPhoneCode(ctx context.Context, req *adminv1.SendPhoneCode
 	return nil
 }
 
-// findUserIDByPhone 根据手机号查询用户ID
-func (c *AuthCase) findUserIDByPhone(ctx context.Context, phone string) (int64, error) {
+// findUserIDByPhone 在发验证码前检查同一租户的其他账号是否占用手机号。
+func (c *AuthCase) findUserIDByPhone(ctx context.Context, tenantID, userID int64, phone string) (int64, error) {
 	query := c.baseUserCase.Query(ctx).BaseUser
 	opts := make([]repository.QueryOption, 0, 2)
 	opts = append(opts, repository.Select(query.ID, query.TenantID))
-	opts = append(opts, repository.Where(query.Phone.Eq(phone)))
+	opts = append(opts, repository.Where(query.TenantID.Eq(tenantID), query.ID.Neq(userID), query.Phone.Eq(phone)))
 	baseUser, err := c.baseUserCase.Find(ctx, opts...)
 	if err != nil {
 		return 0, err

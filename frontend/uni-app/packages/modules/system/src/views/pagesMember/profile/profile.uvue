@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import KratosSubmitButton from '@liujitcn/kratos-uni-app-core/components/KratosSubmitButton.uvue'
 import KratosNavBar from '@liujitcn/kratos-uni-app-core/components/KratosNavBar.uvue'
 import { defAuthService } from '@liujitcn/kratos-uni-app-core/api/system/app/v1/auth'
 import { useThemeStore, useUserStore } from '@liujitcn/kratos-uni-app-core/stores'
@@ -19,7 +20,6 @@ const themeStore = useThemeStore()
 const { t } = useI18n()
 
 const imgMaxSize = ref(1024 * 1024)
-const submitting = ref(false)
 let navigateBackTimer: ReturnType<typeof setTimeout> | undefined
 
 onBeforeUnmount(() => {
@@ -74,6 +74,8 @@ const syncUserStoreProfile = (profile: UserProfileForm) => {
   userStore.userInfo.email = profile.email
   userStore.userInfo.id_type = profile.id_type
   userStore.userInfo.id_code = profile.id_code
+  userStore.userInfo.user_code = profile.user_code
+  userStore.userInfo.h5_password_set = profile.h5_password_set
 }
 
 const genderList = ref<BaseDictForm_DictItem[]>([])
@@ -185,26 +187,10 @@ const onIdTypeChange: UniHelper.SelectorPickerOnChange = (ev) => {
     BaseUserIDType.BASE_USER_ID_TYPE_UNSPECIFIED
 }
 
-// #ifdef MP-WEIXIN
-// 新增授权手机号处理
-const onGetPhoneNumber: UniHelper.ButtonOnGetphonenumber = async (e) => {
-  if (e.detail.errMsg !== 'getPhoneNumber:ok') return
-  if (!userStore.ensureAuthenticated()) {
-    navigateToLogin()
-    return
-  }
 
-  const res = await defAuthService.BindUserPhone({ code: e.detail.code || '' })
-  userInfo.value.phone = res.phone
-  syncUserStoreProfile(userInfo.value)
-  await uni.showToast({ icon: 'success', title: t('system.profile.phone_authorization_success') })
-}
-
-// #endif
 
 // 点击保存提交表单
 const onSubmit = async () => {
-  if (submitting.value) return
   if (!userStore.ensureAuthenticated()) {
     navigateToLogin()
     return
@@ -219,32 +205,31 @@ const onSubmit = async () => {
     return
   }
 
-  submitting.value = true
-  try {
-    const { nick_name, gender, email, id_type, id_code } = userInfo.value
-    await defAuthService.UpdateUserProfile({
-      user_profile: {
-        nick_name: nick_name,
-        gender: gender,
-        avatar: userInfo.value.avatar,
-        phone: userInfo.value.phone,
-        user_name: userInfo.value.user_name,
-        email,
-        id_type,
-        id_code,
-      },
-    })
-    // 更新Store昵称
-    syncUserStoreProfile(userInfo.value)
-    await uni.showToast({ icon: 'success', title: t('system.profile.save_success') })
-    if (navigateBackTimer) clearTimeout(navigateBackTimer)
-    navigateBackTimer = setTimeout(() => {
-      navigateBackTimer = undefined
-      uni.navigateBack()
-    }, 400)
-  } finally {
-    submitting.value = false
-  }
+  const { nick_name, gender, email, id_type, id_code, user_name } = userInfo.value
+  const userName = user_name?.trim() ? user_name : ''
+  await defAuthService.UpdateUserProfile({
+    user_profile: {
+      nick_name: nick_name,
+      gender: gender,
+      avatar: userInfo.value.avatar,
+      phone: userInfo.value.phone,
+      user_name: userName,
+      email,
+      id_type,
+      id_code,
+    },
+  })
+  // 用户名留空时服务端保留原值，本地状态也保留已保存的用户名。
+  syncUserStoreProfile({
+    ...userInfo.value,
+    user_name: userName || userStore.userInfo?.user_name || '',
+  })
+  await uni.showToast({ icon: 'success', title: t('system.profile.save_success') })
+  if (navigateBackTimer) clearTimeout(navigateBackTimer)
+  navigateBackTimer = setTimeout(() => {
+    navigateBackTimer = undefined
+    uni.navigateBack()
+  }, 400)
 }
 </script>
 
@@ -282,25 +267,21 @@ const onSubmit = async () => {
             </view>
           </view>
 
-          <view class="k-field" v-if="userInfo?.user_name">
-            <text class="k-field__k">{{ t('system.profile.account') }}</text>
-            <text class="k-field__v">{{ userInfo?.user_name }}</text>
+          <view class="k-field">
+            <text class="k-field__k">{{ t('system.profile.user_name') }}</text>
+            <input
+              v-if="userInfo.user_name_editable"
+              v-model="userInfo.user_name"
+              class="k-field__v profile-input"
+              maxlength="50"
+              :placeholder="t('system.profile.user_name')"
+            />
+            <text v-else class="k-field__v">{{ userInfo?.user_name }}</text>
           </view>
-          <!-- #ifdef MP-WEIXIN -->
-          <!-- 手机号 -->
           <view class="k-field">
             <text class="k-field__k">{{ t('system.profile.mobile') }}</text>
-            <text v-if="userInfo.phone" class="k-field__v">{{ userInfo.phone }}</text>
-            <button
-              v-else
-              class="profile-auth-button"
-              open-type="getPhoneNumber"
-              @getphonenumber="onGetPhoneNumber"
-            >
-              {{ t('system.profile.phone_authorization') }}
-            </button>
+            <input v-model="userInfo.phone" class="k-field__v profile-input" maxlength="20" :placeholder="t('system.profile.mobile')" />
           </view>
-          <!-- #endif -->
           <view class="k-field">
             <text class="k-field__k">{{ t('system.profile.nick_name') }}</text>
             <input
@@ -358,7 +339,7 @@ const onSubmit = async () => {
           </view>
 
           <!-- 提交按钮 -->
-          <button @tap="onSubmit" class="k-save">{{ t('common.action.save') }}</button>
+          <KratosSubmitButton :on-submit="onSubmit">{{ t('common.action.save') }}</KratosSubmitButton>
         </view>
       </template>
       <view v-else class="profile-loading">
@@ -472,16 +453,4 @@ const onSubmit = async () => {
   transform-origin: center;
 }
 
-.profile-auth-button {
-  height: 60rpx;
-  margin: 0;
-  padding: 0 24rpx;
-  color: var(--kratos-color-primary);
-  font-size: 24rpx;
-  line-height: 58rpx;
-  border: 1rpx solid var(--kratos-color-border-accent);
-  border-radius: var(--kratos-page-radius);
-  background: var(--kratos-color-primary-soft);
-
-}
 </style>

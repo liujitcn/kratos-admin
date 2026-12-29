@@ -360,7 +360,7 @@
     "other": "租戶代碼不能為空"
   },
   "base.login.login.user_name.required": {
-    "other": "使用者名稱不能為空"
+    "other": "使用者名稱應為 1 至 50 個字元"
   },
   "base.login.verify_captcha.captcha_code.required": {
     "other": "驗證碼不能為空"
@@ -3725,6 +3725,9 @@
   "legacy.error.8f0dd34554f01d20": {
     "other": "備份還原模式無效"
   },
+  "legacy.error.8f491780826500ee": {
+    "other": "僅平台管理員可編輯密碼重設郵件範本"
+  },
   "legacy.error.8f5b2aa071f02c06": {
     "other": "讀取多因素認證方式失敗"
   },
@@ -6068,47 +6071,129 @@
   "openapi.ai.memory.9e348b1f9f80efb0": {
     "other": "清空目前使用者指定作用域下的 AI 記憶。"
   },
-  "openapi.ai.memory.986ac62955b92e6b": { "other": "重新投遞一筆已進入死信狀態的 AI 記憶提取任務。" },
-  "openapi.ai.memory.9dcb917a6e4402b7": { "other": "查詢單筆 AI 記憶。" },
-  "openapi.ai.memory.62b7c727c9d5e064": { "other": "更新已確認的 AI 記憶。" },
-  "openapi.ai.memory.6c826ad1516f3208": { "other": "刪除單筆 AI 記憶。" },
-  "openapi.ai.memory.a7248efac3ffce24": { "other": "確認或拒絕候選記憶。" },
-  "openapi.ai.memory.7b368903acc82e29": { "other": "分頁查詢單筆記憶的稽核記錄。" },
-  "openapi.ai.memory.1b67e849502fd855": { "other": "記憶類型：列舉【AiMemoryType】" },
-  "openapi.ai.memory.eff6a95ce8d3dad9": { "other": "穩定語義鍵" },
-  "openapi.ai.memory.8b447f5b3943b42b": { "other": "結構化記憶內容 JSON" },
-  "openapi.ai.memory.6f4c2072ab0387ef": { "other": "面向使用者顯示的內容" },
-  "openapi.ai.memory.555d4947dfba579e": { "other": "重要程度，0 至 100" },
-  "openapi.ai.memory.3bf7933ba0bbe1d4": { "other": "被替換的舊記憶 ID" },
-  "openapi.ai.memory.92c3f51ddae90f29": { "other": "AI 記憶。" },
-  "openapi.ai.memory.3e644f2795b06249": { "other": "稽核動作：列舉【AiMemoryAuditAction】" },
-  "openapi.ai.memory.64229e1aa73c1ed9": { "other": "操作者類型：列舉【AiMemoryActorType】" },
-  "openapi.ai.memory.4c9beb87c227bfcc": { "other": "操作者 ID" },
-  "openapi.ai.memory.b6782909323f4a26": { "other": "AI 記憶稽核記錄。" },
-  "openapi.ai.memory.5ffb6903a54e53e0": { "other": "下一次嘗試時間" },
-  "openapi.ai.memory.a753051072becbfb": { "other": "租約截止時間" },
-  "openapi.ai.memory.53babe1f11bf27f6": { "other": "最近一次錯誤" },
-  "openapi.ai.memory.a2600e7e2486ed69": { "other": "AI 記憶提取任務。" },
-  "openapi.ai.memory.8c60d20fad52c154": { "other": "清空原因" },
-  "openapi.ai.memory.2af8b917107083ec": { "other": "清空 AI 記憶請求。" },
-  "openapi.ai.memory.282762d61923ba5b": { "other": "清空數量" },
-  "openapi.ai.memory.a17ca803bcadbc84": { "other": "清空 AI 記憶回應。" },
-  "openapi.ai.memory.1699613bf082a9be": { "other": "建立 AI 記憶請求。" },
-  "openapi.ai.memory.1e59c3d324de5500": { "other": "建立 AI 記憶回應。" },
-  "openapi.ai.memory.ebb732dda00b69ee": { "other": "AI 記憶候選決策請求。" },
-  "openapi.ai.memory.774bb4bf9cb512a9": { "other": "AI 記憶候選決策回應。" },
-  "openapi.ai.memory.cf55a6f8dee67126": { "other": "刪除 AI 記憶回應。" },
-  "openapi.ai.memory.1e8c94549b492d75": { "other": "查詢單筆 AI 記憶回應。" },
-  "openapi.ai.memory.0d07122292942d02": { "other": "AI 記憶稽核分頁查詢回應。" },
-  "openapi.ai.memory.58a4265e3271258b": { "other": "AI 記憶提取任務分頁查詢回應。" },
-  "openapi.ai.memory.ca8af524ba6268cd": { "other": "記憶清單" },
-  "openapi.ai.memory.1d76a3e0ffb79a8a": { "other": "AI 記憶分頁查詢回應。" },
-  "openapi.ai.memory.b2ea811a4a356fde": { "other": "AI 記憶提取任務重試請求。" },
-  "openapi.ai.memory.3e2b24f42f280e3a": { "other": "AI 記憶提取任務重試回應。" },
-  "openapi.ai.memory.55c8a2b6637d3415": { "other": "更新 AI 記憶請求。" },
-  "openapi.ai.memory.c4991a8ae10596bd": { "other": "更新 AI 記憶回應。" },
-  "openapi.bi.023852abcd1d1465": { "other": "失敗問數記錄 ID" },
-  "openapi.bi.04f49c10aa9a569a": { "other": "重試智慧問數請求。" },
+  "openapi.ai.memory.986ac62955b92e6b": {
+    "other": "重新投遞一筆已進入死信狀態的 AI 記憶提取任務。"
+  },
+  "openapi.ai.memory.9dcb917a6e4402b7": {
+    "other": "查詢單筆 AI 記憶。"
+  },
+  "openapi.ai.memory.62b7c727c9d5e064": {
+    "other": "更新已確認的 AI 記憶。"
+  },
+  "openapi.ai.memory.6c826ad1516f3208": {
+    "other": "刪除單筆 AI 記憶。"
+  },
+  "openapi.ai.memory.a7248efac3ffce24": {
+    "other": "確認或拒絕候選記憶。"
+  },
+  "openapi.ai.memory.7b368903acc82e29": {
+    "other": "分頁查詢單筆記憶的稽核記錄。"
+  },
+  "openapi.ai.memory.1b67e849502fd855": {
+    "other": "記憶類型：列舉【AiMemoryType】"
+  },
+  "openapi.ai.memory.eff6a95ce8d3dad9": {
+    "other": "穩定語義鍵"
+  },
+  "openapi.ai.memory.8b447f5b3943b42b": {
+    "other": "結構化記憶內容 JSON"
+  },
+  "openapi.ai.memory.6f4c2072ab0387ef": {
+    "other": "面向使用者顯示的內容"
+  },
+  "openapi.ai.memory.555d4947dfba579e": {
+    "other": "重要程度，0 至 100"
+  },
+  "openapi.ai.memory.3bf7933ba0bbe1d4": {
+    "other": "被替換的舊記憶 ID"
+  },
+  "openapi.ai.memory.92c3f51ddae90f29": {
+    "other": "AI 記憶。"
+  },
+  "openapi.ai.memory.3e644f2795b06249": {
+    "other": "稽核動作：列舉【AiMemoryAuditAction】"
+  },
+  "openapi.ai.memory.64229e1aa73c1ed9": {
+    "other": "操作者類型：列舉【AiMemoryActorType】"
+  },
+  "openapi.ai.memory.4c9beb87c227bfcc": {
+    "other": "操作者 ID"
+  },
+  "openapi.ai.memory.b6782909323f4a26": {
+    "other": "AI 記憶稽核記錄。"
+  },
+  "openapi.ai.memory.5ffb6903a54e53e0": {
+    "other": "下一次嘗試時間"
+  },
+  "openapi.ai.memory.a753051072becbfb": {
+    "other": "租約截止時間"
+  },
+  "openapi.ai.memory.53babe1f11bf27f6": {
+    "other": "最近一次錯誤"
+  },
+  "openapi.ai.memory.a2600e7e2486ed69": {
+    "other": "AI 記憶提取任務。"
+  },
+  "openapi.ai.memory.8c60d20fad52c154": {
+    "other": "清空原因"
+  },
+  "openapi.ai.memory.2af8b917107083ec": {
+    "other": "清空 AI 記憶請求。"
+  },
+  "openapi.ai.memory.282762d61923ba5b": {
+    "other": "清空數量"
+  },
+  "openapi.ai.memory.a17ca803bcadbc84": {
+    "other": "清空 AI 記憶回應。"
+  },
+  "openapi.ai.memory.1699613bf082a9be": {
+    "other": "建立 AI 記憶請求。"
+  },
+  "openapi.ai.memory.1e59c3d324de5500": {
+    "other": "建立 AI 記憶回應。"
+  },
+  "openapi.ai.memory.ebb732dda00b69ee": {
+    "other": "AI 記憶候選決策請求。"
+  },
+  "openapi.ai.memory.774bb4bf9cb512a9": {
+    "other": "AI 記憶候選決策回應。"
+  },
+  "openapi.ai.memory.cf55a6f8dee67126": {
+    "other": "刪除 AI 記憶回應。"
+  },
+  "openapi.ai.memory.1e8c94549b492d75": {
+    "other": "查詢單筆 AI 記憶回應。"
+  },
+  "openapi.ai.memory.0d07122292942d02": {
+    "other": "AI 記憶稽核分頁查詢回應。"
+  },
+  "openapi.ai.memory.58a4265e3271258b": {
+    "other": "AI 記憶提取任務分頁查詢回應。"
+  },
+  "openapi.ai.memory.ca8af524ba6268cd": {
+    "other": "記憶清單"
+  },
+  "openapi.ai.memory.1d76a3e0ffb79a8a": {
+    "other": "AI 記憶分頁查詢回應。"
+  },
+  "openapi.ai.memory.b2ea811a4a356fde": {
+    "other": "AI 記憶提取任務重試請求。"
+  },
+  "openapi.ai.memory.3e2b24f42f280e3a": {
+    "other": "AI 記憶提取任務重試回應。"
+  },
+  "openapi.ai.memory.55c8a2b6637d3415": {
+    "other": "更新 AI 記憶請求。"
+  },
+  "openapi.ai.memory.c4991a8ae10596bd": {
+    "other": "更新 AI 記憶回應。"
+  },
+  "openapi.bi.023852abcd1d1465": {
+    "other": "失敗問數記錄 ID"
+  },
+  "openapi.bi.04f49c10aa9a569a": {
+    "other": "重試智慧問數請求。"
+  },
   "openapi.admin.service.ai_memory": {
     "other": "Base AI 助手長期記憶服務。"
   },
@@ -8904,5 +8989,275 @@
   },
   "legacy.error.4047642ce397849b": {
     "other": "報告補充只能引用有效且不重複的章節並提供定性建議"
+  },
+  "base.oauth.set_wechat_password.code.required": {
+    "other": "微信登入授權碼不能為空"
+  },
+  "base.oauth.set_wechat_password.user_code.length": {
+    "other": "使用者編號應為 1 至 30 個字元"
+  },
+  "base.oauth.set_wechat_password.user_name.length": {
+    "other": "使用者賬號不能為空且不超過50個字元"
+  },
+  "legacy.error.00bc5ec8046f5d3b": {
+    "other": "申請密碼重置失敗"
+  },
+  "legacy.error.019fafcde8a7b53e": {
+    "other": "請聯絡管理員重置密碼"
+  },
+  "legacy.error.057448bf4eeb2e88": {
+    "other": "密碼重置連結已失效"
+  },
+  "legacy.error.05bc9fb56543f077": {
+    "other": "請在微信小程式首次設定密碼"
+  },
+  "legacy.error.1701251f05082122": {
+    "other": "請求過於頻繁，請稍後再試"
+  },
+  "legacy.error.19a674f25eb338c3": {
+    "other": "當前配置不允許修改使用者名稱"
+  },
+  "legacy.error.1a10fe633cb5acae": {
+    "other": "登入賬號長度應為 1 至 128 個字元"
+  },
+  "legacy.error.24c7d37450172225": {
+    "other": "該郵箱已被使用"
+  },
+  "legacy.error.3a65175b8b17f536": {
+    "other": "無法生成唯一的使用者編號"
+  },
+  "legacy.error.3d5663b9c2add77e": {
+    "other": "使用者編號不能為空或包含首尾空格"
+  },
+  "legacy.error.42a70b272870aac6": {
+    "other": "登入賬號或密碼錯誤"
+  },
+  "legacy.error.4575560311f16b3f": {
+    "other": "同一租戶下使用者賬號已存在"
+  },
+  "legacy.error.4a0a42ddf2f8bf7c": {
+    "other": "賬號正在更新，請稍後重試"
+  },
+  "legacy.error.65c63db1d367c719": {
+    "other": "小程式僅支援首次設定密碼"
+  },
+  "legacy.error.6772a886b32de556": {
+    "other": "校驗密碼重置連結失敗"
+  },
+  "legacy.error.67bcfe91081f94a5": {
+    "other": "當前配置不允許修改使用者編號"
+  },
+  "legacy.error.777f1a0390d275fa": {
+    "other": "查詢微信繫結失敗"
+  },
+  "legacy.error.799c226aa8f6aa30": {
+    "other": "多因素認證校驗失敗"
+  },
+  "legacy.error.803e3009816811b3": {
+    "other": "請使用當前賬號繫結的微信設定密碼"
+  },
+  "legacy.error.83f66cf8974aad26": {
+    "other": "賬號資料已變更，請重新整理後重試"
+  },
+  "legacy.error.8a45ba256694ad37": {
+    "other": "使用者賬號不能包含首尾空格"
+  },
+  "legacy.error.9a00669c9fafaba2": {
+    "other": "當前賬號無法首次設定密碼，請重新整理後重試"
+  },
+  "legacy.error.a9ff80529c885c24": {
+    "other": "讀取密碼找回配置失敗"
+  },
+  "legacy.error.ac3f25a73d161e38": {
+    "other": "使用者編號應為 1 至 30 個字元"
+  },
+  "legacy.error.af7d8e74b13129fc": {
+    "other": "該手機號已被使用"
+  },
+  "legacy.error.b5f353be3dfbd06a": {
+    "other": "查詢登入賬號失敗"
+  },
+  "legacy.error.bda26a4c87aca6c0": {
+    "other": "設定密碼失敗"
+  },
+  "legacy.error.ed7506c5fbadde6a": {
+    "other": "請填寫租戶編碼和使用者名稱"
+  },
+  "legacy.error.ce6a977914fe1057": {
+    "other": "同一租戶下使用者賬號、編號或聯絡方式已存在"
+  },
+  "legacy.error.cf75a682085f323e": {
+    "other": "微信登入授權碼不能為空"
+  },
+  "legacy.error.e9659bd10cbb0988": {
+    "other": "郵件傳送渠道不可用"
+  },
+  "legacy.error.f2a3913f6de60053": {
+    "other": "請輸入正確的手機號"
+  },
+  "legacy.error.f63190e9a49fbee9": {
+    "other": "同一租戶下使用者編號已存在"
+  },
+  "legacy.error.f8650c77c9c111ac": {
+    "other": "該使用者編號已被使用"
+  },
+  "legacy.error.f941bc85446d893e": {
+    "other": "請輸入正確的郵箱"
+  },
+  "legacy.error.fe547a7aa710217e": {
+    "other": "應用端請使用使用者編號登入"
+  },
+  "openapi.account_recovery.0476e6ce5c5503cb": {
+    "other": "應用端密碼找回服務。"
+  },
+  "openapi.account_recovery.0b1be58f0a5768f4": {
+    "other": "本次自動註冊生成的使用者編號，用於首次設定"
+  },
+  "openapi.account_recovery.186f3e34e9981554": {
+    "other": "密碼重置提交引數。"
+  },
+  "openapi.account_recovery.1ee1ec5b9b2a6db6": {
+    "other": "管理端密碼登入。"
+  },
+  "openapi.account_recovery.23c3fe0bb59c81b7": {
+    "other": "核驗微信繫結並首次設定應用端密碼。"
+  },
+  "openapi.account_recovery.3954aa47aa38dcb8": {
+    "other": "查詢當前端配置。"
+  },
+  "openapi.account_recovery.3af8847bbb8635ef": {
+    "other": "當前租戶編碼"
+  },
+  "openapi.account_recovery.3e4beab036b5cee2": {
+    "other": "當前端的密碼找回開關。"
+  },
+  "openapi.account_recovery.3f4d4864bcb1726f": {
+    "other": "當前移動端"
+  },
+  "openapi.account_recovery.4a6932a90e6f75c7": {
+    "other": "當前配置是否允許修改使用者編號，只讀"
+  },
+  "openapi.account_recovery.52517b6304de95d4": {
+    "other": "動態口令"
+  },
+  "openapi.account_recovery.57a7bbb073be91b0": {
+    "other": "多因素認證恢復碼"
+  },
+  "openapi.account_recovery.5ad0a8bc3862a968": {
+    "other": "是否支援郵箱找回"
+  },
+  "openapi.account_recovery.5d6273c442004a2a": {
+    "other": "新取得的微信登入授權碼"
+  },
+  "openapi.account_recovery.5e90fe51b26ff958": {
+    "other": "登入標識，應用端填寫使用者編號"
+  },
+  "openapi.account_recovery.5fd08a2db686b543": {
+    "other": "重置密碼時所需的認證資訊。"
+  },
+  "openapi.account_recovery.687095aa0d386902": {
+    "other": "當前使用者編號"
+  },
+  "openapi.account_recovery.username": {
+    "other": "使用者名稱"
+  },
+  "openapi.account_recovery.user_code_readonly": {
+    "other": "使用者編號，唯讀"
+  },
+  "openapi.account_recovery.6c3d5a22a9df7c73": {
+    "other": "首次設定微信小程式使用者密碼請求。"
+  },
+  "openapi.account_recovery.6f52dc378a6995ff": {
+    "other": "提交新密碼。"
+  },
+  "openapi.account_recovery.74848008d3f5cb98": {
+    "other": "是否已設定 H5 登入密碼，只讀"
+  },
+  "openapi.account_recovery.8a2a94931908e876": {
+    "other": "是否已繫結微信小程式，只讀"
+  },
+  "openapi.account_recovery.936516ac9fc7d518": {
+    "other": "密碼重置憑據。"
+  },
+  "openapi.account_recovery.9cd3f78658318eb9": {
+    "other": "獲取當前端的密碼找回方式。"
+  },
+  "openapi.account_recovery.9f293fc7d7158ac1": {
+    "other": "當前多因素認證方式，空值不要求驗證"
+  },
+  "openapi.account_recovery.a0482a6335f438c8": {
+    "other": "賬號標識"
+  },
+  "openapi.account_recovery.a114cfb687e67c69": {
+    "other": "當前密碼"
+  },
+  "openapi.account_recovery.b0ff75bb45c91fd2": {
+    "other": "密碼找回申請。"
+  },
+  "openapi.account_recovery.b3d7a7e404fae4c8": {
+    "other": "當前配置是否允許修改使用者名稱，只讀"
+  },
+  "openapi.account_recovery.b728a84e73fc54bb": {
+    "other": "申請傳送密碼重置郵件。"
+  },
+  "openapi.account_recovery.b79a1189b7c90e13": {
+    "other": "需儲存的新使用者名稱，未傳時保持原值"
+  },
+  "openapi.account_recovery.bf63eb9c67a01165": {
+    "other": "一次性重置憑據"
+  },
+  "openapi.account_recovery.c724cedb86ae866c": {
+    "other": "需儲存的新使用者編號，未傳時保持原值"
+  },
+  "openapi.account_recovery.cf823bb03b765ea7": {
+    "other": "檢視重置連結的狀態。"
+  },
+  "openapi.account_recovery.d6761ed563bf2de6": {
+    "other": "使用者編號，沿用 user_name 請求欄位"
+  },
+  "openapi.account_recovery.d6d962a7505e164d": {
+    "other": "密碼重置後的登入資訊。"
+  },
+  "openapi.account_recovery.dd51a63bbeb0a8bf": {
+    "other": "移動端標識"
+  },
+  "openapi.account_recovery.dd729fc99732599a": {
+    "other": "用於登入的使用者編號，只讀"
+  },
+  "openapi.account_recovery.e0ee8515092ee410": {
+    "other": "查詢方式"
+  },
+  "openapi.account_recovery.e3225d6b39c54881": {
+    "other": "管理端登入標識型別"
+  },
+  "openapi.account_recovery.fc143e41d5764348": {
+    "other": "本次自動註冊生成的使用者名稱，用於首次設定"
+  },
+  "openapi.account_recovery.fc2155a9b387abc6": {
+    "other": "發起找回的移動端"
+  },
+  "openapi.account_recovery.fcdda479bfc719f0": {
+    "other": "應用端使用使用者編號登入。"
+  },
+  "system.app.auth.profile.phone.format": {
+    "other": "請輸入正確的手機號"
+  },
+  "system.app.auth.profile.user_code.length": {
+    "other": "使用者編號應為 1 至 30 個字元"
+  },
+  "legacy.error.d90793c4f8a3a8eb": {
+    "other": "密碼重設郵件連結不可用"
+  },
+  "legacy.error.a23c0c16358a8c48": {
+    "other": "同一租戶下使用者帳號或使用者編號已存在"
+  },
+  "legacy.error.bcc88d933623757d": {
+    "other": "鎖定使用者所屬租戶失敗"
+  },
+  "legacy.error.969ddcac41f67b4a": {
+    "other": "檢查使用者資料是否重複失敗"
+  },
+  "legacy.error.70151d6cd96aaf49": {
+    "other": "該證件號碼已在相同證件類型中使用"
   }
 }

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -23,7 +24,7 @@ import (
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/loginaudit"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/loginpolicy"
-	passwordPolicy "github.com/liujitcn/kratos-admin/backend/internal/biz/base/password"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/password"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/sessionregistry"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/sessionstate"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/securityconfig"
@@ -58,6 +59,15 @@ var supportedCaptchaDriverTypes = [...]captcha.DriverType{
 	captcha.DriverClick,
 	captcha.DriverRotate,
 }
+
+// accountField 定义认证和找回流程可查询的账号标识。
+type accountField int
+
+const (
+	accountUserName accountField = iota
+	accountPhone
+	accountEmail
+)
 
 // LoginCase 处理基础登录认证业务。
 type LoginCase struct {
@@ -269,86 +279,18 @@ func (c *LoginCase) RefreshToken(ctx context.Context, req *basev1.RefreshTokenRe
 	}, nil
 }
 
-// Login 执行登录。
+// Login 校验验证码，并在指定租户使用用户名和密码登录。
 func (c *LoginCase) Login(ctx context.Context, req *basev1.LoginRequest) (*basev1.LoginResponse, error) {
 	err := c.verifyLoginCaptcha(ctx, req.GetCaptchaId(), req.GetCaptchaCode())
 	if err != nil {
 		return nil, err
 	}
-
-	tenantCode := req.GetTenantCode()
-	if tenantCode == "" {
-		return nil, errorsx.InvalidArgument("租户编号不能为空")
-	}
-	var loginSourcePolicy loginpolicy.PolicySet
-	loginSourcePolicy, err = loginpolicy.LoadFromCacheStrict(c.Cache)
-	if err != nil {
-		return nil, errorsx.Internal("读取登录来源策略失败").WithCause(err)
-	}
-	if err = c.checkLoginPolicy(ctx, tenantCode, req.GetUserName(), loginSourcePolicy, 0, 0); err != nil {
-		return nil, err
-	}
-	var baseTenant *models.BaseTenant
-	baseTenant, err = c.findTenantByCode(ctx, tenantCode)
-	if err != nil {
-		if err = c.recordLoginFailure(ctx, tenantCode, req.GetUserName(), loginSourcePolicy, 0, 0); err != nil {
-			return nil, errorsx.Internal("记录登录失败状态失败").WithCause(err)
-		}
-		return nil, errorsx.Unauthenticated("用户名或密码错误")
-	}
-	if baseTenant.Status != _const.STATUS_STATUS_ENABLE {
-		return nil, errorsx.PermissionDenied("租户已被禁用")
-	}
-	if err = c.checkLoginPolicy(ctx, tenantCode, req.GetUserName(), loginSourcePolicy, baseTenant.ID, 0); err != nil {
-		return nil, err
-	}
-
 	var user *models.BaseUser
-	userQuery := c.baseUserCase.Query(ctx).BaseUser
-	userOpts := make([]repository.QueryOption, 0, 2)
-	userOpts = append(userOpts, repository.Select(
-		userQuery.ID,
-		userQuery.TenantID,
-		userQuery.UserName,
-		userQuery.UserCode,
-		userQuery.RoleID,
-		userQuery.DeptID,
-		userQuery.Password,
-		userQuery.PasswordChangedAt,
-		userQuery.MustChangePassword,
-		userQuery.Status,
-	))
-	userOpts = append(userOpts, repository.Where(userQuery.TenantID.Eq(baseTenant.ID), userQuery.UserName.Eq(req.GetUserName())))
-	user, err = c.baseUserCase.Find(ctx, userOpts...)
-	if err != nil {
-		if err = c.recordLoginFailure(ctx, tenantCode, req.GetUserName(), loginSourcePolicy, baseTenant.ID, 0); err != nil {
-			return nil, errorsx.Internal("记录登录失败状态失败").WithCause(err)
-		}
-		return nil, errorsx.Unauthenticated("用户名或密码错误")
-	}
-	if err = c.checkLoginPolicy(ctx, tenantCode, req.GetUserName(), loginSourcePolicy, baseTenant.ID, user.ID); err != nil {
-		return nil, err
-	}
-	if blocked, reason := loginSourcePolicy.EvaluateFor(baseTenant.ID, user.ID, loginClientIP(ctx), loginMAC(ctx), loginRegion(ctx), loginDevice(ctx), time.Now()); blocked {
-		return nil, errorsx.PermissionDenied(reason)
-	}
-	password := req.GetPassword().GetText()
-	err = crypto.Verify(password, user.Password)
-	if err != nil {
-		if err = c.recordLoginFailure(ctx, tenantCode, req.GetUserName(), loginSourcePolicy, baseTenant.ID, user.ID); err != nil {
-			return nil, errorsx.Internal("记录登录失败状态失败").WithCause(err)
-		}
-		return nil, errorsx.Unauthenticated("用户名或密码错误")
-	}
-	if err = c.clearLoginFailures(ctx, tenantCode, req.GetUserName()); err != nil {
-		return nil, errorsx.Internal("清理登录失败状态失败").WithCause(err)
-	}
-	var response *basev1.LoginResponse
-	response, err = c.IssueUserLogin(ctx, user)
+	user, err = c.FindUserByPassword(ctx, req.GetTenantCode(), req.GetUserName(), req.GetPassword())
 	if err != nil {
 		return nil, err
 	}
-	return response, nil
+	return c.IssueUserLogin(ctx, user)
 }
 
 // ValidateExternalLogin 将来源策略和密码有效期应用到 OAuth 等非密码登录入口。
@@ -398,72 +340,88 @@ func (c *LoginCase) ConfirmMfaEnrollment(ctx context.Context, req *basev1.Confir
 	return &basev1.ConfirmMfaEnrollmentResponse{Enabled: res.GetEnabled(), RecoveryCodes: res.GetRecoveryCodes()}, nil
 }
 
-// FindUserByPassword 按租户、用户名和加密密码查找已有用户，不执行验证码校验。
-func (c *LoginCase) FindUserByPassword(ctx context.Context, tenantCode string, userName string, encryptedPassword *commonv1.SecretCrypto) (*models.BaseUser, error) {
-	var err error
-	if tenantCode == "" {
-		return nil, errorsx.InvalidArgument("租户编号不能为空")
+// FindUserByPassword 在指定租户验证用户名和密码，复用登录失败锁定规则。
+func (c *LoginCase) FindUserByPassword(ctx context.Context, tenantCode, userName string, encryptedPassword *commonv1.SecretCrypto) (*models.BaseUser, error) {
+	if tenantCode == "" || userName == "" {
+		return nil, errorsx.InvalidArgument("请填写租户编码和用户名")
 	}
-	var loginSourcePolicy loginpolicy.PolicySet
-	loginSourcePolicy, err = loginpolicy.LoadFromCacheStrict(c.Cache)
+	policy, err := loginpolicy.LoadFromCacheStrict(c.Cache)
 	if err != nil {
 		return nil, errorsx.Internal("读取登录来源策略失败").WithCause(err)
 	}
-	if err = c.checkLoginPolicy(ctx, tenantCode, userName, loginSourcePolicy, 0, 0); err != nil {
-		return nil, err
+	var tenant *models.BaseTenant
+	tenant, err = c.findTenantByCode(ctx, tenantCode)
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, errorsx.Internal("查询租户失败").WithCause(err)
 	}
-	var baseTenant *models.BaseTenant
-	baseTenant, err = c.findTenantByCode(ctx, tenantCode)
-	if err != nil || baseTenant.Status != _const.STATUS_STATUS_ENABLE {
-		if err = c.recordLoginFailure(ctx, tenantCode, userName, loginSourcePolicy, 0, 0); err != nil {
-			return nil, errorsx.Internal("记录登录失败状态失败").WithCause(err)
-		}
-		return nil, errorsx.Unauthenticated("用户名或密码错误")
+	lookupKey := "identifier:" + userName
+	if tenant == nil || tenant.Status != _const.STATUS_STATUS_ENABLE {
+		return nil, c.rejectPassword(ctx, tenantCode, lookupKey, policy, 0, 0)
 	}
-	if err = c.checkLoginPolicy(ctx, tenantCode, userName, loginSourcePolicy, baseTenant.ID, 0); err != nil {
-		return nil, err
-	}
-
-	userQuery := c.baseUserCase.Query(ctx).BaseUser
-	userOpts := make([]repository.QueryOption, 0, 2)
-	userOpts = append(userOpts, repository.Select(
-		userQuery.ID,
-		userQuery.TenantID,
-		userQuery.UserName,
-		userQuery.UserCode,
-		userQuery.RoleID,
-		userQuery.DeptID,
-		userQuery.Password,
-		userQuery.PasswordChangedAt,
-		userQuery.MustChangePassword,
-		userQuery.Status,
-	))
-	userOpts = append(userOpts, repository.Where(userQuery.TenantID.Eq(baseTenant.ID), userQuery.UserName.Eq(userName)))
+	tenantCode = tenant.Code
 	var user *models.BaseUser
-	user, err = c.baseUserCase.Find(ctx, userOpts...)
-	if err != nil {
-		if err = c.recordLoginFailure(ctx, tenantCode, userName, loginSourcePolicy, baseTenant.ID, 0); err != nil {
-			return nil, errorsx.Internal("记录登录失败状态失败").WithCause(err)
-		}
-		return nil, errorsx.Unauthenticated("用户名或密码错误")
+	user, err = c.findUserByIdentifier(ctx, tenant.ID, userName, accountUserName)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, c.rejectPassword(ctx, tenantCode, lookupKey, policy, tenant.ID, 0)
 	}
-	if err = c.checkLoginPolicy(ctx, tenantCode, userName, loginSourcePolicy, baseTenant.ID, user.ID); err != nil {
+	if err != nil {
 		return nil, err
 	}
-	if blocked, reason := loginSourcePolicy.EvaluateFor(baseTenant.ID, user.ID, loginClientIP(ctx), loginMAC(ctx), loginRegion(ctx), loginDevice(ctx), time.Now()); blocked {
+	accountKey := "user:" + strconv.FormatInt(user.ID, 10)
+	if err = c.checkLoginPolicy(ctx, tenantCode, accountKey, policy, tenant.ID, user.ID); err != nil {
+		return nil, err
+	}
+	if blocked, reason := policy.EvaluateFor(tenant.ID, user.ID, loginClientIP(ctx), loginMAC(ctx), loginRegion(ctx), loginDevice(ctx), time.Now()); blocked {
 		return nil, errorsx.PermissionDenied(reason)
 	}
-	password := encryptedPassword.GetText()
-	if err = crypto.Verify(password, user.Password); err != nil {
-		if err = c.recordLoginFailure(ctx, tenantCode, userName, loginSourcePolicy, baseTenant.ID, user.ID); err != nil {
-			return nil, errorsx.Internal("记录登录失败状态失败").WithCause(err)
-		}
-		return nil, errorsx.Unauthenticated("用户名或密码错误")
+	if err = crypto.Verify(encryptedPassword.GetText(), user.Password); user.Password == "" || err != nil {
+		return nil, c.rejectPassword(ctx, tenantCode, accountKey, policy, tenant.ID, user.ID)
 	}
-	if err = c.clearLoginFailures(ctx, tenantCode, userName); err != nil {
+	if err = c.clearLoginFailures(ctx, tenantCode, accountKey); err != nil {
 		return nil, errorsx.Internal("清理登录失败状态失败").WithCause(err)
 	}
 	return user, nil
+}
+
+// findUserByIdentifier 按指定字段查找用户，有重复历史数据时拒绝匹配。
+func (c *LoginCase) findUserByIdentifier(ctx context.Context, tenantID int64, identifier string, kind accountField) (*models.BaseUser, error) {
+	query := c.baseUserCase.Query(ctx).BaseUser
+	column := query.UserName
+	switch kind {
+	case accountPhone:
+		column = query.Phone
+	case accountEmail:
+		column = query.Email
+	case accountUserName:
+	default:
+		return nil, errorsx.InvalidArgument("登录方式不支持")
+	}
+	opts := []repository.QueryOption{
+		repository.Where(query.TenantID.Eq(tenantID), column.Eq(identifier)),
+		repository.Limit(2),
+		repository.Select(query.ID, query.TenantID, query.UserName, query.UserCode, query.RoleID, query.DeptID,
+			query.Password, query.PasswordChangedAt, query.MustChangePassword, query.Status),
+	}
+	users, err := c.baseUserCase.List(ctx, opts...)
+	if err != nil {
+		return nil, errorsx.Internal("查询登录账号失败").WithCause(err)
+	}
+	if len(users) != 1 {
+		return nil, gorm.ErrRecordNotFound
+	}
+	return users[0], nil
+}
+
+// rejectPassword 记录认证失败并返回统一的登录错误。
+func (c *LoginCase) rejectPassword(ctx context.Context, tenantCode, accountKey string, policy loginpolicy.PolicySet, tenantID, userID int64) error {
+	err := c.checkLoginPolicy(ctx, tenantCode, accountKey, policy, tenantID, userID)
+	if err != nil {
+		return err
+	}
+	if err = c.recordLoginFailure(ctx, tenantCode, accountKey, policy, tenantID, userID); err != nil {
+		return errorsx.Internal("记录登录失败状态失败").WithCause(err)
+	}
+	return errorsx.Unauthenticated("用户名或密码错误")
 }
 
 // IssueUserLogin 根据 MFA 状态决定返回登录挑战或签发正式令牌。
@@ -557,7 +515,7 @@ func (c *LoginCase) issueUserToken(ctx context.Context, user *models.BaseUser, w
 			cleanupErr := sessionregistry.Remove(c.Cache, c.userToken, record)
 			return nil, errorsx.Internal("读取密码策略失败").WithCause(errors.Join(err, cleanupErr))
 		}
-		passwordExpired = passwordPolicy.IsExpiredAtWithMaxAge(user.PasswordChangedAt, time.Now(), policySet.PasswordMaxAgeDaysFor(user.TenantID, user.ID))
+		passwordExpired = password.IsExpiredAtWithMaxAge(user.PasswordChangedAt, time.Now(), policySet.PasswordMaxAgeDaysFor(user.TenantID, user.ID))
 	}
 	if authInfo.RoleCode != _const.BASE_ROLE_CODE_USER && authInfo.RoleCode != _const.BASE_ROLE_CODE_AUTHUSER &&
 		(user.MustChangePassword == adminconst.BASE_USER_PASSWORD_CHANGE_STATUS_REQUIRED || passwordExpired) {
@@ -655,7 +613,7 @@ func (c *LoginCase) buildAuthInfo(ctx context.Context, user *models.BaseUser) (*
 func (c *LoginCase) findTenantByCode(ctx context.Context, code string) (*models.BaseTenant, error) {
 	query := c.baseTenantRepo.Query(ctx).BaseTenant
 	opts := make([]repository.QueryOption, 0, 2)
-	opts = append(opts, repository.Select(query.ID, query.Status))
+	opts = append(opts, repository.Select(query.ID, query.Code, query.Status))
 	opts = append(opts, repository.Where(query.Code.Eq(code)))
 	return c.baseTenantRepo.Find(ctx, opts...)
 }

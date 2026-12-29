@@ -70,8 +70,12 @@ async function loadNotificationRuntime(state) {
                 const state = ${stateExpression}
                 export const siteBaseURL = 'http://localhost'
                 export const sourceClient = 'taro-h5'
-                export function getRequestAccessToken() { return Promise.resolve(state.token) }
-                export function http() {
+                export function getRequestAccessToken(mode = 'required') {
+                  state.streamMode = mode
+                  return Promise.resolve(state.token)
+                }
+                export function http(options) {
+                  state.summaryOptions = options
                   state.summaryCalls += 1
                   return Promise.resolve({ unread_total: 3 })
                 }
@@ -110,4 +114,24 @@ test('登录后存在令牌时启动站内信轮询', async () => {
 
   assert.equal(state.summaryCalls, 1)
   runtime.stopNotificationPolling()
+})
+
+test('H5 后台刷新未读数和连接通知流时不要求用户重新登录', async (t) => {
+  const state = { token: 'Bearer test', summaryCalls: 0, badges: [] }
+  const runtime = await loadNotificationRuntime(state)
+  const previousWindow = global.window
+  global.window = {}
+  t.after(() => {
+    runtime.stopNotificationPolling()
+    if (previousWindow === undefined) delete global.window
+    else global.window = previousWindow
+  })
+  t.mock.method(global, 'fetch', async () => ({ status: 401 }))
+
+  runtime.startNotificationPolling()
+  await new Promise((done) => setImmediate(done))
+
+  assert.equal(state.summaryOptions.authMode, 'required')
+  assert.equal(state.summaryOptions.showError, false)
+  assert.equal(state.streamMode, 'optional')
 })

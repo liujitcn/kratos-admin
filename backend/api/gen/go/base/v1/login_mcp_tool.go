@@ -119,11 +119,11 @@ func RegisterLoginServiceRefreshTokenMCPTool(mcpServer *server.MCPServer, loginS
 	)
 }
 
-// RegisterLoginServiceLoginMCPTool 注册登录的 MCP Tool。
+// RegisterLoginServiceLoginMCPTool 注册密码登录的 MCP Tool。
 func RegisterLoginServiceLoginMCPTool(mcpServer *server.MCPServer, loginServiceServer LoginServiceServer) {
 	mcpServer.AddTool(
 		mcp.NewTool("base_v1_login_service_login",
-			mcp.WithDescription("登录"),
+			mcp.WithDescription("密码登录。"),
 			mcp.WithInputSchema[*LoginRequest](),
 			mcp.WithOutputSchema[*LoginResponse](),
 		),

@@ -18,6 +18,7 @@ import type {
   ListOauthProviderRequest,
   ListOauthProviderResponse,
   OauthService,
+  SetWechatMiniPasswordRequest,
   UnbindOauthAccountRequest,
 } from '../../../rpc/base/v1/oauth'
 import type { Empty } from '../../../rpc/google/protobuf/empty'
@@ -97,6 +98,16 @@ export class OauthServiceImpl implements OauthService {
       authMode: 'none',
       data: request,
       header: { Authorization: 'no-auth' },
+    })
+  }
+
+  /** 首次设置 H5 登录密码。 */
+  SetWechatMiniPassword(request: SetWechatMiniPasswordRequest): Promise<Empty> {
+    return http<Empty>({
+      url: '/v1/base/oauth/wechat/password',
+      method: 'PUT',
+      authMode: 'required',
+      data: request,
     })
   }
 

@@ -1,10 +1,13 @@
 package username
 
 import (
+	"encoding/json"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/runtimeconfig"
 	"github.com/liujitcn/kratos-core/errorsx"
+	"google.golang.org/protobuf/encoding/protojson"
 )
 
 const (
@@ -26,4 +29,27 @@ func Validate(name, reservedValue string) error {
 		}
 	}
 	return nil
+}
+
+// ReservedList 解析系统配置中的保留用户名。
+func ReservedList(value string) (string, error) {
+	var err error
+	switch {
+	case strings.HasPrefix(strings.TrimSpace(value), "{"):
+		var identity runtimeconfig.SecurityIdentityConfig
+		if err = protojson.Unmarshal([]byte(value), &identity); err != nil {
+			return "", errorsx.Internal("解析系统保留用户名配置失败").WithCause(err)
+		}
+		value = strings.Join(identity.GetReservedUsernames(), ",")
+	case strings.HasPrefix(strings.TrimSpace(value), "["):
+		var names []string
+		if err = json.Unmarshal([]byte(value), &names); err != nil {
+			return "", errorsx.Internal("解析系统保留用户名配置失败").WithCause(err)
+		}
+		value = strings.Join(names, ",")
+	}
+	if value == "" {
+		return "", errorsx.Internal("系统保留用户名配置不存在或未启用")
+	}
+	return value, nil
 }

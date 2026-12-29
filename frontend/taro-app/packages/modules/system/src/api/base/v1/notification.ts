@@ -61,12 +61,13 @@ export class NotificationServiceImpl implements NotificationService {
   GetNotification(request: GetNotificationRequest): Promise<NotificationDetail> {
     return http({ url: `${NOTIFICATION_URL}/${request.id}`, method: 'GET', authMode: 'required' })
   }
-  /** 查询未读汇总。 */
+  /** 后台同步未读汇总，认证失败交给轮询处理，不打断当前页面。 */
   GetNotificationSummary(request: GetNotificationSummaryRequest): Promise<NotificationSummary> {
     return http<Partial<NotificationSummary>>({
       url: `${NOTIFICATION_URL}/summary`,
       method: 'GET',
       authMode: 'required',
+      showError: false,
       data: request,
     }).then((response) => ({
       ...response,

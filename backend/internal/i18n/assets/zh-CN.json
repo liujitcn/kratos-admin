@@ -360,7 +360,7 @@
     "other": "租户编码不能为空"
   },
   "base.login.login.user_name.required": {
-    "other": "用户名不能为空"
+    "other": "用户名应为 1 至 50 个字符"
   },
   "base.login.verify_captcha.captcha_code.required": {
     "other": "验证码不能为空"
@@ -3725,6 +3725,9 @@
   "legacy.error.8f0dd34554f01d20": {
     "other": "备份恢复模式无效"
   },
+  "legacy.error.8f491780826500ee": {
+    "other": "仅平台管理员可编辑密码重置邮件模板"
+  },
   "legacy.error.8f5b2aa071f02c06": {
     "other": "读取多因素认证方式失败"
   },
@@ -6068,47 +6071,129 @@
   "openapi.ai.memory.9e348b1f9f80efb0": {
     "other": "清空当前用户指定作用域下的 AI 记忆。"
   },
-  "openapi.ai.memory.986ac62955b92e6b": { "other": "重新投递一条已进入死信状态的 AI 记忆提取任务。" },
-  "openapi.ai.memory.9dcb917a6e4402b7": { "other": "查询单条 AI 记忆。" },
-  "openapi.ai.memory.62b7c727c9d5e064": { "other": "更新已确认的 AI 记忆。" },
-  "openapi.ai.memory.6c826ad1516f3208": { "other": "删除单条 AI 记忆。" },
-  "openapi.ai.memory.a7248efac3ffce24": { "other": "确认或拒绝候选记忆。" },
-  "openapi.ai.memory.7b368903acc82e29": { "other": "分页查询单条记忆的审计记录。" },
-  "openapi.ai.memory.1b67e849502fd855": { "other": "记忆类型：枚举【AiMemoryType】" },
-  "openapi.ai.memory.eff6a95ce8d3dad9": { "other": "稳定语义键" },
-  "openapi.ai.memory.8b447f5b3943b42b": { "other": "结构化记忆内容JSON" },
-  "openapi.ai.memory.6f4c2072ab0387ef": { "other": "面向用户展示的内容" },
-  "openapi.ai.memory.555d4947dfba579e": { "other": "重要程度，0至100" },
-  "openapi.ai.memory.3bf7933ba0bbe1d4": { "other": "被替换的旧记忆ID" },
-  "openapi.ai.memory.92c3f51ddae90f29": { "other": "AI 记忆。" },
-  "openapi.ai.memory.3e644f2795b06249": { "other": "审计动作：枚举【AiMemoryAuditAction】" },
-  "openapi.ai.memory.64229e1aa73c1ed9": { "other": "操作者类型：枚举【AiMemoryActorType】" },
-  "openapi.ai.memory.4c9beb87c227bfcc": { "other": "操作者ID" },
-  "openapi.ai.memory.b6782909323f4a26": { "other": "AI 记忆审计记录。" },
-  "openapi.ai.memory.5ffb6903a54e53e0": { "other": "下一次尝试时间" },
-  "openapi.ai.memory.a753051072becbfb": { "other": "租约截止时间" },
-  "openapi.ai.memory.53babe1f11bf27f6": { "other": "最近一次错误" },
-  "openapi.ai.memory.a2600e7e2486ed69": { "other": "AI 记忆提取任务。" },
-  "openapi.ai.memory.8c60d20fad52c154": { "other": "清空原因" },
-  "openapi.ai.memory.2af8b917107083ec": { "other": "清空 AI 记忆请求。" },
-  "openapi.ai.memory.282762d61923ba5b": { "other": "清空数量" },
-  "openapi.ai.memory.a17ca803bcadbc84": { "other": "清空 AI 记忆响应。" },
-  "openapi.ai.memory.1699613bf082a9be": { "other": "创建 AI 记忆请求。" },
-  "openapi.ai.memory.1e59c3d324de5500": { "other": "创建 AI 记忆响应。" },
-  "openapi.ai.memory.ebb732dda00b69ee": { "other": "AI 记忆候选决策请求。" },
-  "openapi.ai.memory.774bb4bf9cb512a9": { "other": "AI 记忆候选决策响应。" },
-  "openapi.ai.memory.cf55a6f8dee67126": { "other": "删除 AI 记忆响应。" },
-  "openapi.ai.memory.1e8c94549b492d75": { "other": "查询单条 AI 记忆响应。" },
-  "openapi.ai.memory.0d07122292942d02": { "other": "AI 记忆审计分页查询响应。" },
-  "openapi.ai.memory.58a4265e3271258b": { "other": "AI 记忆提取任务分页查询响应。" },
-  "openapi.ai.memory.ca8af524ba6268cd": { "other": "记忆列表" },
-  "openapi.ai.memory.1d76a3e0ffb79a8a": { "other": "AI 记忆分页查询响应。" },
-  "openapi.ai.memory.b2ea811a4a356fde": { "other": "AI 记忆提取任务重试请求。" },
-  "openapi.ai.memory.3e2b24f42f280e3a": { "other": "AI 记忆提取任务重试响应。" },
-  "openapi.ai.memory.55c8a2b6637d3415": { "other": "更新 AI 记忆请求。" },
-  "openapi.ai.memory.c4991a8ae10596bd": { "other": "更新 AI 记忆响应。" },
-  "openapi.bi.023852abcd1d1465": { "other": "失败问数记录ID" },
-  "openapi.bi.04f49c10aa9a569a": { "other": "重试智能问数请求。" },
+  "openapi.ai.memory.986ac62955b92e6b": {
+    "other": "重新投递一条已进入死信状态的 AI 记忆提取任务。"
+  },
+  "openapi.ai.memory.9dcb917a6e4402b7": {
+    "other": "查询单条 AI 记忆。"
+  },
+  "openapi.ai.memory.62b7c727c9d5e064": {
+    "other": "更新已确认的 AI 记忆。"
+  },
+  "openapi.ai.memory.6c826ad1516f3208": {
+    "other": "删除单条 AI 记忆。"
+  },
+  "openapi.ai.memory.a7248efac3ffce24": {
+    "other": "确认或拒绝候选记忆。"
+  },
+  "openapi.ai.memory.7b368903acc82e29": {
+    "other": "分页查询单条记忆的审计记录。"
+  },
+  "openapi.ai.memory.1b67e849502fd855": {
+    "other": "记忆类型：枚举【AiMemoryType】"
+  },
+  "openapi.ai.memory.eff6a95ce8d3dad9": {
+    "other": "稳定语义键"
+  },
+  "openapi.ai.memory.8b447f5b3943b42b": {
+    "other": "结构化记忆内容JSON"
+  },
+  "openapi.ai.memory.6f4c2072ab0387ef": {
+    "other": "面向用户展示的内容"
+  },
+  "openapi.ai.memory.555d4947dfba579e": {
+    "other": "重要程度，0至100"
+  },
+  "openapi.ai.memory.3bf7933ba0bbe1d4": {
+    "other": "被替换的旧记忆ID"
+  },
+  "openapi.ai.memory.92c3f51ddae90f29": {
+    "other": "AI 记忆。"
+  },
+  "openapi.ai.memory.3e644f2795b06249": {
+    "other": "审计动作：枚举【AiMemoryAuditAction】"
+  },
+  "openapi.ai.memory.64229e1aa73c1ed9": {
+    "other": "操作者类型：枚举【AiMemoryActorType】"
+  },
+  "openapi.ai.memory.4c9beb87c227bfcc": {
+    "other": "操作者ID"
+  },
+  "openapi.ai.memory.b6782909323f4a26": {
+    "other": "AI 记忆审计记录。"
+  },
+  "openapi.ai.memory.5ffb6903a54e53e0": {
+    "other": "下一次尝试时间"
+  },
+  "openapi.ai.memory.a753051072becbfb": {
+    "other": "租约截止时间"
+  },
+  "openapi.ai.memory.53babe1f11bf27f6": {
+    "other": "最近一次错误"
+  },
+  "openapi.ai.memory.a2600e7e2486ed69": {
+    "other": "AI 记忆提取任务。"
+  },
+  "openapi.ai.memory.8c60d20fad52c154": {
+    "other": "清空原因"
+  },
+  "openapi.ai.memory.2af8b917107083ec": {
+    "other": "清空 AI 记忆请求。"
+  },
+  "openapi.ai.memory.282762d61923ba5b": {
+    "other": "清空数量"
+  },
+  "openapi.ai.memory.a17ca803bcadbc84": {
+    "other": "清空 AI 记忆响应。"
+  },
+  "openapi.ai.memory.1699613bf082a9be": {
+    "other": "创建 AI 记忆请求。"
+  },
+  "openapi.ai.memory.1e59c3d324de5500": {
+    "other": "创建 AI 记忆响应。"
+  },
+  "openapi.ai.memory.ebb732dda00b69ee": {
+    "other": "AI 记忆候选决策请求。"
+  },
+  "openapi.ai.memory.774bb4bf9cb512a9": {
+    "other": "AI 记忆候选决策响应。"
+  },
+  "openapi.ai.memory.cf55a6f8dee67126": {
+    "other": "删除 AI 记忆响应。"
+  },
+  "openapi.ai.memory.1e8c94549b492d75": {
+    "other": "查询单条 AI 记忆响应。"
+  },
+  "openapi.ai.memory.0d07122292942d02": {
+    "other": "AI 记忆审计分页查询响应。"
+  },
+  "openapi.ai.memory.58a4265e3271258b": {
+    "other": "AI 记忆提取任务分页查询响应。"
+  },
+  "openapi.ai.memory.ca8af524ba6268cd": {
+    "other": "记忆列表"
+  },
+  "openapi.ai.memory.1d76a3e0ffb79a8a": {
+    "other": "AI 记忆分页查询响应。"
+  },
+  "openapi.ai.memory.b2ea811a4a356fde": {
+    "other": "AI 记忆提取任务重试请求。"
+  },
+  "openapi.ai.memory.3e2b24f42f280e3a": {
+    "other": "AI 记忆提取任务重试响应。"
+  },
+  "openapi.ai.memory.55c8a2b6637d3415": {
+    "other": "更新 AI 记忆请求。"
+  },
+  "openapi.ai.memory.c4991a8ae10596bd": {
+    "other": "更新 AI 记忆响应。"
+  },
+  "openapi.bi.023852abcd1d1465": {
+    "other": "失败问数记录ID"
+  },
+  "openapi.bi.04f49c10aa9a569a": {
+    "other": "重试智能问数请求。"
+  },
   "openapi.admin.service.ai_memory": {
     "other": "Base AI 助手长期记忆服务。"
   },
@@ -8904,5 +8989,275 @@
   },
   "legacy.error.4047642ce397849b": {
     "other": "报告补充只能引用有效且不重复的章节并提供定性建议"
+  },
+  "base.oauth.set_wechat_password.code.required": {
+    "other": "微信登录授权码不能为空"
+  },
+  "base.oauth.set_wechat_password.user_code.length": {
+    "other": "用户编号应为 1 至 30 个字符"
+  },
+  "base.oauth.set_wechat_password.user_name.length": {
+    "other": "用户账号不能为空且不超过50个字符"
+  },
+  "legacy.error.00bc5ec8046f5d3b": {
+    "other": "申请密码重置失败"
+  },
+  "legacy.error.019fafcde8a7b53e": {
+    "other": "请联系管理员重置密码"
+  },
+  "legacy.error.057448bf4eeb2e88": {
+    "other": "密码重置链接已失效"
+  },
+  "legacy.error.05bc9fb56543f077": {
+    "other": "请在微信小程序首次设置密码"
+  },
+  "legacy.error.1701251f05082122": {
+    "other": "请求过于频繁，请稍后再试"
+  },
+  "legacy.error.19a674f25eb338c3": {
+    "other": "当前配置不允许修改用户名"
+  },
+  "legacy.error.1a10fe633cb5acae": {
+    "other": "登录账号长度应为 1 至 128 个字符"
+  },
+  "legacy.error.24c7d37450172225": {
+    "other": "该邮箱已被使用"
+  },
+  "legacy.error.3a65175b8b17f536": {
+    "other": "无法生成唯一的用户编号"
+  },
+  "legacy.error.3d5663b9c2add77e": {
+    "other": "用户编号不能为空或包含首尾空格"
+  },
+  "legacy.error.42a70b272870aac6": {
+    "other": "登录账号或密码错误"
+  },
+  "legacy.error.4575560311f16b3f": {
+    "other": "同一租户下用户账号已存在"
+  },
+  "legacy.error.4a0a42ddf2f8bf7c": {
+    "other": "账号正在更新，请稍后重试"
+  },
+  "legacy.error.65c63db1d367c719": {
+    "other": "小程序仅支持首次设置密码"
+  },
+  "legacy.error.6772a886b32de556": {
+    "other": "校验密码重置链接失败"
+  },
+  "legacy.error.67bcfe91081f94a5": {
+    "other": "当前配置不允许修改用户编号"
+  },
+  "legacy.error.777f1a0390d275fa": {
+    "other": "查询微信绑定失败"
+  },
+  "legacy.error.799c226aa8f6aa30": {
+    "other": "多因素认证校验失败"
+  },
+  "legacy.error.803e3009816811b3": {
+    "other": "请使用当前账号绑定的微信设置密码"
+  },
+  "legacy.error.83f66cf8974aad26": {
+    "other": "账号资料已变更，请刷新后重试"
+  },
+  "legacy.error.8a45ba256694ad37": {
+    "other": "用户账号不能包含首尾空格"
+  },
+  "legacy.error.9a00669c9fafaba2": {
+    "other": "当前账号无法首次设置密码，请刷新后重试"
+  },
+  "legacy.error.a9ff80529c885c24": {
+    "other": "读取密码找回配置失败"
+  },
+  "legacy.error.ac3f25a73d161e38": {
+    "other": "用户编号应为 1 至 30 个字符"
+  },
+  "legacy.error.af7d8e74b13129fc": {
+    "other": "该手机号已被使用"
+  },
+  "legacy.error.b5f353be3dfbd06a": {
+    "other": "查询登录账号失败"
+  },
+  "legacy.error.bda26a4c87aca6c0": {
+    "other": "设置密码失败"
+  },
+  "legacy.error.ed7506c5fbadde6a": {
+    "other": "请填写租户编码和用户名"
+  },
+  "legacy.error.ce6a977914fe1057": {
+    "other": "同一租户下用户账号、编号或联系方式已存在"
+  },
+  "legacy.error.cf75a682085f323e": {
+    "other": "微信登录授权码不能为空"
+  },
+  "legacy.error.e9659bd10cbb0988": {
+    "other": "邮件发送渠道不可用"
+  },
+  "legacy.error.f2a3913f6de60053": {
+    "other": "请输入正确的手机号"
+  },
+  "legacy.error.f63190e9a49fbee9": {
+    "other": "同一租户下用户编号已存在"
+  },
+  "legacy.error.f8650c77c9c111ac": {
+    "other": "该用户编号已被使用"
+  },
+  "legacy.error.f941bc85446d893e": {
+    "other": "请输入正确的邮箱"
+  },
+  "legacy.error.fe547a7aa710217e": {
+    "other": "应用端请使用用户编号登录"
+  },
+  "openapi.account_recovery.0476e6ce5c5503cb": {
+    "other": "应用端密码找回服务。"
+  },
+  "openapi.account_recovery.0b1be58f0a5768f4": {
+    "other": "本次自动注册生成的用户编号，用于首次设置"
+  },
+  "openapi.account_recovery.186f3e34e9981554": {
+    "other": "密码重置提交参数。"
+  },
+  "openapi.account_recovery.1ee1ec5b9b2a6db6": {
+    "other": "管理端密码登录。"
+  },
+  "openapi.account_recovery.23c3fe0bb59c81b7": {
+    "other": "核验微信绑定并首次设置应用端密码。"
+  },
+  "openapi.account_recovery.3954aa47aa38dcb8": {
+    "other": "查询当前端配置。"
+  },
+  "openapi.account_recovery.3af8847bbb8635ef": {
+    "other": "当前租户编码"
+  },
+  "openapi.account_recovery.3e4beab036b5cee2": {
+    "other": "当前端的密码找回开关。"
+  },
+  "openapi.account_recovery.3f4d4864bcb1726f": {
+    "other": "当前移动端"
+  },
+  "openapi.account_recovery.4a6932a90e6f75c7": {
+    "other": "当前配置是否允许修改用户编号，只读"
+  },
+  "openapi.account_recovery.52517b6304de95d4": {
+    "other": "动态口令"
+  },
+  "openapi.account_recovery.57a7bbb073be91b0": {
+    "other": "多因素认证恢复码"
+  },
+  "openapi.account_recovery.5ad0a8bc3862a968": {
+    "other": "是否支持邮箱找回"
+  },
+  "openapi.account_recovery.5d6273c442004a2a": {
+    "other": "新取得的微信登录授权码"
+  },
+  "openapi.account_recovery.5e90fe51b26ff958": {
+    "other": "登录标识，应用端填写用户编号"
+  },
+  "openapi.account_recovery.5fd08a2db686b543": {
+    "other": "重置密码时所需的认证信息。"
+  },
+  "openapi.account_recovery.687095aa0d386902": {
+    "other": "当前用户编号"
+  },
+  "openapi.account_recovery.username": {
+    "other": "用户名"
+  },
+  "openapi.account_recovery.user_code_readonly": {
+    "other": "用户编号，只读"
+  },
+  "openapi.account_recovery.6c3d5a22a9df7c73": {
+    "other": "首次设置微信小程序用户密码请求。"
+  },
+  "openapi.account_recovery.6f52dc378a6995ff": {
+    "other": "提交新密码。"
+  },
+  "openapi.account_recovery.74848008d3f5cb98": {
+    "other": "是否已设置 H5 登录密码，只读"
+  },
+  "openapi.account_recovery.8a2a94931908e876": {
+    "other": "是否已绑定微信小程序，只读"
+  },
+  "openapi.account_recovery.936516ac9fc7d518": {
+    "other": "密码重置凭据。"
+  },
+  "openapi.account_recovery.9cd3f78658318eb9": {
+    "other": "获取当前端的密码找回方式。"
+  },
+  "openapi.account_recovery.9f293fc7d7158ac1": {
+    "other": "当前多因素认证方式，空值不要求验证"
+  },
+  "openapi.account_recovery.a0482a6335f438c8": {
+    "other": "账号标识"
+  },
+  "openapi.account_recovery.a114cfb687e67c69": {
+    "other": "当前密码"
+  },
+  "openapi.account_recovery.b0ff75bb45c91fd2": {
+    "other": "密码找回申请。"
+  },
+  "openapi.account_recovery.b3d7a7e404fae4c8": {
+    "other": "当前配置是否允许修改用户名，只读"
+  },
+  "openapi.account_recovery.b728a84e73fc54bb": {
+    "other": "申请发送密码重置邮件。"
+  },
+  "openapi.account_recovery.b79a1189b7c90e13": {
+    "other": "需保存的新用户名，未传时保持原值"
+  },
+  "openapi.account_recovery.bf63eb9c67a01165": {
+    "other": "一次性重置凭据"
+  },
+  "openapi.account_recovery.c724cedb86ae866c": {
+    "other": "需保存的新用户编号，未传时保持原值"
+  },
+  "openapi.account_recovery.cf823bb03b765ea7": {
+    "other": "查看重置链接的状态。"
+  },
+  "openapi.account_recovery.d6761ed563bf2de6": {
+    "other": "用户编号，沿用 user_name 请求字段"
+  },
+  "openapi.account_recovery.d6d962a7505e164d": {
+    "other": "密码重置后的登录信息。"
+  },
+  "openapi.account_recovery.dd51a63bbeb0a8bf": {
+    "other": "移动端标识"
+  },
+  "openapi.account_recovery.dd729fc99732599a": {
+    "other": "用于登录的用户编号，只读"
+  },
+  "openapi.account_recovery.e0ee8515092ee410": {
+    "other": "查找方式"
+  },
+  "openapi.account_recovery.e3225d6b39c54881": {
+    "other": "管理端登录标识类型"
+  },
+  "openapi.account_recovery.fc143e41d5764348": {
+    "other": "本次自动注册生成的用户名，用于首次设置"
+  },
+  "openapi.account_recovery.fc2155a9b387abc6": {
+    "other": "发起找回的移动端"
+  },
+  "openapi.account_recovery.fcdda479bfc719f0": {
+    "other": "应用端使用用户编号登录。"
+  },
+  "system.app.auth.profile.phone.format": {
+    "other": "请输入正确的手机号"
+  },
+  "system.app.auth.profile.user_code.length": {
+    "other": "用户编号应为 1 至 30 个字符"
+  },
+  "legacy.error.d90793c4f8a3a8eb": {
+    "other": "密码重置邮件链接不可用"
+  },
+  "legacy.error.a23c0c16358a8c48": {
+    "other": "同一租户下用户账号或用户编号已存在"
+  },
+  "legacy.error.bcc88d933623757d": {
+    "other": "锁定用户所属租户失败"
+  },
+  "legacy.error.969ddcac41f67b4a": {
+    "other": "检查用户资料是否重复失败"
+  },
+  "legacy.error.70151d6cd96aaf49": {
+    "other": "该证件号已被使用"
   }
 }

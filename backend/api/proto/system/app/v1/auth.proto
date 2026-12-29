@@ -39,13 +39,13 @@ message GetUserProfileRequest {}
 
 // 用户资料表单
 message UserProfileForm {
-  string user_name = 1 [(gnostic.openapi.v3.property) = {description: "用户账号"}]; // 用户账号
+  string user_name = 1 [(gnostic.openapi.v3.property) = {description: "用户名"}]; // 用户名
 
   string nick_name = 2 [(gnostic.openapi.v3.property) = {description: "用户昵称"}]; // 用户昵称
 
   int32 gender = 3 [(gnostic.openapi.v3.property) = {description: "性别"}]; // 性别
 
-  string phone = 4 [(gnostic.openapi.v3.property) = {description: "手机号"}]; // 手机号
+  optional string phone = 4 [(gnostic.openapi.v3.property) = {description: "手机号"}, (buf.validate.field).cel = {id: "system.app.auth.profile.phone.format" message: "请输入正确的手机号" expression: "this.size() == 0 || this.matches('^\\\\+?[0-9]{6,19}$')"}]; // 手机号
 
   string email = 6 [(gnostic.openapi.v3.property) = {description: "邮箱"}, (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE, (buf.validate.field).string.email = true, (buf.validate.field).cel = {id: "system.app.auth.profile.email.max_length" message: "邮箱不能超过 128 个字符" expression: "this.size() <= 128"}]; // 邮箱
 
@@ -54,6 +54,17 @@ message UserProfileForm {
   string id_code = 8 [(gnostic.openapi.v3.property) = {description: "证件号"}, (buf.validate.field).cel = {id: "system.app.auth.profile.id_code.format" message: "请输入正确的证件号" expression: "this.size() == 0 || this.matches('^[A-Za-z0-9][A-Za-z0-9-]{0,63}$')"}]; // 证件号
 
   string avatar = 5 [(gnostic.openapi.v3.property) = {description: "头像"}]; // 头像
+
+  optional string user_code = 9 [(gnostic.openapi.v3.property) = {description: "用户编号，只读"}]; // 用户编号，只读
+
+  optional bool user_name_editable = 10 [(gnostic.openapi.v3.property) = {description: "当前配置是否允许修改用户名，只读"}]; // 当前配置是否允许修改用户名，只读
+
+  optional bool h5_password_set = 11 [(gnostic.openapi.v3.property) = {description: "是否已设置 H5 登录密码，只读"}]; // 是否已设置 H5 登录密码，只读
+
+  optional bool wechat_mini_bound = 12 [(gnostic.openapi.v3.property) = {description: "是否已绑定微信小程序，只读"}]; // 是否已绑定微信小程序，只读
+
+  reserved 13, 14;
+  reserved "recovery_email_available", "recovery_email_verified";
 }
 
 // 更新用户资料请求参数

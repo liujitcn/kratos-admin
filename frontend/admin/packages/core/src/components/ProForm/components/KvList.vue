@@ -1,11 +1,11 @@
 <template>
-  <div class="kv-list">
+  <div class="kv-list" :class="{ 'kv-list--fixed-keys': fixedKeys }">
     <div v-for="(item, index) in modelValue" :key="index" class="kv-list__item">
       <el-input v-model="item.key" v-bind="resolvedKeyInputProps" />
       <el-input v-model="item.value" v-bind="resolvedValueInputProps" />
-      <el-button :icon="Delete" circle type="danger" plain @click="handleRemove(index)" />
+      <el-button v-if="!fixedKeys" :icon="Delete" circle type="danger" plain @click="handleRemove(index)" />
     </div>
-    <el-button :icon="Plus" type="primary" plain v-bind="addButtonProps" @click="handleAdd">
+    <el-button v-if="!fixedKeys" :icon="Plus" type="primary" plain v-bind="addButtonProps" @click="handleAdd">
       {{ addText || t("common.action.create") }}
     </el-button>
   </div>
@@ -43,6 +43,7 @@ const props = withDefaults(defineProps<KvListProps>(), {
 
 const resolvedKeyInputProps = computed(() => ({ placeholder: t("common.field.parameter_name"), ...props.keyInputProps }));
 const resolvedValueInputProps = computed(() => ({ placeholder: t("common.field.parameter_value"), ...props.valueInputProps }));
+const fixedKeys = computed(() => props.keyInputProps.disabled === true);
 
 const emit = defineEmits<{
   "update:modelValue": [value: KvItem[]];
@@ -77,5 +78,9 @@ function handleRemove(index: number) {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
+}
+
+.kv-list--fixed-keys .kv-list__item {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 </style>

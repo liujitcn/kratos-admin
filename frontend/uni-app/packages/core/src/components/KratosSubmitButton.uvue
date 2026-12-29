@@ -1,0 +1,44 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import type { KratosSubmitButtonProps } from '../types/submit-button'
+
+defineOptions({ name: 'KratosSubmitButton', options: { virtualHost: true } })
+const props = withDefaults(defineProps<KratosSubmitButtonProps>(), {
+  buttonClass: 'k-save',
+})
+const pending = ref(false)
+
+/** 点击和键盘确认共用提交状态，任务结束后恢复按钮。 */
+async function submit() {
+  if (props.disabled || pending.value) return
+  pending.value = true
+  try {
+    await props.onSubmit()
+  } finally {
+    pending.value = false
+  }
+}
+
+defineExpose({ submit })
+</script>
+
+<template>
+  <button
+    class="kratos-submit-button"
+    :class="buttonClass"
+    :disabled="disabled || pending"
+    @tap="submit"
+  >
+    <slot />
+  </button>
+</template>
+
+<style scoped lang="scss">
+.kratos-submit-button[disabled] {
+  color: var(--kratos-submit-color, var(--kratos-color-on-primary));
+  opacity: 0.8;
+  /* #ifdef H5 */
+  cursor: not-allowed;
+  /* #endif */
+}
+</style>

@@ -122,6 +122,14 @@ func (x *UserProfileForm) Redact() {
 	// Safe field: IdCode
 
 	// Safe field: Avatar
+
+	// Safe field: UserCode
+
+	// Safe field: UserNameEditable
+
+	// Safe field: H5PasswordSet
+
+	// Safe field: WechatMiniBound
 }
 
 // Ensure UpdateUserProfileRequest implements the Redactor interface at compile time.

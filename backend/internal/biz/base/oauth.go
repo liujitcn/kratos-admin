@@ -12,10 +12,14 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/dto"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/loginaudit"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/loginpolicy"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/password"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/sessionregistry"
 	_const "github.com/liujitcn/kratos-admin/backend/internal/const"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
@@ -26,11 +30,14 @@ import (
 
 	kratosErrors "github.com/go-kratos/kratos/v3/errors"
 	kratosHTTP "github.com/go-kratos/kratos/v3/transport/http"
+	"github.com/liujitcn/go-utils/crypto"
 	"github.com/liujitcn/go-utils/id"
 	"github.com/liujitcn/gorm-kit/repository"
 	"github.com/liujitcn/kratos-kit/oauth"
 	"github.com/liujitcn/kratos-kit/oauth/provider"
 	"google.golang.org/protobuf/types/known/structpb"
+	"gorm.io/gen"
+	"gorm.io/gen/field"
 	"gorm.io/gorm"
 )
 
@@ -290,7 +297,7 @@ func (c *OauthCase) CreateOauthSession(ctx context.Context, req *basev1.CreateOa
 	var err error
 	autoRegister := false
 	if !req.GetExistingAccountOnly() {
-		autoRegister, err = c.oauthAutoRegisterEnabled(ctx)
+		autoRegister, err = c.configCase.OauthAutoRegisterEnabled(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -322,20 +329,6 @@ func (c *OauthCase) CreateOauthSession(ctx context.Context, req *basev1.CreateOa
 		return nil, err
 	}
 	return wechatMiniSessionResponse(loginRes), nil
-}
-
-// oauthAutoRegisterEnabled 读取微信未绑定时是否允许自动注册。
-func (c *OauthCase) oauthAutoRegisterEnabled(ctx context.Context) (bool, error) {
-	config, err := c.configCase.GetConfig(ctx, &basev1.GetConfigRequest{Site: basev1.BaseConfigSite_BASE_CONFIG_SITE_APP})
-	if err != nil {
-		return false, errorsx.Internal("读取微信登录配置失败").WithCause(err)
-	}
-	for _, item := range config.GetConfigs() {
-		if item.GetKey() == _const.BASE_CONFIG_KEY_OAUTH_AUTO_REGISTER {
-			return strings.EqualFold(item.GetValue(), "true"), nil
-		}
-	}
-	return false, nil
 }
 
 // BindOauthSession 校验已有账号并绑定微信小程序账号后创建登录会话。
@@ -387,6 +380,74 @@ func (c *OauthCase) BindOauthSession(ctx context.Context, req *basev1.BindOauthS
 		return nil, err
 	}
 	return wechatMiniSessionResponse(loginRes), nil
+}
+
+// SetWechatMiniPassword 仅允许小程序会话重新核对微信绑定后设置第一个密码。
+func (c *OauthCase) SetWechatMiniPassword(ctx context.Context, req *basev1.SetWechatMiniPasswordRequest) error {
+	if !sessionregistry.IsWechatMini(ctx) {
+		return errorsx.PermissionDenied("请在微信小程序首次设置密码")
+	}
+	authInfo, err := c.GetAuthInfo(ctx)
+	if err != nil {
+		return err
+	}
+	var openID string
+	openID, err = c.getWechatMiniOpenID(ctx, req.GetCode())
+	if err != nil {
+		return err
+	}
+	var user *models.BaseUser
+	user, err = c.findWechatMiniUserByOpenID(ctx, openID)
+	if err != nil {
+		return err
+	}
+	if user.ID != authInfo.UserId || user.TenantID != authInfo.TenantId || user.Status != coreconst.STATUS_STATUS_ENABLE {
+		return errorsx.PermissionDenied("请使用当前账号绑定的微信设置密码")
+	}
+	var config loginpolicy.PasswordConfig
+	config, err = loginpolicy.LoadPasswordConfig(c.Cache, user.TenantID, user.ID)
+	if err != nil {
+		return errorsx.Internal("读取密码策略失败").WithCause(err)
+	}
+	newPassword := req.GetPassword().GetText()
+	if err = password.ValidateComplexity(newPassword, config); err != nil {
+		return errorsx.InvalidArgument("密码长度或复杂度不符合安全策略").WithCause(err)
+	}
+	if user.UserCode == "" && utf8.RuneCountInString(user.UserName) > 30 {
+		return errorsx.InvalidArgument("用户编号应为 1 至 30 个字符")
+	}
+	var hash string
+	hash, err = crypto.Encrypt(newPassword)
+	if err != nil {
+		return errorsx.Internal("设置密码失败").WithCause(err)
+	}
+	return c.writeFirstWechatPassword(ctx, user, hash)
+}
+
+// writeFirstWechatPassword 一次性写入密码，只填补空的用户编号。
+func (c *OauthCase) writeFirstWechatPassword(ctx context.Context, user *models.BaseUser, hash string) error {
+	query := c.baseUserCase.Query(ctx).BaseUser
+	updates := []field.AssignExpr{
+		query.Password.Value(hash), query.PasswordChangedAt.Value(time.Now()),
+		query.MustChangePassword.Value(_const.BASE_USER_PASSWORD_CHANGE_STATUS_NOT_REQUIRED),
+	}
+	conditions := []gen.Condition{query.ID.Eq(user.ID), query.TenantID.Eq(user.TenantID),
+		query.Status.Eq(coreconst.STATUS_STATUS_ENABLE), field.Or(query.Password.Eq(""), query.Password.IsNull())}
+	if user.UserCode == "" {
+		conditions = append(conditions, query.UserName.Eq(user.UserName), field.Or(query.UserCode.Eq(""), query.UserCode.IsNull()))
+		updates = append(updates, query.UserCode.Value(user.UserName))
+	}
+	result, err := query.WithContext(ctx).Where(conditions...).UpdateSimple(updates...)
+	if err != nil {
+		if errorsx.IsDuplicateKey(err) {
+			return UserIdentityConflict(err)
+		}
+		return errorsx.Internal("设置密码失败").WithCause(err)
+	}
+	if result.RowsAffected != 1 {
+		return errorsx.Conflict("当前账号无法首次设置密码，请刷新后重试")
+	}
+	return nil
 }
 
 // HandleOauthCallback 校验一次性授权状态并回跳原登录页。
@@ -545,7 +606,7 @@ func (c *OauthCase) findWechatMiniUserByOpenID(ctx context.Context, openID strin
 	return user, nil
 }
 
-// createWechatMiniUser 按默认角色和部门自动创建微信小程序用户。
+// createWechatMiniUser 自动创建微信小程序用户，并以本人身份记录创建和初始更新。
 func (c *OauthCase) createWechatMiniUser(ctx context.Context, openID string) (*models.BaseUser, error) {
 	defaultRole, err := c.baseRoleCase.FindDefaultUser(ctx)
 	if err != nil {
@@ -576,24 +637,35 @@ func (c *OauthCase) createWechatMiniUser(ctx context.Context, openID string) (*m
 		MustChangePassword: _const.BASE_USER_PASSWORD_CHANGE_STATUS_NOT_REQUIRED,
 		Gender:             _const.BASE_USER_GENDER_SECRET,
 		Status:             coreconst.STATUS_STATUS_ENABLE,
-		Remark:             "自动注册用户",
 		CreatedAt:          now,
 	}
-	err = c.tx.Transaction(ctx, func(txCtx context.Context) error {
-		err = c.baseUserCase.Create(txCtx, user)
-		if err != nil {
-			return errorsx.Internal("微信登录失败").WithCause(err)
+	for range 3 {
+		err = c.tx.Transaction(ctx, func(txCtx context.Context) error {
+			if err = c.baseUserCase.Create(txCtx, user); err != nil {
+				return err
+			}
+			// 用户主键由数据库生成，创建后在同一事务内回填审计字段。
+			query := c.baseUserCase.Query(txCtx).BaseUser
+			_, err = query.WithContext(txCtx).
+				Where(query.ID.Eq(user.ID), query.TenantID.Eq(user.TenantID)).
+				UpdateColumnSimple(query.CreatedBy.Value(user.ID), query.UpdatedBy.Value(user.ID))
+			if err != nil {
+				return err
+			}
+			return c.baseThirdAccountCase.CreateBinding(txCtx, user.TenantID, user.ID, string(oauth.WechatMini), openID)
+		})
+		if err == nil {
+			return user, nil
 		}
-		err = c.baseThirdAccountCase.CreateBinding(txCtx, user.TenantID, user.ID, string(oauth.WechatMini), openID)
-		if err != nil {
-			return errorsx.Internal("微信登录失败").WithCause(err)
+		if !errorsx.IsDuplicateKey(err) {
+			return nil, errorsx.WrapInternal(err, "微信登录失败")
 		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
+		userCode = id.NewXID()
+		user.ID = 0
+		user.UserName = userCode
+		user.UserCode = userCode
 	}
-	return user, nil
+	return nil, errorsx.Internal("无法生成唯一的用户编号").WithCause(err)
 }
 
 // getWechatMiniOpenID 使用授权码获取微信小程序唯一标识。

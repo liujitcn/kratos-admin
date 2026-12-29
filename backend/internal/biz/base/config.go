@@ -7,9 +7,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/liujitcn/kratos-core/biz"
 	coreconst "github.com/liujitcn/kratos-core/const"
+	"github.com/liujitcn/kratos-core/errorsx"
 	"github.com/liujitcn/kratos-kit/auth/authn/engine"
 	authdata "github.com/liujitcn/kratos-kit/auth/data"
 	"github.com/liujitcn/kratos-kit/database/gorm"
@@ -17,6 +19,8 @@ import (
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
 	adminv1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/system/admin/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/ai"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/runtimeconfig"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/username"
 	_const "github.com/liujitcn/kratos-admin/backend/internal/const"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
@@ -49,6 +53,39 @@ func NewConfigCase(baseCase *biz.BaseCase, baseConfigRepo *data.BaseConfigReposi
 		tenantRepo:           tenantRepo,
 		translator:           translator,
 	}
+}
+
+// OauthAutoRegisterEnabled 返回移动端微信自动注册配置。
+func (c *ConfigCase) OauthAutoRegisterEnabled(ctx context.Context) (bool, error) {
+	config, err := c.GetConfig(ctx, &basev1.GetConfigRequest{Site: basev1.BaseConfigSite_BASE_CONFIG_SITE_APP})
+	if err != nil {
+		return false, errorsx.Internal("读取微信登录配置失败").WithCause(err)
+	}
+	for _, item := range config.GetConfigs() {
+		if item.GetKey() == _const.BASE_CONFIG_KEY_OAUTH_AUTO_REGISTER {
+			return strings.EqualFold(item.GetValue(), "true"), nil
+		}
+	}
+	return false, nil
+}
+
+// ValidateProfileUserName 根据系统保留用户名配置校验移动端个人资料的用户名。
+func (c *ConfigCase) ValidateProfileUserName(ctx context.Context, name string) error {
+	if strings.TrimSpace(name) != name {
+		return errorsx.InvalidArgument("用户账号不能包含首尾空格")
+	}
+	query := c.Query(ctx).BaseConfig
+	config, err := c.Find(ctx, repository.Where(query.Site.Eq(_const.BASE_CONFIG_SITE_SYSTEM),
+		query.Key.Eq(runtimeconfig.SecurityIdentityKey), query.Status.Eq(coreconst.STATUS_STATUS_ENABLE)))
+	if err != nil {
+		return errorsx.Internal("读取系统保留用户名配置失败").WithCause(err)
+	}
+	var reserved string
+	reserved, err = username.ReservedList(config.Value)
+	if err != nil {
+		return err
+	}
+	return username.Validate(name, reserved)
 }
 
 // GetConfig 仅查询指定站点的启用运行时配置，管理端和移动端的协议正文独立下发。

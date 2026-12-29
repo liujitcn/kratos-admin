@@ -123,6 +123,17 @@ func (s *redactedOauthServiceServer) BindOauthSession(ctx context.Context, in *B
 	return res, err
 }
 
+// SetWechatMiniPassword is the redacted wrapper for the actual OauthServiceServer.SetWechatMiniPassword method
+// Unary RPC
+func (s *redactedOauthServiceServer) SetWechatMiniPassword(ctx context.Context, in *SetWechatMiniPasswordRequest) (*emptypb.Empty, error) {
+	res, err := s.srv.SetWechatMiniPassword(ctx, in)
+	if !s.bypass.CheckInternal(ctx) {
+		// Apply redaction to the response
+		redact.ApplyWith(redact.WithDirection(redact.WithOperation(ctx, "/base.v1.OauthService/SetWechatMiniPassword"), redact.DirectionResponse), nil, res)
+	}
+	return res, err
+}
+
 // HandleOauthCallback is the redacted wrapper for the actual OauthServiceServer.HandleOauthCallback method
 // Unary RPC
 func (s *redactedOauthServiceServer) HandleOauthCallback(ctx context.Context, in *HandleOauthCallbackRequest) (*HandleOauthCallbackResponse, error) {
@@ -335,6 +346,20 @@ func (x *CreateOauthSessionResponse) Redact() {
 	// Safe field: MfaWebauthnOptionsJson
 
 	// Safe field: MfaRememberDays
+}
+
+// Ensure SetWechatMiniPasswordRequest implements the Redactor interface at compile time.
+var _ redact.Redactor = (*SetWechatMiniPasswordRequest)(nil)
+
+// Redact method implementation for SetWechatMiniPasswordRequest
+func (x *SetWechatMiniPasswordRequest) Redact() {
+	if x == nil {
+		return
+	}
+
+	// Safe field: Code
+
+	// Safe field: Password
 }
 
 // Ensure HandleOauthCallbackRequest implements the Redactor interface at compile time.

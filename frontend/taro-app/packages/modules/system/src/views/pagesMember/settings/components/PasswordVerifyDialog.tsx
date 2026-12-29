@@ -1,6 +1,6 @@
 import { Button, Input, Text, View } from '@tarojs/components'
-import { useEffect, useState } from 'react'
-import { useI18n } from '@liujitcn/kratos-taro-app-core'
+import { useEffect, useRef, useState } from 'react'
+import { KratosSubmitButton, type KratosSubmitButtonRef, useI18n } from '@liujitcn/kratos-taro-app-core'
 import MfaRecoveryCodesDialog from '@liujitcn/kratos-taro-app-core/components/MfaRecoveryCodesDialog'
 import MfaSetupPanel from '@liujitcn/kratos-taro-app-core/components/MfaSetupPanel'
 import { defMfaService } from '@liujitcn/kratos-taro-app-core/api/base/v1/mfa'
@@ -39,6 +39,7 @@ export default function PasswordVerifyDialog({
   onClose,
 }: PasswordVerifyDialogProps) {
   const { t } = useI18n()
+  const confirmButton = useRef<KratosSubmitButtonRef>(null)
   const [setupDialogOpen, setSetupDialogOpen] = useState(false)
   const [recoveryDialogOpen, setRecoveryDialogOpen] = useState(false)
   const [disableDialogOpen, setDisableDialogOpen] = useState(false)
@@ -226,7 +227,7 @@ export default function PasswordVerifyDialog({
                       setSetupPasswordInput(event.detail.value)
                       setErrorMessage('')
                     }}
-                    onConfirm={() => void handleSetupAction()}
+                    onConfirm={() => void confirmButton.current?.submit()}
                   />
                 </>
               ) : (
@@ -240,7 +241,7 @@ export default function PasswordVerifyDialog({
                       value={setupCode}
                       placeholder={t('core.login.mfa_code')}
                       onInput={(event) => setSetupCode(event.detail.value)}
-                      onConfirm={() => void handleSetupAction()}
+                      onConfirm={() => void confirmButton.current?.submit()}
                     />
                   ) : null}
                 </>
@@ -250,22 +251,23 @@ export default function PasswordVerifyDialog({
             <View className='mfa-bind-dialog__footer'>
               <Button
                 className='mfa-bind-dialog__button mfa-bind-dialog__button--cancel'
-                disabled={loading}
+                disabled={loading || undefined}
                 onClick={closeDialog}
               >
                 {t('common.action.cancel')}
               </Button>
-              <Button
+              <KratosSubmitButton
+                ref={confirmButton}
                 className='mfa-bind-dialog__button mfa-bind-dialog__button--confirm'
-                loading={loading}
-                onClick={() => void handleSetupAction()}
+                disabled={loading || undefined}
+                onSubmit={handleSetupAction}
               >
                 {!setupTicket
                   ? t('common.action.confirm')
                   : setupMethod === 'webauthn'
                   ? t('core.login.mfa_webauthn_action')
                   : t('common.action.confirm')}
-              </Button>
+              </KratosSubmitButton>
             </View>
           </View>
         </View>
@@ -293,7 +295,7 @@ export default function PasswordVerifyDialog({
                   setDisablePasswordInput(event.detail.value)
                   setErrorMessage('')
                 }}
-                onConfirm={() => void handleDisableConfirm()}
+                onConfirm={() => void confirmButton.current?.submit()}
               />
               {method !== 'webauthn' ? (
                 <Input
@@ -306,7 +308,7 @@ export default function PasswordVerifyDialog({
                     setDisableCode(event.detail.value)
                     setErrorMessage('')
                   }}
-                  onConfirm={() => void handleDisableConfirm()}
+                  onConfirm={() => void confirmButton.current?.submit()}
                 />
               ) : null}
               <Input
@@ -317,7 +319,7 @@ export default function PasswordVerifyDialog({
                   setDisableRecoveryCode(event.detail.value)
                   setErrorMessage('')
                 }}
-                onConfirm={() => void handleDisableConfirm()}
+                onConfirm={() => void confirmButton.current?.submit()}
               />
               {errorMessage ? (
                 <Text className='mfa-bind-dialog__error'>{errorMessage}</Text>
@@ -326,18 +328,19 @@ export default function PasswordVerifyDialog({
             <View className='mfa-bind-dialog__footer'>
               <Button
                 className='mfa-bind-dialog__button mfa-bind-dialog__button--cancel'
-                disabled={loading}
+                disabled={loading || undefined}
                 onClick={closeDialog}
               >
                 {t('common.action.cancel')}
               </Button>
-              <Button
+              <KratosSubmitButton
+                ref={confirmButton}
                 className='mfa-bind-dialog__button mfa-bind-dialog__button--confirm mfa-bind-dialog__button--danger'
-                loading={loading}
-                onClick={() => void handleDisableConfirm()}
+                disabled={loading || undefined}
+                onSubmit={handleDisableConfirm}
               >
                 {t('system.settings.mfa_disable_action')}
-              </Button>
+              </KratosSubmitButton>
             </View>
           </View>
         </View>

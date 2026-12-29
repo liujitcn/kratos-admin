@@ -19,6 +19,7 @@ var ProviderSet = wire.NewSet(
 	NewLanguageService,
 	NewFileService,
 	NewLoginService,
+	NewPasswordRecoveryService,
 	NewSecretCryptoService,
 	NewMfaService,
 	NewMcpService,

@@ -6,13 +6,17 @@ import (
 
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
 	adminv1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/system/admin/v1"
+	_const "github.com/liujitcn/kratos-admin/backend/internal/const"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
 	"github.com/liujitcn/kratos-core/biz"
+	coreconst "github.com/liujitcn/kratos-core/const"
 	"github.com/liujitcn/kratos-core/errorsx"
 
 	_string "github.com/liujitcn/go-utils/string"
 	"github.com/liujitcn/gorm-kit/repository"
+	authdata "github.com/liujitcn/kratos-kit/auth/data"
+	"github.com/liujitcn/kratos-kit/database/gorm"
 )
 
 // BaseMessageTemplateCase 管理消息 Provider 模板。
@@ -170,13 +174,25 @@ func (c *BaseMessageTemplateCase) DeleteBaseMessageTemplate(ctx context.Context,
 	})
 }
 
-// validateBinding 校验模板的分类与 Provider 绑定关系。
+// validateBinding 校验分类和 Provider 绑定，并限制密码重置邮件模板的编辑权限。
 func (c *BaseMessageTemplateCase) validateBinding(ctx context.Context, categoryID, providerID int64) error {
 	category, err := c.categoryRepo.FindByID(ctx, categoryID)
 	if err != nil {
 		return errorsx.ResourceNotFound("消息分类不存在").WithCause(err)
 	}
-	providerIDs, err := decodeMessageProviderIDs(category.ProviderID)
+	if category.Code == _const.MessageCategoryPasswordRecovery {
+		var authInfo *authdata.UserTokenPayload
+		authInfo, err = c.GetAuthInfo(ctx)
+		if err != nil {
+			return err
+		}
+		if authInfo.TenantCode != gorm.DefaultTenantCode ||
+			(authInfo.RoleCode != coreconst.BASE_ROLE_CODE_SUPER && authInfo.RoleCode != coreconst.BASE_ROLE_CODE_ADMIN) {
+			return errorsx.PermissionDenied("仅平台管理员可编辑密码重置邮件模板")
+		}
+	}
+	var providerIDs []int64
+	providerIDs, err = decodeMessageProviderIDs(category.ProviderID)
 	if err != nil {
 		return err
 	}

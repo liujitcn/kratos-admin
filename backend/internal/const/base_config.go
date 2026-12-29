@@ -12,6 +12,8 @@ const (
 	BASE_CONFIG_ADMIN_CACHE_PREFIX = "admin:config:site:"
 	// BASE_CONFIG_CACHE_EXPIRE 表示配置缓存的有效期。
 	BASE_CONFIG_CACHE_EXPIRE = 24 * time.Hour
+	// BASE_CONFIG_KEY_MAIN_TITLE 表示移动端登录页的主标题。
+	BASE_CONFIG_KEY_MAIN_TITLE = "mainTitle"
 	// BASE_CONFIG_KEY_OAUTH_AUTO_REGISTER 表示微信未绑定时是否自动注册用户。
 	BASE_CONFIG_KEY_OAUTH_AUTO_REGISTER = "oauthAutoRegister"
 	// BASE_CONFIG_KEY_SECURITY_MFA_POLICY 表示全局多因素认证策略。

@@ -9,12 +9,15 @@ import (
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/loginpolicy"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/password"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/sessionregistry"
 	_const "github.com/liujitcn/kratos-admin/backend/internal/const"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
 	"github.com/liujitcn/kratos-core/biz"
 	"github.com/liujitcn/kratos-core/errorsx"
+	"github.com/liujitcn/kratos-kit/auth/authn/engine"
 	authData "github.com/liujitcn/kratos-kit/auth/data"
+	"github.com/liujitcn/kratos-kit/database/gorm"
 )
 
 // AccountCase 处理当前用户账户安全业务。
@@ -37,24 +40,30 @@ func NewAccountCase(
 	}
 }
 
-// GetCurrentPasswordPolicy 获取当前用户生效的密码策略。
+// GetCurrentPasswordPolicy 按令牌中的用户和租户查询本人生效的密码策略。
 func (c *AccountCase) GetCurrentPasswordPolicy(ctx context.Context) (*basev1.CurrentPasswordPolicy, error) {
 	authInfo, err := c.GetAuthInfo(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	userQuery := c.baseUserRepo.Query(ctx).BaseUser
+	// 本人查询由用户和租户限定，无需按账号记录的创建人过滤。
+	selfAuthInfo := *authInfo
+	selfAuthInfo.DataScope = gorm.DataScopeAll
+	selfCtx := engine.ContextWithAuthClaims(ctx, selfAuthInfo.MakeAuthClaims())
+	query := c.baseUserRepo.Query(selfCtx).BaseUser
+	opts := []repository.QueryOption{
+		repository.Select(query.ID, query.TenantID),
+		repository.Where(query.ID.Eq(authInfo.UserId), query.TenantID.Eq(authInfo.TenantId)),
+	}
 	var baseUser *models.BaseUser
-	baseUser, err = c.baseUserRepo.Find(ctx,
-		repository.Select(userQuery.ID, userQuery.TenantID),
-		repository.Where(userQuery.ID.Eq(authInfo.UserId)),
-	)
+	baseUser, err = c.baseUserRepo.Find(selfCtx, opts...)
 	if err != nil {
 		return nil, errorsx.ResourceNotFound("用户不存在").WithCause(err)
 	}
 
-	config, err := loginpolicy.LoadPasswordConfig(c.Cache, baseUser.TenantID, baseUser.ID)
+	var config loginpolicy.PasswordConfig
+	config, err = loginpolicy.LoadPasswordConfig(c.Cache, baseUser.TenantID, baseUser.ID)
 	if err != nil {
 		return nil, errorsx.Internal("读取密码策略失败").WithCause(err)
 	}
@@ -68,6 +77,9 @@ func (c *AccountCase) GetCurrentPasswordPolicy(ctx context.Context) (*basev1.Cur
 
 // UpdateUserPassword 更新当前用户密码。
 func (c *AccountCase) UpdateUserPassword(ctx context.Context, req *basev1.UserPasswordForm) error {
+	if sessionregistry.IsWechatMini(ctx) {
+		return errorsx.PermissionDenied("小程序仅支持首次设置密码")
+	}
 	authInfo, err := c.GetAuthInfo(ctx)
 	if err != nil {
 		return err

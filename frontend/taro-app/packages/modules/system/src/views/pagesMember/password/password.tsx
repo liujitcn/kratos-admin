@@ -1,14 +1,18 @@
-import { Button, Input, Text, View } from '@tarojs/components'
+import { Text, View } from '@tarojs/components'
 import Taro, { useLoad } from '@tarojs/taro'
-import { useMemo, useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   useI18n,
   useThemeStore,
   useUserStore,
   KratosNavBar,
+  KratosSubmitButton,
+  type KratosSubmitButtonRef,
   navigateToLogin,
 } from '@liujitcn/kratos-taro-app-core'
+import { defOauthService } from '@liujitcn/kratos-taro-app-core/api/base/v1/oauth'
 import { defAccountService } from '@liujitcn/kratos-taro-app-core/api/base/v1/account'
+import KratosPasswordField from '@liujitcn/kratos-taro-app-core/components/KratosPasswordField'
 import {
   encryptWithPublicKey,
   fetchSecretPublicKey,
@@ -22,7 +26,7 @@ export default function ChangePasswordPage() {
   const themeStore = useThemeStore()
   const ensureAuthenticated = useUserStore((state) => state.ensureAuthenticated)
   const clearUserData = useUserStore((state) => state.clearUserData)
-  const [submitting, setSubmitting] = useState(false)
+  const submitButton = useRef<KratosSubmitButtonRef>(null)
   const [policyLoading, setPolicyLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [oldPassword, setOldPassword] = useState('')
@@ -30,46 +34,18 @@ export default function ChangePasswordPage() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [passwordPolicy, setPasswordPolicy] = useState<CurrentPasswordPolicy>()
 
-  const strengthScore = useMemo(() => {
-    if (!newPassword) return 0
-    let score = 0
-    if (/[a-z]/.test(newPassword)) score += 1
-    if (/[A-Z]/.test(newPassword)) score += 1
-    if (/\d/.test(newPassword)) score += 1
-    if (/[^A-Za-z0-9]/.test(newPassword)) score += 1
-    if (score >= 4) return 3
-    if (score === 3) return 2
-    return 1
-  }, [newPassword])
-  const strengthLevel = strengthScore === 0 ? 'empty' : strengthScore === 1 ? 'low' : strengthScore === 2 ? 'medium' : 'high'
-  const strengthLabelKey =
-    strengthLevel === 'low'
-      ? 'system.settings.password_strength_low'
-      : strengthLevel === 'medium'
-        ? 'system.settings.password_strength_medium'
-        : strengthLevel === 'high'
-          ? 'system.settings.password_strength_high'
-          : 'system.settings.password_strength_empty'
-  const policyTip = passwordPolicy
-    ? [
-        t('system.settings.password_policy_min_length', { count: passwordPolicy.min_length }),
-        t('system.settings.password_policy_complexity', {
-          count: passwordPolicy.min_complexity_classes,
-        }),
-        ...(passwordPolicy.history_count > 0
-          ? [t('system.settings.password_policy_history', { count: passwordPolicy.history_count })]
-          : []),
-        passwordPolicy.max_age_days > 0
-          ? t('system.settings.password_policy_max_age', { count: passwordPolicy.max_age_days })
-          : t('system.settings.password_policy_no_expiry'),
-      ].join(t('system.settings.password_policy_separator'))
-    : t('system.settings.password_policy_default')
+  const miniReset = process.env.TARO_ENV === 'weapp'
+  const profile = useUserStore((state) => state.userInfo)
+  const resetAvailable = !miniReset || (
+    profile?.wechat_mini_bound === true && profile.h5_password_set === false
+  )
 
   useLoad(() => {
     if (!ensureAuthenticated()) {
       navigateToLogin()
       return
     }
+    if (miniReset) void useUserStore.getState().getUserProfile(true).catch(() => undefined)
     void loadPasswordPolicy()
   })
 
@@ -87,8 +63,8 @@ export default function ChangePasswordPage() {
 
   /** 校验并提交修改密码请求；成功后清空登录态重新登录。 */
   const handleSubmit = async () => {
-    if (submitting) return
-    if (!oldPassword || !newPassword || !confirmPassword) {
+    if (!resetAvailable) return
+    if ((!miniReset && !oldPassword) || !newPassword || !confirmPassword) {
       setErrorMessage(t('system.settings.password_required'))
       return
     }
@@ -96,10 +72,24 @@ export default function ChangePasswordPage() {
       setErrorMessage(t('system.settings.password_mismatch'))
       return
     }
-    setSubmitting(true)
     setErrorMessage('')
     try {
       const publicKey = await fetchSecretPublicKey()
+      if (miniReset) {
+        const password = await encryptWithPublicKey(publicKey, newPassword)
+        const { code } = await Taro.login()
+        await defOauthService.SetWechatMiniPassword({ code, password })
+        const current = await useUserStore.getState().getUserProfile(true).catch(() => profile)
+        await Taro.showModal({
+          title: t('system.settings.password_updated'),
+          content: current?.user_name
+            ? t('system.settings.password_reset_done', { userName: current.user_name })
+            : t('system.settings.password_already_set'),
+          showCancel: false,
+        })
+        await Taro.navigateBack()
+        return
+      }
       await defAccountService.UpdateUserPassword({
         user_password: {
           old_pwd: await encryptWithPublicKey(publicKey, oldPassword),
@@ -110,9 +100,9 @@ export default function ChangePasswordPage() {
       await clearUserData()
       await Taro.reLaunch({ url: '/pages/login/login' })
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : t('common.message.request_error'))
-    } finally {
-      setSubmitting(false)
+      const response = error as { data?: { message?: string } } | null
+      setErrorMessage((error instanceof Error ? error.message : response?.data?.message)
+        || t('common.message.request_error'))
     }
   }
 
@@ -122,68 +112,49 @@ export default function ChangePasswordPage() {
         themeStore.theme === 'light' ? 'theme-light' : 'theme-dark'
       }`}
     >
-      <KratosNavBar title={t('system.settings.password_title')} />
+      <KratosNavBar title={t(miniReset ? 'system.settings.password_reset_title' : 'system.settings.password_title')} />
       <View className='change-password-page__content'>
-        <View className='k-glass change-password-card'>
-          <Text className='change-password-card__description'>
-            {t('system.settings.password_description')}
-          </Text>
-          <Text className='change-password-card__label'>
-            {t('system.settings.password_current')}
-          </Text>
-          <Input
-            className='change-password-card__input'
-            password
-            value={oldPassword}
-            placeholder={t('system.settings.password_current_placeholder')}
-            onInput={(event) => {
-              setOldPassword(event.detail.value)
-              setErrorMessage('')
-            }}
-          />
-          <Text className='change-password-card__label'>{t('system.settings.password_new')}</Text>
-          <Input
-            className='change-password-card__input'
-            password
-            value={newPassword}
-            placeholder={t('system.settings.password_new_placeholder')}
-            onInput={(event) => {
-              setNewPassword(event.detail.value)
-              setErrorMessage('')
-            }}
-          />
-          <View className='change-password-strength'>
-            <View className='change-password-strength__header'>
-              <Text>{t('system.settings.password_strength')}</Text>
-              <Text className={`change-password-strength__label--${strengthLevel}`}>
-                {t(strengthLabelKey)}
-              </Text>
-            </View>
-            <View className='change-password-strength__bars'>
-              {[1, 2, 3].map((segment) => (
-                <View
-                  key={segment}
-                  className={`change-password-strength__bar ${
-                    segment <= strengthScore ? `change-password-strength__bar--${strengthLevel}` : ''
-                  }`}
-                />
-              ))}
-            </View>
-            <Text className='change-password-strength__tip'>{policyTip}</Text>
+        {!resetAvailable ? (
+          <View className='k-glass change-password-card'>
+            <Text className='change-password-card__description'>{t('system.settings.password_already_set')}</Text>
           </View>
-          <Text className='change-password-card__label'>
-            {t('system.settings.password_confirm')}
-          </Text>
-          <Input
-            className='change-password-card__input'
-            password
-            value={confirmPassword}
-            placeholder={t('system.settings.password_confirm_placeholder')}
-            onInput={(event) => {
-              setConfirmPassword(event.detail.value)
-              setErrorMessage('')
-            }}
-          />
+        ) : <>
+        <View className='k-glass change-password-card'>
+          {!miniReset && (
+            <Text className='change-password-card__description'>
+              {t('system.settings.password_description')}
+            </Text>
+          )}
+          <View className='change-password-card__fields'>
+            {!miniReset && (
+              <KratosPasswordField
+                kind='current'
+                value={oldPassword}
+                onChange={(value) => {
+                  setOldPassword(value)
+                  setErrorMessage('')
+                }}
+              />
+            )}
+            <KratosPasswordField
+              kind='new'
+              value={newPassword}
+              policy={passwordPolicy}
+              onChange={(value) => {
+                setNewPassword(value)
+                setErrorMessage('')
+              }}
+            />
+            <KratosPasswordField
+              kind='confirm'
+              value={confirmPassword}
+              onConfirm={() => void submitButton.current?.submit()}
+              onChange={(value) => {
+                setConfirmPassword(value)
+                setErrorMessage('')
+              }}
+            />
+          </View>
           {policyLoading ? (
             <Text className='change-password-card__hint'>
               {t('system.settings.password_policy_loading')}
@@ -193,13 +164,14 @@ export default function ChangePasswordPage() {
             <Text className='change-password-card__error'>{errorMessage}</Text>
           ) : null}
         </View>
-        <Button
+        <KratosSubmitButton
+          ref={submitButton}
           className='k-save change-password-page__submit'
-          loading={submitting}
-          onClick={handleSubmit}
+          onSubmit={handleSubmit}
         >
-          {t('system.settings.password_submit')}
-        </Button>
+          {t(miniReset ? 'system.settings.password_reset_action' : 'system.settings.password_submit')}
+        </KratosSubmitButton>
+        </>}
       </View>
     </View>
   )

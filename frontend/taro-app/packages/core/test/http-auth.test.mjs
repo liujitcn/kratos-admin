@@ -7,9 +7,19 @@ import test from 'node:test'
 import { build } from 'esbuild'
 
 test('刷新令牌失效后在重新登录弹窗确认前清理本地认证', async () => {
+  await checkExpiredSession('pages/index/index', true)
+})
+
+test('邮件重置页遇到旧会话续期失败时只清理会话，不弹窗或跳转登录', async () => {
+  await checkExpiredSession('/pages/login/recovery', false)
+})
+
+/** 模拟同一份过期会话，按当前页面验证提示与导航行为。 */
+async function checkExpiredSession(route, expectPrompt) {
   const root = mkdtempSync(resolve(tmpdir(), 'kratos-taro-http-'))
   const output = resolve(root, 'http.mjs')
   const state = {
+    route,
     events: [],
     modals: [],
     launches: [],
@@ -81,7 +91,7 @@ test('刷新令牌失效后在重新登录弹窗确认前清理本地认证', as
                     },
                   }
                   export default Taro
-                  export const getCurrentPages = () => [{ route: 'pages/index/index' }]
+                  export const getCurrentPages = () => [{ route: state.route }]
                 `,
               }
             })
@@ -90,24 +100,24 @@ test('刷新令牌失效后在重新登录弹窗确认前清理本地认证', as
       ],
     })
     const runtime = await import(pathToFileURL(output).href)
-    const refreshAttempt = runtime.getRequestAccessToken('required')
+    const refreshAttempt = assert.rejects(runtime.getRequestAccessToken('required'), runtime.AuthPromptError)
     await new Promise((done) => setTimeout(done, 0))
     resolveModal = process.__KRATOS_TARO_HTTP_MODAL_RESOLVE__
 
-    assert.equal(state.modals.length, 1, '刷新失败后仍应提示用户重新登录')
     assert.equal(state.storage.has('access_token'), false, '弹窗确认前应清理访问令牌')
     assert.equal(state.storage.has('refresh_token'), false, '弹窗确认前应清理刷新令牌')
     assert.deepEqual(state.events, ['auth:silent-logout'])
 
-    resolveModal({ confirm: true })
-    await assert.rejects(refreshAttempt)
-    assert.deepEqual(state.launches, [{ url: '/pages/login/login?redirect=1' }])
+    resolveModal?.({ confirm: true })
+    await refreshAttempt
+    assert.equal(state.modals.length, expectPrompt ? 1 : 0)
+    assert.deepEqual(state.launches, expectPrompt ? [{ url: '/pages/login/login?redirect=1' }] : [])
   } finally {
     delete process.__KRATOS_TARO_HTTP_TEST_STATE__
     delete process.__KRATOS_TARO_HTTP_MODAL_RESOLVE__
     rmSync(root, { recursive: true, force: true })
   }
-})
+}
 
 test('本地令牌有效但服务端返回 401 时静默刷新令牌', async () => {
   const root = mkdtempSync(resolve(tmpdir(), 'kratos-taro-http-refresh-'))

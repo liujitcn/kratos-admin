@@ -10,6 +10,7 @@ export const coreModule = defineKratosTaroModule({
   views: {
     HOME: 'pages/index/index',
     LOGIN: 'pages/login/login',
+    PASSWORD_RECOVERY: 'pages/login/recovery',
     PROTOCOL: 'pages/login/protocal',
     WEBVIEW: 'pages/webview/webview',
     BOOTSTRAP_LOADING: 'pages/status/index',
@@ -44,6 +45,8 @@ export { default as PasswordVerifyDialog } from './components/PasswordVerifyDial
 export type { PasswordVerifyDialogProps } from './components/PasswordVerifyDialog'
 export { default as KratosEmpty } from './components/KratosEmpty'
 export type { KratosEmptyProps } from './components/KratosEmpty'
+export { default as KratosSubmitButton } from './components/KratosSubmitButton'
+export type { KratosSubmitButtonProps, KratosSubmitButtonRef } from './components/KratosSubmitButton'
 /** KratosNavBar 普通页面与 tabBar 页面共用的顶部导航栏。 */
 export { default as KratosNavBar } from './components/KratosNavBar'
 export type { KratosNavBarAction, KratosNavBarProps } from './components/KratosNavBar'

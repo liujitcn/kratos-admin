@@ -10,7 +10,8 @@
       </el-input>
     </el-form-item>
     <el-form-item prop="user_name">
-      <el-input v-model="loginForm.user_name" :placeholder="t('core.login.user_name')">
+      <el-input v-model="loginForm.user_name" :placeholder="t('core.login.user_name')"
+        autocomplete="username" :maxlength="50">
         <template #prefix>
           <el-icon class="el-input__icon">
             <user />

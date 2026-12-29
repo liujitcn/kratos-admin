@@ -11,28 +11,29 @@ import (
 
 // Services 汇总 base.v1 的服务实现。
 type Services struct {
-	AiAutomation *base.AiAutomationService
-	AiFile       *base.AiFileService
-	AiSession    *base.AiSessionService
-	AiMemory     *base.AiMemoryService
-	AiModel      *base.AiModelService
-	AiPlugin     *base.AiPluginService
-	AiTool       *base.AiToolService
-	AiMessage    *base.AiMessageService
-	AiSearch     *base.AiSearchService
-	AiKnowledge  *base.AiKnowledgeService
-	Config       *base.ConfigService
-	Language     *base.LanguageService
-	File         *base.FileService
-	Login        *base.LoginService
-	SecretCrypto *base.SecretCryptoService
-	Mfa          *base.MfaService
-	Oauth        *base.OauthService
-	OauthClient  *base.OauthClientService
-	Mcp          *base.McpService
-	Notification *base.NotificationService
-	Sse          *base.SseService
-	Account      *base.AccountService
+	AiAutomation     *base.AiAutomationService
+	AiFile           *base.AiFileService
+	AiSession        *base.AiSessionService
+	AiMemory         *base.AiMemoryService
+	AiModel          *base.AiModelService
+	AiPlugin         *base.AiPluginService
+	AiTool           *base.AiToolService
+	AiMessage        *base.AiMessageService
+	AiSearch         *base.AiSearchService
+	AiKnowledge      *base.AiKnowledgeService
+	Config           *base.ConfigService
+	Language         *base.LanguageService
+	File             *base.FileService
+	Login            *base.LoginService
+	PasswordRecovery *base.PasswordRecoveryService
+	SecretCrypto     *base.SecretCryptoService
+	Mfa              *base.MfaService
+	Oauth            *base.OauthService
+	OauthClient      *base.OauthClientService
+	Mcp              *base.McpService
+	Notification     *base.NotificationService
+	Sse              *base.SseService
+	Account          *base.AccountService
 }
 
 // RegisterGRPC 注册 base.v1 的 gRPC 服务。
@@ -50,6 +51,7 @@ func (s Services) RegisterGRPC(srv grpc.ServiceRegistrar) {
 	basev1.RegisterConfigServiceServer(srv, basev1.RedactedConfigServiceServer(s.Config))
 	basev1.RegisterLanguageServiceServer(srv, basev1.RedactedLanguageServiceServer(s.Language))
 	basev1.RegisterFileServiceServer(srv, basev1.RedactedFileServiceServer(s.File))
+	basev1.RegisterPasswordRecoveryServiceServer(srv, basev1.RedactedPasswordRecoveryServiceServer(s.PasswordRecovery))
 	basev1.RegisterLoginServiceServer(srv, basev1.RedactedLoginServiceServer(s.Login))
 	basev1.RegisterSecretCryptoServiceServer(srv, basev1.RedactedSecretCryptoServiceServer(s.SecretCrypto))
 	basev1.RegisterMfaServiceServer(srv, basev1.RedactedMfaServiceServer(s.Mfa))
@@ -78,6 +80,7 @@ func (s Services) RegisterHTTP(srv *http.Server) {
 	basev1.RegisterLanguageServiceHTTPServer(srv, basev1.RedactedLanguageServiceServer(s.Language))
 	// 文件上传需要兼容 uni.uploadFile 的 multipart/form-data 请求，使用自定义 HTTP 适配器。
 	base.RegisterFileServiceHTTPServer(srv, s.File)
+	basev1.RegisterPasswordRecoveryServiceHTTPServer(srv, basev1.RedactedPasswordRecoveryServiceServer(s.PasswordRecovery))
 	basev1.RegisterLoginServiceHTTPServer(srv, basev1.RedactedLoginServiceServer(s.Login))
 	basev1.RegisterSecretCryptoServiceHTTPServer(srv, basev1.RedactedSecretCryptoServiceServer(s.SecretCrypto))
 	basev1.RegisterMfaServiceHTTPServer(srv, basev1.RedactedMfaServiceServer(s.Mfa))

@@ -73,6 +73,7 @@ export const coreModule = defineKratosAppModule({
   views: {
     HOME: 'pages/index/index',
     LOGIN: 'pages/login/login',
+    PASSWORD_RECOVERY: 'pages/login/recovery',
     PROTOCOL: 'pages/login/protocal',
     WEBVIEW: 'pages/webview/webview',
     BOOTSTRAP_LOADING: 'pages/status/index',

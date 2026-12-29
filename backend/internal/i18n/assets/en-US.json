@@ -360,7 +360,7 @@
     "other": "Tenant code is required"
   },
   "base.login.login.user_name.required": {
-    "other": "Username cannot be empty"
+    "other": "Username must be 1 to 50 characters long"
   },
   "base.login.verify_captcha.captcha_code.required": {
     "other": "Verification code cannot be empty"
@@ -3725,6 +3725,9 @@
   "legacy.error.8f0dd34554f01d20": {
     "other": "Backup restore mode is invalid"
   },
+  "legacy.error.8f491780826500ee": {
+    "other": "Only platform administrators can edit the password reset email template."
+  },
   "legacy.error.8f5b2aa071f02c06": {
     "other": "Failed to read MFA method"
   },
@@ -6068,47 +6071,129 @@
   "openapi.ai.memory.9e348b1f9f80efb0": {
     "other": "Clear AI memory in the scope specified by the current user."
   },
-  "openapi.ai.memory.986ac62955b92e6b": { "other": "Redeliver an AI memory extraction job that has entered dead-letter status." },
-  "openapi.ai.memory.9dcb917a6e4402b7": { "other": "Query a single AI memory." },
-  "openapi.ai.memory.62b7c727c9d5e064": { "other": "Update a confirmed AI memory." },
-  "openapi.ai.memory.6c826ad1516f3208": { "other": "Delete a single AI memory." },
-  "openapi.ai.memory.a7248efac3ffce24": { "other": "Accept or reject a candidate memory." },
-  "openapi.ai.memory.7b368903acc82e29": { "other": "Paginated query of audit records for a single memory." },
-  "openapi.ai.memory.1b67e849502fd855": { "other": "Memory type: enum [AiMemoryType]" },
-  "openapi.ai.memory.eff6a95ce8d3dad9": { "other": "Stable semantic key" },
-  "openapi.ai.memory.8b447f5b3943b42b": { "other": "Structured memory content JSON" },
-  "openapi.ai.memory.6f4c2072ab0387ef": { "other": "Content displayed to users" },
-  "openapi.ai.memory.555d4947dfba579e": { "other": "Importance, 0 to 100" },
-  "openapi.ai.memory.3bf7933ba0bbe1d4": { "other": "ID of the old memory being replaced" },
-  "openapi.ai.memory.92c3f51ddae90f29": { "other": "AI memory." },
-  "openapi.ai.memory.3e644f2795b06249": { "other": "Audit action: enum [AiMemoryAuditAction]" },
-  "openapi.ai.memory.64229e1aa73c1ed9": { "other": "Actor type: enum [AiMemoryActorType]" },
-  "openapi.ai.memory.4c9beb87c227bfcc": { "other": "Actor ID" },
-  "openapi.ai.memory.b6782909323f4a26": { "other": "AI memory audit record." },
-  "openapi.ai.memory.5ffb6903a54e53e0": { "other": "Next attempt time" },
-  "openapi.ai.memory.a753051072becbfb": { "other": "Lease expiration time" },
-  "openapi.ai.memory.53babe1f11bf27f6": { "other": "Most recent error" },
-  "openapi.ai.memory.a2600e7e2486ed69": { "other": "AI memory extraction job." },
-  "openapi.ai.memory.8c60d20fad52c154": { "other": "Clear reason" },
-  "openapi.ai.memory.2af8b917107083ec": { "other": "Clear AI memory request." },
-  "openapi.ai.memory.282762d61923ba5b": { "other": "Cleared count" },
-  "openapi.ai.memory.a17ca803bcadbc84": { "other": "Clear AI memory response." },
-  "openapi.ai.memory.1699613bf082a9be": { "other": "Create AI memory request." },
-  "openapi.ai.memory.1e59c3d324de5500": { "other": "Create AI memory response." },
-  "openapi.ai.memory.ebb732dda00b69ee": { "other": "AI memory candidate decision request." },
-  "openapi.ai.memory.774bb4bf9cb512a9": { "other": "AI memory candidate decision response." },
-  "openapi.ai.memory.cf55a6f8dee67126": { "other": "Delete AI memory response." },
-  "openapi.ai.memory.1e8c94549b492d75": { "other": "Query single AI memory response." },
-  "openapi.ai.memory.0d07122292942d02": { "other": "Paginated AI memory audit query response." },
-  "openapi.ai.memory.58a4265e3271258b": { "other": "Paginated AI memory extraction job query response." },
-  "openapi.ai.memory.ca8af524ba6268cd": { "other": "Memory list" },
-  "openapi.ai.memory.1d76a3e0ffb79a8a": { "other": "Paginated AI memory query response." },
-  "openapi.ai.memory.b2ea811a4a356fde": { "other": "AI memory extraction job retry request." },
-  "openapi.ai.memory.3e2b24f42f280e3a": { "other": "AI memory extraction job retry response." },
-  "openapi.ai.memory.55c8a2b6637d3415": { "other": "Update AI memory request." },
-  "openapi.ai.memory.c4991a8ae10596bd": { "other": "Update AI memory response." },
-  "openapi.bi.023852abcd1d1465": { "other": "Failed query record ID" },
-  "openapi.bi.04f49c10aa9a569a": { "other": "Retry BI query request." },
+  "openapi.ai.memory.986ac62955b92e6b": {
+    "other": "Redeliver an AI memory extraction job that has entered dead-letter status."
+  },
+  "openapi.ai.memory.9dcb917a6e4402b7": {
+    "other": "Query a single AI memory."
+  },
+  "openapi.ai.memory.62b7c727c9d5e064": {
+    "other": "Update a confirmed AI memory."
+  },
+  "openapi.ai.memory.6c826ad1516f3208": {
+    "other": "Delete a single AI memory."
+  },
+  "openapi.ai.memory.a7248efac3ffce24": {
+    "other": "Accept or reject a candidate memory."
+  },
+  "openapi.ai.memory.7b368903acc82e29": {
+    "other": "Paginated query of audit records for a single memory."
+  },
+  "openapi.ai.memory.1b67e849502fd855": {
+    "other": "Memory type: enum [AiMemoryType]"
+  },
+  "openapi.ai.memory.eff6a95ce8d3dad9": {
+    "other": "Stable semantic key"
+  },
+  "openapi.ai.memory.8b447f5b3943b42b": {
+    "other": "Structured memory content JSON"
+  },
+  "openapi.ai.memory.6f4c2072ab0387ef": {
+    "other": "Content displayed to users"
+  },
+  "openapi.ai.memory.555d4947dfba579e": {
+    "other": "Importance, 0 to 100"
+  },
+  "openapi.ai.memory.3bf7933ba0bbe1d4": {
+    "other": "ID of the old memory being replaced"
+  },
+  "openapi.ai.memory.92c3f51ddae90f29": {
+    "other": "AI memory."
+  },
+  "openapi.ai.memory.3e644f2795b06249": {
+    "other": "Audit action: enum [AiMemoryAuditAction]"
+  },
+  "openapi.ai.memory.64229e1aa73c1ed9": {
+    "other": "Actor type: enum [AiMemoryActorType]"
+  },
+  "openapi.ai.memory.4c9beb87c227bfcc": {
+    "other": "Actor ID"
+  },
+  "openapi.ai.memory.b6782909323f4a26": {
+    "other": "AI memory audit record."
+  },
+  "openapi.ai.memory.5ffb6903a54e53e0": {
+    "other": "Next attempt time"
+  },
+  "openapi.ai.memory.a753051072becbfb": {
+    "other": "Lease expiration time"
+  },
+  "openapi.ai.memory.53babe1f11bf27f6": {
+    "other": "Most recent error"
+  },
+  "openapi.ai.memory.a2600e7e2486ed69": {
+    "other": "AI memory extraction job."
+  },
+  "openapi.ai.memory.8c60d20fad52c154": {
+    "other": "Clear reason"
+  },
+  "openapi.ai.memory.2af8b917107083ec": {
+    "other": "Clear AI memory request."
+  },
+  "openapi.ai.memory.282762d61923ba5b": {
+    "other": "Cleared count"
+  },
+  "openapi.ai.memory.a17ca803bcadbc84": {
+    "other": "Clear AI memory response."
+  },
+  "openapi.ai.memory.1699613bf082a9be": {
+    "other": "Create AI memory request."
+  },
+  "openapi.ai.memory.1e59c3d324de5500": {
+    "other": "Create AI memory response."
+  },
+  "openapi.ai.memory.ebb732dda00b69ee": {
+    "other": "AI memory candidate decision request."
+  },
+  "openapi.ai.memory.774bb4bf9cb512a9": {
+    "other": "AI memory candidate decision response."
+  },
+  "openapi.ai.memory.cf55a6f8dee67126": {
+    "other": "Delete AI memory response."
+  },
+  "openapi.ai.memory.1e8c94549b492d75": {
+    "other": "Query single AI memory response."
+  },
+  "openapi.ai.memory.0d07122292942d02": {
+    "other": "Paginated AI memory audit query response."
+  },
+  "openapi.ai.memory.58a4265e3271258b": {
+    "other": "Paginated AI memory extraction job query response."
+  },
+  "openapi.ai.memory.ca8af524ba6268cd": {
+    "other": "Memory list"
+  },
+  "openapi.ai.memory.1d76a3e0ffb79a8a": {
+    "other": "Paginated AI memory query response."
+  },
+  "openapi.ai.memory.b2ea811a4a356fde": {
+    "other": "AI memory extraction job retry request."
+  },
+  "openapi.ai.memory.3e2b24f42f280e3a": {
+    "other": "AI memory extraction job retry response."
+  },
+  "openapi.ai.memory.55c8a2b6637d3415": {
+    "other": "Update AI memory request."
+  },
+  "openapi.ai.memory.c4991a8ae10596bd": {
+    "other": "Update AI memory response."
+  },
+  "openapi.bi.023852abcd1d1465": {
+    "other": "Failed query record ID"
+  },
+  "openapi.bi.04f49c10aa9a569a": {
+    "other": "Retry BI query request."
+  },
   "openapi.admin.service.ai_memory": {
     "other": "Base AI long-term memory service."
   },
@@ -8904,5 +8989,275 @@
   },
   "legacy.error.4047642ce397849b": {
     "other": "Report insights must reference valid, non-duplicate sections and provide qualitative suggestions"
+  },
+  "base.oauth.set_wechat_password.code.required": {
+    "other": "The WeChat sign-in code is required"
+  },
+  "base.oauth.set_wechat_password.user_code.length": {
+    "other": "Enter a user ID of 1 to 30 characters"
+  },
+  "base.oauth.set_wechat_password.user_name.length": {
+    "other": "Enter a username of 1 to 50 characters"
+  },
+  "legacy.error.00bc5ec8046f5d3b": {
+    "other": "Could not request a password reset"
+  },
+  "legacy.error.019fafcde8a7b53e": {
+    "other": "Contact your administrator to reset the password"
+  },
+  "legacy.error.057448bf4eeb2e88": {
+    "other": "The password reset link has expired"
+  },
+  "legacy.error.05bc9fb56543f077": {
+    "other": "Use the WeChat mini program to set your first password."
+  },
+  "legacy.error.1701251f05082122": {
+    "other": "Too many requests. Try again later."
+  },
+  "legacy.error.19a674f25eb338c3": {
+    "other": "Username editing is disabled by the current settings"
+  },
+  "legacy.error.1a10fe633cb5acae": {
+    "other": "Enter a sign-in ID of 1 to 128 characters"
+  },
+  "legacy.error.24c7d37450172225": {
+    "other": "This email address is already in use"
+  },
+  "legacy.error.3a65175b8b17f536": {
+    "other": "Could not generate a unique user ID"
+  },
+  "legacy.error.3d5663b9c2add77e": {
+    "other": "Enter a user ID without leading or trailing spaces"
+  },
+  "legacy.error.42a70b272870aac6": {
+    "other": "Incorrect sign-in ID or password"
+  },
+  "legacy.error.4575560311f16b3f": {
+    "other": "This username is already in use in the tenant"
+  },
+  "legacy.error.4a0a42ddf2f8bf7c": {
+    "other": "Your account is being updated. Try again shortly."
+  },
+  "legacy.error.65c63db1d367c719": {
+    "other": "The mini program only supports initial password setup."
+  },
+  "legacy.error.6772a886b32de556": {
+    "other": "Could not verify the password reset link"
+  },
+  "legacy.error.67bcfe91081f94a5": {
+    "other": "User IDs cannot be edited with the current settings"
+  },
+  "legacy.error.777f1a0390d275fa": {
+    "other": "Could not load the WeChat binding"
+  },
+  "legacy.error.799c226aa8f6aa30": {
+    "other": "Multi-factor verification failed"
+  },
+  "legacy.error.803e3009816811b3": {
+    "other": "Use the WeChat account linked to this account to set your password"
+  },
+  "legacy.error.83f66cf8974aad26": {
+    "other": "Your account details have changed. Refresh and try again."
+  },
+  "legacy.error.8a45ba256694ad37": {
+    "other": "The username cannot start or end with a space"
+  },
+  "legacy.error.9a00669c9fafaba2": {
+    "other": "This account cannot set its first password. Refresh and try again."
+  },
+  "legacy.error.a9ff80529c885c24": {
+    "other": "Could not load password recovery settings"
+  },
+  "legacy.error.ac3f25a73d161e38": {
+    "other": "Enter a user ID of 1 to 30 characters"
+  },
+  "legacy.error.af7d8e74b13129fc": {
+    "other": "This phone number is already in use"
+  },
+  "legacy.error.b5f353be3dfbd06a": {
+    "other": "Could not look up the sign-in ID"
+  },
+  "legacy.error.bda26a4c87aca6c0": {
+    "other": "Could not set the password"
+  },
+  "legacy.error.ed7506c5fbadde6a": {
+    "other": "Enter the tenant code and username"
+  },
+  "legacy.error.ce6a977914fe1057": {
+    "other": "The username, user ID, or contact details are already in use in the tenant"
+  },
+  "legacy.error.cf75a682085f323e": {
+    "other": "The WeChat sign-in code is required"
+  },
+  "legacy.error.e9659bd10cbb0988": {
+    "other": "The email delivery service is unavailable"
+  },
+  "legacy.error.f2a3913f6de60053": {
+    "other": "Enter a valid phone number"
+  },
+  "legacy.error.f63190e9a49fbee9": {
+    "other": "This user ID is already in use in the tenant"
+  },
+  "legacy.error.f8650c77c9c111ac": {
+    "other": "This user ID is already in use"
+  },
+  "legacy.error.f941bc85446d893e": {
+    "other": "Enter a valid email address"
+  },
+  "legacy.error.fe547a7aa710217e": {
+    "other": "Sign in to the app with your user ID"
+  },
+  "openapi.account_recovery.0476e6ce5c5503cb": {
+    "other": "App password recovery service."
+  },
+  "openapi.account_recovery.0b1be58f0a5768f4": {
+    "other": "User ID assigned during this registration for initial setup"
+  },
+  "openapi.account_recovery.186f3e34e9981554": {
+    "other": "Password reset submission."
+  },
+  "openapi.account_recovery.1ee1ec5b9b2a6db6": {
+    "other": "Admin password sign-in."
+  },
+  "openapi.account_recovery.23c3fe0bb59c81b7": {
+    "other": "Verify the WeChat binding and set the first app password."
+  },
+  "openapi.account_recovery.3954aa47aa38dcb8": {
+    "other": "Get current client settings."
+  },
+  "openapi.account_recovery.3af8847bbb8635ef": {
+    "other": "Current tenant code"
+  },
+  "openapi.account_recovery.3e4beab036b5cee2": {
+    "other": "Password recovery availability for the current client."
+  },
+  "openapi.account_recovery.3f4d4864bcb1726f": {
+    "other": "Current mobile client"
+  },
+  "openapi.account_recovery.4a6932a90e6f75c7": {
+    "other": "Whether user ID editing is allowed (read-only)"
+  },
+  "openapi.account_recovery.52517b6304de95d4": {
+    "other": "One-time code"
+  },
+  "openapi.account_recovery.57a7bbb073be91b0": {
+    "other": "Multi-factor recovery code"
+  },
+  "openapi.account_recovery.5ad0a8bc3862a968": {
+    "other": "Whether email recovery is supported"
+  },
+  "openapi.account_recovery.5d6273c442004a2a": {
+    "other": "Fresh WeChat sign-in code"
+  },
+  "openapi.account_recovery.5e90fe51b26ff958": {
+    "other": "Sign-in identifier; the app uses a user ID"
+  },
+  "openapi.account_recovery.5fd08a2db686b543": {
+    "other": "Authentication requirements for resetting a password."
+  },
+  "openapi.account_recovery.687095aa0d386902": {
+    "other": "Current user ID"
+  },
+  "openapi.account_recovery.username": {
+    "other": "Username"
+  },
+  "openapi.account_recovery.user_code_readonly": {
+    "other": "User ID, read-only"
+  },
+  "openapi.account_recovery.6c3d5a22a9df7c73": {
+    "other": "Request to set the initial password for a WeChat mini program user."
+  },
+  "openapi.account_recovery.6f52dc378a6995ff": {
+    "other": "Submit the new password."
+  },
+  "openapi.account_recovery.74848008d3f5cb98": {
+    "other": "Whether the H5 password is set (read-only)"
+  },
+  "openapi.account_recovery.8a2a94931908e876": {
+    "other": "Whether the WeChat mini program is linked (read-only)"
+  },
+  "openapi.account_recovery.936516ac9fc7d518": {
+    "other": "Password reset credential."
+  },
+  "openapi.account_recovery.9cd3f78658318eb9": {
+    "other": "Get the recovery options for the current client."
+  },
+  "openapi.account_recovery.9f293fc7d7158ac1": {
+    "other": "Multi-factor method; empty means verification is not required"
+  },
+  "openapi.account_recovery.a0482a6335f438c8": {
+    "other": "Account identifier"
+  },
+  "openapi.account_recovery.a114cfb687e67c69": {
+    "other": "Current password"
+  },
+  "openapi.account_recovery.b0ff75bb45c91fd2": {
+    "other": "Request to recover an account password."
+  },
+  "openapi.account_recovery.b3d7a7e404fae4c8": {
+    "other": "Whether username editing is allowed (read-only)"
+  },
+  "openapi.account_recovery.b728a84e73fc54bb": {
+    "other": "Request a password reset email."
+  },
+  "openapi.account_recovery.b79a1189b7c90e13": {
+    "other": "New username; omit to keep the existing value"
+  },
+  "openapi.account_recovery.bf63eb9c67a01165": {
+    "other": "Single-use reset credential"
+  },
+  "openapi.account_recovery.c724cedb86ae866c": {
+    "other": "New user ID; omit to keep the existing value"
+  },
+  "openapi.account_recovery.cf823bb03b765ea7": {
+    "other": "Check the status of a password reset link."
+  },
+  "openapi.account_recovery.d6761ed563bf2de6": {
+    "other": "User ID in the existing user_name request field"
+  },
+  "openapi.account_recovery.d6d962a7505e164d": {
+    "other": "Sign-in details after a password reset."
+  },
+  "openapi.account_recovery.dd51a63bbeb0a8bf": {
+    "other": "Mobile client identifier"
+  },
+  "openapi.account_recovery.dd729fc99732599a": {
+    "other": "User ID for sign-in (read-only)"
+  },
+  "openapi.account_recovery.e0ee8515092ee410": {
+    "other": "Account lookup method"
+  },
+  "openapi.account_recovery.e3225d6b39c54881": {
+    "other": "Admin sign-in identifier type"
+  },
+  "openapi.account_recovery.fc143e41d5764348": {
+    "other": "Username assigned during this registration for initial setup"
+  },
+  "openapi.account_recovery.fc2155a9b387abc6": {
+    "other": "Mobile client requesting recovery"
+  },
+  "openapi.account_recovery.fcdda479bfc719f0": {
+    "other": "Sign in to the app with a user ID."
+  },
+  "system.app.auth.profile.phone.format": {
+    "other": "Enter a valid phone number"
+  },
+  "system.app.auth.profile.user_code.length": {
+    "other": "Enter a user ID of 1 to 30 characters"
+  },
+  "legacy.error.d90793c4f8a3a8eb": {
+    "other": "Password reset email link is unavailable"
+  },
+  "legacy.error.a23c0c16358a8c48": {
+    "other": "This username or user code is already in use in the tenant"
+  },
+  "legacy.error.bcc88d933623757d": {
+    "other": "Failed to lock the user's tenant"
+  },
+  "legacy.error.969ddcac41f67b4a": {
+    "other": "Failed to check for duplicate user details"
+  },
+  "legacy.error.70151d6cd96aaf49": {
+    "other": "This document number is already in use for this document type"
   }
 }

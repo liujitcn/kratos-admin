@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from '../locales'
+import KratosSubmitButton from './KratosSubmitButton.uvue'
 import { copyText } from '../utils/clipboard'
 
 /** MFA 恢复码弹窗属性。 */
@@ -92,9 +93,9 @@ onBeforeUnmount(() => {
         }}</text>
       </view>
       <view class="mfa-recovery-dialog__footer">
-        <button class="mfa-recovery-dialog__confirm" @tap="handleConfirm">
+        <KratosSubmitButton button-class="mfa-recovery-dialog__confirm" :on-submit="handleConfirm">
           {{ t('core.login.mfa_recovery_codes_confirm') }}
-        </button>
+        </KratosSubmitButton>
       </view>
     </view>
   </view>

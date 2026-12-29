@@ -22,6 +22,7 @@ func RegisterOauthServiceMCPTools(mcpServer *server.MCPServer, oauthServiceServe
 	RegisterOauthServiceCreateOauthBindingAuthorizationMCPTool(mcpServer, oauthServiceServer)
 	RegisterOauthServiceCreateOauthSessionMCPTool(mcpServer, oauthServiceServer)
 	RegisterOauthServiceBindOauthSessionMCPTool(mcpServer, oauthServiceServer)
+	RegisterOauthServiceSetWechatMiniPasswordMCPTool(mcpServer, oauthServiceServer)
 	RegisterOauthServiceHandleOauthCallbackMCPTool(mcpServer, oauthServiceServer)
 	RegisterOauthServiceExchangeOauthTicketMCPTool(mcpServer, oauthServiceServer)
 	RegisterOauthServiceHandleOauthBindingCallbackMCPTool(mcpServer, oauthServiceServer)
@@ -162,6 +163,30 @@ func RegisterOauthServiceBindOauthSessionMCPTool(mcpServer *server.MCPServer, oa
 			}
 			var reply *CreateOauthSessionResponse
 			reply, err = oauthServiceServer.BindOauthSession(ctx, req)
+			if err != nil {
+				return mcp.NewToolResultError(err.Error()), nil
+			}
+			return mcp.NewToolResultJSON(reply)
+		},
+	)
+}
+
+// RegisterOauthServiceSetWechatMiniPasswordMCPTool 注册核验微信绑定并首次设置应用端密码的 MCP Tool。
+func RegisterOauthServiceSetWechatMiniPasswordMCPTool(mcpServer *server.MCPServer, oauthServiceServer OauthServiceServer) {
+	mcpServer.AddTool(
+		mcp.NewTool("base_v1_oauth_service_set_wechat_mini_password",
+			mcp.WithDescription("核验微信绑定并首次设置应用端密码。"),
+			mcp.WithInputSchema[*SetWechatMiniPasswordRequest](),
+			mcp.WithOutputSchema[*emptypb.Empty](),
+		),
+		func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			req := &SetWechatMiniPasswordRequest{}
+			err := request.BindArguments(req)
+			if err != nil {
+				return nil, err
+			}
+			var reply *emptypb.Empty
+			reply, err = oauthServiceServer.SetWechatMiniPassword(ctx, req)
 			if err != nil {
 				return mcp.NewToolResultError(err.Error()), nil
 			}

@@ -83,7 +83,7 @@ export interface RefreshTokenResponse {
 export interface LoginRequest {
   /** 租户编码 */
   tenant_code: string;
-  /** 用户名，必选项。 */
+  /** 用户名 */
   user_name: string;
   /** 用户的密码，必选项。 */
   password:
@@ -131,6 +131,6 @@ export interface LoginService {
   Logout(request: LogoutRequest): Promise<Empty>;
   /** 刷新认证令牌 */
   RefreshToken(request: RefreshTokenRequest): Promise<RefreshTokenResponse>;
-  /** 登录 */
+  /** 密码登录。 */
   Login(request: LoginRequest): Promise<LoginResponse>;
 }

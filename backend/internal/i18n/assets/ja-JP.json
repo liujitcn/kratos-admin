@@ -360,7 +360,7 @@
     "other": "テナントコードは必須です"
   },
   "base.login.login.user_name.required": {
-    "other": "ユーザー名を空にすることはできません"
+    "other": "ユーザー名は1〜50文字で入力してください"
   },
   "base.login.verify_captcha.captcha_code.required": {
     "other": "確認コードを空にすることはできません"
@@ -3725,6 +3725,9 @@
   "legacy.error.8f0dd34554f01d20": {
     "other": "バックアップ復元モードが無効です"
   },
+  "legacy.error.8f491780826500ee": {
+    "other": "パスワード再設定メールのテンプレートを編集できるのは、プラットフォーム管理者のみです。"
+  },
   "legacy.error.8f5b2aa071f02c06": {
     "other": "MFA方式の読み取りに失敗しました"
   },
@@ -6068,47 +6071,129 @@
   "openapi.ai.memory.9e348b1f9f80efb0": {
     "other": "現在のユーザーが指定したスコープのAIメモリーをクリアします。"
   },
-  "openapi.ai.memory.986ac62955b92e6b": { "other": "デッドレター状態になったAIメモリー抽出タスクを再投入します。" },
-  "openapi.ai.memory.9dcb917a6e4402b7": { "other": "単一のAIメモリーを検索します。" },
-  "openapi.ai.memory.62b7c727c9d5e064": { "other": "確認済みのAIメモリーを更新します。" },
-  "openapi.ai.memory.6c826ad1516f3208": { "other": "単一のAIメモリーを削除します。" },
-  "openapi.ai.memory.a7248efac3ffce24": { "other": "候補メモリーを承認または拒否します。" },
-  "openapi.ai.memory.7b368903acc82e29": { "other": "単一メモリーの監査記録をページング検索します。" },
-  "openapi.ai.memory.1b67e849502fd855": { "other": "メモリー種別：列挙型【AiMemoryType】" },
-  "openapi.ai.memory.eff6a95ce8d3dad9": { "other": "安定したセマンティックキー" },
-  "openapi.ai.memory.8b447f5b3943b42b": { "other": "構造化メモリー内容JSON" },
-  "openapi.ai.memory.6f4c2072ab0387ef": { "other": "ユーザーに表示する内容" },
-  "openapi.ai.memory.555d4947dfba579e": { "other": "重要度、0～100" },
-  "openapi.ai.memory.3bf7933ba0bbe1d4": { "other": "置き換えられる旧メモリーID" },
-  "openapi.ai.memory.92c3f51ddae90f29": { "other": "AIメモリー。" },
-  "openapi.ai.memory.3e644f2795b06249": { "other": "監査アクション：列挙型【AiMemoryAuditAction】" },
-  "openapi.ai.memory.64229e1aa73c1ed9": { "other": "操作者種別：列挙型【AiMemoryActorType】" },
-  "openapi.ai.memory.4c9beb87c227bfcc": { "other": "操作者ID" },
-  "openapi.ai.memory.b6782909323f4a26": { "other": "AIメモリー監査記録。" },
-  "openapi.ai.memory.5ffb6903a54e53e0": { "other": "次回試行時刻" },
-  "openapi.ai.memory.a753051072becbfb": { "other": "リース期限" },
-  "openapi.ai.memory.53babe1f11bf27f6": { "other": "直近のエラー" },
-  "openapi.ai.memory.a2600e7e2486ed69": { "other": "AIメモリー抽出タスク。" },
-  "openapi.ai.memory.8c60d20fad52c154": { "other": "クリア理由" },
-  "openapi.ai.memory.2af8b917107083ec": { "other": "AIメモリークリアリクエスト。" },
-  "openapi.ai.memory.282762d61923ba5b": { "other": "クリア件数" },
-  "openapi.ai.memory.a17ca803bcadbc84": { "other": "AIメモリークリアレスポンス。" },
-  "openapi.ai.memory.1699613bf082a9be": { "other": "AIメモリー作成リクエスト。" },
-  "openapi.ai.memory.1e59c3d324de5500": { "other": "AIメモリー作成レスポンス。" },
-  "openapi.ai.memory.ebb732dda00b69ee": { "other": "AIメモリー候補決定リクエスト。" },
-  "openapi.ai.memory.774bb4bf9cb512a9": { "other": "AIメモリー候補決定レスポンス。" },
-  "openapi.ai.memory.cf55a6f8dee67126": { "other": "AIメモリー削除レスポンス。" },
-  "openapi.ai.memory.1e8c94549b492d75": { "other": "単一AIメモリーのクエリレスポンス。" },
-  "openapi.ai.memory.0d07122292942d02": { "other": "AIメモリー監査ページング検索レスポンス。" },
-  "openapi.ai.memory.58a4265e3271258b": { "other": "AIメモリー抽出タスクページング検索レスポンス。" },
-  "openapi.ai.memory.ca8af524ba6268cd": { "other": "メモリー一覧" },
-  "openapi.ai.memory.1d76a3e0ffb79a8a": { "other": "AIメモリーページング検索レスポンス。" },
-  "openapi.ai.memory.b2ea811a4a356fde": { "other": "AIメモリー抽出タスク再試行リクエスト。" },
-  "openapi.ai.memory.3e2b24f42f280e3a": { "other": "AIメモリー抽出タスク再試行レスポンス。" },
-  "openapi.ai.memory.55c8a2b6637d3415": { "other": "AIメモリー更新リクエスト。" },
-  "openapi.ai.memory.c4991a8ae10596bd": { "other": "AIメモリー更新レスポンス。" },
-  "openapi.bi.023852abcd1d1465": { "other": "失敗した問合せの記録ID" },
-  "openapi.bi.04f49c10aa9a569a": { "other": "インテリジェント問合せ再試行リクエスト。" },
+  "openapi.ai.memory.986ac62955b92e6b": {
+    "other": "デッドレター状態になったAIメモリー抽出タスクを再投入します。"
+  },
+  "openapi.ai.memory.9dcb917a6e4402b7": {
+    "other": "単一のAIメモリーを検索します。"
+  },
+  "openapi.ai.memory.62b7c727c9d5e064": {
+    "other": "確認済みのAIメモリーを更新します。"
+  },
+  "openapi.ai.memory.6c826ad1516f3208": {
+    "other": "単一のAIメモリーを削除します。"
+  },
+  "openapi.ai.memory.a7248efac3ffce24": {
+    "other": "候補メモリーを承認または拒否します。"
+  },
+  "openapi.ai.memory.7b368903acc82e29": {
+    "other": "単一メモリーの監査記録をページング検索します。"
+  },
+  "openapi.ai.memory.1b67e849502fd855": {
+    "other": "メモリー種別：列挙型【AiMemoryType】"
+  },
+  "openapi.ai.memory.eff6a95ce8d3dad9": {
+    "other": "安定したセマンティックキー"
+  },
+  "openapi.ai.memory.8b447f5b3943b42b": {
+    "other": "構造化メモリー内容JSON"
+  },
+  "openapi.ai.memory.6f4c2072ab0387ef": {
+    "other": "ユーザーに表示する内容"
+  },
+  "openapi.ai.memory.555d4947dfba579e": {
+    "other": "重要度、0～100"
+  },
+  "openapi.ai.memory.3bf7933ba0bbe1d4": {
+    "other": "置き換えられる旧メモリーID"
+  },
+  "openapi.ai.memory.92c3f51ddae90f29": {
+    "other": "AIメモリー。"
+  },
+  "openapi.ai.memory.3e644f2795b06249": {
+    "other": "監査アクション：列挙型【AiMemoryAuditAction】"
+  },
+  "openapi.ai.memory.64229e1aa73c1ed9": {
+    "other": "操作者種別：列挙型【AiMemoryActorType】"
+  },
+  "openapi.ai.memory.4c9beb87c227bfcc": {
+    "other": "操作者ID"
+  },
+  "openapi.ai.memory.b6782909323f4a26": {
+    "other": "AIメモリー監査記録。"
+  },
+  "openapi.ai.memory.5ffb6903a54e53e0": {
+    "other": "次回試行時刻"
+  },
+  "openapi.ai.memory.a753051072becbfb": {
+    "other": "リース期限"
+  },
+  "openapi.ai.memory.53babe1f11bf27f6": {
+    "other": "直近のエラー"
+  },
+  "openapi.ai.memory.a2600e7e2486ed69": {
+    "other": "AIメモリー抽出タスク。"
+  },
+  "openapi.ai.memory.8c60d20fad52c154": {
+    "other": "クリア理由"
+  },
+  "openapi.ai.memory.2af8b917107083ec": {
+    "other": "AIメモリークリアリクエスト。"
+  },
+  "openapi.ai.memory.282762d61923ba5b": {
+    "other": "クリア件数"
+  },
+  "openapi.ai.memory.a17ca803bcadbc84": {
+    "other": "AIメモリークリアレスポンス。"
+  },
+  "openapi.ai.memory.1699613bf082a9be": {
+    "other": "AIメモリー作成リクエスト。"
+  },
+  "openapi.ai.memory.1e59c3d324de5500": {
+    "other": "AIメモリー作成レスポンス。"
+  },
+  "openapi.ai.memory.ebb732dda00b69ee": {
+    "other": "AIメモリー候補決定リクエスト。"
+  },
+  "openapi.ai.memory.774bb4bf9cb512a9": {
+    "other": "AIメモリー候補決定レスポンス。"
+  },
+  "openapi.ai.memory.cf55a6f8dee67126": {
+    "other": "AIメモリー削除レスポンス。"
+  },
+  "openapi.ai.memory.1e8c94549b492d75": {
+    "other": "単一AIメモリーのクエリレスポンス。"
+  },
+  "openapi.ai.memory.0d07122292942d02": {
+    "other": "AIメモリー監査ページング検索レスポンス。"
+  },
+  "openapi.ai.memory.58a4265e3271258b": {
+    "other": "AIメモリー抽出タスクページング検索レスポンス。"
+  },
+  "openapi.ai.memory.ca8af524ba6268cd": {
+    "other": "メモリー一覧"
+  },
+  "openapi.ai.memory.1d76a3e0ffb79a8a": {
+    "other": "AIメモリーページング検索レスポンス。"
+  },
+  "openapi.ai.memory.b2ea811a4a356fde": {
+    "other": "AIメモリー抽出タスク再試行リクエスト。"
+  },
+  "openapi.ai.memory.3e2b24f42f280e3a": {
+    "other": "AIメモリー抽出タスク再試行レスポンス。"
+  },
+  "openapi.ai.memory.55c8a2b6637d3415": {
+    "other": "AIメモリー更新リクエスト。"
+  },
+  "openapi.ai.memory.c4991a8ae10596bd": {
+    "other": "AIメモリー更新レスポンス。"
+  },
+  "openapi.bi.023852abcd1d1465": {
+    "other": "失敗した問合せの記録ID"
+  },
+  "openapi.bi.04f49c10aa9a569a": {
+    "other": "インテリジェント問合せ再試行リクエスト。"
+  },
   "openapi.admin.service.ai_memory": {
     "other": "Base AI 長期メモリーサービス。"
   },
@@ -8904,5 +8989,275 @@
   },
   "legacy.error.4047642ce397849b": {
     "other": "レポート補足には有効で重複しない章を参照し、定性的な提案を記載してください"
+  },
+  "base.oauth.set_wechat_password.code.required": {
+    "other": "微信ログインの認証コードを入力してください"
+  },
+  "base.oauth.set_wechat_password.user_code.length": {
+    "other": "ユーザー番号は1〜30文字で入力してください"
+  },
+  "base.oauth.set_wechat_password.user_name.length": {
+    "other": "ユーザー名は1〜50文字で入力してください"
+  },
+  "legacy.error.00bc5ec8046f5d3b": {
+    "other": "パスワードの再設定を申請できませんでした"
+  },
+  "legacy.error.019fafcde8a7b53e": {
+    "other": "管理者にパスワードの再設定を依頼してください"
+  },
+  "legacy.error.057448bf4eeb2e88": {
+    "other": "パスワード再設定リンクの有効期限が切れました"
+  },
+  "legacy.error.05bc9fb56543f077": {
+    "other": "微信ミニプログラムで初回パスワードを設定してください"
+  },
+  "legacy.error.1701251f05082122": {
+    "other": "リクエストが多すぎます。しばらくしてから再試行してください"
+  },
+  "legacy.error.19a674f25eb338c3": {
+    "other": "現在の設定ではユーザー名を変更できません"
+  },
+  "legacy.error.1a10fe633cb5acae": {
+    "other": "ログインIDは1〜128文字で入力してください"
+  },
+  "legacy.error.24c7d37450172225": {
+    "other": "このメールアドレスは既に使用されています"
+  },
+  "legacy.error.3a65175b8b17f536": {
+    "other": "一意のユーザー番号を発行できませんでした"
+  },
+  "legacy.error.3d5663b9c2add77e": {
+    "other": "ユーザー番号を入力し、前後に空白を含めないでください"
+  },
+  "legacy.error.42a70b272870aac6": {
+    "other": "ログインIDまたはパスワードが正しくありません"
+  },
+  "legacy.error.4575560311f16b3f": {
+    "other": "このテナントでは同じユーザー名が既に使われています"
+  },
+  "legacy.error.4a0a42ddf2f8bf7c": {
+    "other": "アカウントを更新しています。しばらくしてから再試行してください"
+  },
+  "legacy.error.65c63db1d367c719": {
+    "other": "ミニプログラムではパスワードの初回設定のみ可能です。"
+  },
+  "legacy.error.6772a886b32de556": {
+    "other": "パスワード再設定リンクを確認できませんでした"
+  },
+  "legacy.error.67bcfe91081f94a5": {
+    "other": "現在の設定ではユーザー番号を変更できません"
+  },
+  "legacy.error.777f1a0390d275fa": {
+    "other": "微信の連携情報を取得できませんでした"
+  },
+  "legacy.error.799c226aa8f6aa30": {
+    "other": "多要素認証に失敗しました"
+  },
+  "legacy.error.803e3009816811b3": {
+    "other": "このアカウントに連携している微信を使ってパスワードを設定してください"
+  },
+  "legacy.error.83f66cf8974aad26": {
+    "other": "アカウント情報が変更されました。更新して再試行してください"
+  },
+  "legacy.error.8a45ba256694ad37": {
+    "other": "ユーザー名の前後に空白を含めないでください"
+  },
+  "legacy.error.9a00669c9fafaba2": {
+    "other": "このアカウントの初回パスワードを設定できません。更新して再試行してください"
+  },
+  "legacy.error.a9ff80529c885c24": {
+    "other": "パスワード再設定の設定を取得できませんでした"
+  },
+  "legacy.error.ac3f25a73d161e38": {
+    "other": "ユーザー番号は1〜30文字で入力してください"
+  },
+  "legacy.error.af7d8e74b13129fc": {
+    "other": "この携帯電話番号は既に使用されています"
+  },
+  "legacy.error.b5f353be3dfbd06a": {
+    "other": "ログインIDを検索できませんでした"
+  },
+  "legacy.error.bda26a4c87aca6c0": {
+    "other": "パスワードを設定できませんでした"
+  },
+  "legacy.error.ed7506c5fbadde6a": {
+    "other": "テナントコードとユーザー名を入力してください"
+  },
+  "legacy.error.ce6a977914fe1057": {
+    "other": "このテナントではユーザー名、ユーザー番号、または連絡先が既に使われています"
+  },
+  "legacy.error.cf75a682085f323e": {
+    "other": "微信ログインの認証コードを入力してください"
+  },
+  "legacy.error.e9659bd10cbb0988": {
+    "other": "メール送信サービスを利用できません"
+  },
+  "legacy.error.f2a3913f6de60053": {
+    "other": "正しい携帯電話番号を入力してください"
+  },
+  "legacy.error.f63190e9a49fbee9": {
+    "other": "このテナントでは同じユーザー番号が既に使われています"
+  },
+  "legacy.error.f8650c77c9c111ac": {
+    "other": "このユーザー番号は既に使用されています"
+  },
+  "legacy.error.f941bc85446d893e": {
+    "other": "正しいメールアドレスを入力してください"
+  },
+  "legacy.error.fe547a7aa710217e": {
+    "other": "アプリにはユーザー番号でログインしてください"
+  },
+  "openapi.account_recovery.0476e6ce5c5503cb": {
+    "other": "アプリのパスワード再設定サービス。"
+  },
+  "openapi.account_recovery.0b1be58f0a5768f4": {
+    "other": "初回設定用に自動登録で発行したユーザー番号"
+  },
+  "openapi.account_recovery.186f3e34e9981554": {
+    "other": "パスワード再設定の送信内容。"
+  },
+  "openapi.account_recovery.1ee1ec5b9b2a6db6": {
+    "other": "管理画面のパスワードログイン。"
+  },
+  "openapi.account_recovery.23c3fe0bb59c81b7": {
+    "other": "微信の連携を確認し、アプリの初回パスワードを設定。"
+  },
+  "openapi.account_recovery.3954aa47aa38dcb8": {
+    "other": "現在のクライアント設定を取得。"
+  },
+  "openapi.account_recovery.3af8847bbb8635ef": {
+    "other": "現在のテナントコード"
+  },
+  "openapi.account_recovery.3e4beab036b5cee2": {
+    "other": "現在のクライアントのパスワード再設定の利用可否。"
+  },
+  "openapi.account_recovery.3f4d4864bcb1726f": {
+    "other": "現在のモバイルクライアント"
+  },
+  "openapi.account_recovery.4a6932a90e6f75c7": {
+    "other": "ユーザー番号を変更できるか（読み取り専用）"
+  },
+  "openapi.account_recovery.52517b6304de95d4": {
+    "other": "ワンタイムコード"
+  },
+  "openapi.account_recovery.57a7bbb073be91b0": {
+    "other": "多要素認証のリカバリーコード"
+  },
+  "openapi.account_recovery.5ad0a8bc3862a968": {
+    "other": "メールによる再設定を利用できるか"
+  },
+  "openapi.account_recovery.5d6273c442004a2a": {
+    "other": "新しく取得した微信ログイン認証コード"
+  },
+  "openapi.account_recovery.5e90fe51b26ff958": {
+    "other": "ログイン識別子。アプリではユーザー番号を使用"
+  },
+  "openapi.account_recovery.5fd08a2db686b543": {
+    "other": "パスワード再設定時の認証要件。"
+  },
+  "openapi.account_recovery.687095aa0d386902": {
+    "other": "現在のユーザー番号"
+  },
+  "openapi.account_recovery.username": {
+    "other": "ユーザー名"
+  },
+  "openapi.account_recovery.user_code_readonly": {
+    "other": "ユーザー番号（読み取り専用）"
+  },
+  "openapi.account_recovery.6c3d5a22a9df7c73": {
+    "other": "微信ミニプログラム利用者の初回パスワード設定。"
+  },
+  "openapi.account_recovery.6f52dc378a6995ff": {
+    "other": "新しいパスワードを送信。"
+  },
+  "openapi.account_recovery.74848008d3f5cb98": {
+    "other": "H5 パスワードの設定状態（読み取り専用）"
+  },
+  "openapi.account_recovery.8a2a94931908e876": {
+    "other": "微信ミニプログラムとの連携状態（読み取り専用）"
+  },
+  "openapi.account_recovery.936516ac9fc7d518": {
+    "other": "パスワード再設定の認証情報。"
+  },
+  "openapi.account_recovery.9cd3f78658318eb9": {
+    "other": "現在のクライアントの再設定方法を取得。"
+  },
+  "openapi.account_recovery.9f293fc7d7158ac1": {
+    "other": "多要素認証方法。空の場合は認証不要"
+  },
+  "openapi.account_recovery.a0482a6335f438c8": {
+    "other": "アカウント識別子"
+  },
+  "openapi.account_recovery.a114cfb687e67c69": {
+    "other": "現在のパスワード"
+  },
+  "openapi.account_recovery.b0ff75bb45c91fd2": {
+    "other": "パスワードの再設定申請。"
+  },
+  "openapi.account_recovery.b3d7a7e404fae4c8": {
+    "other": "ユーザー名を変更できるか（読み取り専用）"
+  },
+  "openapi.account_recovery.b728a84e73fc54bb": {
+    "other": "パスワード再設定メールを申請。"
+  },
+  "openapi.account_recovery.b79a1189b7c90e13": {
+    "other": "新しいユーザー名。省略すると変更なし"
+  },
+  "openapi.account_recovery.bf63eb9c67a01165": {
+    "other": "使い捨ての再設定認証情報"
+  },
+  "openapi.account_recovery.c724cedb86ae866c": {
+    "other": "新しいユーザー番号。省略すると変更なし"
+  },
+  "openapi.account_recovery.cf823bb03b765ea7": {
+    "other": "パスワード再設定リンクの状態を確認。"
+  },
+  "openapi.account_recovery.d6761ed563bf2de6": {
+    "other": "既存の user_name リクエストフィールドに指定するユーザー番号"
+  },
+  "openapi.account_recovery.d6d962a7505e164d": {
+    "other": "パスワード再設定後のログイン情報。"
+  },
+  "openapi.account_recovery.dd51a63bbeb0a8bf": {
+    "other": "モバイルクライアント識別子"
+  },
+  "openapi.account_recovery.dd729fc99732599a": {
+    "other": "ログイン用ユーザー番号（読み取り専用）"
+  },
+  "openapi.account_recovery.e0ee8515092ee410": {
+    "other": "アカウントの検索方法"
+  },
+  "openapi.account_recovery.e3225d6b39c54881": {
+    "other": "管理画面のログイン識別子の種類"
+  },
+  "openapi.account_recovery.fc143e41d5764348": {
+    "other": "初回設定用に自動登録で発行したユーザー名"
+  },
+  "openapi.account_recovery.fc2155a9b387abc6": {
+    "other": "再設定を申請するモバイルクライアント"
+  },
+  "openapi.account_recovery.fcdda479bfc719f0": {
+    "other": "ユーザー番号でアプリにログイン。"
+  },
+  "system.app.auth.profile.phone.format": {
+    "other": "正しい携帯電話番号を入力してください"
+  },
+  "system.app.auth.profile.user_code.length": {
+    "other": "ユーザー番号は1〜30文字で入力してください"
+  },
+  "legacy.error.d90793c4f8a3a8eb": {
+    "other": "パスワード再設定メールのリンクを利用できません"
+  },
+  "legacy.error.a23c0c16358a8c48": {
+    "other": "このテナントではユーザー名またはユーザー番号が既に使用されています"
+  },
+  "legacy.error.bcc88d933623757d": {
+    "other": "ユーザーの所属テナントをロックできませんでした"
+  },
+  "legacy.error.969ddcac41f67b4a": {
+    "other": "ユーザー情報の重複を確認できませんでした"
+  },
+  "legacy.error.70151d6cd96aaf49": {
+    "other": "この証明書番号は同じ種類の証明書で既に使用されています"
   }
 }

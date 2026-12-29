@@ -66,17 +66,21 @@ func (*GetUserProfileRequest) Descriptor() ([]byte, []int) {
 
 // 用户资料表单
 type UserProfileForm struct {
-	state         protoimpl.MessageState  `protogen:"open.v1"`
-	UserName      string                  `protobuf:"bytes,1,opt,name=user_name,json=userName,proto3" json:"user_name,omitempty"`                                 // 用户账号
-	NickName      string                  `protobuf:"bytes,2,opt,name=nick_name,json=nickName,proto3" json:"nick_name,omitempty"`                                 // 用户昵称
-	Gender        int32                   `protobuf:"varint,3,opt,name=gender,proto3" json:"gender,omitempty"`                                                    // 性别
-	Phone         string                  `protobuf:"bytes,4,opt,name=phone,proto3" json:"phone,omitempty"`                                                       // 手机号
-	Email         string                  `protobuf:"bytes,6,opt,name=email,proto3" json:"email,omitempty"`                                                       // 邮箱
-	IdType        commonv1.BaseUserIDType `protobuf:"varint,7,opt,name=id_type,json=idType,proto3,enum=system.common.v1.BaseUserIDType" json:"id_type,omitempty"` // 证件类型：枚举【BaseUserIDType】
-	IdCode        string                  `protobuf:"bytes,8,opt,name=id_code,json=idCode,proto3" json:"id_code,omitempty"`                                       // 证件号
-	Avatar        string                  `protobuf:"bytes,5,opt,name=avatar,proto3" json:"avatar,omitempty"`                                                     // 头像
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state            protoimpl.MessageState  `protogen:"open.v1"`
+	UserName         string                  `protobuf:"bytes,1,opt,name=user_name,json=userName,proto3" json:"user_name,omitempty"`                                   // 用户名
+	NickName         string                  `protobuf:"bytes,2,opt,name=nick_name,json=nickName,proto3" json:"nick_name,omitempty"`                                   // 用户昵称
+	Gender           int32                   `protobuf:"varint,3,opt,name=gender,proto3" json:"gender,omitempty"`                                                      // 性别
+	Phone            *string                 `protobuf:"bytes,4,opt,name=phone,proto3,oneof" json:"phone,omitempty"`                                                   // 手机号
+	Email            string                  `protobuf:"bytes,6,opt,name=email,proto3" json:"email,omitempty"`                                                         // 邮箱
+	IdType           commonv1.BaseUserIDType `protobuf:"varint,7,opt,name=id_type,json=idType,proto3,enum=system.common.v1.BaseUserIDType" json:"id_type,omitempty"`   // 证件类型：枚举【BaseUserIDType】
+	IdCode           string                  `protobuf:"bytes,8,opt,name=id_code,json=idCode,proto3" json:"id_code,omitempty"`                                         // 证件号
+	Avatar           string                  `protobuf:"bytes,5,opt,name=avatar,proto3" json:"avatar,omitempty"`                                                       // 头像
+	UserCode         *string                 `protobuf:"bytes,9,opt,name=user_code,json=userCode,proto3,oneof" json:"user_code,omitempty"`                             // 用户编号，只读
+	UserNameEditable *bool                   `protobuf:"varint,10,opt,name=user_name_editable,json=userNameEditable,proto3,oneof" json:"user_name_editable,omitempty"` // 当前配置是否允许修改用户名，只读
+	H5PasswordSet    *bool                   `protobuf:"varint,11,opt,name=h5_password_set,json=h5PasswordSet,proto3,oneof" json:"h5_password_set,omitempty"`          // 是否已设置 H5 登录密码，只读
+	WechatMiniBound  *bool                   `protobuf:"varint,12,opt,name=wechat_mini_bound,json=wechatMiniBound,proto3,oneof" json:"wechat_mini_bound,omitempty"`    // 是否已绑定微信小程序，只读
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *UserProfileForm) Reset() {
@@ -131,8 +135,8 @@ func (x *UserProfileForm) GetGender() int32 {
 }
 
 func (x *UserProfileForm) GetPhone() string {
-	if x != nil {
-		return x.Phone
+	if x != nil && x.Phone != nil {
+		return *x.Phone
 	}
 	return ""
 }
@@ -163,6 +167,34 @@ func (x *UserProfileForm) GetAvatar() string {
 		return x.Avatar
 	}
 	return ""
+}
+
+func (x *UserProfileForm) GetUserCode() string {
+	if x != nil && x.UserCode != nil {
+		return *x.UserCode
+	}
+	return ""
+}
+
+func (x *UserProfileForm) GetUserNameEditable() bool {
+	if x != nil && x.UserNameEditable != nil {
+		return *x.UserNameEditable
+	}
+	return false
+}
+
+func (x *UserProfileForm) GetH5PasswordSet() bool {
+	if x != nil && x.H5PasswordSet != nil {
+		return *x.H5PasswordSet
+	}
+	return false
+}
+
+func (x *UserProfileForm) GetWechatMiniBound() bool {
+	if x != nil && x.WechatMiniBound != nil {
+		return *x.WechatMiniBound
+	}
+	return false
 }
 
 // 更新用户资料请求参数
@@ -305,18 +337,31 @@ var File_system_app_v1_auth_proto protoreflect.FileDescriptor
 const file_system_app_v1_auth_proto_rawDesc = "" +
 	"\n" +
 	"\x18system/app/v1/auth.proto\x12\rsystem.app.v1\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a\x1dsystem/common/v1/common.proto\x1a\x1bbuf/validate/validate.proto\"\x17\n" +
-	"\x15GetUserProfileRequest\"\xaa\x05\n" +
-	"\x0fUserProfileForm\x12/\n" +
-	"\tuser_name\x18\x01 \x01(\tB\x12\xbaG\x0f\x92\x02\f用户账号R\buserName\x12/\n" +
+	"\x15GetUserProfileRequest\"\xad\n" +
+	"\n" +
+	"\x0fUserProfileForm\x12,\n" +
+	"\tuser_name\x18\x01 \x01(\tB\x0f\xbaG\f\x92\x02\t用户名R\buserName\x12/\n" +
 	"\tnick_name\x18\x02 \x01(\tB\x12\xbaG\x0f\x92\x02\f用户昵称R\bnickName\x12$\n" +
-	"\x06gender\x18\x03 \x01(\x05B\f\xbaG\t\x92\x02\x06性别R\x06gender\x12%\n" +
-	"\x05phone\x18\x04 \x01(\tB\x0f\xbaG\f\x92\x02\t手机号R\x05phone\x12\x8f\x01\n" +
+	"\x06gender\x18\x03 \x01(\x05B\f\xbaG\t\x92\x02\x06性别R\x06gender\x12\xab\x01\n" +
+	"\x05phone\x18\x04 \x01(\tB\x8f\x01\xbaG\f\x92\x02\t手机号\xbaH}\xba\x01z\n" +
+	"$system.app.auth.profile.phone.format\x12\x1b请输入正确的手机号\x1a5this.size() == 0 || this.matches('^\\\\+?[0-9]{6,19}$')H\x00R\x05phone\x88\x01\x01\x12\x8f\x01\n" +
 	"\x05email\x18\x06 \x01(\tBy\xbaG\t\x92\x02\x06邮箱\xbaHj\xba\x01`\n" +
 	"(system.app.auth.profile.email.max_length\x12 邮箱不能超过 128 个字符\x1a\x12this.size() <= 128\xd8\x01\x01r\x02`\x01R\x05email\x12r\n" +
 	"\aid_type\x18\a \x01(\x0e2 .system.common.v1.BaseUserIDTypeB7\xbaG,\x92\x02)证件类型：枚举【BaseUserIDType】\xbaH\x05\x82\x01\x02\x10\x01R\x06idType\x12\xbb\x01\n" +
 	"\aid_code\x18\b \x01(\tB\xa1\x01\xbaG\f\x92\x02\t证件号\xbaH\x8e\x01\xba\x01\x8a\x01\n" +
 	"&system.app.auth.profile.id_code.format\x12\x1b请输入正确的证件号\x1aCthis.size() == 0 || this.matches('^[A-Za-z0-9][A-Za-z0-9-]{0,63}$')R\x06idCode\x12$\n" +
-	"\x06avatar\x18\x05 \x01(\tB\f\xbaG\t\x92\x02\x06头像R\x06avatar\"q\n" +
+	"\x06avatar\x18\x05 \x01(\tB\f\xbaG\t\x92\x02\x06头像R\x06avatar\x12=\n" +
+	"\tuser_code\x18\t \x01(\tB\x1b\xbaG\x18\x92\x02\x15用户编号，只读H\x01R\buserCode\x88\x01\x01\x12i\n" +
+	"\x12user_name_editable\x18\n" +
+	" \x01(\bB6\xbaG3\x92\x020当前配置是否允许修改用户名，只读H\x02R\x10userNameEditable\x88\x01\x01\x12[\n" +
+	"\x0fh5_password_set\x18\v \x01(\bB.\xbaG+\x92\x02(是否已设置 H5 登录密码，只读H\x03R\rh5PasswordSet\x88\x01\x01\x12^\n" +
+	"\x11wechat_mini_bound\x18\f \x01(\bB-\xbaG*\x92\x02'是否已绑定微信小程序，只读H\x04R\x0fwechatMiniBound\x88\x01\x01B\b\n" +
+	"\x06_phoneB\f\n" +
+	"\n" +
+	"_user_codeB\x15\n" +
+	"\x13_user_name_editableB\x12\n" +
+	"\x10_h5_password_setB\x14\n" +
+	"\x12_wechat_mini_boundJ\x04\b\r\x10\x0eJ\x04\b\x0e\x10\x0fR\x18recovery_email_availableR\x17recovery_email_verified\"q\n" +
 	"\x18UpdateUserProfileRequest\x12U\n" +
 	"\fuser_profile\x18\x01 \x01(\v2\x1e.system.app.v1.UserProfileFormB\x12\xbaG\x0f\x92\x02\f用户资料R\vuserProfile\">\n" +
 	"\x14BindUserPhoneRequest\x12&\n" +
@@ -372,6 +417,7 @@ func file_system_app_v1_auth_proto_init() {
 	if File_system_app_v1_auth_proto != nil {
 		return
 	}
+	file_system_app_v1_auth_proto_msgTypes[1].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

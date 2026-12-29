@@ -86,6 +86,29 @@ registerThemeColors({
 
 旧项目升级后移除宿主重复的分包插件及仅为该插件安装的 `sharp`。在 `manifest.json` 的 `mp-weixin` 下设置 `lazyCodeLoading: "requiredComponents"`，在 `setting` 中开启 `minified`、`minifyWXML`、`minifyWXSS`。新脚手架已包含这些配置。
 
+## 通用提交按钮
+
+`KratosSubmitButton`、`KratosSubmitButtonProps` 和 `KratosSubmitButtonRef` 从包根公开导出。默认样式为 `k-save`，用 `button-class` 可替换。按钮在提交期间轻微变淡，保留文案，不显示加载动画。任务成功或失败后自动恢复，外部 `disabled` 仍然有效。
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import KratosSubmitButton from '@liujitcn/kratos-uni-app-core/components/KratosSubmitButton.uvue'
+import { type KratosSubmitButtonRef, useI18n } from '@liujitcn/kratos-uni-app-core'
+
+defineProps<{ save: () => Promise<void> }>()
+const { t } = useI18n()
+const saveButton = ref<KratosSubmitButtonRef>()
+</script>
+
+<template>
+  <input @confirm="saveButton?.submit()" />
+  <KratosSubmitButton ref="saveButton" :on-submit="save">{{ t('common.action.save') }}</KratosSubmitButton>
+</template>
+```
+
+`save` 应返回完整的提交 Promise，自行处理校验和错误提示。用 `:on-submit` 传入函数，组件才能等待任务结束。仅使用点击时可以省略 `ref`。
+
 ## 通用顶部导航
 
 所有自定义顶部导航统一使用公开组件 `KratosNavBar`，页面只提供标题和业务操作，不再定义导航高度、安全区、标题居中、按钮尺寸或微信胶囊避让。普通页与 tabBar 页的标题栏使用相同高度，按钮显隐不会改变标题位置。页面外层只维护水平与底部留白，顶部留白由组件处理；tabBar 页的导航栏还统一预留内容间距。

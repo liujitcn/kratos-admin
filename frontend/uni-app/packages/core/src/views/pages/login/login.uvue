@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import KratosSubmitButton from '../../../components/KratosSubmitButton.uvue'
+import type { KratosSubmitButtonRef } from '../../../types/submit-button'
 import { setLoginAgreement } from '../../../utils/http'
 import { useSettingStore, useThemeStore, useUserStore } from '../../../stores'
 import type { LoginRequest } from '../../../rpc/base/v1/login'
@@ -17,6 +19,7 @@ import { getLanguageOptions, useI18n, type SupportedLocale } from '../../../loca
 import MfaRecoveryCodesDialog from '../../../components/MfaRecoveryCodesDialog.uvue'
 import MfaSetupPanel from '../../../components/MfaSetupPanel.uvue'
 import KratosNavBar from '../../../components/KratosNavBar.uvue'
+import KratosPasswordToggle from '../../../components/KratosPasswordToggle.uvue'
 
 // go-captcha-uni 仅在 H5 端使用，小程序端不支持 defineAsyncComponent，需按平台裁剪。
 // #ifdef H5
@@ -37,11 +40,6 @@ const localeIndex = computed(() =>
 )
 const wechatMiniProvider = 'wechatmini'
 
-/** 参考管理端 View、Hide 图标视觉的本端 SVG 路径。 */
-const passwordIconPaths = {
-  view: 'M512 160c320 0 512 352 512 352S832 864 512 864 0 512 0 512s192-352 512-352m0 64c-225.28 0-384.128 208.064-436.8 288 52.608 79.872 211.456 288 436.8 288 225.28 0 384.128-208.064 436.8-288-52.608-79.872-211.456-288-436.8-288m0 64a224 224 0 1 1 0 448 224 224 0 0 1 0-448m0 64a160.19 160.19 0 0 0-160 160c0 88.192 71.744 160 160 160s160-71.808 160-160-71.744-160-160-160',
-  hide: 'M876.8 156.8c0-9.6-3.2-16-9.6-22.4s-12.8-9.6-22.4-9.6-16 3.2-22.4 9.6L736 220.8c-64-32-137.6-51.2-224-60.8-160 16-288 73.6-377.6 176S0 496 0 512s48 73.6 134.4 176c22.4 25.6 44.8 48 73.6 67.2l-86.4 89.6c-6.4 6.4-9.6 12.8-9.6 22.4s3.2 16 9.6 22.4 12.8 9.6 22.4 9.6 16-3.2 22.4-9.6l704-710.4c3.2-6.4 6.4-12.8 6.4-22.4m-646.4 528Q115.2 579.2 76.8 512q43.2-72 153.6-172.8C304 272 400 230.4 512 224c64 3.2 124.8 19.2 176 44.8l-54.4 54.4C598.4 300.8 560 288 512 288c-64 0-115.2 22.4-160 64s-64 96-64 160c0 48 12.8 89.6 35.2 124.8L256 707.2c-9.6-6.4-19.2-16-25.6-22.4m140.8-96Q352 555.2 352 512c0-44.8 16-83.2 48-112s67.2-48 112-48c28.8 0 54.4 6.4 73.6 19.2zM889.599 336c-12.8-16-28.8-28.8-41.6-41.6l-48 48c73.6 67.2 124.8 124.8 150.4 169.6q-43.2 72-153.6 172.8c-73.6 67.2-172.8 108.8-284.8 115.2-51.2-3.2-99.2-12.8-140.8-28.8l-48 48c57.6 22.4 118.4 38.4 188.8 44.8 160-16 288-73.6 377.6-176S1024 528 1024 512s-48.001-73.6-134.401-176M511.998 672c-12.8 0-25.6-3.2-38.4-6.4l-51.2 51.2c28.8 12.8 57.6 19.2 89.6 19.2 64 0 115.2-22.4 160-64 41.6-41.6 64-96 64-160 0-32-6.4-64-19.2-89.6l-51.2 51.2c3.2 12.8 6.4 25.6 6.4 38.4 0 44.8-16 83.2-48 112s-67.2 48-112 48',
-} as const
 const loginSettingsReady = ref(false)
 let loginSettingsPromise: Promise<boolean> | undefined
 
@@ -57,13 +55,9 @@ const configuredAppLogo = computed(() => {
 })
 const appLogo = ref(defaultLogo)
 const enableMultiTenant = computed(() => !['false', '0'].includes((settingStore.getData('enableMultiTenant') || 'true').toLowerCase()))
-/** 按管理端 View、Hide 视觉生成本端密码可见性图标。 */
-const passwordIconSrc = (visible: boolean) => {
-  const color = themeStore.colors.textMuted
-  const path = visible ? passwordIconPaths.hide : passwordIconPaths.view
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="${color}"><path d="${path}"/></svg>`
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
-}
+const showForgotPassword = computed(
+  () => settingStore.getData('oauthAutoRegister')?.toLowerCase() === 'true',
+)
 
 watch(
   configuredAppLogo,
@@ -450,6 +444,7 @@ const captcha_base64 = ref() // 验证码图片Base64字符串
 const defaultCaptchaImageWidth = 170
 const captchaImageWidth = ref(`${defaultCaptchaImageWidth}rpx`)
 const behaviorDialogVisible = ref(false)
+const loginButton = ref<KratosSubmitButtonRef>()
 const behaviorLoading = ref(false)
 type CaptchaImageLoadDetail = {
   detail: {
@@ -917,6 +912,8 @@ const ensureLoginSettings = () => loadLoginSettings()
 let loginRedirect: string | undefined
 onLoad((options) => {
   loginRedirect = options?.redirect
+  form.value.user_name = options?.user_name || form.value.user_name
+  form.value.tenant_code = options?.tenant_code || form.value.tenant_code
 })
 
 onShow(() => {
@@ -974,8 +971,9 @@ onUnload(() => {
             class="k-lg-field__input"
             type="text"
             confirm-type="next"
-            :placeholder="t('core.login.user_name_mobile')"
-            @confirm="onSubmit"
+            :placeholder="t('core.login.user_name')"
+            maxlength="50"
+            @confirm="loginButton?.submit()"
           />
         </view>
         <view class="k-lg-field">
@@ -986,21 +984,14 @@ onUnload(() => {
             :password="!passwordVisible"
             confirm-type="done"
             :placeholder="t('core.login.password')"
-            @confirm="onSubmit"
+            @confirm="loginButton?.submit()"
           />
-          <view
-            class="password-toggle"
-            :aria-label="
-              passwordVisible ? t('core.login.password_hide') : t('core.login.password_show')
-            "
-            @tap="passwordVisible = !passwordVisible"
-          >
-            <image
-              class="password-toggle-icon"
-              :src="passwordIconSrc(passwordVisible)"
-              mode="aspectFit"
-            ></image>
-          </view>
+          <KratosPasswordToggle :visible="passwordVisible" @toggle="passwordVisible = !passwordVisible" />
+          <!-- #ifdef H5 -->
+          <navigator v-if="showForgotPassword" class="k-lg-link login-forgot-link" url="/pages/login/recovery">
+            {{ t('core.recovery.forgot') }}
+          </navigator>
+          <!-- #endif -->
         </view>
         <view v-if="!isBehaviorCaptcha" class="k-lg-field">
           <input
@@ -1009,7 +1000,7 @@ onUnload(() => {
             type="text"
             confirm-type="done"
             :placeholder="t('core.login.captcha')"
-            @confirm="onSubmit"
+            @confirm="loginButton?.submit()"
           />
           <view class="captcha-divider"></view>
           <view
@@ -1026,9 +1017,14 @@ onUnload(() => {
             />
           </view>
         </view>
-        <button @tap="onSubmit" class="k-lg-btn k-lg-btn--pri">
+        <KratosSubmitButton
+          ref="loginButton"
+          button-class="k-lg-btn k-lg-btn--pri"
+          :disabled="behaviorLoading"
+          :on-submit="onSubmit"
+        >
           {{ t('common.action.login') }}
-        </button>
+        </KratosSubmitButton>
         <!-- #ifdef H5 -->
         <view v-if="behaviorDialogVisible" class="login-behavior-mask">
           <view class="login-behavior-panel">
@@ -1051,10 +1047,10 @@ onUnload(() => {
 
         <!-- 小程序端授权登录 -->
         <!-- #ifdef MP-WEIXIN -->
-        <button v-if="!miniBinding" class="k-lg-btn k-lg-btn--wx" :loading="loading" @tap="wxLogin">
+        <KratosSubmitButton v-if="!miniBinding" button-class="k-lg-btn k-lg-btn--wx" :disabled="loading" :on-submit="wxLogin">
           <text class="icon icon-phone">☎</text>
           {{ t('core.login.wechat') }}
-        </button>
+        </KratosSubmitButton>
         <view v-else class="login-form">
           <text class="login-bind-tip">{{ t('core.login.wechat_bind_tip') }}</text>
           <view v-if="enableMultiTenant" class="k-lg-field">
@@ -1070,7 +1066,7 @@ onUnload(() => {
               v-model="miniForm.user_name"
               class="k-lg-field__input"
               type="text"
-              :placeholder="t('core.login.user_name_mobile')"
+              :placeholder="t('core.login.bind_user_name')"
             />
           </view>
           <view class="k-lg-field">
@@ -1081,19 +1077,7 @@ onUnload(() => {
               :password="!miniPasswordVisible"
               :placeholder="t('core.login.password')"
             />
-            <view
-              class="password-toggle"
-              :aria-label="
-                miniPasswordVisible ? t('core.login.password_hide') : t('core.login.password_show')
-              "
-              @tap="miniPasswordVisible = !miniPasswordVisible"
-            >
-              <image
-                class="password-toggle-icon"
-                :src="passwordIconSrc(miniPasswordVisible)"
-                mode="aspectFit"
-              ></image>
-            </view>
+            <KratosPasswordToggle :visible="miniPasswordVisible" @toggle="miniPasswordVisible = !miniPasswordVisible" />
           </view>
           <view class="k-lg-field">
             <input
@@ -1107,9 +1091,9 @@ onUnload(() => {
               <image class="captcha-image" :src="miniCaptchaImage" mode="aspectFit" />
             </view>
           </view>
-          <button class="k-lg-btn k-lg-btn--pri" :loading="loading" @tap="bindMiniAccount">
+          <KratosSubmitButton button-class="k-lg-btn k-lg-btn--pri" :disabled="loading" :on-submit="bindMiniAccount">
             {{ t('core.login.bind_wechat') }}
-          </button>
+          </KratosSubmitButton>
         </view>
         <!-- #endif -->
       </view>
@@ -1155,17 +1139,17 @@ onUnload(() => {
               <text>{{ t('core.login.mfa_remember_device', { days: mfaRememberDays }) }}</text>
             </label>
           </checkbox-group>
-          <button
-            class="login-button login-button-primary"
-            :loading="mfaLoading"
-            @tap="verifyMfaLogin"
+          <KratosSubmitButton
+            button-class="login-button login-button-primary"
+            :disabled="mfaLoading"
+            :on-submit="verifyMfaLogin"
           >
             {{
               mfaMethod === 'webauthn' && !mfaRecoveryCode
                 ? t('core.login.mfa_webauthn_action')
                 : t('common.action.confirm')
             }}
-          </button>
+          </KratosSubmitButton>
         </view>
       </view>
       <view v-if="mfaSetupVisible" class="mfa-mask">
@@ -1180,17 +1164,17 @@ onUnload(() => {
             maxlength="8"
             :placeholder="t('core.login.mfa_code')"
           />
-          <button
-            class="login-button login-button-primary"
-            :loading="mfaLoading"
-            @tap="confirmMfaSetup"
+          <KratosSubmitButton
+            button-class="login-button login-button-primary"
+            :disabled="mfaLoading"
+            :on-submit="confirmMfaSetup"
           >
             {{
               mfaSetupMethod === 'webauthn'
                 ? t('core.login.mfa_webauthn_action')
                 : t('common.action.confirm')
             }}
-          </button>
+          </KratosSubmitButton>
         </view>
       </view>
       <MfaRecoveryCodesDialog
@@ -1283,23 +1267,6 @@ onUnload(() => {
     font-size: 24rpx;
     line-height: 1.5;
     text-align: center;
-  }
-
-  /* 密码/验证码行内尾随的小按钮： k-lg-field 没有对应词汇，保留页面局部样式 */
-  .password-toggle {
-    display: flex;
-    flex-direction: row;
-    flex: 0 0 52rpx;
-    align-items: center;
-    justify-content: center;
-    width: 52rpx;
-    height: 52rpx;
-    margin-left: 12rpx;
-  }
-
-  .password-toggle-icon {
-    width: 24rpx;
-    height: 24rpx;
   }
 
   .icon {
@@ -1407,6 +1374,8 @@ onUnload(() => {
     var(--kratos-color-primary) 100%
   );
 }
+
+.login-forgot-link { flex-shrink: 0; align-self: center; margin-left: 8px; font-size: 12px; white-space: nowrap; }
 
 .login-behavior-mask {
   position: fixed;

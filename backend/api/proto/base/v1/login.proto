@@ -40,14 +40,13 @@ service LoginService {
     };
   }
 
-  // 登录
+  // 密码登录。
   rpc Login(LoginRequest) returns (LoginResponse) {
     option (google.api.http) = {
       post: "/api/v1/base/session"
       body: "*"
     };
   }
-
 }
 
 // LoginStatus 表示登录请求当前所处的认证阶段。
@@ -125,7 +124,7 @@ message LoginRequest {
 
   string tenant_code = 1 [(gnostic.openapi.v3.property) = {description: "租户编码"}, (buf.validate.field).cel = {id: "base.login.login.tenant_code.required" message: "租户编码不能为空" expression: "this.size() > 0"}]; // 租户编码
 
-  string user_name = 2 [(gnostic.openapi.v3.property) = {description: "用户名"}, (buf.validate.field).cel = {id: "base.login.login.user_name.required" message: "用户名不能为空" expression: "this.size() > 0"}]; // 用户名，必选项。
+  string user_name = 2 [(gnostic.openapi.v3.property) = {description: "用户名"}, (buf.validate.field).cel = {id: "base.login.login.user_name.required" message: "用户名应为 1 至 50 个字符" expression: "this.size() > 0 && this.size() <= 50"}]; // 用户名
 
   .common.v1.SecretCrypto password = 3 [(gnostic.openapi.v3.property) = {description: "用户密码"}]; // 用户的密码，必选项。
 

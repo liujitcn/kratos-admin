@@ -1,0 +1,9 @@
+.kratos-submit-button {
+  cursor: pointer;
+}
+
+.kratos-submit-button[disabled] {
+  color: var(--kratos-submit-color, var(--kratos-color-on-primary));
+  cursor: not-allowed;
+  opacity: 0.8;
+}

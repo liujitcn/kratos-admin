@@ -1,6 +1,7 @@
 import { Button, Input, Text, View } from '@tarojs/components'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../locales'
+import KratosSubmitButton, { type KratosSubmitButtonRef } from './KratosSubmitButton'
 import { encryptPassword } from '../utils/secretCrypto'
 import type { SecretCrypto } from '../rpc/common/v1/types'
 import './PasswordVerifyDialog.scss'
@@ -47,6 +48,7 @@ export default function PasswordVerifyDialog({
   onCancel,
 }: PasswordVerifyDialogProps) {
   const { t } = useI18n()
+  const confirmButton = useRef<KratosSubmitButtonRef>(null)
   const [password, setPassword] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
   const [encrypting, setEncrypting] = useState(false)
@@ -115,7 +117,7 @@ export default function PasswordVerifyDialog({
               setPassword(event.detail.value)
               setErrorMessage('')
             }}
-            onConfirm={() => void handleConfirm()}
+            onConfirm={() => void confirmButton.current?.submit()}
           />
           {errorMessage ? (
             <Text className='password-verify-dialog__error'>{errorMessage}</Text>
@@ -124,18 +126,19 @@ export default function PasswordVerifyDialog({
         <View className='password-verify-dialog__footer'>
           <Button
             className='password-verify-dialog__button password-verify-dialog__button--cancel'
-            disabled={submitting}
+            disabled={submitting || undefined}
             onClick={handleCancel}
           >
             {cancelText || t('common.action.cancel')}
           </Button>
-          <Button
+          <KratosSubmitButton
+            ref={confirmButton}
             className='password-verify-dialog__button password-verify-dialog__button--confirm'
-            loading={submitting}
-            onClick={() => void handleConfirm()}
+            disabled={submitting || undefined}
+            onSubmit={handleConfirm}
           >
             {confirmText || t('common.action.confirm')}
-          </Button>
+          </KratosSubmitButton>
         </View>
       </View>
     </View>

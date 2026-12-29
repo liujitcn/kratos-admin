@@ -119,19 +119,3 @@ taro-label-core.profile-radio > :first-child,
   border-color: var(--kratos-color-primary);
   color: var(--kratos-color-primary) !important;
 }
-
-.profile-auth-button {
-  height: 60px;
-  margin: 0;
-  padding: 0 24px;
-  border: 1PX solid var(--kratos-color-border-accent);
-  border-radius: var(--kratos-page-radius);
-  background: var(--kratos-color-primary-soft);
-  color: var(--kratos-color-primary);
-  font-size: 24px;
-  line-height: 58px;
-
-  &::after {
-    border: none;
-  }
-}

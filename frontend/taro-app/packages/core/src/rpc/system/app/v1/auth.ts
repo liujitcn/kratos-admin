@@ -14,14 +14,16 @@ export interface GetUserProfileRequest {
 
 /** 用户资料表单 */
 export interface UserProfileForm {
-  /** 用户账号 */
+  /** 用户名 */
   user_name: string;
   /** 用户昵称 */
   nick_name: string;
   /** 性别 */
   gender: number;
   /** 手机号 */
-  phone: string;
+  phone?:
+    | string
+    | undefined;
   /** 邮箱 */
   email: string;
   /** 证件类型：枚举【BaseUserIDType】 */
@@ -30,6 +32,20 @@ export interface UserProfileForm {
   id_code: string;
   /** 头像 */
   avatar: string;
+  /** 用户编号，只读 */
+  user_code?:
+    | string
+    | undefined;
+  /** 当前配置是否允许修改用户名，只读 */
+  user_name_editable?:
+    | boolean
+    | undefined;
+  /** 是否已设置 H5 登录密码，只读 */
+  h5_password_set?:
+    | boolean
+    | undefined;
+  /** 是否已绑定微信小程序，只读 */
+  wechat_mini_bound?: boolean | undefined;
 }
 
 /** 更新用户资料请求参数 */

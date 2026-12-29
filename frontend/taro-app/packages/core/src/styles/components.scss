@@ -336,6 +336,7 @@
   box-shadow: var(--kratos-glow);
 }
 .k-lg-btn--wx {
+  --kratos-submit-color: var(--kratos-color-text);
   background: var(--kratos-color-surface);
   border: 1PX solid var(--kratos-color-border);
   color: var(--kratos-color-text);

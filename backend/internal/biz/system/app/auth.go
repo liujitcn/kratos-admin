@@ -6,8 +6,11 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	baseBiz "github.com/liujitcn/kratos-admin/backend/internal/biz/base"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/useridentity"
+	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
 	"github.com/liujitcn/kratos-core/biz"
 	_const "github.com/liujitcn/kratos-core/const"
@@ -20,10 +23,12 @@ import (
 	"github.com/liujitcn/go-utils/mapper"
 	"github.com/liujitcn/gorm-kit/repository"
 	"github.com/liujitcn/kratos-kit/auth/authn/engine"
-	"github.com/liujitcn/kratos-kit/auth/data"
+	authdata "github.com/liujitcn/kratos-kit/auth/data"
 	kitgorm "github.com/liujitcn/kratos-kit/database/gorm"
 	"github.com/liujitcn/kratos-kit/oauth"
 	"github.com/liujitcn/kratos-kit/oauth/provider"
+	"gorm.io/gen"
+	"gorm.io/gen/field"
 	"gorm.io/gorm"
 )
 
@@ -33,9 +38,12 @@ const CACHE_KEY_WX_ACCESS_TOKEN = "app:auth:wx:access-token"
 // AuthCase 处理应用端用户认证资料业务。
 type AuthCase struct {
 	*biz.BaseCase
-	baseUserCase  *BaseUserCase
-	oauthManager  *oauth.Manager
-	profileMapper *mapper.CopierMapper[
+	baseUserCase     *BaseUserCase
+	oauthManager     *oauth.Manager
+	configCase       *baseBiz.ConfigCase
+	thirdAccountCase *baseBiz.BaseThirdAccountCase
+	tx               data.Transaction
+	profileMapper    *mapper.CopierMapper[
 		appv1.UserProfileForm,
 		models.BaseUser,
 	]
@@ -46,11 +54,17 @@ func NewAuthCase(
 	baseCase *biz.BaseCase,
 	baseUserCase *BaseUserCase,
 	oauthManager *oauth.Manager,
+	configCase *baseBiz.ConfigCase,
+	thirdAccountCase *baseBiz.BaseThirdAccountCase,
+	tx data.Transaction,
 ) *AuthCase {
 	return &AuthCase{
-		BaseCase:     baseCase,
-		baseUserCase: baseUserCase,
-		oauthManager: oauthManager,
+		BaseCase:         baseCase,
+		baseUserCase:     baseUserCase,
+		oauthManager:     oauthManager,
+		configCase:       configCase,
+		thirdAccountCase: thirdAccountCase,
+		tx:               tx,
 		profileMapper: mapper.NewCopierMapper[
 			appv1.UserProfileForm,
 			models.BaseUser,
@@ -69,7 +83,7 @@ func (c *AuthCase) GetUserProfile(ctx context.Context) (*appv1.UserProfileForm, 
 	var user *models.BaseUser
 	query := c.baseUserCase.Query(ctx).BaseUser
 	user, err = c.baseUserCase.Find(ctx,
-		repository.Select(query.ID, query.TenantID, query.UserName, query.NickName, query.Gender, query.Phone, query.Email, query.IDType, query.IDCode, query.Avatar, query.Status),
+		repository.Select(query.ID, query.TenantID, query.UserName, query.UserCode, query.Password, query.NickName, query.Gender, query.Phone, query.Email, query.IDType, query.IDCode, query.Avatar, query.Status),
 		repository.Where(query.ID.Eq(authInfo.UserId)),
 	)
 	if err != nil {
@@ -81,6 +95,20 @@ func (c *AuthCase) GetUserProfile(ctx context.Context) (*appv1.UserProfileForm, 
 	}
 
 	res := c.profileMapper.ToDTO(user)
+	res.UserCode = new(user.UserCode)
+	res.Phone = new(user.Phone)
+	res.H5PasswordSet = new(user.Password != "")
+	var editable bool
+	editable, err = c.configCase.OauthAutoRegisterEnabled(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res.UserNameEditable = new(editable)
+	_, err = c.thirdAccountCase.FindByUserProvider(ctx, user.TenantID, user.ID, string(oauth.WechatMini))
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, errorsx.Internal("查询微信绑定失败").WithCause(err)
+	}
+	res.WechatMiniBound = new(err == nil)
 	return res, nil
 }
 
@@ -95,7 +123,7 @@ func (c *AuthCase) UpdateUserProfile(ctx context.Context, req *appv1.UserProfile
 	var oldBaseUser *models.BaseUser
 	query := c.baseUserCase.Query(ctx).BaseUser
 	oldBaseUser, err = c.baseUserCase.Find(ctx,
-		repository.Select(query.ID, query.TenantID, query.Avatar),
+		repository.Select(query.ID, query.TenantID, query.Avatar, query.UserName, query.UserCode, query.Status),
 		repository.Where(query.ID.Eq(authInfo.UserId)),
 	)
 	if err != nil {
@@ -103,33 +131,74 @@ func (c *AuthCase) UpdateUserProfile(ctx context.Context, req *appv1.UserProfile
 	}
 	originalAvatar := oldBaseUser.Avatar
 
-	baseUser := &models.BaseUser{
-		ID:       authInfo.UserId,
-		TenantID: oldBaseUser.TenantID,
-		NickName: req.GetNickName(),
-		Gender:   req.GetGender(),
-		Avatar:   req.GetAvatar(),
-		Email:    req.GetEmail(),
-		IDType:   int32(req.GetIdType()),
-		IDCode:   req.GetIdCode(),
+	if oldBaseUser.Status != _const.STATUS_STATUS_ENABLE {
+		return errorsx.PermissionDenied("账号已被禁用")
 	}
-	// 用户资料更新失败时，直接返回错误交由上层处理。
-	if err = c.baseUserCase.UpdateByID(ctx, baseUser); err != nil {
-		return errorsx.Internal("修改个人中心用户信息失败").WithCause(err)
+	profile := &models.BaseUser{
+		ID: oldBaseUser.ID, TenantID: oldBaseUser.TenantID,
+		NickName: req.GetNickName(), Gender: req.GetGender(), Avatar: req.GetAvatar(),
+		Phone: req.GetPhone(), Email: req.GetEmail(), IDType: int32(req.GetIdType()), IDCode: req.GetIdCode(),
 	}
-	// 头像被显式清空时，UpdateByID 会跳过零值，需单独显式写空，避免数据库仍指向已删除的旧文件。
-	if req.GetAvatar() == "" && originalAvatar != "" {
-		userQuery := c.baseUserCase.Query(ctx).BaseUser
-		if _, err = userQuery.WithContext(ctx).Where(userQuery.ID.Eq(authInfo.UserId)).UpdateSimple(userQuery.Avatar.Value("")); err != nil {
-			return errorsx.Internal("修改个人中心用户信息失败").WithCause(err)
+	columns := []field.Expr{query.NickName, query.Gender, query.Avatar, query.Email, query.IDType, query.IDCode}
+	if req.Phone != nil {
+		columns = append(columns, query.Phone)
+	}
+	name := req.GetUserName()
+	changeName := name != "" && name != oldBaseUser.UserName
+	if changeName {
+		var editable bool
+		editable, err = c.configCase.OauthAutoRegisterEnabled(ctx)
+		if err != nil {
+			return err
 		}
+		if !editable {
+			return errorsx.PermissionDenied("当前配置不允许修改用户名")
+		}
+		if err = c.configCase.ValidateProfileUserName(ctx, name); err != nil {
+			return err
+		}
+		if oldBaseUser.UserCode == "" && utf8.RuneCountInString(name) > 30 {
+			return errorsx.InvalidArgument("用户编号应为 1 至 30 个字符")
+		}
+	}
+	err = c.tx.Transaction(ctx, func(txCtx context.Context) error {
+		if err = useridentity.CheckUnique(txCtx, c.baseUserCase.BaseUserRepository, profile); err != nil {
+			return err
+		}
+		user := c.baseUserCase.Query(txCtx).BaseUser
+		conditions := []gen.Condition{user.ID.Eq(authInfo.UserId), user.TenantID.Eq(oldBaseUser.TenantID), user.Status.Eq(_const.STATUS_STATUS_ENABLE)}
+		if changeName {
+			conditions = append(conditions, user.UserName.Eq(oldBaseUser.UserName))
+			profile.UserName = name
+			columns = append(columns, user.UserName)
+			if oldBaseUser.UserCode == "" {
+				conditions = append(conditions, field.Or(user.UserCode.Eq(""), user.UserCode.IsNull()))
+				profile.UserCode = name
+				columns = append(columns, user.UserCode)
+			}
+		}
+		var result gen.ResultInfo
+		result, err = user.WithContext(txCtx).Where(conditions...).Select(columns...).Updates(profile)
+		if err != nil {
+			return err
+		}
+		if result.RowsAffected == 0 && changeName {
+			return errorsx.Conflict("账号资料已变更，请刷新后重试")
+		}
+		return nil
+	})
+	if err != nil {
+		if errorsx.IsDuplicateKey(err) {
+			return baseBiz.UserIdentityConflict(err)
+		}
+		return errorsx.WrapInternal(err, "修改个人中心用户信息失败")
 	}
 	// 删除被替换的旧头像文件
 	oss := c.OSS
 	// OSS 可用时，尝试清理被替换掉的历史头像文件。
 	if oss != nil {
 		// 新头像为空或发生变更时，旧头像文件需要尝试删除。
-		if baseUser.Avatar == "" || originalAvatar != baseUser.Avatar {
+		if originalAvatar != "" && originalAvatar != req.GetAvatar() {
 			// 头像字段保存浏览器访问路径，先转换为 OSS 对象路径再删除，避免根目录重复拼接。
 			objectPath, pathErr := baseBiz.ObjectFilePath(originalAvatar)
 			if pathErr != nil {
@@ -200,38 +269,17 @@ func (c *AuthCase) BindUserPhone(ctx context.Context, req *appv1.BindUserPhoneRe
 		})
 	}
 
-	var find *models.BaseUser
-	find, err = c.baseUserCase.findByPhone(ctx, phone.PhoneInfo.PhoneNumber)
-	// 手机号占用查询异常时，直接返回授权失败。
-	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, errorsx.Internal("手机号授权失败").WithCause(err)
+	phoneNumber := phone.PhoneInfo.PhoneNumber
+	err = useridentity.UpdatePhone(ctx, c.tx, c.baseUserCase.BaseUserRepository, authInfo.UserId, authInfo.TenantId, phoneNumber)
+	if err != nil {
+		return nil, errorsx.WrapInternal(err, "手机号授权失败")
 	}
-	// 手机号已绑定其他账号时，不允许继续授权。
-	if find != nil && find.ID != authInfo.UserId {
-		return nil, errorsx.Conflict("手机号已被占用").WithMetadata(map[string]string{
-			errorsx.METADATA_KEY_CONFLICT_TYPE: errorsx.CONFLICT_TYPE_UNIQUE_VIOLATION,
-			errorsx.METADATA_KEY_RESOURCE:      "base_user",
-			errorsx.METADATA_KEY_FIELD:         "phone",
-		})
-	}
-
-	user := &models.BaseUser{
-		ID:       authInfo.UserId,
-		TenantID: authInfo.TenantId,
-		Phone:    phone.PhoneInfo.PhoneNumber,
-	}
-	// 绑定手机号写库失败时，直接返回业务错误。
-	if err = c.baseUserCase.UpdateByID(ctx, user); err != nil {
-		return nil, errorsx.Internal("手机号授权失败").WithCause(err)
-	}
-	return &appv1.BindUserPhoneResponse{
-		Phone: user.Phone,
-	}, nil
+	return &appv1.BindUserPhoneResponse{Phone: phoneNumber}, nil
 }
 
 // selfServiceContext 基于登录用户信息构建豁免角色数据范围的上下文。
 // 个人资料仅按令牌身份读写本人数据，"仅本人"范围会把这些查询错误过滤为资源不存在。
-func selfServiceContext(ctx context.Context, authInfo *data.UserTokenPayload) context.Context {
+func selfServiceContext(ctx context.Context, authInfo *authdata.UserTokenPayload) context.Context {
 	selfAuthInfo := *authInfo
 	selfAuthInfo.DataScope = kitgorm.DataScopeAll
 	return engine.ContextWithAuthClaims(ctx, selfAuthInfo.MakeAuthClaims())

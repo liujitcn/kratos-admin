@@ -19,7 +19,7 @@
 import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
-import { CirclePlus, Delete, EditPen } from "@element-plus/icons-vue";
+import { Bell, Calendar, ChatDotRound, CircleCheckFilled, CirclePlus, CollectionTag, DataAnalysis, Delete, EditPen, InfoFilled, List, Lock, Message, Promotion, Setting, User, WarningFilled } from "@element-plus/icons-vue";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
 import FormDialog from "@liujitcn/kratos-admin-core/components/Dialog/FormDialog.vue";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
@@ -55,6 +55,43 @@ const formDialogRef = ref<InstanceType<typeof FormDialog>>();
 const dialog = reactive({ visible: false, editing: false });
 const formData = reactive<FormState>(defaultForm());
 
+const iconOptions = [
+  { label: "通知", value: "Bell", icon: Bell },
+  { label: "日历", value: "Calendar", icon: Calendar },
+  { label: "聊天", value: "ChatDotRound", icon: ChatDotRound },
+  { label: "成功", value: "CircleCheckFilled", icon: CircleCheckFilled },
+  { label: "信息", value: "InfoFilled", icon: InfoFilled },
+  { label: "列表", value: "List", icon: List },
+  { label: "锁定", value: "Lock", icon: Lock },
+  { label: "消息", value: "Message", icon: Message },
+  { label: "推广", value: "Promotion", icon: Promotion },
+  { label: "设置", value: "Setting", icon: Setting },
+  { label: "用户", value: "User", icon: User },
+  { label: "警告", value: "WarningFilled", icon: WarningFilled },
+  { label: "标签", value: "CollectionTag", icon: CollectionTag },
+  { label: "分析", value: "DataAnalysis", icon: DataAnalysis }
+];
+
+const providerConfigSchema: Record<string, string[]> = {
+  email: ["host", "port", "from", "tls_mode", "timeout_seconds"],
+  sms: ["implementation", "region", "endpoint", "sdk_app_id", "sign_name", "timeout_seconds"],
+  dingtalk: ["implementation", "agent_id", "base_url", "allow_http", "allow_private_network", "timeout_seconds"],
+  feishu: ["implementation", "receive_id_type", "base_url", "allow_http", "timeout_seconds"],
+  wechat: ["base_url", "timeout_seconds"],
+  wechatwork: ["implementation", "agent_id", "base_url", "allow_http", "allow_private_network", "timeout_seconds"],
+  webhook: ["url", "signature_header", "headers", "allow_http", "allow_private_network", "timeout_seconds"]
+};
+
+const providerOptions: ProFormOption[] = [
+  { label: "邮件", value: "email" },
+  { label: "短信", value: "sms" },
+  { label: "钉钉", value: "dingtalk" },
+  { label: "飞书", value: "feishu" },
+  { label: "微信公众号", value: "wechat" },
+  { label: "企业微信", value: "wechatwork" },
+  { label: "Webhook", value: "webhook" }
+];
+
 const statusOptions = computed<ProFormOption[]>(() => [
   { label: t("common.status.enabled"), value: Status.STATUS_ENABLE },
   { label: t("common.status.disabled"), value: Status.STATUS_DISABLE }
@@ -66,13 +103,13 @@ const rules = computed(() => ({
 }));
 
 const formFields = computed<ProFormField[]>(() => [
-  { prop: "provider", label: t("system.base.message_provider.field.provider"), component: "input", props: { disabled: dialog.editing, maxlength: 32 } },
+  { prop: "provider", label: t("system.base.message_provider.field.provider"), component: "select", options: providerOptions, props: { disabled: dialog.editing, filterable: true, onChange: handleProviderChange } },
   { prop: "name", label: t("system.base.message_provider.field.name"), component: "input", props: { maxlength: 50 } },
   { prop: "description", label: t("system.base.message_provider.field.description"), component: "input", colSpan: 24, props: { maxlength: 255 } },
-  { prop: "icon", label: t("system.base.message_provider.field.icon"), component: "input", props: { maxlength: 100 } },
+  { prop: "icon", label: t("system.base.message_provider.field.icon"), component: "radio-group", options: iconOptions },
   { prop: "client_id", label: t("system.base.message_provider.field.client_id"), component: "input", props: { maxlength: 255, autocomplete: "off" } },
   { prop: "client_secret", label: t("system.base.message_provider.field.client_secret"), component: "input", secret: { resource: "base_message_provider", field: "client_secret", configuredProp: "secret_configured" }, props: { type: "password", showPassword: true, maxlength: 1024, autocomplete: "new-password", placeholder: dialog.editing ? t("system.base.message_provider.placeholder.keep_secret") : "" } },
-  { prop: "config_items", label: t("system.base.message_provider.field.config"), component: "kv-list", props: { keyInputProps: { maxlength: 128 } } },
+  { prop: "config_items", label: t("system.base.message_provider.field.config"), component: "kv-list", props: { keyInputProps: { maxlength: 128, disabled: true } } },
   { prop: "sort", label: t("common.field.sort"), component: "input-number", props: { min: 0, precision: 0 } },
   { prop: "status", label: t("common.field.status"), component: "radio-group", options: statusOptions.value }
 ]);
@@ -114,8 +151,13 @@ async function requestTable(params: Record<string, unknown>) {
 async function openDialog(id?: number) {
   await formDialogRef.value?.open({
     load: () => (id ? defBaseMessageProviderService.GetBaseMessageProvider({ id }) : undefined),
-    commit: data => { Object.assign(formData, defaultForm(), data ?? {}); dialog.editing = Boolean(id); formData.config_items = configToItems(formData.config); }
+    commit: data => { Object.assign(formData, defaultForm(), data ?? {}); dialog.editing = Boolean(id); formData.config_items = configToItems(formData.config, formData.provider); }
   });
+}
+
+/** 切换 Provider 时加载该渠道固定的扩展参数。 */
+function handleProviderChange(provider: string) {
+  if (!dialog.editing) formData.config_items = configToItems(formData.config, provider);
 }
 
 /** 校验并提交表单：键值对合并回 config、密钥字段公钥加密后，按 id 区分新增或更新。 */
@@ -164,7 +206,11 @@ async function handleSetStatus(row: BaseMessageProvider) {
 function handleClose() { Object.assign(formData, defaultForm()); formDialogRef.value?.resetFields(); }
 
 /** 将 config 对象转为编辑用键值对列表，非字符串值先 JSON 序列化便于展示。 */
-function configToItems(config: Record<string, any> | undefined): ConfigItem[] { return Object.entries(config ?? {}).map(([key, value]) => ({ key, value: typeof value === "string" ? value : JSON.stringify(value) })); }
+function configToItems(config: Record<string, any> | undefined, provider: string): ConfigItem[] {
+  const values = config ?? {};
+  const keys = providerConfigSchema[provider] ?? Object.keys(values);
+  return [...new Set([...keys, ...Object.keys(values)])].map(key => ({ key, value: typeof values[key] === "string" ? values[key] : values[key] === undefined ? "" : JSON.stringify(values[key]) }));
+}
 
 /** 将编辑用键值对转回 config：键非空且不重复，值为空保留空串，能 JSON 解析则还原类型否则按原字符串。 */
 function configItemsToMap(items: ConfigItem[]): Record<string, unknown> | undefined {

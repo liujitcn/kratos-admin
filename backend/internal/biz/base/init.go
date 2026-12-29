@@ -32,6 +32,7 @@ var ProviderSet = wire.NewSet(
 	NewFileCase,
 	NewMfaCase,
 	NewLoginCase,
+	NewPasswordRecoveryCase,
 	NewSecretCryptoCase,
 	NewSecretCryptoService,
 	NewMcpCase,

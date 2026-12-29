@@ -27,6 +27,7 @@ const (
 	OauthService_CreateOauthBindingAuthorization_FullMethodName = "/base.v1.OauthService/CreateOauthBindingAuthorization"
 	OauthService_CreateOauthSession_FullMethodName              = "/base.v1.OauthService/CreateOauthSession"
 	OauthService_BindOauthSession_FullMethodName                = "/base.v1.OauthService/BindOauthSession"
+	OauthService_SetWechatMiniPassword_FullMethodName           = "/base.v1.OauthService/SetWechatMiniPassword"
 	OauthService_HandleOauthCallback_FullMethodName             = "/base.v1.OauthService/HandleOauthCallback"
 	OauthService_ExchangeOauthTicket_FullMethodName             = "/base.v1.OauthService/ExchangeOauthTicket"
 	OauthService_HandleOauthBindingCallback_FullMethodName      = "/base.v1.OauthService/HandleOauthBindingCallback"
@@ -51,6 +52,8 @@ type OauthServiceClient interface {
 	CreateOauthSession(ctx context.Context, in *CreateOauthSessionRequest, opts ...grpc.CallOption) (*CreateOauthSessionResponse, error)
 	// 绑定已有账号并创建三方登录会话
 	BindOauthSession(ctx context.Context, in *BindOauthSessionRequest, opts ...grpc.CallOption) (*CreateOauthSessionResponse, error)
+	// 核验微信绑定并首次设置应用端密码。
+	SetWechatMiniPassword(ctx context.Context, in *SetWechatMiniPasswordRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	// 处理三方登录回调
 	HandleOauthCallback(ctx context.Context, in *HandleOauthCallbackRequest, opts ...grpc.CallOption) (*HandleOauthCallbackResponse, error)
 	// 兑换三方登录票据
@@ -129,6 +132,16 @@ func (c *oauthServiceClient) BindOauthSession(ctx context.Context, in *BindOauth
 	return out, nil
 }
 
+func (c *oauthServiceClient) SetWechatMiniPassword(ctx context.Context, in *SetWechatMiniPasswordRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, OauthService_SetWechatMiniPassword_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *oauthServiceClient) HandleOauthCallback(ctx context.Context, in *HandleOauthCallbackRequest, opts ...grpc.CallOption) (*HandleOauthCallbackResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(HandleOauthCallbackResponse)
@@ -187,6 +200,8 @@ type OauthServiceServer interface {
 	CreateOauthSession(context.Context, *CreateOauthSessionRequest) (*CreateOauthSessionResponse, error)
 	// 绑定已有账号并创建三方登录会话
 	BindOauthSession(context.Context, *BindOauthSessionRequest) (*CreateOauthSessionResponse, error)
+	// 核验微信绑定并首次设置应用端密码。
+	SetWechatMiniPassword(context.Context, *SetWechatMiniPasswordRequest) (*emptypb.Empty, error)
 	// 处理三方登录回调
 	HandleOauthCallback(context.Context, *HandleOauthCallbackRequest) (*HandleOauthCallbackResponse, error)
 	// 兑换三方登录票据
@@ -222,6 +237,9 @@ func (UnimplementedOauthServiceServer) CreateOauthSession(context.Context, *Crea
 }
 func (UnimplementedOauthServiceServer) BindOauthSession(context.Context, *BindOauthSessionRequest) (*CreateOauthSessionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method BindOauthSession not implemented")
+}
+func (UnimplementedOauthServiceServer) SetWechatMiniPassword(context.Context, *SetWechatMiniPasswordRequest) (*emptypb.Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetWechatMiniPassword not implemented")
 }
 func (UnimplementedOauthServiceServer) HandleOauthCallback(context.Context, *HandleOauthCallbackRequest) (*HandleOauthCallbackResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method HandleOauthCallback not implemented")
@@ -364,6 +382,24 @@ func _OauthService_BindOauthSession_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _OauthService_SetWechatMiniPassword_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetWechatMiniPasswordRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OauthServiceServer).SetWechatMiniPassword(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OauthService_SetWechatMiniPassword_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OauthServiceServer).SetWechatMiniPassword(ctx, req.(*SetWechatMiniPasswordRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _OauthService_HandleOauthCallback_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(HandleOauthCallbackRequest)
 	if err := dec(in); err != nil {
@@ -466,6 +502,10 @@ var OauthService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "BindOauthSession",
 			Handler:    _OauthService_BindOauthSession_Handler,
+		},
+		{
+			MethodName: "SetWechatMiniPassword",
+			Handler:    _OauthService_SetWechatMiniPassword_Handler,
 		},
 		{
 			MethodName: "HandleOauthCallback",

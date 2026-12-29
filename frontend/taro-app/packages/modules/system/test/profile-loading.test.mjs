@@ -19,9 +19,12 @@ async function loadProfile() {
   const store = { ensureAuthenticated: () => true, getUserProfile: () => profile }
   const useUserStore = (selector) => selector(store)
   useUserStore.getState = () => store
+  const requests = []
+  const toasts = []
   const pageModule = { exports: {} }
   runInNewContext(code, {
     module: pageModule, exports: pageModule.exports,
+    setTimeout: () => 0,
     jsx: (type, props, ...children) => ({ type, props: props || {}, children: children.flat(Infinity) }),
     fragment: 'fragment',
     require(name) {
@@ -39,7 +42,13 @@ async function loadProfile() {
         useEffect: () => {},
       }
       if (name === '@tarojs/components') return Object.fromEntries(['Button', 'Image', 'Input', 'Label', 'Picker', 'Radio', 'RadioGroup', 'Text', 'View'].map(tag => [tag, tag]))
-      if (name === '@tarojs/taro') return { useLoad: (callback) => { onLoad ||= callback } }
+      if (name === '@tarojs/taro') return {
+        useLoad: (callback) => { onLoad ||= callback },
+        showToast: ({ title }) => toasts.push(title),
+      }
+      if (name.endsWith('/auth')) return {
+        defAuthService: { UpdateUserProfile: ({ user_profile }) => requests.push(user_profile) },
+      }
       if (name.endsWith('/base_dict')) return { defBaseDictService: { GetBaseDict: () => gender } }
       if (name.endsWith('/common')) return { BaseUserIDType: Object.fromEntries(['UNSPECIFIED', 'ID_CARD', 'PASSPORT', 'HK_MACAO_PERMIT', 'TAIWAN_PERMIT', 'FOREIGN_PERMANENT_RESIDENCE', 'OTHER'].map((idType, value) => [`BASE_USER_ID_TYPE_${idType}`, value])) }
       if (name === '@liujitcn/kratos-taro-app-core') return {
@@ -47,6 +56,7 @@ async function loadProfile() {
         useI18n: () => ({ t: key => key }),
         useThemeStore: () => ({ theme: 'light', colors: {} }),
         KratosNavBar: 'NavBar',
+        KratosSubmitButton: 'SubmitButton',
       }
       return {}
     },
@@ -54,6 +64,7 @@ async function loadProfile() {
   return {
     render: () => { cursor = 0; return pageModule.exports.default() },
     start: () => onLoad(), resolveProfile, rejectProfile, resolveGender,
+    requests, toasts,
   }
 }
 
@@ -93,4 +104,22 @@ test('资料加载失败时保留错误提示，不开放默认值表单', async
   const tree = runtime.render()
   assert.equal(findNode(tree, node => node.props.className?.includes('profile-form')), undefined)
   assert.ok(findNode(tree, node => node.children?.includes('core.status.PAGE_UNAVAILABLE')))
+})
+
+test('用户名留空时可以保存其他资料', async () => {
+  const runtime = await loadProfile()
+  runtime.render()
+  runtime.start()
+  runtime.resolveProfile({ user_name: '', user_name_editable: true, email: 'profile@example.test' })
+  runtime.resolveGender({ items: [] })
+  await new Promise(setImmediate)
+  const tree = runtime.render()
+  assert.ok(findNode(tree, node => node.type === 'Text' && node.children.includes('system.profile.user_name')))
+  assert.ok(findNode(tree, node => node.type === 'Input' && node.props.placeholder === 'system.profile.user_name'))
+  const save = findNode(tree, node => node.type === 'SubmitButton')
+  await save.props.onSubmit()
+  assert.deepEqual(runtime.toasts, ['system.profile.save_success'])
+  assert.equal(runtime.requests.length, 1)
+  assert.equal(runtime.requests[0].user_name, '')
+  assert.equal(runtime.requests[0].email, 'profile@example.test')
 })

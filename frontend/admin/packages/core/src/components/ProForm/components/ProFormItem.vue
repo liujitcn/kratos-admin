@@ -70,7 +70,10 @@
 
   <el-radio-group v-else-if="field.component === 'radio-group'" v-model="fieldValue" v-bind="fieldProps">
     <el-radio v-for="option in fieldOptions" :key="String(option.value)" :value="option.value" :disabled="option.disabled">
-      {{ option.label }}
+      <span class="pro-form-option">
+        <component :is="option.icon" v-if="option.icon" />
+        <span>{{ option.label }}</span>
+      </span>
     </el-radio>
   </el-radio-group>
 

@@ -8874,6 +8874,60 @@ paths:
                 "200":
                     description: OK
                     content: {}
+    /api/v1/app/auth/password-recovery:
+        post:
+            tags:
+                - PasswordRecoveryService
+            description: Request a password reset email.
+            operationId: PasswordRecoveryService_RequestPasswordRecovery
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/base.v1.RequestPasswordRecoveryRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content: {}
+    /api/v1/app/auth/password-recovery/confirm:
+        post:
+            tags:
+                - PasswordRecoveryService
+            description: submit new password.
+            operationId: PasswordRecoveryService_ConfirmPasswordRecovery
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/base.v1.ConfirmPasswordRecoveryRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/base.v1.ConfirmPasswordRecoveryResponse'
+    /api/v1/app/auth/password-recovery/inspect:
+        post:
+            tags:
+                - PasswordRecoveryService
+            description: Check the status of a password reset link.
+            operationId: PasswordRecoveryService_InspectPasswordRecovery
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/base.v1.PasswordRecoveryTicketRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/base.v1.PasswordRecoveryChallenge'
     /api/v1/app/auth/phone:
         put:
             tags:
@@ -11205,6 +11259,22 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/base.v1.ExchangeOauthTicketResponse'
+    /api/v1/base/oauth/wechat/password:
+        put:
+            tags:
+                - OauthService
+            description: Verify the WeChat binding and set the first app password.
+            operationId: OauthService_SetWechatMiniPassword
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/base.v1.SetWechatMiniPasswordRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content: {}
     /api/v1/base/oauth/{provider}/binding/callback:
         get:
             tags:
@@ -11311,7 +11381,7 @@ paths:
         post:
             tags:
                 - LoginService
-            description: login
+            description: password login.
             operationId: LoginService_Login
             requestBody:
                 content:
@@ -12583,6 +12653,30 @@ components:
                         type: string
                     description: one-time recovery code, returned only this time
             description: Confirm Bind multi-factor authentication response.
+        base.v1.ConfirmPasswordRecoveryRequest:
+            type: object
+            properties:
+                recovery:
+                    $ref: '#/components/schemas/base.v1.PasswordRecoveryTicketRequest'
+                password:
+                    $ref: '#/components/schemas/common.v1.SecretCrypto'
+                mfa_code:
+                    type: string
+                    description: One-time code
+                recovery_code:
+                    type: string
+                    description: multi-factor authentication recovery code
+            description: password Reset submit parameter.
+        base.v1.ConfirmPasswordRecoveryResponse:
+            type: object
+            properties:
+                user_name:
+                    type: string
+                    description: username
+                tenant_code:
+                    type: string
+                    description: current tenant code
+            description: password Reset after login information.
         base.v1.ContinueAiAutomationRunRequest:
             type: object
             properties:
@@ -13698,6 +13792,25 @@ components:
                     type: boolean
                     description: whether another page exists
             description: paginated response for the current user's inbox.
+        base.v1.PasswordRecoveryChallenge:
+            type: object
+            properties:
+                policy:
+                    $ref: '#/components/schemas/base.v1.CurrentPasswordPolicy'
+                mfa_method:
+                    type: string
+                    description: Multi-factor method; empty means verification is not required
+            description: Authentication requirements for resetting a password.
+        base.v1.PasswordRecoveryTicketRequest:
+            type: object
+            properties:
+                client:
+                    type: string
+                    description: current mobile
+                recovery_ticket:
+                    type: string
+                    description: one-time Reset credential
+            description: password Reset credential.
         base.v1.PreviewAiAutomationScheduleRequest:
             type: object
             properties:
@@ -13799,6 +13912,34 @@ components:
                     type: string
                     description: newof file name
             description: AI file rename request.
+        base.v1.RequestPasswordRecoveryRequest:
+            type: object
+            properties:
+                client:
+                    type: string
+                    description: Mobile client requesting recovery
+                tenant_code:
+                    type: string
+                    description: tenant code
+                identifier_type:
+                    enum:
+                        - PASSWORD_RECOVERY_IDENTIFIER_UNSPECIFIED
+                        - PASSWORD_RECOVERY_IDENTIFIER_USERNAME
+                        - PASSWORD_RECOVERY_IDENTIFIER_EMAIL
+                        - PASSWORD_RECOVERY_IDENTIFIER_PHONE
+                    type: string
+                    description: Account lookup method
+                    format: enum
+                identifier:
+                    type: string
+                    description: account identifier
+                captcha_id:
+                    type: string
+                    description: captcha ID
+                captcha_code:
+                    type: string
+                    description: captcha answer
+            description: Request to recover an account password.
         base.v1.RestoreAiFileRequest:
             type: object
             properties:
@@ -14030,6 +14171,15 @@ components:
                         $ref: '#/components/schemas/base.v1.AiPluginSelection'
                     description: Selected plugins; an empty list clears the selection
             description: Save personal conversation plugin selection request.
+        base.v1.SetWechatMiniPasswordRequest:
+            type: object
+            properties:
+                code:
+                    type: string
+                    description: Fresh WeChat sign-in code
+                password:
+                    $ref: '#/components/schemas/common.v1.SecretCrypto'
+            description: Request to set the initial password for a WeChat mini program user.
         base.v1.StartAiPluginOAuthRequest:
             type: object
             properties:
@@ -24087,7 +24237,7 @@ components:
             properties:
                 user_name:
                     type: string
-                    description: user account
+                    description: username
                 nick_name:
                     type: string
                     description: user display name
@@ -24119,6 +24269,18 @@ components:
                 avatar:
                     type: string
                     description: avatar
+                user_code:
+                    type: string
+                    description: User ID, read-only
+                user_name_editable:
+                    type: boolean
+                    description: Whether username editing is allowed (read-only)
+                h5_password_set:
+                    type: boolean
+                    description: Whether the H5 password is set (read-only)
+                wechat_mini_bound:
+                    type: boolean
+                    description: Whether the WeChat mini program is linked (read-only)
             description: user profile form
 tags:
     - name: AccountService
@@ -24166,9 +24328,9 @@ tags:
     - name: BaseApiService
       description: Admin api service
     - name: BaseAreaService
-      description: admin administrative region service
-    - name: BaseAreaService
       description: app administrative region service
+    - name: BaseAreaService
+      description: admin administrative region service
     - name: BaseConfigService
       description: admin system configuration service
     - name: BaseDashboardService
@@ -24300,13 +24462,15 @@ tags:
     - name: NotificationService
       description: Base notification service for the current user's inbox.
     - name: OauthClientService
-      description: Admin OAuth client management service.
-    - name: OauthClientService
       description: Base OAuth client token service.
+    - name: OauthClientService
+      description: Admin OAuth client management service.
     - name: OauthService
       description: base third-party login shared service
     - name: OpsMonitoringService
       description: Admin operations monitoring service.
+    - name: PasswordRecoveryService
+      description: App password recovery service.
     - name: RuntimeLogService
       description: Admin runtime log service.
     - name: SecretCryptoService

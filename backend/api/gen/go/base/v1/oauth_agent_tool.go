@@ -54,6 +54,12 @@ func NewOauthServiceAgentTools(oauthServiceServer OauthServiceServer) ([]tool.In
 		return nil, err
 	}
 	ts = append(ts, bindOauthSessionTool)
+	var setWechatMiniPasswordTool tool.InvokableTool
+	setWechatMiniPasswordTool, err = NewOauthServiceSetWechatMiniPasswordAgentTool(oauthServiceServer)
+	if err != nil {
+		return nil, err
+	}
+	ts = append(ts, setWechatMiniPasswordTool)
 	var handleOauthCallbackTool tool.InvokableTool
 	handleOauthCallbackTool, err = NewOauthServiceHandleOauthCallbackAgentTool(oauthServiceServer)
 	if err != nil {
@@ -169,6 +175,20 @@ func NewOauthServiceBindOauthSessionAgentTool(oauthServiceServer OauthServiceSer
 				req = &BindOauthSessionRequest{}
 			}
 			return oauthServiceServer.BindOauthSession(ctx, req)
+		},
+	)
+}
+
+// NewOauthServiceSetWechatMiniPasswordAgentTool 创建核验微信绑定并首次设置应用端密码的 Agent Tool。
+func NewOauthServiceSetWechatMiniPasswordAgentTool(oauthServiceServer OauthServiceServer) (tool.InvokableTool, error) {
+	return utils.InferTool[*SetWechatMiniPasswordRequest, *emptypb.Empty](
+		"base_v1_oauth_service_set_wechat_mini_password",
+		"核验微信绑定并首次设置应用端密码。",
+		func(ctx context.Context, req *SetWechatMiniPasswordRequest) (*emptypb.Empty, error) {
+			if req == nil {
+				req = &SetWechatMiniPasswordRequest{}
+			}
+			return oauthServiceServer.SetWechatMiniPassword(ctx, req)
 		},
 	)
 }

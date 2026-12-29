@@ -115,6 +115,14 @@ export interface CreateOauthSessionResponse {
   mfa_remember_days: number;
 }
 
+/** 首次设置微信小程序用户密码请求。 */
+export interface SetWechatMiniPasswordRequest {
+  /** 新取得的微信登录授权码 */
+  code: string;
+  /** 新密码 */
+  password: SecretCrypto | undefined;
+}
+
 /** 三方登录回调请求 */
 export interface HandleOauthCallbackRequest {
   /** 登录方式标识 */
@@ -235,6 +243,8 @@ export interface OauthService {
   CreateOauthSession(request: CreateOauthSessionRequest): Promise<CreateOauthSessionResponse>;
   /** 绑定已有账号并创建三方登录会话 */
   BindOauthSession(request: BindOauthSessionRequest): Promise<CreateOauthSessionResponse>;
+  /** 核验微信绑定并首次设置应用端密码。 */
+  SetWechatMiniPassword(request: SetWechatMiniPasswordRequest): Promise<Empty>;
   /** 处理三方登录回调 */
   HandleOauthCallback(request: HandleOauthCallbackRequest): Promise<HandleOauthCallbackResponse>;
   /** 兑换三方登录票据 */

@@ -1,5 +1,5 @@
 import { Button, Image, Picker, Text, View } from '@tarojs/components'
-import Taro, { useLoad } from '@tarojs/taro'
+import Taro, { useDidShow, useLoad } from '@tarojs/taro'
 import { useMemo, useState } from 'react'
 import {
   useLocaleStore,
@@ -36,6 +36,11 @@ export default function SettingsPage() {
   const [mfaEnabled, setMfaEnabled] = useState(false)
   const [mfaMethod, setMfaMethod] = useState('totp')
   const authenticated = useUserStore((state) => state.isAuthenticated())
+  const miniReset = process.env.TARO_ENV === 'weapp'
+  const profile = useUserStore((state) => state.userInfo)
+  const showPasswordEntry = authenticated && (!miniReset || (
+    profile?.wechat_mini_bound === true && profile.h5_password_set === false
+  ))
   const ensureAuthenticated = useUserStore((state) => state.ensureAuthenticated)
   const logout = useUserStore((state) => state.logout)
   const localeLabels = useMemo(
@@ -142,6 +147,10 @@ export default function SettingsPage() {
     void loadMfaStatus()
   })
 
+  useDidShow(() => {
+    if (miniReset && authenticated) void useUserStore.getState().getUserProfile(true).catch(() => undefined)
+  })
+
   /** onLogout 确认后退出当前账号并返回来源页面。 */
   const onLogout = async () => {
     if (logoutLoading) return
@@ -197,8 +206,8 @@ export default function SettingsPage() {
             </View>
           ) : null}
 
-          {/* 修改密码：与 uni 端一致跳独立页，替代原 H5 弹层入口。 */}
-          {authenticated ? (
+          {/* 使用现有密码页，小程序仅对未设密账号开放。 */}
+          {showPasswordEntry ? (
             <View
               className='k-set-row k-set-row--arrow'
               onClick={() => {
@@ -217,10 +226,10 @@ export default function SettingsPage() {
                     mode='aspectFit'
                   />
                 </View>
-                <Text className='k-set-row__title'>{t('system.settings.password_title')}</Text>
+                <Text className='k-set-row__title'>{t(miniReset ? 'system.settings.password_reset_title' : 'system.settings.password_title')}</Text>
               </View>
               <Text className='k-set-row__value settings-row__value'>
-                {t('system.settings.password_action')}
+                {t(miniReset ? 'system.settings.password_reset_action' : 'system.settings.password_action')}
               </Text>
               <View className='k-set-row__arrow' />
             </View>

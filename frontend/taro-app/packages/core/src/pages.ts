@@ -11,6 +11,7 @@ export const corePages: Record<string, KratosTaroPageConfig> = {
   'pages/login/login': {
     style: { navigationStyle: 'custom', navigationBarTitleText: '' },
   },
+  'pages/login/recovery': { style: { navigationStyle: 'custom', navigationBarTitleText: '' } },
   'pages/login/protocal': { style: { navigationStyle: 'custom', navigationBarTitleText: '' } },
   'pages/webview/webview': { style: { navigationBarTitleText: '' } },
   'pages/status/index': {

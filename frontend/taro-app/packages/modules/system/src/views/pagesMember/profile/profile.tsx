@@ -1,5 +1,4 @@
 import {
-  Button,
   Image,
   Input,
   Label,
@@ -19,6 +18,7 @@ import type { UserProfileForm } from '@liujitcn/kratos-taro-app-core/rpc/system/
 import { BaseUserIDType } from '@liujitcn/kratos-taro-app-core/rpc/system/common/v1/common'
 import {
   KratosNavBar,
+  KratosSubmitButton,
   formatSrc,
   navigateToLogin,
   uploadFile,
@@ -48,7 +48,6 @@ export default function ProfilePage() {
   })
   const [genderList, setGenderList] = useState<BaseDictForm_DictItem[]>([])
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading')
-  const submittingRef = useRef(false)
   const navigateBackTimerRef = useRef<ReturnType<typeof setTimeout>>()
   const ensureAuthenticated = useUserStore((state) => state.ensureAuthenticated)
   const idTypeOptions = [
@@ -125,16 +124,7 @@ export default function ProfilePage() {
     await uploadAvatar(filePath)
   }
 
-  const onGetPhoneNumber = async (event: { detail: { errMsg?: string; code?: string } }) => {
-    if (event.detail.errMsg !== 'getPhoneNumber:ok' || !requireAuth()) return
-    const response = await defAuthService.BindUserPhone({ code: event.detail.code || '' })
-    setUserInfo((current) => ({ ...current, phone: response.phone }))
-    await useUserStore.getState().getUserProfile()
-    await Taro.showToast({ icon: 'success', title: t('system.profile.phone_authorization_success') })
-  }
-
   const onSubmit = async () => {
-    if (submittingRef.current) return
     if (!requireAuth()) return
     if (userInfo.email && !EMAIL_PATTERN.test(userInfo.email)) {
       await Taro.showToast({ icon: 'none', title: t('system.profile.email_invalid') })
@@ -144,16 +134,16 @@ export default function ProfilePage() {
       await Taro.showToast({ icon: 'none', title: t('system.profile.id_code_invalid') })
       return
     }
-    submittingRef.current = true
-    try {
-      await defAuthService.UpdateUserProfile({ user_profile: userInfo })
-      await useUserStore.getState().getUserProfile()
-      await Taro.showToast({ icon: 'success', title: t('system.profile.save_success') })
-      if (navigateBackTimerRef.current) clearTimeout(navigateBackTimerRef.current)
-      navigateBackTimerRef.current = setTimeout(() => void Taro.navigateBack(), 400)
-    } finally {
-      submittingRef.current = false
-    }
+    await defAuthService.UpdateUserProfile({
+      user_profile: {
+        ...userInfo,
+        user_name: userInfo.user_name?.trim() ? userInfo.user_name : '',
+      },
+    })
+    await useUserStore.getState().getUserProfile()
+    await Taro.showToast({ icon: 'success', title: t('system.profile.save_success') })
+    if (navigateBackTimerRef.current) clearTimeout(navigateBackTimerRef.current)
+    navigateBackTimerRef.current = setTimeout(() => void Taro.navigateBack(), 400)
   }
 
   return (
@@ -183,22 +173,16 @@ export default function ProfilePage() {
                 <View className='k-phd__title'>{t('system.profile.title')}</View>
               </View>
 
-              {userInfo.user_name ? (
-                <View className='k-field'>
-                  <Text className='k-field__k'>{t('system.profile.account')}</Text>
-                  <Text className='k-field__v'>{userInfo.user_name}</Text>
-                </View>
-              ) : null}
-              {process.env.TARO_ENV === 'weapp' ? (
-                <View className='k-field'>
-                  <Text className='k-field__k'>{t('system.profile.mobile')}</Text>
-                  {userInfo.phone ? (
-                    <Text className='k-field__v'>{userInfo.phone}</Text>
-                  ) : (
-                    <Button className='profile-auth-button' openType='getPhoneNumber' onGetPhoneNumber={onGetPhoneNumber}>{t('system.profile.phone_authorization')}</Button>
-                  )}
-                </View>
-              ) : null}
+              <View className='k-field'>
+                <Text className='k-field__k'>{t('system.profile.user_name')}</Text>
+                {userInfo.user_name_editable ? (
+                  <Input className='k-field__v profile-input' maxlength={50} value={userInfo.user_name} placeholder={t('system.profile.user_name')} onInput={(event) => setUserInfo((current) => ({ ...current, user_name: event.detail.value }))} />
+                ) : <Text className='k-field__v'>{userInfo.user_name}</Text>}
+              </View>
+              <View className='k-field'>
+                <Text className='k-field__k'>{t('system.profile.mobile')}</Text>
+                <Input className='k-field__v profile-input' maxlength={20} placeholder={t('system.profile.mobile')} value={userInfo.phone} onInput={(event) => setUserInfo((current) => ({ ...current, phone: event.detail.value }))} />
+              </View>
               <View className='k-field'>
                 <Text className='k-field__k'>{t('system.profile.nick_name')}</Text>
                 <Input className='k-field__v profile-input' placeholder={t('system.profile.nick_name_placeholder')} value={userInfo.nick_name} onInput={(event) => setUserInfo((current) => ({ ...current, nick_name: event.detail.value }))} />
@@ -238,7 +222,7 @@ export default function ProfilePage() {
                 </RadioGroup>
               </View>
 
-              <Button className='k-save' onClick={() => void onSubmit()}>{t('common.action.save')}</Button>
+              <KratosSubmitButton onSubmit={onSubmit}>{t('common.action.save')}</KratosSubmitButton>
             </View>
           </>
         ) : (

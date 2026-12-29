@@ -43,7 +43,8 @@ func WechatMiniAllowsOperation(operation string) bool {
 		basev1.OperationConfigServiceGetConfig, basev1.OperationConfigServiceGetI18nCustom,
 		basev1.OperationLanguageServiceOptionLanguage, basev1.OperationSecretCryptoServiceGetSecretPublicKey,
 		basev1.OperationOauthServiceListOauthProvider, basev1.OperationOauthServiceListOauthBinding,
-		basev1.OperationAccountServiceGetCurrentPasswordPolicy, basev1.OperationAccountServiceUpdateUserPassword,
+		basev1.OperationOauthServiceSetWechatMiniPassword,
+		basev1.OperationAccountServiceGetCurrentPasswordPolicy,
 		basev1.OperationMfaServiceGetMfaStatus, basev1.OperationMfaServiceBeginMfaSetup, basev1.OperationMfaServiceConfirmMfaSetup,
 		basev1.OperationMfaServiceBeginMfaDisable, basev1.OperationMfaServiceDisableMfa, basev1.OperationMfaServiceRegenerateMfaRecoveryCodes,
 		basev1.OperationSseServiceSubscribeSse:

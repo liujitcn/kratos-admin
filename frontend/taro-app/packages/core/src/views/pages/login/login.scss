@@ -103,22 +103,6 @@ page {
   font: inherit;
 }
 
-/* 密码/验证码行内尾随的小按钮： k-lg-field 没有对应词汇，保留页面局部样式 */
-.password-toggle {
-  display: flex;
-  flex: 0 0 52px;
-  align-items: center;
-  justify-content: center;
-  width: 52px;
-  height: 52px;
-  margin-left: 12px;
-}
-
-.password-toggle-icon {
-  width: 24px;
-  height: 24px;
-}
-
 .login-phone-icon {
   margin-right: 10px;
   font-size: 40px;
@@ -343,3 +327,5 @@ page {
     transform: translateX(10px);
   }
 }
+
+.login-forgot-link { flex-shrink: 0; align-self: center; margin-left: 8PX; font-size: 12PX; white-space: nowrap; }

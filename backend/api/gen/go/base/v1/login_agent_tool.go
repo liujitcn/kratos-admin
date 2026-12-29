@@ -107,11 +107,11 @@ func NewLoginServiceRefreshTokenAgentTool(loginServiceServer LoginServiceServer)
 	)
 }
 
-// NewLoginServiceLoginAgentTool 创建登录的 Agent Tool。
+// NewLoginServiceLoginAgentTool 创建密码登录的 Agent Tool。
 func NewLoginServiceLoginAgentTool(loginServiceServer LoginServiceServer) (tool.InvokableTool, error) {
 	return utils.InferTool[*LoginRequest, *LoginResponse](
 		"base_v1_login_service_login",
-		"登录",
+		"密码登录。",
 		func(ctx context.Context, req *LoginRequest) (*LoginResponse, error) {
 			if req == nil {
 				req = &LoginRequest{}

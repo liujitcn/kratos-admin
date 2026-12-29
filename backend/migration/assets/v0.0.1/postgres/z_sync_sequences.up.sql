@@ -11,6 +11,7 @@ SELECT setval(pg_get_serial_sequence('base_language', 'id'), GREATEST((SELECT MA
 SELECT setval(pg_get_serial_sequence('base_login_policy', 'id'), GREATEST((SELECT MAX(id) FROM "base_login_policy"), nextval(pg_get_serial_sequence('base_login_policy', 'id'))), true);
 SELECT setval(pg_get_serial_sequence('base_message_category', 'id'), GREATEST((SELECT MAX(id) FROM "base_message_category"), nextval(pg_get_serial_sequence('base_message_category', 'id'))), true);
 SELECT setval(pg_get_serial_sequence('base_message_provider', 'id'), GREATEST((SELECT MAX(id) FROM "base_message_provider"), nextval(pg_get_serial_sequence('base_message_provider', 'id'))), true);
+SELECT setval(pg_get_serial_sequence('base_message_template', 'id'), GREATEST((SELECT MAX(id) FROM "base_message_template"), nextval(pg_get_serial_sequence('base_message_template', 'id'))), true);
 SELECT setval(pg_get_serial_sequence('base_oauth_provider', 'id'), GREATEST((SELECT MAX(id) FROM "base_oauth_provider"), nextval(pg_get_serial_sequence('base_oauth_provider', 'id'))), true);
 SELECT setval(pg_get_serial_sequence('base_post', 'id'), GREATEST((SELECT MAX(id) FROM "base_post"), nextval(pg_get_serial_sequence('base_post', 'id'))), true);
 SELECT setval(pg_get_serial_sequence('base_redact_output_policy', 'id'), GREATEST((SELECT MAX(id) FROM "base_redact_output_policy"), nextval(pg_get_serial_sequence('base_redact_output_policy', 'id'))), true);

@@ -57,15 +57,15 @@
 
 ## `default_data.up.sql` 初始化范围
 
-MySQL 和 PostgreSQL 的 `default_data.up.sql` 覆盖相同的 24 张表，具体语句和方言差异以各自脚本为准：
+MySQL 和 PostgreSQL 的 `default_data.up.sql` 覆盖相同的 25 张表，具体语句和方言差异以各自脚本为准：
 
-`ai_plugin`、`ai_plugin_installation`、`base_config`、`base_dept`、`base_dict`、`base_dict_item`、`base_job`、`base_language`、`base_login_policy`、`base_menu`、`base_message_category`、`base_message_provider`、`base_oauth_provider`、`base_post`、`base_redact_output_policy`、`base_redact_rule`、`base_redact_storage_policy`、`base_role`、`base_script`、`base_table_archive`、`base_table_backup`、`base_tenant`、`base_user`、`workflow_definition`。
+`ai_plugin`、`ai_plugin_installation`、`base_config`、`base_dept`、`base_dict`、`base_dict_item`、`base_job`、`base_language`、`base_login_policy`、`base_menu`、`base_message_category`、`base_message_provider`、`base_message_template`、`base_oauth_provider`、`base_post`、`base_redact_output_policy`、`base_redact_rule`、`base_redact_storage_policy`、`base_role`、`base_script`、`base_table_archive`、`base_table_backup`、`base_tenant`、`base_user`、`workflow_definition`。
 
 其中：
 
 - `ai_plugin` 固定初始化内置工具和平台批准的 MCP 工具关联；`ai_plugin_installation` 补齐默认租户的系统插件安装。
 - `base_config`、`base_dept`、`base_dict`、`base_dict_item`、`base_job`、`base_language`、`base_login_policy`、`base_menu`、`base_post` 和 `base_role` 提供系统基础配置、组织、权限和调度数据。
-- `base_message_category`、`base_message_provider` 和 `base_oauth_provider` 提供消息、OAuth 和 Provider 配置；敏感字段按脚本中的加密约定保存。
+- `base_message_category`、`base_message_provider`、`base_message_template` 和 `base_oauth_provider` 提供消息分类、发送渠道、密码重置邮件模板和 OAuth 配置。敏感字段按脚本中的加密约定保存。
 - `base_redact_rule`、`base_redact_storage_policy` 和 `base_redact_output_policy` 提供入库、出库脱敏规则及策略示例。
 - `base_table_archive` 和 `base_table_backup` 提供归档、备份策略；`base_script` 和 `workflow_definition` 提供脚本审批及默认租户申请审批流程。
 - `base_tenant`、`base_user`、`base_dept` 和 `base_post` 提供默认租户、开发账号、部门和岗位数据。

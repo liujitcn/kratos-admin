@@ -184,6 +184,14 @@ pnpm --filter @liujitcn/kratos-uni-app build:app
 - 微信小程序产物写入 `apps/uni-app/dist/build/mp-weixin`，使用微信开发者工具导入。`createKratosUniPlugin()` 自动下沉会员组件、去重依赖并优化默认图片，构建后检查组件注册、分包引用和底栏图标。上传前仍需在微信开发者工具的「代码依赖分析」确认包大小，磁盘字节数不等于上传大小。
 - 宿主与 CLI 模板默认开启按需加载和 JS、WXML、WXSS 压缩。已有项目升级时见 [微信小程序构建](packages/core/README.md#微信小程序构建)。
 
+## 表单提交
+
+从 `@liujitcn/kratos-uni-app-core` 导入 [KratosSubmitButton](packages/core/README.md#通用提交按钮)。按钮在任务完成前阻止重复提交，保留原文案，输入框的确认操作可共用同一入口。
+
+## 密码找回
+
+H5 使用用户名和密码登录。找回密码时可以通过用户名、手机号或邮箱定位账号。一次性链接直接发到账号已保存的邮箱，可用于首次设密或重置密码。邮件会打开本端的 `#/pages/login/recovery`，PC 和手机可直接访问。部署时在服务端配置本端的 HTTPS 入口，详见[账号登录与找回设计](../../docs/移动端账号与密码找回设计.md)。
+
 ## RPC 生成
 
 uni-app x 与 admin 一样，由 backend API 契约目录统一维护 Buf 生成范围：

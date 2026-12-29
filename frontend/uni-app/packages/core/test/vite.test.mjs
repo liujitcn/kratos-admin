@@ -50,3 +50,11 @@ test('core Vite 入口只封装官方 uni-app x 插件', () => {
   assert.match(source, /createKratosUniPlugin/)
   assert.doesNotMatch(source, /kratosApp|recoverStalePageTransaction/)
 })
+
+test('H5 开发模式从工作区加载模块语言包，避免页面使用旧文案', () => {
+  const config = readFileSync(resolve(hostRoot, 'vite.config.ts'), 'utf8')
+  assert.match(
+    config,
+    /mode === 'development-h5'\s*\? \[[\s\S]*?find: '@liujitcn\/kratos-uni-app-core\/module',\s*replacement: resolve\(workspaceRoot, 'packages\/core\/src\/module\.ts'\)/,
+  )
+})

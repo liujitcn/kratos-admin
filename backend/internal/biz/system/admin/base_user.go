@@ -2,18 +2,15 @@ package biz
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/runtimeconfig"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/useridentity"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/username"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/securityconfig"
 
 	"github.com/go-kratos/kratos/v3/transport"
-	"github.com/go-sql-driver/mysql"
 	"github.com/liujitcn/go-utils/crypto"
 	"github.com/liujitcn/go-utils/mapper"
 	_string "github.com/liujitcn/go-utils/string"
@@ -36,6 +33,7 @@ import (
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/loginpolicy"
 	passwordPolicy "github.com/liujitcn/kratos-admin/backend/internal/biz/base/password"
 	adminconst "github.com/liujitcn/kratos-admin/backend/internal/const"
+
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
 )
@@ -161,26 +159,7 @@ func (c *BaseUserCase) loadReservedUsernames(ctx context.Context) (string, error
 	if err != nil {
 		return "", errorsx.Internal("读取系统保留用户名配置失败").WithCause(err)
 	}
-	if strings.HasPrefix(strings.TrimSpace(value), "{") {
-		var identity runtimeconfig.SecurityIdentityConfig
-		err = protojson.Unmarshal([]byte(value), &identity)
-		if err != nil {
-			return "", errorsx.Internal("解析系统保留用户名配置失败").WithCause(err)
-		}
-		value = strings.Join(identity.GetReservedUsernames(), ",")
-	}
-	if strings.HasPrefix(strings.TrimSpace(value), "[") {
-		var names []string
-		err = json.Unmarshal([]byte(value), &names)
-		if err != nil {
-			return "", errorsx.Internal("解析系统保留用户名配置失败").WithCause(err)
-		}
-		value = strings.Join(names, ",")
-	}
-	if value == "" {
-		return "", errorsx.Internal("系统保留用户名配置不存在或未启用")
-	}
-	return value, nil
+	return username.ReservedList(value)
 }
 
 // validateUserName 根据数据库中的系统保留用户名配置校验账号。
@@ -568,6 +547,10 @@ func (c *BaseUserCase) CreateBaseUser(ctx context.Context, req *adminv1.BaseUser
 	baseUser.MustChangePassword = mustChangePassword
 	baseUser.TenantID = targetTenantID
 	err = c.tx.Transaction(ctx, func(ctx context.Context) error {
+		err = useridentity.CheckUnique(ctx, c.BaseUserRepository, baseUser)
+		if err != nil {
+			return err
+		}
 		err = c.Create(ctx, baseUser)
 		if err != nil {
 			if errorsx.IsDuplicateKey(err) {
@@ -587,7 +570,7 @@ func (c *BaseUserCase) CreateBaseUser(ctx context.Context, req *adminv1.BaseUser
 func (c *BaseUserCase) UpdateBaseUser(ctx context.Context, req *adminv1.BaseUserForm) error {
 	query := c.Query(ctx).BaseUser
 	oldBaseUser, err := c.Find(ctx,
-		repository.Select(query.ID, query.TenantID, query.UserName, query.UserCode, query.RoleID, query.PostID, query.Password),
+		repository.Select(query.ID, query.TenantID, query.UserName, query.UserCode, query.RoleID, query.PostID),
 		repository.Where(query.ID.Eq(req.GetId())),
 	)
 	if err != nil {
@@ -638,12 +621,30 @@ func (c *BaseUserCase) UpdateBaseUser(ctx context.Context, req *adminv1.BaseUser
 	}
 
 	baseUser := c.formMapper.ToEntity(req)
-	baseUser.Password = oldBaseUser.Password
 	baseUser.TenantID = oldBaseUser.TenantID
 	baseUser.UserName = oldBaseUser.UserName
 	baseUser.UserCode = oldBaseUser.UserCode
+	// 联系方式和证件可清空，其余选填字段沿用原有更新语义。
+	columns := []field.Expr{query.NickName, query.RoleID, query.DeptID, query.Phone, query.Email, query.IDType, query.IDCode}
+	if baseUser.Avatar != "" {
+		columns = append(columns, query.Avatar)
+	}
+	if baseUser.Gender != 0 {
+		columns = append(columns, query.Gender)
+	}
+	if baseUser.Status != 0 {
+		columns = append(columns, query.Status)
+	}
+	if baseUser.Remark != "" {
+		columns = append(columns, query.Remark)
+	}
 	err = c.tx.Transaction(ctx, func(ctx context.Context) error {
-		err = c.UpdateByID(ctx, baseUser)
+		err = useridentity.CheckUnique(ctx, c.BaseUserRepository, baseUser)
+		if err != nil {
+			return err
+		}
+		user := c.Query(ctx).BaseUser
+		err = c.Update(ctx, baseUser, repository.Select(columns...), repository.Where(user.ID.Eq(baseUser.ID), user.TenantID.Eq(baseUser.TenantID)))
 		if err != nil {
 			if errorsx.IsDuplicateKey(err) {
 				return baseUserUniqueConflict(err)
@@ -940,27 +941,7 @@ func baseUserLocalCall(ctx context.Context) bool {
 	return !ok
 }
 
-// baseUserUniqueConflict 根据数据库命中的唯一索引指出重复的是账号还是用户编号。
+// baseUserUniqueConflict 将用户身份字段的唯一约束错误转为业务冲突。
 func baseUserUniqueConflict(err error) error {
-	message := "同一租户下用户账号或用户编号已存在"
-	messageKey := "system.base.user.error.duplicate_identity"
-	field := "user_name,user_code"
-	constraint := ""
-	if mysqlErr, ok := errors.AsType[*mysql.MySQLError](err); ok {
-		index := strings.ToLower(mysqlErr.Message)
-		switch {
-		case strings.Contains(index, "unique_base_user_ user_name"):
-			message = "同一租户下用户账号已存在"
-			messageKey = "system.base.user.error.duplicate_user_name"
-			field = "user_name"
-			constraint = "unique_base_user_ user_name"
-		case strings.Contains(index, "unique_base_user_ user_code"):
-			message = "同一租户下用户编号已存在"
-			messageKey = "system.base.user.error.duplicate_user_code"
-			field = "user_code"
-			constraint = "unique_base_user_ user_code"
-		}
-	}
-	conflict := errorsx.UniqueConflict(message, "base_user", field, constraint).WithCause(err)
-	return errorsx.WithMessageKey(conflict, messageKey, nil)
+	return basebiz.UserIdentityConflict(err)
 }

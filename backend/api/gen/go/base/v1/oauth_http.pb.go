@@ -28,6 +28,7 @@ const OperationOauthServiceHandleOauthBindingCallback = "/base.v1.OauthService/H
 const OperationOauthServiceHandleOauthCallback = "/base.v1.OauthService/HandleOauthCallback"
 const OperationOauthServiceListOauthBinding = "/base.v1.OauthService/ListOauthBinding"
 const OperationOauthServiceListOauthProvider = "/base.v1.OauthService/ListOauthProvider"
+const OperationOauthServiceSetWechatMiniPassword = "/base.v1.OauthService/SetWechatMiniPassword"
 const OperationOauthServiceUnbindOauthAccount = "/base.v1.OauthService/UnbindOauthAccount"
 
 type OauthServiceHTTPServer interface {
@@ -49,6 +50,8 @@ type OauthServiceHTTPServer interface {
 	ListOauthBinding(context.Context, *ListOauthBindingRequest) (*ListOauthBindingResponse, error)
 	// ListOauthProvider 查询三方登录方式
 	ListOauthProvider(context.Context, *ListOauthProviderRequest) (*ListOauthProviderResponse, error)
+	// SetWechatMiniPassword 核验微信绑定并首次设置应用端密码。
+	SetWechatMiniPassword(context.Context, *SetWechatMiniPasswordRequest) (*emptypb.Empty, error)
 	// UnbindOauthAccount 解绑个人中心三方账号
 	UnbindOauthAccount(context.Context, *UnbindOauthAccountRequest) (*emptypb.Empty, error)
 }
@@ -61,6 +64,7 @@ func RegisterOauthServiceHTTPServer(s *http.Server, srv OauthServiceHTTPServer) 
 	r.Handle("POST", "/api/v1/base/oauth/binding/authorization", _OauthService_CreateOauthBindingAuthorization0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/base/oauth/session", _OauthService_CreateOauthSession0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/base/oauth/binding/session", _OauthService_BindOauthSession0_HTTP_Handler(srv))
+	r.Handle("PUT", "/api/v1/base/oauth/wechat/password", _OauthService_SetWechatMiniPassword0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/base/oauth/{provider}/callback", _OauthService_HandleOauthCallback0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/base/oauth/ticket", _OauthService_ExchangeOauthTicket0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/base/oauth/{provider}/binding/callback", _OauthService_HandleOauthBindingCallback0_HTTP_Handler(srv))
@@ -181,6 +185,25 @@ func _OauthService_BindOauthSession0_HTTP_Handler(srv OauthServiceHTTPServer) fu
 	}
 }
 
+func _OauthService_SetWechatMiniPassword0_HTTP_Handler(srv OauthServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in SetWechatMiniPasswordRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationOauthServiceSetWechatMiniPassword)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.SetWechatMiniPassword(ctx, req.(*SetWechatMiniPasswordRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*emptypb.Empty)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _OauthService_HandleOauthCallback0_HTTP_Handler(srv OauthServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in HandleOauthCallbackRequest
@@ -285,6 +308,8 @@ type OauthServiceHTTPClient interface {
 	ListOauthBinding(ctx context.Context, req *ListOauthBindingRequest, opts ...http.CallOption) (rsp *ListOauthBindingResponse, err error)
 	// ListOauthProvider 查询三方登录方式
 	ListOauthProvider(ctx context.Context, req *ListOauthProviderRequest, opts ...http.CallOption) (rsp *ListOauthProviderResponse, err error)
+	// SetWechatMiniPassword 核验微信绑定并首次设置应用端密码。
+	SetWechatMiniPassword(ctx context.Context, req *SetWechatMiniPasswordRequest, opts ...http.CallOption) (rsp *emptypb.Empty, err error)
 	// UnbindOauthAccount 解绑个人中心三方账号
 	UnbindOauthAccount(ctx context.Context, req *UnbindOauthAccountRequest, opts ...http.CallOption) (rsp *emptypb.Empty, err error)
 }
@@ -449,6 +474,24 @@ func (c *OauthServiceHTTPClientImpl) ListOauthProvider(ctx context.Context, in *
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SetWechatMiniPassword 核验微信绑定并首次设置应用端密码。
+func (c *OauthServiceHTTPClientImpl) SetWechatMiniPassword(ctx context.Context, in *SetWechatMiniPasswordRequest, opts ...http.CallOption) (*emptypb.Empty, error) {
+	var out emptypb.Empty
+	pattern := "/api/v1/base/oauth/wechat/password"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationOauthServiceSetWechatMiniPassword),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "PUT", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

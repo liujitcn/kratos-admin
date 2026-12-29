@@ -2,6 +2,7 @@ import { Button, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { useEffect, useRef } from 'react'
 import { useI18n } from '../locales'
+import KratosSubmitButton from './KratosSubmitButton'
 import './MfaRecoveryCodesDialog.scss'
 
 /** MFA 恢复码弹窗属性。 */
@@ -40,7 +41,7 @@ export default function MfaRecoveryCodesDialog({
   const handleConfirm = () => {
     if (confirmingRef.current) return
     confirmingRef.current = true
-    void onConfirm()
+    return onConfirm()
   }
 
   return (
@@ -63,9 +64,9 @@ export default function MfaRecoveryCodesDialog({
           </Text>
         </View>
         <View className='mfa-recovery-dialog__footer'>
-          <Button className='mfa-recovery-dialog__confirm' onClick={handleConfirm}>
+          <KratosSubmitButton className='mfa-recovery-dialog__confirm' onSubmit={handleConfirm}>
             {t('core.login.mfa_recovery_codes_confirm')}
-          </Button>
+          </KratosSubmitButton>
         </View>
       </View>
     </View>

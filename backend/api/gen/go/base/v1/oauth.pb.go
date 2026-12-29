@@ -675,6 +675,59 @@ func (x *CreateOauthSessionResponse) GetMfaRememberDays() int32 {
 	return 0
 }
 
+// 首次设置微信小程序用户密码请求。
+type SetWechatMiniPasswordRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`         // 新取得的微信登录授权码
+	Password      *commonv1.SecretCrypto `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"` // 新密码
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetWechatMiniPasswordRequest) Reset() {
+	*x = SetWechatMiniPasswordRequest{}
+	mi := &file_base_v1_oauth_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetWechatMiniPasswordRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetWechatMiniPasswordRequest) ProtoMessage() {}
+
+func (x *SetWechatMiniPasswordRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_base_v1_oauth_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetWechatMiniPasswordRequest.ProtoReflect.Descriptor instead.
+func (*SetWechatMiniPasswordRequest) Descriptor() ([]byte, []int) {
+	return file_base_v1_oauth_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *SetWechatMiniPasswordRequest) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *SetWechatMiniPasswordRequest) GetPassword() *commonv1.SecretCrypto {
+	if x != nil {
+		return x.Password
+	}
+	return nil
+}
+
 // 三方登录回调请求
 type HandleOauthCallbackRequest struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
@@ -689,7 +742,7 @@ type HandleOauthCallbackRequest struct {
 
 func (x *HandleOauthCallbackRequest) Reset() {
 	*x = HandleOauthCallbackRequest{}
-	mi := &file_base_v1_oauth_proto_msgTypes[11]
+	mi := &file_base_v1_oauth_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -701,7 +754,7 @@ func (x *HandleOauthCallbackRequest) String() string {
 func (*HandleOauthCallbackRequest) ProtoMessage() {}
 
 func (x *HandleOauthCallbackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_base_v1_oauth_proto_msgTypes[11]
+	mi := &file_base_v1_oauth_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -714,7 +767,7 @@ func (x *HandleOauthCallbackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HandleOauthCallbackRequest.ProtoReflect.Descriptor instead.
 func (*HandleOauthCallbackRequest) Descriptor() ([]byte, []int) {
-	return file_base_v1_oauth_proto_rawDescGZIP(), []int{11}
+	return file_base_v1_oauth_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *HandleOauthCallbackRequest) GetProvider() string {
@@ -761,7 +814,7 @@ type HandleOauthCallbackResponse struct {
 
 func (x *HandleOauthCallbackResponse) Reset() {
 	*x = HandleOauthCallbackResponse{}
-	mi := &file_base_v1_oauth_proto_msgTypes[12]
+	mi := &file_base_v1_oauth_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -773,7 +826,7 @@ func (x *HandleOauthCallbackResponse) String() string {
 func (*HandleOauthCallbackResponse) ProtoMessage() {}
 
 func (x *HandleOauthCallbackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_base_v1_oauth_proto_msgTypes[12]
+	mi := &file_base_v1_oauth_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -786,7 +839,7 @@ func (x *HandleOauthCallbackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HandleOauthCallbackResponse.ProtoReflect.Descriptor instead.
 func (*HandleOauthCallbackResponse) Descriptor() ([]byte, []int) {
-	return file_base_v1_oauth_proto_rawDescGZIP(), []int{12}
+	return file_base_v1_oauth_proto_rawDescGZIP(), []int{13}
 }
 
 // 三方登录票据兑换请求
@@ -799,7 +852,7 @@ type ExchangeOauthTicketRequest struct {
 
 func (x *ExchangeOauthTicketRequest) Reset() {
 	*x = ExchangeOauthTicketRequest{}
-	mi := &file_base_v1_oauth_proto_msgTypes[13]
+	mi := &file_base_v1_oauth_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -811,7 +864,7 @@ func (x *ExchangeOauthTicketRequest) String() string {
 func (*ExchangeOauthTicketRequest) ProtoMessage() {}
 
 func (x *ExchangeOauthTicketRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_base_v1_oauth_proto_msgTypes[13]
+	mi := &file_base_v1_oauth_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -824,7 +877,7 @@ func (x *ExchangeOauthTicketRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExchangeOauthTicketRequest.ProtoReflect.Descriptor instead.
 func (*ExchangeOauthTicketRequest) Descriptor() ([]byte, []int) {
-	return file_base_v1_oauth_proto_rawDescGZIP(), []int{13}
+	return file_base_v1_oauth_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ExchangeOauthTicketRequest) GetTicket() string {
@@ -854,7 +907,7 @@ type ExchangeOauthTicketResponse struct {
 
 func (x *ExchangeOauthTicketResponse) Reset() {
 	*x = ExchangeOauthTicketResponse{}
-	mi := &file_base_v1_oauth_proto_msgTypes[14]
+	mi := &file_base_v1_oauth_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -866,7 +919,7 @@ func (x *ExchangeOauthTicketResponse) String() string {
 func (*ExchangeOauthTicketResponse) ProtoMessage() {}
 
 func (x *ExchangeOauthTicketResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_base_v1_oauth_proto_msgTypes[14]
+	mi := &file_base_v1_oauth_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -879,7 +932,7 @@ func (x *ExchangeOauthTicketResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExchangeOauthTicketResponse.ProtoReflect.Descriptor instead.
 func (*ExchangeOauthTicketResponse) Descriptor() ([]byte, []int) {
-	return file_base_v1_oauth_proto_rawDescGZIP(), []int{14}
+	return file_base_v1_oauth_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ExchangeOauthTicketResponse) GetAccessToken() string {
@@ -973,7 +1026,7 @@ type HandleOauthBindingCallbackRequest struct {
 
 func (x *HandleOauthBindingCallbackRequest) Reset() {
 	*x = HandleOauthBindingCallbackRequest{}
-	mi := &file_base_v1_oauth_proto_msgTypes[15]
+	mi := &file_base_v1_oauth_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -985,7 +1038,7 @@ func (x *HandleOauthBindingCallbackRequest) String() string {
 func (*HandleOauthBindingCallbackRequest) ProtoMessage() {}
 
 func (x *HandleOauthBindingCallbackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_base_v1_oauth_proto_msgTypes[15]
+	mi := &file_base_v1_oauth_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -998,7 +1051,7 @@ func (x *HandleOauthBindingCallbackRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use HandleOauthBindingCallbackRequest.ProtoReflect.Descriptor instead.
 func (*HandleOauthBindingCallbackRequest) Descriptor() ([]byte, []int) {
-	return file_base_v1_oauth_proto_rawDescGZIP(), []int{15}
+	return file_base_v1_oauth_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *HandleOauthBindingCallbackRequest) GetProvider() string {
@@ -1045,7 +1098,7 @@ type HandleOauthBindingCallbackResponse struct {
 
 func (x *HandleOauthBindingCallbackResponse) Reset() {
 	*x = HandleOauthBindingCallbackResponse{}
-	mi := &file_base_v1_oauth_proto_msgTypes[16]
+	mi := &file_base_v1_oauth_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1057,7 +1110,7 @@ func (x *HandleOauthBindingCallbackResponse) String() string {
 func (*HandleOauthBindingCallbackResponse) ProtoMessage() {}
 
 func (x *HandleOauthBindingCallbackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_base_v1_oauth_proto_msgTypes[16]
+	mi := &file_base_v1_oauth_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1070,7 +1123,7 @@ func (x *HandleOauthBindingCallbackResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use HandleOauthBindingCallbackResponse.ProtoReflect.Descriptor instead.
 func (*HandleOauthBindingCallbackResponse) Descriptor() ([]byte, []int) {
-	return file_base_v1_oauth_proto_rawDescGZIP(), []int{16}
+	return file_base_v1_oauth_proto_rawDescGZIP(), []int{17}
 }
 
 // 个人中心三方账号解绑条件
@@ -1083,7 +1136,7 @@ type UnbindOauthAccountRequest struct {
 
 func (x *UnbindOauthAccountRequest) Reset() {
 	*x = UnbindOauthAccountRequest{}
-	mi := &file_base_v1_oauth_proto_msgTypes[17]
+	mi := &file_base_v1_oauth_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1095,7 +1148,7 @@ func (x *UnbindOauthAccountRequest) String() string {
 func (*UnbindOauthAccountRequest) ProtoMessage() {}
 
 func (x *UnbindOauthAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_base_v1_oauth_proto_msgTypes[17]
+	mi := &file_base_v1_oauth_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1108,7 +1161,7 @@ func (x *UnbindOauthAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnbindOauthAccountRequest.ProtoReflect.Descriptor instead.
 func (*UnbindOauthAccountRequest) Descriptor() ([]byte, []int) {
-	return file_base_v1_oauth_proto_rawDescGZIP(), []int{17}
+	return file_base_v1_oauth_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *UnbindOauthAccountRequest) GetProvider() string {
@@ -1132,7 +1185,7 @@ type OauthProvider struct {
 
 func (x *OauthProvider) Reset() {
 	*x = OauthProvider{}
-	mi := &file_base_v1_oauth_proto_msgTypes[18]
+	mi := &file_base_v1_oauth_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1144,7 +1197,7 @@ func (x *OauthProvider) String() string {
 func (*OauthProvider) ProtoMessage() {}
 
 func (x *OauthProvider) ProtoReflect() protoreflect.Message {
-	mi := &file_base_v1_oauth_proto_msgTypes[18]
+	mi := &file_base_v1_oauth_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1157,7 +1210,7 @@ func (x *OauthProvider) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OauthProvider.ProtoReflect.Descriptor instead.
 func (*OauthProvider) Descriptor() ([]byte, []int) {
-	return file_base_v1_oauth_proto_rawDescGZIP(), []int{18}
+	return file_base_v1_oauth_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *OauthProvider) GetProvider() string {
@@ -1210,7 +1263,7 @@ type OauthBinding struct {
 
 func (x *OauthBinding) Reset() {
 	*x = OauthBinding{}
-	mi := &file_base_v1_oauth_proto_msgTypes[19]
+	mi := &file_base_v1_oauth_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1222,7 +1275,7 @@ func (x *OauthBinding) String() string {
 func (*OauthBinding) ProtoMessage() {}
 
 func (x *OauthBinding) ProtoReflect() protoreflect.Message {
-	mi := &file_base_v1_oauth_proto_msgTypes[19]
+	mi := &file_base_v1_oauth_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1235,7 +1288,7 @@ func (x *OauthBinding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OauthBinding.ProtoReflect.Descriptor instead.
 func (*OauthBinding) Descriptor() ([]byte, []int) {
-	return file_base_v1_oauth_proto_rawDescGZIP(), []int{19}
+	return file_base_v1_oauth_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *OauthBinding) GetProvider() string {
@@ -1345,7 +1398,11 @@ const file_base_v1_oauth_proto_rawDesc = "" +
 	"mfa_method\x18\n" +
 	" \x01(\tB-\xbaG*\x92\x02'多因素认证方式：totp、webauthnR\tmfaMethod\x12Y\n" +
 	"\x19mfa_webauthn_options_json\x18\v \x01(\tB\x1e\xbaG\x1b\x92\x02\x18WebAuthn认证选项JSONR\x16mfaWebauthnOptionsJson\x12e\n" +
-	"\x11mfa_remember_days\x18\f \x01(\x05B9\xbaG6\x92\x023当前登录策略允许的MFA设备免验证天数R\x0fmfaRememberDays\"\xef\x04\n" +
+	"\x11mfa_remember_days\x18\f \x01(\x05B9\xbaG6\x92\x023当前登录策略允许的MFA设备免验证天数R\x0fmfaRememberDays\"\xa7\x02\n" +
+	"\x1cSetWechatMiniPasswordRequest\x12\xba\x01\n" +
+	"\x04code\x18\x01 \x01(\tB\xa5\x01\xbaG$\x92\x02!新取得的微信登录授权码\xbaH{\xba\x01x\n" +
+	",base.oauth.set_wechat_password.code.required\x12!微信登录授权码不能为空\x1a%this.size() > 0 && this.size() <= 256R\x04code\x12J\n" +
+	"\bpassword\x18\x02 \x01(\v2\x17.common.v1.SecretCryptoB\x15\xbaG\f\x92\x02\t新密码\xbaH\x03\xc8\x01\x01R\bpassword\"\xef\x04\n" +
 	"\x1aHandleOauthCallbackRequest\x12\x99\x01\n" +
 	"\bprovider\x18\x01 \x01(\tB}\xbaG\x15\x92\x02\x12登录方式标识\xbaHb\xba\x01_\n" +
 	",base.oauth.handle_callback.provider.required\x12\x1e登录方式标识不能为空\x1a\x0fthis.size() > 0R\bprovider\x12)\n" +
@@ -1400,14 +1457,15 @@ const file_base_v1_oauth_proto_rawDesc = "" +
 	"\vdescription\x18\x03 \x01(\tB\x1b\xbaG\x18\x92\x02\x15登录方式提示语R\vdescription\x12+\n" +
 	"\x05bound\x18\x04 \x01(\bB\x15\xbaG\x12\x92\x02\x0f是否已绑定R\x05bound\x122\n" +
 	"\x04icon\x18\x05 \x01(\tB\x1e\xbaG\x1b\x92\x02\x18图标键或图片地址R\x04icon\x12X\n" +
-	"\x06config\x18\x06 \x01(\v2\x17.google.protobuf.StructB'\xbaG$\x92\x02!Provider个性化配置JSON对象R\x06config2\xc6\v\n" +
+	"\x06config\x18\x06 \x01(\v2\x17.google.protobuf.StructB'\xbaG$\x92\x02!Provider个性化配置JSON对象R\x06config2\xce\f\n" +
 	"\fOauthService\x12{\n" +
 	"\x10ListOauthBinding\x12 .base.v1.ListOauthBindingRequest\x1a!.base.v1.ListOauthBindingResponse\"\"\x82\xd3\xe4\x93\x02\x1c\x12\x1a/api/v1/base/oauth/binding\x12\x7f\n" +
 	"\x11ListOauthProvider\x12!.base.v1.ListOauthProviderRequest\x1a\".base.v1.ListOauthProviderResponse\"#\x82\xd3\xe4\x93\x02\x1d\x12\x1b/api/v1/base/oauth/provider\x12\x9c\x01\n" +
 	"\x18CreateOauthAuthorization\x12(.base.v1.CreateOauthAuthorizationRequest\x1a).base.v1.CreateOauthAuthorizationResponse\"+\x82\xd3\xe4\x93\x02%:\x01*\" /api/v1/base/oauth/authorization\x12\xb9\x01\n" +
 	"\x1fCreateOauthBindingAuthorization\x12/.base.v1.CreateOauthBindingAuthorizationRequest\x1a0.base.v1.CreateOauthBindingAuthorizationResponse\"3\x82\xd3\xe4\x93\x02-:\x01*\"(/api/v1/base/oauth/binding/authorization\x12\x84\x01\n" +
 	"\x12CreateOauthSession\x12\".base.v1.CreateOauthSessionRequest\x1a#.base.v1.CreateOauthSessionResponse\"%\x82\xd3\xe4\x93\x02\x1f:\x01*\"\x1a/api/v1/base/oauth/session\x12\x88\x01\n" +
-	"\x10BindOauthSession\x12 .base.v1.BindOauthSessionRequest\x1a#.base.v1.CreateOauthSessionResponse\"-\x82\xd3\xe4\x93\x02':\x01*\"\"/api/v1/base/oauth/binding/session\x12\x90\x01\n" +
+	"\x10BindOauthSession\x12 .base.v1.BindOauthSessionRequest\x1a#.base.v1.CreateOauthSessionResponse\"-\x82\xd3\xe4\x93\x02':\x01*\"\"/api/v1/base/oauth/binding/session\x12\x85\x01\n" +
+	"\x15SetWechatMiniPassword\x12%.base.v1.SetWechatMiniPasswordRequest\x1a\x16.google.protobuf.Empty\"-\x82\xd3\xe4\x93\x02':\x01*\x1a\"/api/v1/base/oauth/wechat/password\x12\x90\x01\n" +
 	"\x13HandleOauthCallback\x12#.base.v1.HandleOauthCallbackRequest\x1a$.base.v1.HandleOauthCallbackResponse\".\x82\xd3\xe4\x93\x02(\x12&/api/v1/base/oauth/{provider}/callback\x12\x86\x01\n" +
 	"\x13ExchangeOauthTicket\x12#.base.v1.ExchangeOauthTicketRequest\x1a$.base.v1.ExchangeOauthTicketResponse\"$\x82\xd3\xe4\x93\x02\x1e:\x01*\"\x19/api/v1/base/oauth/ticket\x12\xad\x01\n" +
 	"\x1aHandleOauthBindingCallback\x12*.base.v1.HandleOauthBindingCallbackRequest\x1a+.base.v1.HandleOauthBindingCallbackResponse\"6\x82\xd3\xe4\x93\x020\x12./api/v1/base/oauth/{provider}/binding/callback\x12\x7f\n" +
@@ -1427,7 +1485,7 @@ func file_base_v1_oauth_proto_rawDescGZIP() []byte {
 	return file_base_v1_oauth_proto_rawDescData
 }
 
-var file_base_v1_oauth_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_base_v1_oauth_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_base_v1_oauth_proto_goTypes = []any{
 	(*ListOauthBindingRequest)(nil),                 // 0: base.v1.ListOauthBindingRequest
 	(*ListOauthBindingResponse)(nil),                // 1: base.v1.ListOauthBindingResponse
@@ -1440,53 +1498,57 @@ var file_base_v1_oauth_proto_goTypes = []any{
 	(*CreateOauthSessionRequest)(nil),               // 8: base.v1.CreateOauthSessionRequest
 	(*BindOauthSessionRequest)(nil),                 // 9: base.v1.BindOauthSessionRequest
 	(*CreateOauthSessionResponse)(nil),              // 10: base.v1.CreateOauthSessionResponse
-	(*HandleOauthCallbackRequest)(nil),              // 11: base.v1.HandleOauthCallbackRequest
-	(*HandleOauthCallbackResponse)(nil),             // 12: base.v1.HandleOauthCallbackResponse
-	(*ExchangeOauthTicketRequest)(nil),              // 13: base.v1.ExchangeOauthTicketRequest
-	(*ExchangeOauthTicketResponse)(nil),             // 14: base.v1.ExchangeOauthTicketResponse
-	(*HandleOauthBindingCallbackRequest)(nil),       // 15: base.v1.HandleOauthBindingCallbackRequest
-	(*HandleOauthBindingCallbackResponse)(nil),      // 16: base.v1.HandleOauthBindingCallbackResponse
-	(*UnbindOauthAccountRequest)(nil),               // 17: base.v1.UnbindOauthAccountRequest
-	(*OauthProvider)(nil),                           // 18: base.v1.OauthProvider
-	(*OauthBinding)(nil),                            // 19: base.v1.OauthBinding
-	(*commonv1.SecretCrypto)(nil),                   // 20: common.v1.SecretCrypto
-	(LoginStatus)(0),                                // 21: base.v1.LoginStatus
-	(*structpb.Struct)(nil),                         // 22: google.protobuf.Struct
-	(*emptypb.Empty)(nil),                           // 23: google.protobuf.Empty
+	(*SetWechatMiniPasswordRequest)(nil),            // 11: base.v1.SetWechatMiniPasswordRequest
+	(*HandleOauthCallbackRequest)(nil),              // 12: base.v1.HandleOauthCallbackRequest
+	(*HandleOauthCallbackResponse)(nil),             // 13: base.v1.HandleOauthCallbackResponse
+	(*ExchangeOauthTicketRequest)(nil),              // 14: base.v1.ExchangeOauthTicketRequest
+	(*ExchangeOauthTicketResponse)(nil),             // 15: base.v1.ExchangeOauthTicketResponse
+	(*HandleOauthBindingCallbackRequest)(nil),       // 16: base.v1.HandleOauthBindingCallbackRequest
+	(*HandleOauthBindingCallbackResponse)(nil),      // 17: base.v1.HandleOauthBindingCallbackResponse
+	(*UnbindOauthAccountRequest)(nil),               // 18: base.v1.UnbindOauthAccountRequest
+	(*OauthProvider)(nil),                           // 19: base.v1.OauthProvider
+	(*OauthBinding)(nil),                            // 20: base.v1.OauthBinding
+	(*commonv1.SecretCrypto)(nil),                   // 21: common.v1.SecretCrypto
+	(LoginStatus)(0),                                // 22: base.v1.LoginStatus
+	(*structpb.Struct)(nil),                         // 23: google.protobuf.Struct
+	(*emptypb.Empty)(nil),                           // 24: google.protobuf.Empty
 }
 var file_base_v1_oauth_proto_depIdxs = []int32{
-	19, // 0: base.v1.ListOauthBindingResponse.bindings:type_name -> base.v1.OauthBinding
-	18, // 1: base.v1.ListOauthProviderResponse.providers:type_name -> base.v1.OauthProvider
-	20, // 2: base.v1.BindOauthSessionRequest.password:type_name -> common.v1.SecretCrypto
-	21, // 3: base.v1.CreateOauthSessionResponse.status:type_name -> base.v1.LoginStatus
-	21, // 4: base.v1.ExchangeOauthTicketResponse.status:type_name -> base.v1.LoginStatus
-	22, // 5: base.v1.OauthProvider.config:type_name -> google.protobuf.Struct
-	22, // 6: base.v1.OauthBinding.config:type_name -> google.protobuf.Struct
-	0,  // 7: base.v1.OauthService.ListOauthBinding:input_type -> base.v1.ListOauthBindingRequest
-	2,  // 8: base.v1.OauthService.ListOauthProvider:input_type -> base.v1.ListOauthProviderRequest
-	4,  // 9: base.v1.OauthService.CreateOauthAuthorization:input_type -> base.v1.CreateOauthAuthorizationRequest
-	6,  // 10: base.v1.OauthService.CreateOauthBindingAuthorization:input_type -> base.v1.CreateOauthBindingAuthorizationRequest
-	8,  // 11: base.v1.OauthService.CreateOauthSession:input_type -> base.v1.CreateOauthSessionRequest
-	9,  // 12: base.v1.OauthService.BindOauthSession:input_type -> base.v1.BindOauthSessionRequest
-	11, // 13: base.v1.OauthService.HandleOauthCallback:input_type -> base.v1.HandleOauthCallbackRequest
-	13, // 14: base.v1.OauthService.ExchangeOauthTicket:input_type -> base.v1.ExchangeOauthTicketRequest
-	15, // 15: base.v1.OauthService.HandleOauthBindingCallback:input_type -> base.v1.HandleOauthBindingCallbackRequest
-	17, // 16: base.v1.OauthService.UnbindOauthAccount:input_type -> base.v1.UnbindOauthAccountRequest
-	1,  // 17: base.v1.OauthService.ListOauthBinding:output_type -> base.v1.ListOauthBindingResponse
-	3,  // 18: base.v1.OauthService.ListOauthProvider:output_type -> base.v1.ListOauthProviderResponse
-	5,  // 19: base.v1.OauthService.CreateOauthAuthorization:output_type -> base.v1.CreateOauthAuthorizationResponse
-	7,  // 20: base.v1.OauthService.CreateOauthBindingAuthorization:output_type -> base.v1.CreateOauthBindingAuthorizationResponse
-	10, // 21: base.v1.OauthService.CreateOauthSession:output_type -> base.v1.CreateOauthSessionResponse
-	10, // 22: base.v1.OauthService.BindOauthSession:output_type -> base.v1.CreateOauthSessionResponse
-	12, // 23: base.v1.OauthService.HandleOauthCallback:output_type -> base.v1.HandleOauthCallbackResponse
-	14, // 24: base.v1.OauthService.ExchangeOauthTicket:output_type -> base.v1.ExchangeOauthTicketResponse
-	16, // 25: base.v1.OauthService.HandleOauthBindingCallback:output_type -> base.v1.HandleOauthBindingCallbackResponse
-	23, // 26: base.v1.OauthService.UnbindOauthAccount:output_type -> google.protobuf.Empty
-	17, // [17:27] is the sub-list for method output_type
-	7,  // [7:17] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	20, // 0: base.v1.ListOauthBindingResponse.bindings:type_name -> base.v1.OauthBinding
+	19, // 1: base.v1.ListOauthProviderResponse.providers:type_name -> base.v1.OauthProvider
+	21, // 2: base.v1.BindOauthSessionRequest.password:type_name -> common.v1.SecretCrypto
+	22, // 3: base.v1.CreateOauthSessionResponse.status:type_name -> base.v1.LoginStatus
+	21, // 4: base.v1.SetWechatMiniPasswordRequest.password:type_name -> common.v1.SecretCrypto
+	22, // 5: base.v1.ExchangeOauthTicketResponse.status:type_name -> base.v1.LoginStatus
+	23, // 6: base.v1.OauthProvider.config:type_name -> google.protobuf.Struct
+	23, // 7: base.v1.OauthBinding.config:type_name -> google.protobuf.Struct
+	0,  // 8: base.v1.OauthService.ListOauthBinding:input_type -> base.v1.ListOauthBindingRequest
+	2,  // 9: base.v1.OauthService.ListOauthProvider:input_type -> base.v1.ListOauthProviderRequest
+	4,  // 10: base.v1.OauthService.CreateOauthAuthorization:input_type -> base.v1.CreateOauthAuthorizationRequest
+	6,  // 11: base.v1.OauthService.CreateOauthBindingAuthorization:input_type -> base.v1.CreateOauthBindingAuthorizationRequest
+	8,  // 12: base.v1.OauthService.CreateOauthSession:input_type -> base.v1.CreateOauthSessionRequest
+	9,  // 13: base.v1.OauthService.BindOauthSession:input_type -> base.v1.BindOauthSessionRequest
+	11, // 14: base.v1.OauthService.SetWechatMiniPassword:input_type -> base.v1.SetWechatMiniPasswordRequest
+	12, // 15: base.v1.OauthService.HandleOauthCallback:input_type -> base.v1.HandleOauthCallbackRequest
+	14, // 16: base.v1.OauthService.ExchangeOauthTicket:input_type -> base.v1.ExchangeOauthTicketRequest
+	16, // 17: base.v1.OauthService.HandleOauthBindingCallback:input_type -> base.v1.HandleOauthBindingCallbackRequest
+	18, // 18: base.v1.OauthService.UnbindOauthAccount:input_type -> base.v1.UnbindOauthAccountRequest
+	1,  // 19: base.v1.OauthService.ListOauthBinding:output_type -> base.v1.ListOauthBindingResponse
+	3,  // 20: base.v1.OauthService.ListOauthProvider:output_type -> base.v1.ListOauthProviderResponse
+	5,  // 21: base.v1.OauthService.CreateOauthAuthorization:output_type -> base.v1.CreateOauthAuthorizationResponse
+	7,  // 22: base.v1.OauthService.CreateOauthBindingAuthorization:output_type -> base.v1.CreateOauthBindingAuthorizationResponse
+	10, // 23: base.v1.OauthService.CreateOauthSession:output_type -> base.v1.CreateOauthSessionResponse
+	10, // 24: base.v1.OauthService.BindOauthSession:output_type -> base.v1.CreateOauthSessionResponse
+	24, // 25: base.v1.OauthService.SetWechatMiniPassword:output_type -> google.protobuf.Empty
+	13, // 26: base.v1.OauthService.HandleOauthCallback:output_type -> base.v1.HandleOauthCallbackResponse
+	15, // 27: base.v1.OauthService.ExchangeOauthTicket:output_type -> base.v1.ExchangeOauthTicketResponse
+	17, // 28: base.v1.OauthService.HandleOauthBindingCallback:output_type -> base.v1.HandleOauthBindingCallbackResponse
+	24, // 29: base.v1.OauthService.UnbindOauthAccount:output_type -> google.protobuf.Empty
+	19, // [19:30] is the sub-list for method output_type
+	8,  // [8:19] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_base_v1_oauth_proto_init() }
@@ -1502,7 +1564,7 @@ func file_base_v1_oauth_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_base_v1_oauth_proto_rawDesc), len(file_base_v1_oauth_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

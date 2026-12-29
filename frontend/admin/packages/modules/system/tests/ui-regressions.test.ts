@@ -1069,3 +1069,18 @@ test("删除确认单独处理取消和关闭，并向调用方返回异步结�
     assert.match(handler, /return confirmAction\([\s\S]+\.then\([\s\S]+,\s*handleConfirmDismissal\s*\)/, page);
   }
 });
+
+test("消息模板和发送渠道固定已有配置键，参数值仍可编辑", async () => {
+  const [template, provider, kvList] = await Promise.all([
+    readSource("src/views/base/message-template/index.vue"),
+    readSource("src/views/base/message-provider/index.vue"),
+    readSource("../../core/src/components/ProForm/components/KvList.vue")
+  ]);
+
+  assert.match(template, /dialog\.editing && Object\.keys\(formData\.config \?\? \{\}\)\.length > 0/);
+  assert.match(template, /keyInputProps: \{ maxlength: 128, disabled: fixedConfigKeys\.value \}/);
+  assert.match(provider, /keyInputProps: \{ maxlength: 128, disabled: true \}/);
+  assert.match(kvList, /v-if="!fixedKeys"[^>]*@click="handleRemove\(index\)"/);
+  assert.match(kvList, /v-if="!fixedKeys"[^>]*@click="handleAdd"/);
+  assert.match(kvList, /v-model="item\.value" v-bind="resolvedValueInputProps"/);
+});

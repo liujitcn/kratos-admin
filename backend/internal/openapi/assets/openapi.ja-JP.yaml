@@ -8874,6 +8874,60 @@ paths:
                 "200":
                     description: OK
                     content: {}
+    /api/v1/app/auth/password-recovery:
+        post:
+            tags:
+                - PasswordRecoveryService
+            description: 申請送信パスワード重置邮件。
+            operationId: PasswordRecoveryService_RequestPasswordRecovery
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/base.v1.RequestPasswordRecoveryRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content: {}
+    /api/v1/app/auth/password-recovery/confirm:
+        post:
+            tags:
+                - PasswordRecoveryService
+            description: 提交新しいパスワード。
+            operationId: PasswordRecoveryService_ConfirmPasswordRecovery
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/base.v1.ConfirmPasswordRecoveryRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/base.v1.ConfirmPasswordRecoveryResponse'
+    /api/v1/app/auth/password-recovery/inspect:
+        post:
+            tags:
+                - PasswordRecoveryService
+            description: 查看重置链接のステータス。
+            operationId: PasswordRecoveryService_InspectPasswordRecovery
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/base.v1.PasswordRecoveryTicketRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/base.v1.PasswordRecoveryChallenge'
     /api/v1/app/auth/phone:
         put:
             tags:
@@ -11205,6 +11259,22 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/base.v1.ExchangeOauthTicketResponse'
+    /api/v1/base/oauth/wechat/password:
+        put:
+            tags:
+                - OauthService
+            description: 核验微信バインド并最初の次設定アプリ端パスワード。
+            operationId: OauthService_SetWechatMiniPassword
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/base.v1.SetWechatMiniPasswordRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content: {}
     /api/v1/base/oauth/{provider}/binding/callback:
         get:
             tags:
@@ -11311,7 +11381,7 @@ paths:
         post:
             tags:
                 - LoginService
-            description: ログイン
+            description: パスワードログイン。
             operationId: LoginService_Login
             requestBody:
                 content:
@@ -12583,6 +12653,30 @@ components:
                         type: string
                     description: ワンタイムリカバリーコード，仅今回の返却
             description: 确认バインド多要素認証レスポンス。
+        base.v1.ConfirmPasswordRecoveryRequest:
+            type: object
+            properties:
+                recovery:
+                    $ref: '#/components/schemas/base.v1.PasswordRecoveryTicketRequest'
+                password:
+                    $ref: '#/components/schemas/common.v1.SecretCrypto'
+                mfa_code:
+                    type: string
+                    description: ワンタイムコード
+                recovery_code:
+                    type: string
+                    description: 多要素認証リカバリーコード
+            description: パスワード重置提交パラメータ。
+        base.v1.ConfirmPasswordRecoveryResponse:
+            type: object
+            properties:
+                user_name:
+                    type: string
+                    description: ユーザー名
+                tenant_code:
+                    type: string
+                    description: 現在のテナントコード
+            description: パスワード重置后のログイン情報。
         base.v1.ContinueAiAutomationRunRequest:
             type: object
             properties:
@@ -13698,6 +13792,25 @@ components:
                     type: boolean
                     description: 次のページがあるかどうか
             description: 現在のユーザー收件箱ページネーションレスポンス。
+        base.v1.PasswordRecoveryChallenge:
+            type: object
+            properties:
+                policy:
+                    $ref: '#/components/schemas/base.v1.CurrentPasswordPolicy'
+                mfa_method:
+                    type: string
+                    description: 現在の多要素認証方式，空値不要求验证
+            description: 重置パスワード时所需の認証情報。
+        base.v1.PasswordRecoveryTicketRequest:
+            type: object
+            properties:
+                client:
+                    type: string
+                    description: 現在のモバイル
+                recovery_ticket:
+                    type: string
+                    description: ワンタイム重置資格情報
+            description: パスワード重置資格情報。
         base.v1.PreviewAiAutomationScheduleRequest:
             type: object
             properties:
@@ -13799,6 +13912,34 @@ components:
                     type: string
                     description: 新しいのファイル名
             description: AI ファイル重命名リクエスト。
+        base.v1.RequestPasswordRecoveryRequest:
+            type: object
+            properties:
+                client:
+                    type: string
+                    description: 提出找回のモバイル
+                tenant_code:
+                    type: string
+                    description: テナントコード
+                identifier_type:
+                    enum:
+                        - PASSWORD_RECOVERY_IDENTIFIER_UNSPECIFIED
+                        - PASSWORD_RECOVERY_IDENTIFIER_USERNAME
+                        - PASSWORD_RECOVERY_IDENTIFIER_EMAIL
+                        - PASSWORD_RECOVERY_IDENTIFIER_PHONE
+                    type: string
+                    description: アカウントの検索方法
+                    format: enum
+                identifier:
+                    type: string
+                    description: 账号識別子
+                captcha_id:
+                    type: string
+                    description: CAPTCHAID
+                captcha_code:
+                    type: string
+                    description: CAPTCHA回答
+            description: パスワード找回申請。
         base.v1.RestoreAiFileRequest:
             type: object
             properties:
@@ -14030,6 +14171,15 @@ components:
                         $ref: '#/components/schemas/base.v1.AiPluginSelection'
                     description: 選択したプラグイン。空の一覧で選択を解除
             description: 本人の会話のプラグイン選択を保存するリクエスト。
+        base.v1.SetWechatMiniPasswordRequest:
+            type: object
+            properties:
+                code:
+                    type: string
+                    description: 新しい取得の微信ログイン認可コード
+                password:
+                    $ref: '#/components/schemas/common.v1.SecretCrypto'
+            description: 最初の次設定微信小程序ユーザーパスワードリクエスト。
         base.v1.StartAiPluginOAuthRequest:
             type: object
             properties:
@@ -24087,7 +24237,7 @@ components:
             properties:
                 user_name:
                     type: string
-                    description: ユーザー账号
+                    description: ユーザー名
                 nick_name:
                     type: string
                     description: ユーザー表示名
@@ -24119,6 +24269,18 @@ components:
                 avatar:
                     type: string
                     description: アバター
+                user_code:
+                    type: string
+                    description: ユーザー番号（読み取り専用）
+                user_name_editable:
+                    type: boolean
+                    description: 現在の設定〜かどうか允许更新ユーザー名，只读
+                h5_password_set:
+                    type: boolean
+                    description: 〜かどうか已設定 H5 ログインパスワード，只读
+                wechat_mini_bound:
+                    type: boolean
+                    description: バインド済みかどうか微信小程序，只读
             description: ユーザープロフィールフォーム
 tags:
     - name: AccountService
@@ -24166,9 +24328,9 @@ tags:
     - name: BaseApiService
       description: AdminAPIサービス
     - name: BaseAreaService
-      description: Admin行政地域サービス
-    - name: BaseAreaService
       description: App行政地域サービス
+    - name: BaseAreaService
+      description: Admin行政地域サービス
     - name: BaseConfigService
       description: Adminシステム設定サービス
     - name: BaseDashboardService
@@ -24300,13 +24462,15 @@ tags:
     - name: NotificationService
       description: Base通知サービス。現在のユーザーの受信トレイを提供します。
     - name: OauthClientService
-      description: Admin OAuthクライアント管理サービス。
-    - name: OauthClientService
       description: Base OAuthクライアントトークンサービス。
+    - name: OauthClientService
+      description: Admin OAuthクライアント管理サービス。
     - name: OauthService
       description: Baseサードパーティーログイン共通サービス
     - name: OpsMonitoringService
       description: Admin運用監視サービス。
+    - name: PasswordRecoveryService
+      description: アプリ端パスワード找回サービス。
     - name: RuntimeLogService
       description: Adminランタイムログサービス。
     - name: SecretCryptoService

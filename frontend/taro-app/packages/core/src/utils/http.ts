@@ -311,6 +311,13 @@ async function refreshAccessToken(session: number): Promise<void> {
 /** 会话过期弹窗等待时长：H5 端路由切换会自动隐藏模态且 Promise 永不结算，超时释放避免提示永久卡死。 */
 const RELOGIN_PROMPT_TIMEOUT = 60_000
 
+/** 登录和邮件找回均允许匿名访问，保留页面上的表单和一次性链接。 */
+function isPublicAuthPage(): boolean {
+  const pages = getCurrentPages()
+  const route = pages[pages.length - 1]?.route?.replace(/^\/+/, '').split('?')[0]
+  return route === 'pages/login/login' || route === 'pages/login/recovery'
+}
+
 /** 提示会话过期并进入携带本次业务回跳标记的登录页。 */
 async function promptRelogin(): Promise<void> {
   // 401 来自旧会话的在途请求（含刚续签却被服务端拒绝的重放）而当前仍是有效登录态时直接忽略，
@@ -318,9 +325,7 @@ async function promptRelogin(): Promise<void> {
   if (hasValidToken()) {
     return
   }
-  const pages = getCurrentPages()
-  // 登录页自身的请求失效只清理残留登录态，避免确认后重载登录页丢失已填写的表单。
-  if (pages[pages.length - 1]?.route === 'pages/login/login') {
+  if (isPublicAuthPage()) {
     if (getToken() || getRefreshToken() || Taro.getStorageSync('user')) silentClearAuthData()
     return
   }
@@ -345,7 +350,7 @@ async function promptRelogin(): Promise<void> {
     ])
     if (!modal?.confirm) return
     await new Promise((resolve) => setTimeout(resolve, 80))
-    if (session !== getSessionVersion() || hasValidToken()) return
+    if (session !== getSessionVersion() || hasValidToken() || isPublicAuthPage()) return
     silentClearAuthData()
     saveCurrentRoute()
     await Taro.reLaunch({ url: '/pages/login/login?redirect=1' })

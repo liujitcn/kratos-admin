@@ -35,6 +35,13 @@
       }
     },
     {
+      "path": "pages/login/recovery",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": ""
+      }
+    },
+    {
       "path": "pages/status/index",
       "style": {
         "navigationStyle": "custom",

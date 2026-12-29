@@ -96,6 +96,16 @@ func (s *OauthService) BindOauthSession(ctx context.Context, req *basev1.BindOau
 	return res, nil
 }
 
+// SetWechatMiniPassword 校验微信身份后首次设置当前账号的应用端密码。
+func (s *OauthService) SetWechatMiniPassword(ctx context.Context, req *basev1.SetWechatMiniPasswordRequest) (*emptypb.Empty, error) {
+	err := s.oauthCase.SetWechatMiniPassword(ctx, req)
+	if err != nil {
+		log.Error(fmt.Sprintf("SetWechatMiniPassword %v", err))
+		return nil, errorsx.WrapInternal(err, "设置密码失败")
+	}
+	return &emptypb.Empty{}, nil
+}
+
 // HandleOauthCallback 处理三方登录回调。
 func (s *OauthService) HandleOauthCallback(ctx context.Context, req *basev1.HandleOauthCallbackRequest) (*basev1.HandleOauthCallbackResponse, error) {
 	res, err := s.oauthCase.HandleOauthCallback(ctx, req)

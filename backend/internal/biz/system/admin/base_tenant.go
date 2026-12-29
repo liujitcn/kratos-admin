@@ -36,6 +36,7 @@ import (
 	adminv1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/system/admin/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/loginpolicy"
 	passwordPolicy "github.com/liujitcn/kratos-admin/backend/internal/biz/base/password"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/useridentity"
 	_const "github.com/liujitcn/kratos-admin/backend/internal/const"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
@@ -661,6 +662,10 @@ func (c *BaseTenantCase) initTenantDefaults(ctx context.Context, baseTenant *mod
 		PasswordChangedAt:  time.Now(),
 		PasswordHistory:    "[]",
 		MustChangePassword: _const.BASE_USER_PASSWORD_CHANGE_STATUS_REQUIRED,
+	}
+	err = useridentity.CheckUnique(ctx, c.baseUserRepo, baseUser)
+	if err != nil {
+		return nil, err
 	}
 	err = c.baseUserRepo.Create(ctx, baseUser)
 	if err != nil {

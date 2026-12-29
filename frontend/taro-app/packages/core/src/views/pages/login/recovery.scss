@@ -1,0 +1,204 @@
+.recovery-page {
+  min-height: 100vh;
+  padding: 0 20px 24px;
+  box-sizing: border-box;
+  color: var(--kratos-color-text);
+  background: var(--kratos-bg-gradient);
+}
+
+.recovery-layout {
+  width: 100%;
+}
+
+.recovery-card {
+  padding: 32px;
+}
+
+.recovery-hint {
+  display: block;
+  margin-bottom: 28px;
+  color: var(--kratos-color-text-muted);
+  font-size: 24px;
+  line-height: 1.6;
+}
+
+.recovery-choice,
+.recovery-primary {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.recovery-choice {
+  margin: 0 0 20px;
+  line-height: 1.4;
+}
+
+.recovery-choice::after {
+  position: static;
+  border-left: 0;
+  border-bottom: 0;
+  border-radius: 0;
+}
+
+.recovery-choice:last-child {
+  margin-bottom: 0;
+}
+
+.recovery-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.recovery-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 84px;
+  padding: 0 24px;
+  border: 1PX solid var(--kratos-color-border);
+  border-radius: var(--kratos-page-radius);
+  background: var(--kratos-color-surface-2);
+  color: var(--kratos-color-text);
+  font-size: 30px;
+}
+
+.recovery-captcha {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+}
+
+.recovery-captcha .recovery-input {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+}
+
+.recovery-captcha-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 192px;
+  height: 84px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1PX solid var(--kratos-color-border);
+  border-radius: var(--kratos-page-radius);
+  background: var(--kratos-color-surface-2);
+  color: var(--kratos-color-text-muted);
+  font-size: 24px;
+  line-height: 1.3;
+}
+
+.recovery-captcha-image {
+  width: 100%;
+  height: 72px;
+}
+
+.recovery-error {
+  color: var(--kratos-color-danger);
+  font-size: 24px;
+  line-height: 1.5;
+}
+
+.recovery-account {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 24px;
+  border: 1PX solid var(--kratos-color-border);
+  border-radius: var(--kratos-page-radius);
+  background: var(--kratos-color-surface-2);
+}
+
+.recovery-account__label {
+  color: var(--kratos-color-text-muted);
+  font-size: 24px;
+}
+
+.recovery-account__value {
+  font-size: 28px;
+  font-weight: 600;
+  word-break: break-all;
+}
+
+taro-image-core.recovery-captcha-image img {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: none;
+  object-fit: contain;
+}
+
+taro-input-core.recovery-input {
+  display: flex;
+  align-items: center;
+}
+
+.recovery-page--h5 {
+  min-height: 100dvh;
+  padding: 0 16PX max(24PX, env(safe-area-inset-bottom));
+
+  .recovery-layout {
+    max-width: 440PX;
+    margin: 0 auto;
+  }
+
+  .recovery-card {
+    padding: 20PX;
+  }
+
+  /* 卡片限宽后，标题和说明随视口继续放大会挤占表单空间。 */
+  .k-phd {
+    margin-bottom: 12PX;
+  }
+
+  .k-phd__title {
+    font-size: 14PX;
+  }
+
+  .k-phd__title::before {
+    width: 3PX;
+    height: 13PX;
+    margin-right: 8PX;
+  }
+
+  .recovery-hint {
+    margin-bottom: 14PX;
+    font-size: 12PX;
+  }
+
+  .recovery-error {
+    font-size: 12PX;
+  }
+
+  .recovery-fields {
+    gap: 16PX;
+  }
+
+  .recovery-input,
+  .recovery-captcha-button {
+    height: 46PX;
+  }
+
+  .recovery-input {
+    padding: 0 12PX;
+    font-size: 16PX;
+  }
+
+  .recovery-primary {
+    height: 48PX;
+    margin-top: 18PX;
+    font-size: 15PX;
+    letter-spacing: 2PX;
+  }
+}
+
+@media screen and (min-width: 768PX) {
+  .recovery-page--h5 {
+    padding-top: 24PX;
+  }
+}

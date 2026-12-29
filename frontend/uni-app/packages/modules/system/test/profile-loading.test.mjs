@@ -34,9 +34,13 @@ async function loadProfile() {
     resolveGender = resolve
   })
   const store = { ensureAuthenticated: () => true, userInfo: {} }
+  const requests = []
+  const toasts = []
   const exports = {}
   runInNewContext(outputText, {
     exports,
+    uni: { showToast: ({ title }) => toasts.push(title) },
+    setTimeout: () => 0,
     require(name) {
       if (name === 'vue')
         return {
@@ -56,7 +60,13 @@ async function loadProfile() {
           useUserStore: () => store,
           useThemeStore: () => ({ themeClass: 'theme-light', colors: {} }),
         }
-      if (name.endsWith('/auth')) return { defAuthService: { GetUserProfile: () => profile } }
+      if (name.endsWith('/auth'))
+        return {
+          defAuthService: {
+            GetUserProfile: () => profile,
+            UpdateUserProfile: ({ user_profile }) => requests.push(user_profile),
+          },
+        }
       if (name.endsWith('/base_dict')) return { defBaseDictService: { GetBaseDict: () => gender } }
       if (name.endsWith('/common'))
         return {
@@ -74,16 +84,33 @@ async function loadProfile() {
         }
       if (name === '@liujitcn/kratos-uni-app-core') return { useI18n: () => ({ t: (key) => key }) }
       if (name.endsWith('KratosNavBar.uvue')) return { default: 'nav' }
+      if (name.endsWith('KratosSubmitButton.uvue')) return { default: 'submit-button' }
       return {}
     },
   })
   const render = exports.default.setup({}, { expose: () => {} })
+  let tree
   return {
-    render: () => renderToString(vue.createSSRApp({ render })),
+    render: () =>
+      renderToString(vue.createSSRApp({ render: (...args) => (tree = render(...args)) })),
+    find: (predicate) => findNode(tree, predicate),
     start: () => onLoad(),
     resolveProfile,
     rejectProfile,
     resolveGender,
+    store,
+    requests,
+    toasts,
+  }
+}
+
+/** 按模板渲染结果定位控件，使用真实的表单事件。 */
+function findNode(node, predicate) {
+  if (!vue.isVNode(node)) return undefined
+  if (predicate(node)) return node
+  for (const child of Array.isArray(node.children) ? node.children : []) {
+    const found = findNode(child, predicate)
+    if (found) return found
   }
 }
 
@@ -116,4 +143,29 @@ test('资料加载失败时保留错误提示，不开放默认值表单', async
   const html = await runtime.render()
   assert.doesNotMatch(html, /class="[^"]*profile-form/)
   assert.match(html, /core\.status\.PAGE_UNAVAILABLE/)
+})
+
+test('用户名留空时可以保存资料，保留已保存的用户名', async () => {
+  for (const existingName of ['', 'tester']) {
+    const runtime = await loadProfile()
+    runtime.start()
+    runtime.resolveProfile({
+      user_name: existingName,
+      user_name_editable: true,
+      email: 'profile@example.test',
+    })
+    runtime.resolveGender({ items: [] })
+    await new Promise(setImmediate)
+    const html = await runtime.render()
+    assert.match(html, />system\.profile\.user_name<\/text>/)
+    const userName = runtime.find((node) => node.props?.placeholder === 'system.profile.user_name')
+    userName.props['onUpdate:modelValue'](existingName ? '   ' : '')
+    const save = runtime.find((node) => node.type === 'submit-button')
+    await save.props['on-submit']()
+    assert.deepEqual(runtime.toasts, ['system.profile.save_success'])
+    assert.equal(runtime.requests.length, 1)
+    assert.equal(runtime.requests[0].user_name, '')
+    assert.equal(runtime.requests[0].email, 'profile@example.test')
+    assert.equal(runtime.store.userInfo.user_name, existingName)
+  }
 })

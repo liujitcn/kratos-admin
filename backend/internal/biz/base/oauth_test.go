@@ -33,7 +33,7 @@ import (
 	"github.com/liujitcn/kratos-kit/oauth/provider"
 )
 
-// TestWechatMiniSession 验证同一账号的管理端 MFA、微信免 MFA、续期和未绑定静默恢复边界。
+// TestWechatMiniSession 验证微信会话限制、已有账号绑定及自动注册。
 func TestWechatMiniSession(t *testing.T) {
 	client, store := datatest.NewScopedData(t, new(models.BaseTenant), new(models.BaseRole), new(models.BaseDept),
 		new(models.BaseUser), new(models.BaseUserMFA), new(models.BaseThirdAccount), new(models.BaseConfig), new(models.BaseLanguage))
@@ -48,6 +48,8 @@ func TestWechatMiniSession(t *testing.T) {
 		&models.BaseTenant{ID: 1, Code: "0000", Status: enabled},
 		&models.BaseRole{ID: 1, TenantID: 1, Code: coreconst.BASE_ROLE_CODE_ADMIN, Status: enabled},
 		&models.BaseDept{ID: 1, TenantID: 1, Status: enabled},
+		&models.BaseRole{ID: 2, TenantID: 1, Code: coreconst.BASE_ROLE_CODE_USER, Status: enabled},
+		&models.BaseDept{ID: _const.BASE_DEPT_ID_APP_USER, TenantID: 1, Status: enabled},
 		user,
 		&models.BaseUserMFA{ID: 1, UserID: user.ID, TenantID: 1, Method: mfaMethodTOTP, Status: mfaStatusEnabled},
 		&models.BaseThirdAccount{ID: 1, UserID: user.ID, TenantID: 1, Provider: string(oauth.WechatMini), Identifier: "bound-openid"},
@@ -89,7 +91,8 @@ func TestWechatMiniSession(t *testing.T) {
 	loginCase := NewLoginCase(baseCase, deptCase, roleCase, userCase, data.NewBaseTenantRepository(store), nil, nil, mfaCase, tokens, loginLocker)
 	thirdAccountCase := NewBaseThirdAccountCase(baseCase, data.NewBaseThirdAccountRepository(store))
 	oauthCase := &OauthCase{BaseCase: baseCase, tx: data.NewTransaction(store), baseThirdAccountCase: thirdAccountCase, baseUserCase: userCase,
-		configCase: configCase, loginCase: loginCase, oauthManager: stubWechatMiniProviders{}}
+		configCase: configCase, loginCase: loginCase, oauthManager: stubWechatMiniProviders{},
+		baseRoleCase: roleCase, baseDeptCase: deptCase}
 
 	adminResult, err := loginCase.IssueUserLogin(t.Context(), user)
 	if err != nil || adminResult.GetStatus() != basev1.LoginStatus_LOGIN_STATUS_MFA_REQUIRED ||
@@ -134,6 +137,7 @@ func TestWechatMiniSession(t *testing.T) {
 			adminv1.OperationBaseUserServicePageBaseUser,
 			basev1.OperationSecretCryptoServiceRevealSecretField,
 			basev1.OperationMcpServiceHandleMcp,
+			basev1.OperationAccountServiceUpdateUserPassword,
 		} {
 			if _, callErr := handler(transport.NewServerContext(ctx, wechatMiniTestTransport{operation: operation, token: token}), nil); errors.Code(callErr) != http.StatusForbidden {
 				t.Errorf("小程序会话应拒绝访问 %s，错误 %v", operation, callErr)
@@ -181,6 +185,56 @@ func TestWechatMiniSession(t *testing.T) {
 		t.Fatalf("主动绑定应直接登录，状态 %s，错误 %v", bound.GetStatus(), err)
 	}
 	verifyScope(bound.GetAccessToken())
+
+	var created *basev1.CreateOauthSessionResponse
+	created, err = oauthCase.CreateOauthSession(t.Context(), &basev1.CreateOauthSessionRequest{
+		Provider: string(oauth.WechatMini), Code: "new-user-openid",
+	})
+	if err != nil || created.GetStatus() != basev1.LoginStatus_LOGIN_STATUS_AUTHENTICATED {
+		t.Fatalf("自动注册未创建小程序会话: %v", err)
+	}
+	var newUser *models.BaseUser
+	newUser, err = oauthCase.findWechatMiniUserByOpenID(t.Context(), "new-user-openid")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if newUser.UserName == "" || newUser.UserName != newUser.UserCode {
+		t.Fatal("自动注册的用户名和用户编号必须以相同初始值创建")
+	}
+	savedUser := new(models.BaseUser)
+	if err = client.First(savedUser, newUser.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if savedUser.CreatedBy != savedUser.ID || savedUser.UpdatedBy != savedUser.ID {
+		t.Fatalf("自动注册用户 %d 应记录本人为创建人和更新人，实际为 %d 和 %d", savedUser.ID, savedUser.CreatedBy, savedUser.UpdatedBy)
+	}
+	created, err = oauthCase.CreateOauthSession(t.Context(), &basev1.CreateOauthSessionRequest{
+		Provider: string(oauth.WechatMini), Code: "new-user-openid",
+	})
+	if err != nil || created.GetStatus() != basev1.LoginStatus_LOGIN_STATUS_AUTHENTICATED {
+		t.Fatalf("再次登录未使用原有账号: %v", err)
+	}
+	var newClaims *engine.AuthClaims
+	newClaims, err = signer.AuthenticateToken(created.GetAccessToken())
+	if err != nil {
+		t.Fatal(err)
+	}
+	newMiniCtx := sessionregistry.ContextWithWechatMini(engine.ContextWithAuthClaims(t.Context(), newClaims))
+	firstPassword := &basev1.SetWechatMiniPasswordRequest{
+		Code: "new-user-openid", Password: &commonv1.SecretCrypto{Text: "First-H5-pass-1"},
+	}
+	if err = oauthCase.SetWechatMiniPassword(newMiniCtx, firstPassword); err != nil {
+		t.Fatalf("小程序第一次设密失败: %v", err)
+	}
+	if err = oauthCase.SetWechatMiniPassword(newMiniCtx, firstPassword); errors.Code(err) != http.StatusConflict {
+		t.Fatalf("小程序重复重置应被拒绝: %v", err)
+	}
+	accountCase := NewAccountCase(baseCase, data.NewBaseUserRepository(store), tokens)
+	if err = accountCase.UpdateUserPassword(newMiniCtx, &basev1.UserPasswordForm{
+		OldPwd: firstPassword.GetPassword(), NewPwd: &commonv1.SecretCrypto{Text: "Cannot-Change-2"},
+	}); errors.Code(err) != http.StatusForbidden {
+		t.Fatalf("小程序会话不应能调用 H5 改密: %v", err)
+	}
 }
 
 // stubWechatMiniProviders 为 OAuth 用例提供模拟微信服务。
@@ -226,4 +280,42 @@ type wechatMiniTestHeader struct{ http.Header }
 // Keys 返回当前请求头名称。
 func (header wechatMiniTestHeader) Keys() []string {
 	return slices.Collect(maps.Keys(header.Header))
+}
+
+// TestWriteFirstWechatPasswordPreservesUserCode 验证首次设密只用用户名补齐空编号。
+func TestWriteFirstWechatPasswordPreservesUserCode(t *testing.T) {
+	client, store := datatest.NewScopedData(t, &models.BaseUser{})
+	ctx := t.Context()
+	base := &biz.BaseCase{}
+	repo := data.NewBaseUserRepository(store)
+	oauthCase := &OauthCase{BaseCase: base, baseUserCase: NewBaseUserCase(base, repo)}
+	for _, test := range []struct {
+		id   int64
+		code string
+		want string
+	}{
+		{1, "already-assigned", "already-assigned"},
+		{2, "", "old-name"},
+	} {
+		user := &models.BaseUser{ID: test.id, TenantID: test.id, UserName: "old-name", UserCode: test.code,
+			Status: coreconst.STATUS_STATUS_ENABLE, PasswordHistory: "[]"}
+		err := client.WithContext(ctx).Create(user).Error
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = oauthCase.writeFirstWechatPassword(ctx, user, "test-hash"); err != nil {
+			t.Fatal(err)
+		}
+		var stored *models.BaseUser
+		stored, err = repo.FindByID(ctx, user.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if stored.UserName != "old-name" || stored.UserCode != test.want || stored.Password != "test-hash" {
+			t.Fatalf("首次设密的用户名、用户编号或密码不正确: %s, %s", stored.UserName, stored.UserCode)
+		}
+		if err = oauthCase.writeFirstWechatPassword(ctx, stored, "another-hash"); err == nil {
+			t.Fatal("重复设密未被拒绝")
+		}
+	}
 }

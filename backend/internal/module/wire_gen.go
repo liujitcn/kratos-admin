@@ -40,6 +40,7 @@ import (
 	admin6 "github.com/liujitcn/kratos-admin/backend/internal/task/system/admin"
 	"github.com/liujitcn/kratos-admin/backend/pkg/aiautomation"
 	"github.com/liujitcn/kratos-admin/backend/pkg/bi"
+	"github.com/liujitcn/kratos-admin/backend/pkg/notification"
 	"github.com/liujitcn/kratos-admin/backend/pkg/projectaccess"
 	"github.com/liujitcn/kratos-admin/backend/pkg/workflow"
 	"github.com/liujitcn/kratos-core/biz"
@@ -405,7 +406,8 @@ func BuildModules(registry *model.Registry, dispatcher *aiautomation.Dispatcher,
 		return nil, nil, err
 	}
 	bizBaseUserCase := biz4.NewBaseUserCase(baseCase, baseUserRepository)
-	bizAuthCase := biz4.NewAuthCase(baseCase, bizBaseUserCase, manager)
+	configCase := biz2.NewConfigCase(baseCase, baseConfigRepository, baseI18NRepository, baseI18NCustomRepository, baseLanguageRepository, baseTenantRepository, modelTranslator)
+	bizAuthCase := biz4.NewAuthCase(baseCase, bizBaseUserCase, manager, configCase, baseThirdAccountCase, transaction)
 	appAuthService := app.NewAuthService(bizAuthCase)
 	bizBaseAreaCase := biz4.NewBaseAreaCase(baseCase, baseAreaRepository)
 	appBaseAreaService := app.NewBaseAreaService(bizBaseAreaCase)
@@ -451,7 +453,6 @@ func BuildModules(registry *model.Registry, dispatcher *aiautomation.Dispatcher,
 	aiToolCase := biz2.NewAiToolCase(baseCase, aiRuntime, aiShortcutRepository, mcpCase)
 	aiMessageCase := biz2.NewAiMessageCase(baseCase, transaction, aiMessageRepository, aiMemoryJobRepository, aiToolApprovalRepository, bizAiSessionCase, aiMemoryCase, baseUserCase2, aiRuntime, knowledgeEngine, aiPluginCase, aiFileCase, aiToolCase)
 	bizBaseDeptCase := biz2.NewBaseDeptCase(baseCase, baseDeptRepository)
-	configCase := biz2.NewConfigCase(baseCase, baseConfigRepository, baseI18NRepository, baseI18NCustomRepository, baseLanguageRepository, baseTenantRepository, modelTranslator)
 	mfa := config.ParseMfaConfig(config2)
 	mfaCase := biz2.NewMfaCase(baseCase, transaction, baseUserMFARepository, baseUserMFARecoveryRepository, baseUserMFATotpRepository, baseUserMFAWebauthnRepository, baseUserCase2, configCase, userToken, mfa)
 	v, cleanup2, err := sessionregistry.NewLoginLocker(config2)
@@ -477,6 +478,9 @@ func BuildModules(registry *model.Registry, dispatcher *aiautomation.Dispatcher,
 	languageService := base.NewLanguageService(languageCase)
 	fileService := base.NewFileService(fileCase)
 	loginService := base.NewLoginService(loginCase)
+	providerManager := notification.NewProviderManager(baseCase)
+	passwordRecoveryCase := biz2.NewPasswordRecoveryCase(baseCase, baseUserRepository, baseMessageCategoryRepository, baseMessageProviderRepository, baseMessageTemplateRepository, providerManager, configCase, loginCase, mfaCase, transaction)
+	passwordRecoveryService := base.NewPasswordRecoveryService(passwordRecoveryCase)
 	service := biz2.NewSecretCryptoService(baseCase)
 	secretCryptoCase := biz2.NewSecretCryptoCase(service, redactResolver)
 	secretCryptoService := base.NewSecretCryptoService(secretCryptoCase)
@@ -493,28 +497,29 @@ func BuildModules(registry *model.Registry, dispatcher *aiautomation.Dispatcher,
 	accountCase := biz2.NewAccountCase(baseCase, baseUserRepository, userToken)
 	accountService := base.NewAccountService(accountCase)
 	baseServices := &base2.Services{
-		AiAutomation: aiAutomationService,
-		AiFile:       aiFileService,
-		AiSession:    baseAiSessionService,
-		AiMemory:     aiMemoryService,
-		AiModel:      aiModelService,
-		AiPlugin:     aiPluginService,
-		AiTool:       aiToolService,
-		AiMessage:    aiMessageService,
-		AiSearch:     aiSearchService,
-		AiKnowledge:  aiKnowledgeService,
-		Config:       configService,
-		Language:     languageService,
-		File:         fileService,
-		Login:        loginService,
-		SecretCrypto: secretCryptoService,
-		Mfa:          mfaService,
-		Oauth:        oauthService,
-		OauthClient:  baseOauthClientService,
-		Mcp:          mcpService,
-		Notification: notificationService,
-		Sse:          sseService,
-		Account:      accountService,
+		AiAutomation:     aiAutomationService,
+		AiFile:           aiFileService,
+		AiSession:        baseAiSessionService,
+		AiMemory:         aiMemoryService,
+		AiModel:          aiModelService,
+		AiPlugin:         aiPluginService,
+		AiTool:           aiToolService,
+		AiMessage:        aiMessageService,
+		AiSearch:         aiSearchService,
+		AiKnowledge:      aiKnowledgeService,
+		Config:           configService,
+		Language:         languageService,
+		File:             fileService,
+		Login:            loginService,
+		PasswordRecovery: passwordRecoveryService,
+		SecretCrypto:     secretCryptoService,
+		Mfa:              mfaService,
+		Oauth:            oauthService,
+		OauthClient:      baseOauthClientService,
+		Mcp:              mcpService,
+		Notification:     notificationService,
+		Sse:              sseService,
+		Account:          accountService,
 	}
 	adminServices := &admin4.Services{
 		Auth:                    authService,
@@ -717,7 +722,7 @@ func BuildTasks(registry *model.Registry, dispatcher *aiautomation.Dispatcher, d
 // BuildStreams 使用与协议服务相同的任务管理器装配 Admin SSE 流。
 func BuildStreams(progressManager *codegen.Manager, databases map[string]*gorm.Client, baseCase *biz.BaseCase, catalog *i18n.I18n, mqttServer *mqtt.Server) (sse.Streams, func(), error) {
 	sseCodegen := sse2.NewCodegen(progressManager)
-	notification := sse2.NewNotification()
+	sseNotification := sse2.NewNotification()
 	dataData, err := data2.NewData(databases)
 	if err != nil {
 		return nil, nil, err
@@ -728,7 +733,7 @@ func BuildStreams(progressManager *codegen.Manager, databases map[string]*gorm.C
 	opsMonitoring := sse2.NewOpsMonitoring(opsMonitoringCase)
 	hub := logstream.DefaultHub()
 	runtimeConsole := sse2.NewRuntimeConsole(hub)
-	streams, cleanup := sse2.NewStreams(sseCodegen, notification, opsMonitoring, runtimeConsole)
+	streams, cleanup := sse2.NewStreams(sseCodegen, sseNotification, opsMonitoring, runtimeConsole)
 	return streams, func() {
 		cleanup()
 	}, nil

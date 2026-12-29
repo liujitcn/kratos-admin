@@ -28,7 +28,7 @@ const OperationLoginServiceVerifyCaptcha = "/base.v1.LoginService/VerifyCaptcha"
 type LoginServiceHTTPServer interface {
 	// Captcha 验证码
 	Captcha(context.Context, *CaptchaRequest) (*CaptchaResponse, error)
-	// Login 登录
+	// Login 密码登录。
 	Login(context.Context, *LoginRequest) (*LoginResponse, error)
 	// Logout 登出
 	Logout(context.Context, *LogoutRequest) (*emptypb.Empty, error)
@@ -145,7 +145,7 @@ func _LoginService_Login0_HTTP_Handler(srv LoginServiceHTTPServer) func(ctx http
 type LoginServiceHTTPClient interface {
 	// Captcha 验证码
 	Captcha(ctx context.Context, req *CaptchaRequest, opts ...http.CallOption) (rsp *CaptchaResponse, err error)
-	// Login 登录
+	// Login 密码登录。
 	Login(ctx context.Context, req *LoginRequest, opts ...http.CallOption) (rsp *LoginResponse, err error)
 	// Logout 登出
 	Logout(ctx context.Context, req *LogoutRequest, opts ...http.CallOption) (rsp *emptypb.Empty, err error)
@@ -180,7 +180,7 @@ func (c *LoginServiceHTTPClientImpl) Captcha(ctx context.Context, in *CaptchaReq
 	return &out, nil
 }
 
-// Login 登录
+// Login 密码登录。
 func (c *LoginServiceHTTPClientImpl) Login(ctx context.Context, in *LoginRequest, opts ...http.CallOption) (*LoginResponse, error) {
 	var out LoginResponse
 	pattern := "/api/v1/base/session"

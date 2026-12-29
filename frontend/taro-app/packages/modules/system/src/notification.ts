@@ -74,7 +74,7 @@ function startNotificationSse(): () => void {
     let retryDelay = 1_000
     while (!controller.signal.aborted) {
       try {
-        const token = await getRequestAccessToken()
+        const token = await getRequestAccessToken('optional')
         if (!token || controller.signal.aborted) return
         const response = await fetch(`${siteBaseURL}/events/base.notification`, {
           headers: {

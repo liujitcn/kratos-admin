@@ -456,7 +456,7 @@ func (x *RefreshTokenResponse) GetExpiresIn() int64 {
 type LoginRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TenantCode    string                 `protobuf:"bytes,1,opt,name=tenant_code,json=tenantCode,proto3" json:"tenant_code,omitempty"`    // 租户编码
-	UserName      string                 `protobuf:"bytes,2,opt,name=user_name,json=userName,proto3" json:"user_name,omitempty"`          // 用户名，必选项。
+	UserName      string                 `protobuf:"bytes,2,opt,name=user_name,json=userName,proto3" json:"user_name,omitempty"`          // 用户名
 	Password      *commonv1.SecretCrypto `protobuf:"bytes,3,opt,name=password,proto3" json:"password,omitempty"`                          // 用户的密码，必选项。
 	CaptchaCode   string                 `protobuf:"bytes,4,opt,name=captcha_code,json=captchaCode,proto3" json:"captcha_code,omitempty"` // 验证码
 	CaptchaId     string                 `protobuf:"bytes,5,opt,name=captcha_id,json=captchaId,proto3" json:"captcha_id,omitempty"`       // 验证码Id
@@ -686,13 +686,13 @@ const file_base_v1_login_proto_rawDesc = "" +
 	"\n" +
 	"token_type\x18\x03 \x01(\tB\x94\x01\xbaG\x90\x01\x8a\x02\b\x1a\x06Bearer\x92\x02\x81\x01令牌的类型，该值大小写不敏感，必选项，可以是bearer类型或mac类型，通常只是字符串“Bearer”。R\ttokenType\x12\xdc\x01\n" +
 	"\n" +
-	"expires_in\x18\x04 \x01(\x03B\xbc\x01\xbaG\xb8\x01\x92\x02\xb4\x01令牌有效时间，单位为秒。如果访问令牌过期，服务器应回复授予访问令牌的持续时间。如果省略该参数，必须其他方式设置过期时间。R\texpiresIn\"\xcb\x05\n" +
+	"expires_in\x18\x04 \x01(\x03B\xbc\x01\xbaG\xb8\x01\x92\x02\xb4\x01令牌有效时间，单位为秒。如果访问令牌过期，服务器应回复授予访问令牌的持续时间。如果省略该参数，必须其他方式设置过期时间。R\texpiresIn\"\xef\x05\n" +
 	"\fLoginRequest\x12\x8b\x01\n" +
 	"\vtenant_code\x18\x01 \x01(\tBj\xbaG\x0f\x92\x02\f租户编码\xbaHU\xba\x01R\n" +
 	"%base.login.login.tenant_code.required\x12\x18租户编码不能为空\x1a\x0fthis.size() > 0R\n" +
-	"tenantCode\x12\x7f\n" +
-	"\tuser_name\x18\x02 \x01(\tBb\xbaG\f\x92\x02\t用户名\xbaHP\xba\x01M\n" +
-	"#base.login.login.user_name.required\x12\x15用户名不能为空\x1a\x0fthis.size() > 0R\buserName\x12G\n" +
+	"tenantCode\x12\xa2\x01\n" +
+	"\tuser_name\x18\x02 \x01(\tB\x84\x01\xbaG\f\x92\x02\t用户名\xbaHr\xba\x01o\n" +
+	"#base.login.login.user_name.required\x12\"用户名应为 1 至 50 个字符\x1a$this.size() > 0 && this.size() <= 50R\buserName\x12G\n" +
 	"\bpassword\x18\x03 \x01(\v2\x17.common.v1.SecretCryptoB\x12\xbaG\x0f\x92\x02\f用户密码R\bpassword\x12\x88\x01\n" +
 	"\fcaptcha_code\x18\x04 \x01(\tBe\xbaG\f\x92\x02\t验证码\xbaHS\xba\x01P\n" +
 	"&base.login.login.captcha_code.required\x12\x15验证码不能为空\x1a\x0fthis.size() > 0R\vcaptchaCode\x12\x84\x01\n" +
