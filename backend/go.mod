@@ -36,7 +36,7 @@ require (
 	github.com/liujitcn/go-utils/http v0.0.10
 	github.com/liujitcn/go-utils/translator v0.0.8
 	github.com/liujitcn/gorm-kit v0.0.42
-	github.com/liujitcn/kratos-admin/backend/api v0.1.46
+	github.com/liujitcn/kratos-admin/backend/api v0.1.47
 	github.com/liujitcn/kratos-core v0.0.58
 	github.com/liujitcn/kratos-core/api v0.0.8
 	github.com/liujitcn/kratos-kit v0.1.2
@@ -45,6 +45,7 @@ require (
 	github.com/liujitcn/kratos-kit/api v0.0.44
 	github.com/liujitcn/kratos-kit/auth v0.0.37
 	github.com/liujitcn/kratos-kit/auth/authn v0.0.29
+	github.com/liujitcn/kratos-kit/auth/authn/engine/jwt v0.0.25
 	github.com/liujitcn/kratos-kit/auth/authz v0.0.28
 	github.com/liujitcn/kratos-kit/auth/authz/engine/casbin v0.0.27
 	github.com/liujitcn/kratos-kit/bootstrap v0.0.42
@@ -273,7 +274,6 @@ require (
 	github.com/liujitcn/go-utils/translator/baidu v0.0.8 // indirect
 	github.com/liujitcn/go-utils/translator/google v0.0.8 // indirect
 	github.com/liujitcn/go-utils/translator/volc v0.0.7 // indirect
-	github.com/liujitcn/kratos-kit/auth/authn/engine/jwt v0.0.25 // indirect
 	github.com/liujitcn/kratos-kit/auth/authn/middleware v0.0.26 // indirect
 	github.com/liujitcn/kratos-kit/auth/authz/middleware v0.0.25 // indirect
 	github.com/liujitcn/kratos-kit/broker/mqtt v0.0.4 // indirect
