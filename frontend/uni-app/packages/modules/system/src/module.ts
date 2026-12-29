@@ -1,6 +1,7 @@
 import { defineKratosAppModule } from '@liujitcn/kratos-uni-app-core/module'
 import { systemPages } from './pages'
 import { LOCALE_MESSAGES } from './locales/generated'
+import weixinMessages from '../dist/weixin-locales.json'
 
 declare const __KRATOS_UNI_WEIXIN__: boolean
 
@@ -19,7 +20,10 @@ export const systemModule = defineKratosAppModule({
     MESSAGE_INBOX: 'pagesMember/message/index',
     MESSAGE_DETAIL: 'pagesMember/message/detail',
   },
-  messages: LOCALE_MESSAGES,
+  messages:
+    typeof __KRATOS_UNI_WEIXIN__ !== 'undefined' && __KRATOS_UNI_WEIXIN__
+      ? weixinMessages
+      : LOCALE_MESSAGES,
 })
 
 export default systemModule

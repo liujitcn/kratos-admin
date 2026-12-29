@@ -13,7 +13,7 @@ const REQUIRED_APP_CONFIGS = [
 /** 应用配置状态及操作。 */
 export interface SettingStoreState {
   data?: Map<string, string>
-  aiEnabled: boolean
+  aiEnabled?: boolean
   getData: (key: string) => string | undefined
   loadData: () => Promise<void>
   loadI18nCustom: (quiet?: boolean) => Promise<void>
@@ -25,7 +25,7 @@ let loading: Promise<void> | undefined
 /** 应用配置 Zustand Store。 */
 export const useSettingStore = create<SettingStoreState>((set, get) => ({
   data: undefined,
-  aiEnabled: false,
+  ...(process.env.TARO_ENV !== 'weapp' ? { aiEnabled: false } : {}),
   getData(key) {
     return get().data?.get(key)
   },
@@ -36,7 +36,7 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
       try {
         response = await defConfigService.GetConfig({ site: BaseConfigSite.BASE_CONFIG_SITE_APP })
       } catch {
-        set({ aiEnabled: false })
+        if (process.env.TARO_ENV !== 'weapp') set({ aiEnabled: false })
         return
       }
       const nextData = new Map(response.configs.map((item) => [item.key, item.value]))
@@ -48,7 +48,9 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
           }),
         )
       }
-      set({ data: nextData, aiEnabled: response.ai_enabled === true })
+      set(process.env.TARO_ENV === 'weapp'
+        ? { data: nextData }
+        : { data: nextData, aiEnabled: response.ai_enabled === true })
     })()
     try {
       await loading

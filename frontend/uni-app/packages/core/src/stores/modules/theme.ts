@@ -22,12 +22,14 @@ export interface ThemeColors {
   text: string
   textMuted: string
   textDim: string
+  // #ifndef MP-WEIXIN
   aiPrimary: string
   aiDanger: string
   aiWarning: string
   aiViolet: string
   aiTextMuted: string
   aiTextDim: string
+  // #endif
   navigationBarText: string
 }
 
@@ -54,12 +56,14 @@ export const themeColors: Record<ResolvedTheme, ThemeColors> = {
     text: '#102232',
     textMuted: '#5a7083',
     textDim: '#9aabbb',
+    // #ifndef MP-WEIXIN
     aiPrimary: '#039e8c',
     aiDanger: '#e0324f',
     aiWarning: '#d9880f',
     aiViolet: '#5f4fe0',
     aiTextMuted: '#5a7083',
     aiTextDim: '#9aabbb',
+    // #endif
     navigationBarText: '#000000',
   },
   dark: {
@@ -77,12 +81,14 @@ export const themeColors: Record<ResolvedTheme, ThemeColors> = {
     text: '#e9f4f6',
     textMuted: '#8aa0b4',
     textDim: '#4e6378',
+    // #ifndef MP-WEIXIN
     aiPrimary: '#28f0d4',
     aiDanger: '#ff4d6d',
     aiWarning: '#ffb648',
     aiViolet: '#9b8cff',
     aiTextMuted: '#8aa0b4',
     aiTextDim: '#8aa0b4',
+    // #endif
     navigationBarText: '#ffffff',
   },
 }

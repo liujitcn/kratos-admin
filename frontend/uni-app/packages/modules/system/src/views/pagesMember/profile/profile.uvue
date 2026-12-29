@@ -327,7 +327,7 @@ const onSubmit = async () => {
               <label class="profile-radio" v-for="(item, index) in genderList" :key="index">
                 <radio
                   :value="item.value"
-                  :color="themeStore.colors.aiPrimary"
+                  :color="themeStore.colors.primary"
                   background-color="transparent"
                   border-color="#c9c9c9"
                   :icon-color="themeStore.colors.onPrimary"

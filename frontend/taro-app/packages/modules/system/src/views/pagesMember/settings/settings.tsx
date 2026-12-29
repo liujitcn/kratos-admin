@@ -52,9 +52,9 @@ export default function SettingsPage() {
     languageOptions.findIndex((item) => item.language_code === locale),
   )
   const settingsIcons = useMemo(() => {
-    const primary = themeStore.colors.aiPrimary
-    const warning = themeStore.colors.aiWarning
-    const violet = themeStore.colors.aiViolet
+    const primary = themeStore.colors.primary
+    const warning = themeStore.colors.warning
+    const violet = themeStore.colors.violet
     const createIcon = (body: string, color: string) =>
       'data:image/svg+xml;charset=utf-8,' +
       encodeURIComponent(
@@ -74,7 +74,7 @@ export default function SettingsPage() {
       contact: createIcon('<path d="M4 5c0 9 6 15 15 15 1 0 2-1 2-2v-2l-4-2-2 2a11 11 0 0 1-5-5l2-2-2-4H6c-1 0-2 1-2 2Z"/>', primary),
       password: createIcon('<rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v2"/>', warning),
     }
-  }, [themeStore.colors.aiPrimary, themeStore.colors.aiWarning, themeStore.colors.aiViolet])
+  }, [themeStore.colors.primary, themeStore.colors.warning, themeStore.colors.violet])
 
   const loadMfaStatus = async (force = false) => {
     if (!useUserStore.getState().isAuthenticated() || (mfaStatusLoading && !force)) return
@@ -156,8 +156,8 @@ export default function SettingsPage() {
     if (logoutLoading) return
     const result = await Taro.showModal({
       content: t('system.settings.logout_confirm'),
-      confirmColor: themeStore.colors.aiPrimary,
-      cancelColor: themeStore.colors.aiTextMuted,
+      confirmColor: themeStore.colors.primary,
+      cancelColor: themeStore.colors.textMuted,
     })
     if (!result.confirm) return
     setLogoutLoading(true)

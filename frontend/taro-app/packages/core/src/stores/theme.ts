@@ -22,12 +22,12 @@ export interface ThemeColors {
   text: string
   textMuted: string
   textDim: string
-  aiPrimary: string
-  aiDanger: string
-  aiWarning: string
-  aiViolet: string
-  aiTextMuted: string
-  aiTextDim: string
+  aiPrimary?: string
+  aiDanger?: string
+  aiWarning?: string
+  aiViolet?: string
+  aiTextMuted?: string
+  aiTextDim?: string
   navigationBarText: string
 }
 
@@ -54,12 +54,14 @@ export const themeColors: Record<ResolvedTheme, ThemeColors> = {
     text: '#102232',
     textMuted: '#5a7083',
     textDim: '#9aabbb',
-    aiPrimary: '#039e8c',
-    aiDanger: '#e0324f',
-    aiWarning: '#d9880f',
-    aiViolet: '#5f4fe0',
-    aiTextMuted: '#5a7083',
-    aiTextDim: '#9aabbb',
+    ...(process.env.TARO_ENV !== 'weapp' ? {
+      aiPrimary: '#039e8c',
+      aiDanger: '#e0324f',
+      aiWarning: '#d9880f',
+      aiViolet: '#5f4fe0',
+      aiTextMuted: '#5a7083',
+      aiTextDim: '#9aabbb',
+    } : {}),
     navigationBarText: '#000000',
   },
   dark: {
@@ -77,12 +79,14 @@ export const themeColors: Record<ResolvedTheme, ThemeColors> = {
     text: '#e9f4f6',
     textMuted: '#8aa0b4',
     textDim: '#4e6378',
-    aiPrimary: '#28f0d4',
-    aiDanger: '#ff4d6d',
-    aiWarning: '#ffb648',
-    aiViolet: '#9b8cff',
-    aiTextMuted: '#8aa0b4',
-    aiTextDim: '#8aa0b4',
+    ...(process.env.TARO_ENV !== 'weapp' ? {
+      aiPrimary: '#28f0d4',
+      aiDanger: '#ff4d6d',
+      aiWarning: '#ffb648',
+      aiViolet: '#9b8cff',
+      aiTextMuted: '#8aa0b4',
+      aiTextDim: '#8aa0b4',
+    } : {}),
     navigationBarText: '#ffffff',
   },
 }

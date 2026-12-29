@@ -94,7 +94,7 @@ export const moduleManifest = [coreModule, systemModule]
 
 `pnpm run prepare:x` 扫描各模块的 `src/views/**/*.uvue`，把页面 wrapper、`pages.json` 和静态资源生成到 x 宿主根目录；开发和构建命令都会先执行该步骤。后注册模块可以用相同物理路由或 `viewKey` 替换前面模块的静态页面。
 
-页面生成器为 AI 路由生成 `#ifndef MP-WEIXIN`。微信构建不打包 AI 助手页面、个人中心 AI 卡片和站内信 AI 结果入口。H5 与 x App 保留这些功能，并使用服务端 AI 开关。H5 和微信仍可共用生成的页面清单。
+页面生成器为 AI 路由生成 `#ifndef MP-WEIXIN`。微信构建插件还会从编译清单中移除旧宿主扫描出的 `pagesMember/ai/index`，不改写 H5 和 x App 共用的文件。微信包排除助手页面、接口、入口、文案、样式和开关，`pnpm build:mp-weixin` 会检查最终产物。H5 和 x App 仍使用服务端 AI 开关。
 
 自定义顶部导航统一使用 core 的 `KratosNavBar`：普通页、tabBar 页和有无操作按钮共用相同标题栏高度，组件负责安全区、返回行为、按钮尺寸与微信胶囊避让。新页面只传标题和操作，外层不要重复添加顶部安全区或导航栏高度；具体用法见 [通用顶部导航](packages/core/README.md#通用顶部导航)。
 

@@ -146,8 +146,8 @@ export default function MessageInboxPage() {
         content: t('system.notification.archive_confirm'),
         confirmText: t('system.notification.action.archive'),
         cancelText: t('common.action.cancel'),
-        confirmColor: themeStore.colors.aiPrimary,
-        cancelColor: themeStore.colors.aiTextMuted,
+        confirmColor: themeStore.colors.primary,
+        cancelColor: themeStore.colors.textMuted,
       })
       if (!result.confirm) return
       await defNotificationService.ArchiveNotification({ id: item.id })
@@ -164,8 +164,8 @@ export default function MessageInboxPage() {
       content: t('system.notification.delete_confirm'),
       confirmText: t('system.notification.action.delete'),
       cancelText: t('common.action.cancel'),
-      confirmColor: themeStore.colors.aiDanger,
-      cancelColor: themeStore.colors.aiTextMuted,
+      confirmColor: themeStore.colors.danger,
+      cancelColor: themeStore.colors.textMuted,
     })
     if (!result.confirm) return
     await defNotificationService.DeleteNotification({ id: item.id })

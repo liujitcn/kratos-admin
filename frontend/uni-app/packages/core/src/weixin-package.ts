@@ -1,12 +1,17 @@
 import { copyFileSync, existsSync, readFileSync, unlinkSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { normalizePath, type Plugin } from 'vite'
+
+type Page = { path: string }
+type SubPackage = { root: string; pages: Page[] }
 
 const coreSrc = fileURLToPath(new URL('../src/', import.meta.url))
 
 /** createWeixinPackagePlugin 让微信编译器按分包路径处理会员组件，并复用轻量默认图片。 */
 export function createWeixinPackagePlugin(appRoot: string): Plugin {
+  const pagesId = `${normalizePath(appRoot)}/pages-json-js`
   const memberRoot = `${normalizePath(appRoot)}/pagesMember/`
   const sources = new Map<string, string>()
   const dedupe = [
@@ -37,6 +42,27 @@ export function createWeixinPackagePlugin(appRoot: string): Plugin {
           },
         },
       }
+    },
+    // 旧宿主直接扫描 system 的全部视图。只改微信编译器的虚拟清单，避免影响并行构建的 H5。
+    transform(code, id) {
+      if (id.split('?')[0] !== pagesId || !code.includes('ai/index')) return
+      // 复用宿主编译器的条件预处理和 JSONC 解析，保留业务页的平台条件。
+      const require = createRequire(import.meta.url)
+      const compiler = createRequire(require.resolve('@dcloudio/vite-plugin-uni'))
+      const { parseJson } = compiler('@dcloudio/uni-cli-shared')
+      const manifest: { pages: Page[]; subPackages?: SubPackage[]; subpackages?: SubPackage[] } =
+        parseJson(code, true, 'pages.json')
+      const key = manifest.subPackages ? 'subPackages' : 'subpackages'
+      const groups = manifest[key]
+      if (groups) {
+        manifest[key] = groups.filter((group) => {
+          if (group.root !== 'pagesMember') return true
+          group.pages = group.pages.filter((page) => page.path !== 'ai/index')
+          return group.pages.length > 0
+        })
+      }
+      manifest.pages = manifest.pages.filter((page) => page.path !== 'pagesMember/ai/index')
+      return { code: JSON.stringify(manifest), map: null }
     },
     async resolveId(id, importer) {
       if (sources.has(id)) return id

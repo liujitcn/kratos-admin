@@ -80,7 +80,7 @@ registerThemeColors({
 
 宿主沿用 `plugins: [createKratosUniPlugin()]`。仅 `mp-weixin` 将 system 的 `pagesMember` 页面实现、设置页和 MFA 管理弹窗编译到 `pagesMember/components`；登录页也使用的 MFA 组件保留在主包。业务自有页面和 H5、App 不做此迁移。
 
-微信构建插件同时关闭 system 模块的 AI 页面注册，与宿主清单中的平台条件保持一致。脚手架生成的宿主使用同样的条件。
+升级时同时更新 core 和 system，并确认锁文件与实际安装版本一致。微信插件在编译器读取页面清单时移除 `pagesMember/ai/index`，即使旧宿主仍扫描全部视图，也不会编译助手页。微信端不提供 `aiEnabled` 和助手专用主题色。项目自定义入口需使用 `#ifndef MP-WEIXIN` 排除。
 
 默认头像和 Logo 的模块导入与 `static/images` 共用微信轻量图，`static/tabs` 仍按运行时路径加载。底座只清理未被直接引用的默认 `center_bg.png` 和 `navigator_bg.png`，不处理业务同名替换图。业务图片请使用模块导入或独立静态路径，不要动态拼接这两个背景名。
 

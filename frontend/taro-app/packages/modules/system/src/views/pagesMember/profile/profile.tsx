@@ -213,7 +213,7 @@ export default function ProfilePage() {
                     <Label className='profile-radio' key={item.value}>
                       <Radio
                         value={item.value}
-                        color={themeStore.colors.aiPrimary}
+                        color={themeStore.colors.primary}
                         checked={userInfo.gender === Number(item.value)}
                       />
                       {item.label}

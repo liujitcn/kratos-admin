@@ -58,3 +58,32 @@ test('H5 开发模式从工作区加载模块语言包，避免页面使用旧�
     /mode === 'development-h5'\s*\? \[[\s\S]*?find: '@liujitcn\/kratos-uni-app-core\/module',\s*replacement: resolve\(workspaceRoot, 'packages\/core\/src\/module\.ts'\)/,
   )
 })
+
+test('微信插件在编译前裁剪旧宿主扫描出的助手路由，保留其他分包同名页面', async (context) => {
+  const original = { ...process.env }
+  context.after(() => {
+    for (const key of Object.keys(process.env)) {
+      if (!(key in original)) delete process.env[key]
+    }
+    Object.assign(process.env, original)
+  })
+  process.env.UNI_PLATFORM = 'mp-weixin'
+  process.env.UNI_INPUT_DIR = hostRoot
+  const { createKratosUniPlugin } = await import('../dist/vite.mjs')
+  const plugin = createKratosUniPlugin().find((item) => item.name === 'kratos-uni-weixin-package')
+  const id = resolve(hostRoot, 'pages-json-js')
+  const source = {
+    pages: [{ path: 'pages/bootstrap/index' }, { path: 'pagesMember/ai/index' }],
+    subPackages: [
+      { root: 'pagesMember', pages: [{ path: 'ai/index' }, { path: 'message/detail' }] },
+      { root: 'pagesBusiness', pages: [{ path: 'ai/index' }] },
+    ],
+  }
+  const manifest = JSON.parse(plugin.transform(JSON.stringify(source), id).code)
+  assert.deepEqual(manifest.pages, [source.pages[0]])
+  assert.deepEqual(manifest.subPackages, [
+    { root: 'pagesMember', pages: [{ path: 'message/detail' }] },
+    source.subPackages[1],
+  ])
+  assert.equal(plugin.transform(JSON.stringify(source), resolve(hostRoot, 'other.js')), undefined)
+})

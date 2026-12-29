@@ -264,8 +264,10 @@ export async function initializeAppNavigation(): Promise<void> {
 
 /** 根据已注册视图和服务端开关过滤 AI 菜单。 */
 function filterUnavailableMenus(nextMenus: AppMenu[]): AppMenu[] {
-  if (resolveStaticView('AI') && useSettingStore.getState().aiEnabled) return nextMenus
-  return nextMenus.filter((menu) => menu.viewKey !== 'AI')
+  if (process.env.TARO_ENV !== 'weapp' && (!resolveStaticView('AI') || !useSettingStore.getState().aiEnabled)) {
+    return nextMenus.filter((menu) => menu.viewKey !== 'AI')
+  }
+  return nextMenus
 }
 
 /** 使用已经校验的整份配置进行原子切换。 */
@@ -284,7 +286,7 @@ export function resolveAppRoute(rawRoute: string): ResolvedAppRoute | undefined 
     if (!params) continue
     const physicalRoute = resolveStaticView(menu.viewKey)
     if (!physicalRoute) return
-    if (menu.viewKey === 'AI' && !useSettingStore.getState().aiEnabled) return
+    if (process.env.TARO_ENV !== 'weapp' && menu.viewKey === 'AI' && !useSettingStore.getState().aiEnabled) return
     return {
       menu,
       physicalRoute,

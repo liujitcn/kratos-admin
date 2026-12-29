@@ -431,49 +431,6 @@
   font-size: 22px;
   font-family: var(--kratos-font-mono);
 }
-.k-aix {
-  display: flex;
-  align-items: center;
-  gap: 26px;
-  padding: 30px;
-  border-radius: var(--kratos-page-radius);
-  background: linear-gradient(135deg, var(--kratos-color-primary-soft-2), var(--kratos-color-primary-soft));
-  border: 1PX solid var(--kratos-color-border-accent);
-}
-.k-aix__ic {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 92px;
-  height: 92px;
-  border-radius: var(--kratos-page-radius);
-  background: linear-gradient(135deg, var(--kratos-color-violet), var(--kratos-color-info));
-  color: #fff;
-  font-size: 30px;
-  font-weight: 800;
-  box-shadow: var(--kratos-glow-soft);
-}
-.k-aix__t {
-  font-size: 27px;
-  font-weight: 700;
-  color: var(--kratos-color-text);
-}
-.k-aix__d {
-  margin-top: 8px;
-  font-size: 21px;
-  color: var(--kratos-color-text-muted);
-}
-.k-aix__b {
-  flex-shrink: 0;
-  padding: 14px 24px;
-  border-radius: var(--kratos-page-radius);
-  background: var(--kratos-color-primary-soft-2);
-  border: 1PX solid var(--kratos-color-border-accent);
-  color: var(--kratos-color-primary);
-  font-size: 22px;
-  font-family: var(--kratos-font-mono);
-}
 .k-svc {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;

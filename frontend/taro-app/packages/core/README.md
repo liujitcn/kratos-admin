@@ -117,6 +117,8 @@ runner 支持命名导入和默认导入的模块，后注册模块可以覆盖�
 
 ## 微信小程序构建
 
+升级时同时更新 core 和 system，并确认锁文件与实际安装版本一致。微信端不提供 `aiEnabled` 和助手专用主题色。项目自定义入口及依赖需放在 `process.env.TARO_ENV !== 'weapp'` 的静态分支内。
+
 模块可在构建期页面配置中声明 `excludeFromWeixin: true`。runner 会在生成配置中保留两端的页面清单，微信编译器只读取裁剪后的清单，H5 并行构建仍可加载完整清单。
 
 新脚手架已接入。已有项目升级 core 后，确认 workspace 已提供 Webpack 5（`^5.91.0`），继续使用 `@liujitcn/kratos-taro-app-core/runner` 和原有 `src/static` 别名与复制规则。在宿主 `config/index.ts` 从 `@liujitcn/kratos-taro-app-core/build` 导入 `KratosWeixinPackagePlugin`，将以下配置合入原 `mini`，保留其他 Webpack 配置：

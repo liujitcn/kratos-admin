@@ -16,7 +16,7 @@ type MessageActionsProps = {
 export default function MessageActions(props: MessageActionsProps) {
   const { colors } = useThemeStore()
   if (!props.actions.length) return null
-  const color = props.user ? colors.onPrimary : colors.aiTextMuted
+  const color = props.user ? colors.onPrimary : colors.aiTextMuted ?? colors.textMuted
   return (
     <View className='ai-message-actions'>
       {props.actions.map((action) => {

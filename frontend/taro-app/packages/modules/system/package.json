@@ -34,7 +34,7 @@
   },
   "scripts": {
     "build": "pnpm run build:entries && pnpm pack --pack-destination ../../../dist/npm",
-    "build:entries": "esbuild src/build.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/build.mjs && esbuild src/module.ts --bundle --platform=node --format=esm --packages=external --external:@liujitcn/kratos-taro-app-core --outfile=dist/module.mjs",
+    "build:entries": "node ../../../../scripts/build-weixin-locales.mjs && esbuild src/build.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/build.mjs && esbuild src/module.ts --bundle --platform=node --format=esm --packages=external --external:@liujitcn/kratos-taro-app-core --outfile=dist/module.mjs",
     "tsc": "tsc --noEmit -p tsconfig.json"
   },
   "publishConfig": {

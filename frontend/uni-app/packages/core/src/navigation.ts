@@ -7,7 +7,9 @@ import { resolveStaticView } from './module'
 import { matchLogicalPath, parseLogicalQuery } from './navigation-pattern.mjs'
 import { buildMenuTree, resolveRootMenuId } from './navigation-tree.mjs'
 import { getCurrentLocale, t } from './locales'
+// #ifndef MP-WEIXIN
 import { useSettingStore } from './stores'
+// #endif
 
 /** 移动菜单访问模式。 */
 export type AppMenuAccess = 'PUBLIC' | 'GUEST_ONLY' | 'AUTHENTICATED'
@@ -233,8 +235,11 @@ export async function initializeAppNavigation(): Promise<void> {
 
 /** 根据已注册视图和服务端开关过滤 AI 菜单。 */
 function filterUnavailableMenus(nextMenus: AppMenu[]): AppMenu[] {
-  if (resolveStaticView('AI') && useSettingStore().aiEnabled) return nextMenus
-  return nextMenus.filter((menu) => menu.viewKey !== 'AI')
+  // #ifndef MP-WEIXIN
+  if (!resolveStaticView('AI') || !useSettingStore().aiEnabled)
+    return nextMenus.filter((menu) => menu.viewKey !== 'AI')
+  // #endif
+  return nextMenus
 }
 
 /** 使用已经校验的整份配置进行原子切换。 */
@@ -253,7 +258,9 @@ export function resolveAppRoute(rawRoute: string): ResolvedAppRoute | undefined 
     if (!params) continue
     const physicalRoute = resolveStaticView(menu.viewKey)
     if (!physicalRoute) return
+    // #ifndef MP-WEIXIN
     if (menu.viewKey === 'AI' && !useSettingStore().aiEnabled) return
+    // #endif
     return {
       menu,
       physicalRoute,

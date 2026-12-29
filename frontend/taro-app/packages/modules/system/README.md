@@ -13,6 +13,8 @@
 
 微信小程序保留个人中心和站内信正文，编译时省略 AI 助手页面及相关入口。
 
+`build:entries` 从各语言 JSON 生成 `dist/weixin-locales.json`，微信只加载去掉助手文案的语言包。npm 包同时服务多个平台，因此仍包含完整源码。检查微信产物时以 `dist/build/mp-weixin` 为准。
+
 页面配置统一登记在 `src/pages.ts`，运行时映射位于 `src/index.ts`，构建期描述位于 `src/build.ts`。页面私有组件放在页面目录的 `components` 中，不会被 runner 扫描为路由。
 
 ## 个人中心扩展

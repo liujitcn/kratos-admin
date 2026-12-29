@@ -15,7 +15,9 @@ const APP_LOGO_CACHE_KEY = 'kratos-uni-app:app-logo'
 export const useSettingStore = defineStore('setting', () => {
   const data = ref<Map<string, string>>()
   const appLogo = ref<string>(uni.getStorageSync(APP_LOGO_CACHE_KEY) || '')
+  // #ifndef MP-WEIXIN
   const aiEnabled = ref(false)
+  // #endif
   let loading: Promise<void> | undefined
 
   /** 读取移动端配置项。 */
@@ -36,7 +38,9 @@ export const useSettingStore = defineStore('setting', () => {
           site: BaseConfigSite.BASE_CONFIG_SITE_APP,
         })
       } catch {
+        // #ifndef MP-WEIXIN
         aiEnabled.value = false
+        // #endif
         return
       }
       const nextData = new Map<string, string>()
@@ -60,7 +64,9 @@ export const useSettingStore = defineStore('setting', () => {
       }
 
       data.value = nextData
+      // #ifndef MP-WEIXIN
       aiEnabled.value = res.ai_enabled === true
+      // #endif
     })()
     loading = request
 
@@ -89,7 +95,9 @@ export const useSettingStore = defineStore('setting', () => {
   return {
     getData,
     appLogo,
+    // #ifndef MP-WEIXIN
     aiEnabled,
+    // #endif
     loadData,
     loadI18nCustom,
     resetI18nCustom,
