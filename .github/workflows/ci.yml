@@ -17,7 +17,8 @@ permissions:
 jobs:
   backend:
     name: 后端检查与编译
-    runs-on: ubuntu-22.04
+    # go-scripts 的隔离测试需要支持 --size 的 Bubblewrap。
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,6 +42,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y bubblewrap
+          bwrap --version
+          bwrap --help | grep -F -- --size
       - run: make -C backend test
       - name: 检查 API 和客户端模块
         run: go test ./backend/api/... ./backend/client/...
