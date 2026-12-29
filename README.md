@@ -298,6 +298,10 @@ Harbor Compose 与本地聚合 Compose 复用同一项目名称、容器名称�
 
 ## 发布
 
+[CI](.github/workflows/ci.yml) 检查推送到 `main` 的提交和面向 `main` 的拉取请求。[镜像发布](.github/workflows/release.yml) 只在推送与后端版本一致的根标签 `vX.Y.Z` 时，检查并发布 `linux/amd64` 和 `linux/arm64` 镜像到 `swr.cn-north-4.myhuaweicloud.com/liujitcn/kratos/kratos-admin:X.Y.Z`。
+
+在仓库的 Actions Secrets 中配置 `SWR_USERNAME` 和 `SWR_PASSWORD`。从 Actions 选择「华为云 SWR 镜像发布」并在 `main` 手动运行，可验证登录和双架构构建，不会推送镜像。
+
 统一发布会更新并发布 12 个 npm 包：
 
 - `@liujitcn/kratos-admin-core`
