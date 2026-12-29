@@ -34,13 +34,14 @@ jobs:
       - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
           version: v2.14.0
-          install-only: true
+          # 冷缓存下加载 Go 工作区可能超过本地默认的 5 分钟。
+          args: --timeout=20m ./...
           working-directory: backend
       - name: 安装脚本隔离测试所需的 Bubblewrap
         run: |
           sudo apt-get update
           sudo apt-get install -y bubblewrap
-      - run: make -C backend check
+      - run: make -C backend test
       - name: 检查 API 和客户端模块
         run: go test ./backend/api/... ./backend/client/...
       - name: 按镜像的编译方式检查已提交的入口
