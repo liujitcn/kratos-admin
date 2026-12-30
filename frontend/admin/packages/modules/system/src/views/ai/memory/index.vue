@@ -62,8 +62,12 @@
 
     <el-drawer v-model="jobs.visible" :title="t('system.ai.memory.job.title')" size="min(960px, 100vw)">
       <el-table v-loading="jobs.loading" :data="jobs.rows" border>
-        <el-table-column prop="id" :label="t('system.ai.memory.job.id')" min-width="180" />
-        <el-table-column prop="message_id" :label="t('system.ai.memory.job.message')" min-width="180" />
+        <el-table-column prop="created_at" :label="t('common.field.created_at')" min-width="180">
+          <template #default="{ row }">{{ formatDate(row.created_at) || "-" }}</template>
+        </el-table-column>
+        <el-table-column prop="updated_at" :label="t('common.field.updated_at')" min-width="180">
+          <template #default="{ row }">{{ formatDate(row.updated_at) || "-" }}</template>
+        </el-table-column>
         <el-table-column prop="attempts" :label="t('system.ai.memory.job.attempts')" width="100" />
         <el-table-column prop="last_error" :label="t('system.ai.memory.job.error')" min-width="260" show-overflow-tooltip />
         <el-table-column :label="t('common.field.operation')" width="120" fixed="right">
