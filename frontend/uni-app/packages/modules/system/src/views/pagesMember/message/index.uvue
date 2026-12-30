@@ -17,6 +17,7 @@ const items = ref<Notification[]>([])
 const loading = ref(false)
 const cursorId = ref(0)
 const finished = ref(false)
+const showSkeleton = computed(() => loading.value && items.value.length === 0)
 const selectedView = ref(NotificationView.NOTIFICATION_VIEW_INBOX)
 const categoryId = ref<number>()
 const categoryOptions = ref<NotificationCategory[]>([])
@@ -193,7 +194,18 @@ const emptyHintKey = computed(() => {
         {{ t(option.key) }}
       </text>
     </view>
-    <view class="k-msg-list">
+    <view v-if="showSkeleton" class="k-msg-list" role="status" :aria-label="t('core.status.loading')">
+      <view v-for="row in 4" :key="row" class="k-msg-item" aria-hidden="true">
+        <view class="k-msg-item__head">
+          <view class="message-skeleton message-skeleton__icon" />
+          <view class="message-item__body">
+            <view class="message-skeleton message-skeleton__title" />
+            <view class="message-skeleton message-skeleton__meta" />
+          </view>
+        </view>
+      </view>
+    </view>
+    <view v-else class="k-msg-list">
       <view
         v-for="item in items"
         :key="item.id"
@@ -249,7 +261,7 @@ const emptyHintKey = computed(() => {
         </view>
       </view>
     </view>
-    <button v-if="!finished" class="load-more" :loading="loading" @tap="loadMore">
+    <button v-if="!showSkeleton && !finished" class="load-more" :loading="loading" @tap="loadMore">
       <text>{{ t('common.action.load_more') }}</text>
     </button>
     <KratosEmpty
@@ -262,6 +274,8 @@ const emptyHintKey = computed(() => {
 </template>
 
 <style scoped lang="scss">
+@use './message-skeleton';
+
 /* 仅页面局部布局；视觉词汇统一来自 core 的 .k-* 全局类。 */
 .message-page {
   box-sizing: border-box;

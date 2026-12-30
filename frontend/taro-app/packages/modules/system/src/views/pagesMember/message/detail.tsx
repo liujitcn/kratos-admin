@@ -17,15 +17,17 @@ const ResultButton: typeof import('./components/AiResultButton').default | undef
 export default function MessageDetailPage() {
   const themeStore = useThemeStore()
   const [detail, setDetail] = useState<NotificationDetail>()
+  const [loading, setLoading] = useState(true)
 
   useLoad((options) => {
     const id = Number(options?.id)
     if (id > 0) void loadDetail(id).catch(() => undefined)
+    else setLoading(false)
   })
 
   /** 加载站内信详情。 */
   async function loadDetail(id: number) {
-    const value = await defNotificationService.GetNotification({ id })
+    const value = await defNotificationService.GetNotification({ id }).finally(() => setLoading(false))
     setDetail(value)
     if (!value.read_at) await defNotificationService.MarkNotificationRead({ ids: [id] })
   }
@@ -57,8 +59,23 @@ export default function MessageDetailPage() {
           )}
           {ResultButton ? <ResultButton detail={detail} /> : null}
         </>
+      ) : loading ? (
+        <View role='status' aria-label={t('core.status.loading')}>
+          <View className='detail-title' aria-hidden='true'>
+            <View className='message-skeleton message-skeleton__heading' />
+          </View>
+          <View className='detail-meta' aria-hidden='true'>
+            <View className='message-skeleton message-skeleton__category' />
+            <View className='message-skeleton message-skeleton__date' />
+          </View>
+          <View className='detail-content' aria-hidden='true'>
+            {[1, 2, 3].map((line) => (
+              <View key={line} className='message-skeleton message-skeleton__line' />
+            ))}
+          </View>
+        </View>
       ) : (
-        <View className='detail-loading'>{t('core.status.loading')}</View>
+        <View className='detail-error'>{t('common.message.request_error')}</View>
       )}
     </View>
   )

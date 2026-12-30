@@ -188,6 +188,8 @@ export default function MessageInboxPage() {
     return 'system.notification.empty_inbox_hint'
   }
 
+  const showSkeleton = loading && items.length === 0
+
   return (
     <View
       className={`message-page ${
@@ -236,72 +238,88 @@ export default function MessageInboxPage() {
           </View>
         ))}
       </View>
-      <View className='k-msg-list'>
-        {items.map((item) => (
-          <View
-            className={`k-msg-item${item.read_at ? '' : ' k-msg-item--unread'}`}
-            key={item.id}
-            onClick={() => void openDetail(item).catch(() => undefined)}
-          >
-            <View className='k-msg-item__head'>
-              <View className='k-msg-item__icon'>
-                <UniIcon
-                  type={resolveMessageCategoryIcon(item.category_icon)}
-                  size={18}
-                  color={item.category_color || '#64748b'}
-                />
-              </View>
-              <View className='message-item__body'>
-                <Text className='k-msg-item__title'>{resolvePersistedMessage(item.title)}</Text>
-                <View className='k-msg-item__foot'>
-                  <Text className='k-msg-item__meta'>{item.category_name}</Text>
-                  <Text className='k-msg-item__time'>{item.received_at}</Text>
+      {showSkeleton ? (
+        <View className='k-msg-list' role='status' aria-label={t('core.status.loading')}>
+          {[1, 2, 3, 4].map((row) => (
+            <View key={row} className='k-msg-item' aria-hidden='true'>
+              <View className='k-msg-item__head'>
+                <View className='message-skeleton message-skeleton__icon' />
+                <View className='message-item__body'>
+                  <View className='message-skeleton message-skeleton__title' />
+                  <View className='message-skeleton message-skeleton__meta' />
                 </View>
               </View>
             </View>
-            {(selectedView === NotificationView.NOTIFICATION_VIEW_ARCHIVED ||
-              item.allow_archive ||
-              item.allow_delete) && (
-              <View className='k-msg-item__actions'>
-                {selectedView !== NotificationView.NOTIFICATION_VIEW_ARCHIVED && item.allow_archive && (
-                  <Text
-                    className='k-msg-item__action'
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      void toggleArchive(item).catch(() => undefined)
-                    }}
-                  >
-                    {t('system.notification.action.archive')}
-                  </Text>
-                )}
-                {selectedView === NotificationView.NOTIFICATION_VIEW_ARCHIVED && (
-                  <Text
-                    className='k-msg-item__action'
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      void toggleArchive(item).catch(() => undefined)
-                    }}
-                  >
-                    {t('system.notification.action.restore')}
-                  </Text>
-                )}
-                {item.allow_delete && (
-                  <Text
-                    className='k-msg-item__action'
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      void deleteItem(item).catch(() => undefined)
-                    }}
-                  >
-                    {t('system.notification.action.delete')}
-                  </Text>
-                )}
+          ))}
+        </View>
+      ) : (
+        <View className='k-msg-list'>
+          {items.map((item) => (
+            <View
+              className={`k-msg-item${item.read_at ? '' : ' k-msg-item--unread'}`}
+              key={item.id}
+              onClick={() => void openDetail(item).catch(() => undefined)}
+            >
+              <View className='k-msg-item__head'>
+                <View className='k-msg-item__icon'>
+                  <UniIcon
+                    type={resolveMessageCategoryIcon(item.category_icon)}
+                    size={18}
+                    color={item.category_color || '#64748b'}
+                  />
+                </View>
+                <View className='message-item__body'>
+                  <Text className='k-msg-item__title'>{resolvePersistedMessage(item.title)}</Text>
+                  <View className='k-msg-item__foot'>
+                    <Text className='k-msg-item__meta'>{item.category_name}</Text>
+                    <Text className='k-msg-item__time'>{item.received_at}</Text>
+                  </View>
+                </View>
               </View>
-            )}
-          </View>
-        ))}
-      </View>
-      {!finished && (
+              {(selectedView === NotificationView.NOTIFICATION_VIEW_ARCHIVED ||
+                item.allow_archive ||
+                item.allow_delete) && (
+                <View className='k-msg-item__actions'>
+                  {selectedView !== NotificationView.NOTIFICATION_VIEW_ARCHIVED && item.allow_archive && (
+                    <Text
+                      className='k-msg-item__action'
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        void toggleArchive(item).catch(() => undefined)
+                      }}
+                    >
+                      {t('system.notification.action.archive')}
+                    </Text>
+                  )}
+                  {selectedView === NotificationView.NOTIFICATION_VIEW_ARCHIVED && (
+                    <Text
+                      className='k-msg-item__action'
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        void toggleArchive(item).catch(() => undefined)
+                      }}
+                    >
+                      {t('system.notification.action.restore')}
+                    </Text>
+                  )}
+                  {item.allow_delete && (
+                    <Text
+                      className='k-msg-item__action'
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        void deleteItem(item).catch(() => undefined)
+                      }}
+                    >
+                      {t('system.notification.action.delete')}
+                    </Text>
+                  )}
+                </View>
+              )}
+            </View>
+          ))}
+        </View>
+      )}
+      {!showSkeleton && !finished && (
         <Button
           className='load-more'
           loading={loading}

@@ -46,7 +46,7 @@
   color: var(--kratos-color-text);
 }
 
-.detail-loading {
+.detail-error {
   padding: 120px 0;
   color: var(--kratos-color-text-dim);
   font-family: var(--kratos-font-mono);
@@ -103,4 +103,63 @@
 
 .detail-content {
   white-space: pre-wrap;
+}
+
+.message-skeleton {
+  flex-shrink: 0;
+  height: 24px;
+  border-radius: 10px;
+  background-color: var(--kratos-color-text-muted);
+  opacity: 0.16;
+  animation: message-skeleton-pulse 1.6s ease-in-out 240ms infinite;
+}
+
+.message-skeleton__icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 20px;
+}
+
+.message-skeleton__title {
+  width: 58%;
+}
+
+.message-skeleton__meta {
+  width: 36%;
+  height: 18px;
+  margin-top: 12px;
+}
+
+.message-skeleton__heading {
+  width: 66%;
+  height: 48px;
+}
+
+.message-skeleton__category {
+  width: 26%;
+}
+
+.message-skeleton__date {
+  width: 32%;
+}
+
+.message-skeleton__line {
+  margin-bottom: 20px;
+}
+
+.message-skeleton__line:last-child {
+  width: 62%;
+  margin-bottom: 0;
+}
+
+@keyframes message-skeleton-pulse {
+  50% {
+    opacity: 0.26;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .message-skeleton {
+    animation: none;
+  }
 }

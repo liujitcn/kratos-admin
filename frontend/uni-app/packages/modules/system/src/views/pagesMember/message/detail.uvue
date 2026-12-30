@@ -20,6 +20,7 @@ import { parseAiResultParams } from '../ai/resultLink'
 
 const themeStore = useThemeStore()
 const detail = ref<NotificationDetail>()
+const loading = ref(true)
 // #ifndef MP-WEIXIN
 const settingStore = useSettingStore()
 const aiResultTarget = computed(() => {
@@ -40,12 +41,17 @@ const aiResultTarget = computed(() => {
 
 onLoad((options) => {
   const id = Number(options?.id)
-  if (id > 0) void loadDetail(id)
+  if (id > 0) void loadDetail(id).catch(() => undefined)
+  else loading.value = false
 })
 
 /** 加载站内信详情。 */
 async function loadDetail(id: number) {
-  detail.value = await defNotificationService.GetNotification({ id })
+  try {
+    detail.value = await defNotificationService.GetNotification({ id })
+  } finally {
+    loading.value = false
+  }
   if (!detail.value.read_at) await defNotificationService.MarkNotificationRead({ ids: [id] })
 }
 </script>
@@ -80,11 +86,25 @@ async function loadDetail(id: number) {
       </button>
       <!-- #endif -->
     </template>
-    <text v-else class="detail-loading">{{ t('core.status.loading') }}</text>
+    <view v-else-if="loading" role="status" :aria-label="t('core.status.loading')">
+      <view class="detail-title" aria-hidden="true">
+        <view class="message-skeleton message-skeleton__heading" />
+      </view>
+      <view class="detail-meta" aria-hidden="true">
+        <view class="message-skeleton message-skeleton__category" />
+        <view class="message-skeleton message-skeleton__date" />
+      </view>
+      <view class="detail-content" aria-hidden="true">
+        <view v-for="line in 3" :key="line" class="message-skeleton message-skeleton__line" />
+      </view>
+    </view>
+    <text v-else class="detail-error">{{ t('common.message.request_error') }}</text>
   </view>
 </template>
 
 <style scoped lang="scss">
+@use './message-skeleton';
+
 .detail-page {
   box-sizing: border-box;
   min-height: 100vh;
@@ -92,7 +112,7 @@ async function loadDetail(id: number) {
   background: var(--kratos-bg-gradient);
   color: var(--kratos-color-text);
 }
-.detail-loading {
+.detail-error {
   padding: 120rpx 0;
   color: var(--kratos-color-text-dim);
   font-family: var(--kratos-font-mono);
