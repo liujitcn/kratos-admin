@@ -346,6 +346,7 @@ make -C frontend publish
 | 登录和密码 | [docs/登录与密码加密流程.md](docs/登录与密码加密流程.md) |
 | 敏感字段加密 | [docs/敏感字段加密设计.md](docs/敏感字段加密设计.md) |
 | AI 助手 | [docs/AI助手设计.md](docs/AI助手设计.md) |
+| AI 助手配置 | [助手名称、欢迎语、图标和行为指令](docs/AI助手配置设计.md) |
 | BI 与智能问数 | [docs/BI与智能问数设计.md](docs/BI与智能问数设计.md) |
 | 审批工作流 | [docs/工作流接入指南.md](docs/工作流接入指南.md) |
 | 站内信 | [docs/站内信设计.md](docs/站内信设计.md) |

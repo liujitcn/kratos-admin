@@ -96,13 +96,14 @@ func (c *ConfigCase) GetConfig(ctx context.Context, req *basev1.GetConfigRequest
 	if err != nil {
 		return nil, err
 	}
+	site := int32(req.GetSite())
 	var configs []*basev1.ConfigItem
-	configs, err = c.loadRuntimeConfig(ctx, int32(req.GetSite()))
+	configs, err = c.loadRuntimeConfig(ctx, site)
 	if err != nil {
 		return nil, err
 	}
 	var localized []*basev1.ConfigItem
-	localized, err = c.localizeRuntimeConfigValues(ctx, c.appendRuntimeConfig(configs, translatorEnabled))
+	localized, err = c.localizeRuntimeConfigValues(ctx, c.appendRuntimeConfig(configs, site, translatorEnabled))
 	if err != nil {
 		return nil, err
 	}
@@ -391,11 +392,16 @@ func runtimeConfigIDsPresent(configs []*basev1.ConfigItem) bool {
 	return true
 }
 
-// appendRuntimeConfig 仅从宿主上下文附加版本，并以原始协议计算摘要，防止缓存或翻译改写同意依据。
-func (c *ConfigCase) appendRuntimeConfig(configs []*basev1.ConfigItem, enabled bool) []*basev1.ConfigItem {
-	result := make([]*basev1.ConfigItem, 0, len(configs)+3)
+// appendRuntimeConfig 附加宿主版本、原始协议摘要和管理端可展示的助手配置。
+func (c *ConfigCase) appendRuntimeConfig(configs []*basev1.ConfigItem, site int32, enabled bool) []*basev1.ConfigItem {
+	result := make([]*basev1.ConfigItem, 0, len(configs)+6)
 	seen := make(map[string]bool)
 	for _, item := range configs {
+		switch item.GetKey() {
+		case "aiAssistantName", "aiAssistantWelcomeMessage", "aiAssistantIconUrl":
+			// 这些键只能来自已保存表单的展示投影。
+			continue
+		}
 		if item.GetKey() == _const.I18N_DRAFT_CONFIG_KEY || item.GetKey() == "version" || item.GetKey() == "agreementVersion" || seen[item.GetKey()] {
 			continue
 		}
@@ -406,11 +412,22 @@ func (c *ConfigCase) appendRuntimeConfig(configs []*basev1.ConfigItem, enabled b
 	if c.Context != nil {
 		version = c.GetAppInfo().GetVersion()
 	}
-	return append(result,
+	result = append(result,
 		&basev1.ConfigItem{Key: _const.I18N_DRAFT_CONFIG_KEY, Value: strconv.FormatBool(enabled)},
 		&basev1.ConfigItem{Key: "version", Value: version},
 		&basev1.ConfigItem{Key: "agreementVersion", Value: agreementVersion(result)},
 	)
+	if site == _const.BASE_CONFIG_SITE_ADMIN {
+		config := new(runtimeconfig.AiAssistantConfig)
+		if err := runtimeconfig.LoadJSON(c.Cache, runtimeconfig.AiAssistantConfigKey, config); err == nil {
+			result = append(result,
+				&basev1.ConfigItem{Key: "aiAssistantName", Value: config.GetAssistantName()},
+				&basev1.ConfigItem{Key: "aiAssistantWelcomeMessage", Value: config.GetWelcomeMessage()},
+				&basev1.ConfigItem{Key: "aiAssistantIconUrl", Value: config.GetAssistantIconUrl()},
+			)
+		}
+	}
+	return result
 }
 
 // agreementVersion 用两份有效原文计算站点协议摘要，正文缺失时没有可确认版本。

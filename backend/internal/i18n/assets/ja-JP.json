@@ -1,4 +1,49 @@
 {
+  "legacy.error.4aea25bc6715f104": {
+    "other": "AIアシスタントのアイコンは幅と高さをそれぞれ2048ピクセル以内にしてください"
+  },
+  "legacy.error.f559cdcbb1b36716": {
+    "other": "AIアシスタント設定を管理できるのはプラットフォーム管理者のみです"
+  },
+  "legacy.error.16176028178bb9ca": {
+    "other": "AIアシスタント設定またはシステム設定ページから操作してください"
+  },
+  "legacy.error.4d54cc4a77b5f164": {
+    "other": "有効なAIアシスタントのアイコンをアップロードしてください"
+  },
+  "legacy.error.c8bbb72125c720a8": {
+    "other": "AIアシスタントのアイコンを検索できませんでした"
+  },
+  "legacy.error.d22ec7c93fc1f015": {
+    "other": "AIアシスタントのアイコンは2 MB以下にしてください"
+  },
+  "legacy.error.f5ce8d2cd4ff55db": {
+    "other": "AIアシスタントのアイコンを読み込めませんでした"
+  },
+  "legacy.error.2147fe08a8b146f0": {
+    "other": "AIアシスタント設定はシステムが初期化します。既存の設定を編集してください"
+  },
+  "legacy.error.c952e71e9832fdb4": {
+    "other": "AIアシスタントのアイコンの形式が無効です"
+  },
+  "legacy.error.7557be278ae4adcf": {
+    "other": "AIアシスタントのアイコンには静止画像を使用してください"
+  },
+  "legacy.error.6ebe90f9cba49ca8": {
+    "other": "AIアシスタントのアイコンには静止PNG、JPG、WebP画像を使用してください"
+  },
+  "system.admin.runtime.ai_assistant.name.invalid": {
+    "other": "AIアシスタント名は32文字以内で、空白のみは指定できません"
+  },
+  "system.admin.runtime.ai_assistant.welcome.max_length": {
+    "other": "AIホームの挨拶は100文字以内で入力してください"
+  },
+  "system.admin.runtime.ai_assistant.instructions.max_length": {
+    "other": "AIアシスタントへの行動指示は4000文字以内で入力してください"
+  },
+  "system.admin.runtime.ai_assistant.icon.invalid": {
+    "other": "有効なAIアシスタントのアイコンをアップロードしてください"
+  },
   "ai.plugin.aipluginform.code": {
     "other": "固定コードが無効です"
   },

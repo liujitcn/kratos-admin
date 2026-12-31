@@ -1,4 +1,49 @@
 {
+  "legacy.error.4aea25bc6715f104": {
+    "other": "The AI assistant icon must be at most 2048 pixels wide and high"
+  },
+  "legacy.error.f559cdcbb1b36716": {
+    "other": "Only platform administrators can manage the AI assistant configuration"
+  },
+  "legacy.error.16176028178bb9ca": {
+    "other": "Use the AI assistant configuration page or the system configuration page"
+  },
+  "legacy.error.4d54cc4a77b5f164": {
+    "other": "Upload a valid AI assistant icon"
+  },
+  "legacy.error.c8bbb72125c720a8": {
+    "other": "Could not look up the AI assistant icon"
+  },
+  "legacy.error.d22ec7c93fc1f015": {
+    "other": "The AI assistant icon must be at most 2 MB"
+  },
+  "legacy.error.f5ce8d2cd4ff55db": {
+    "other": "Could not read the AI assistant icon"
+  },
+  "legacy.error.2147fe08a8b146f0": {
+    "other": "The system initializes this configuration. Edit the existing AI assistant configuration."
+  },
+  "legacy.error.c952e71e9832fdb4": {
+    "other": "The AI assistant icon format is invalid"
+  },
+  "legacy.error.7557be278ae4adcf": {
+    "other": "The AI assistant icon must be a static image"
+  },
+  "legacy.error.6ebe90f9cba49ca8": {
+    "other": "The AI assistant icon must be a static PNG, JPG, or WebP image"
+  },
+  "system.admin.runtime.ai_assistant.name.invalid": {
+    "other": "The AI assistant name must be at most 32 characters and cannot contain only whitespace"
+  },
+  "system.admin.runtime.ai_assistant.welcome.max_length": {
+    "other": "The AI welcome message must be at most 100 characters"
+  },
+  "system.admin.runtime.ai_assistant.instructions.max_length": {
+    "other": "AI assistant instructions must be at most 4000 characters"
+  },
+  "system.admin.runtime.ai_assistant.icon.invalid": {
+    "other": "Upload a valid AI assistant icon"
+  },
   "ai.plugin.aipluginform.code": {
     "other": "The stable code is invalid"
   },

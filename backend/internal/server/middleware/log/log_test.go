@@ -6,14 +6,17 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/go-kratos/kratos/v3/errors"
 	"github.com/go-kratos/kratos/v3/transport"
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
+	adminv1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/system/admin/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/sessionregistry"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/datatest"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
+	commonv1 "github.com/liujitcn/kratos-core/api/gen/go/common/v1"
 	"github.com/liujitcn/kratos-kit/auth/authn/engine"
 	authdata "github.com/liujitcn/kratos-kit/auth/data"
 )
@@ -87,6 +90,42 @@ func TestConfirmAgreementAuditsSelectedSite(t *testing.T) {
 				t.Fatalf("审计记录的终端为 %v，期望 %q", sites, test.auditSite)
 			}
 		})
+	}
+}
+
+// TestBuildEventRedactsAiAssistantInstructions 验证通用系统配置审计同时遮蔽助手配置的前后值。
+func TestBuildEventRedactsAiAssistantInstructions(t *testing.T) {
+	middleware := &Middleware{}
+	const before = "修改前的助手行为指令"
+	const after = "修改后的助手行为指令"
+	config := &adminv1.UpdateBaseConfigRequest{BaseConfig: &adminv1.BaseConfigForm{
+		Id: 1060, Key: "aiAssistantConfig", Type: adminv1.BaseConfigType_BASE_CONFIG_TYPE_FORM,
+		Value: &commonv1.SecretCrypto{Text: `{"assistant_instructions":"` + after + `"}`},
+	}}
+	beforeData, _ := logSnapshot(&models.BaseConfig{
+		ID: 1060, Key: "aiAssistantConfig", Type: int32(adminv1.BaseConfigType_BASE_CONFIG_TYPE_FORM),
+		Value: `{"assistant_instructions":"` + before + `"}`,
+	})
+	for _, result := range []adminv1.BaseLogResult{
+		adminv1.BaseLogResult_BASE_LOG_RESULT_SUCCESS, adminv1.BaseLogResult_BASE_LOG_RESULT_FAILURE,
+	} {
+		event, ok, err := middleware.buildEvent(adminTask{
+			Kind: "operation", Payload: config, Snapshot: resourceSnapshot{BeforeData: beforeData},
+			Request: request{UserID: 1, Operation: adminv1.OperationBaseConfigServiceUpdateBaseConfig, Method: http.MethodPut, Result: int32(result)},
+		})
+		if err != nil || !ok {
+			t.Fatalf("构造 AI 助手配置审计载荷失败：%v", err)
+		}
+		var item models.BaseOperationLog
+		if err = json.Unmarshal(event.Payload, &item); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(item.BeforeData, `"value":"[REDACTED]"`) ||
+			!strings.Contains(item.AfterData, `"value":"[REDACTED]"`) ||
+			!strings.Contains(item.ChangedFields, `"base_config"`) ||
+			strings.Contains(string(event.Payload), before) || strings.Contains(string(event.Payload), after) {
+			t.Fatalf("结果 %v 的操作日志脱敏和字段记录不完整", result)
+		}
 	}
 }
 

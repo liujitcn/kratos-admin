@@ -34,6 +34,7 @@ import (
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/ai"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/automation"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/dto"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/runtimeconfig"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/securityconfig"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
@@ -1695,6 +1696,12 @@ func (c *AiMessageCase) runAiRuntime(ctx context.Context, session *models.AiSess
 	input.CheckPointID = strconv.FormatInt(run.ID, 10)
 	var reply *ai.Response
 	if session.Terminal == ai.TerminalAdmin && session.AutomationRunID == 0 {
+		config := new(runtimeconfig.AiAssistantConfig)
+		// 缓存暂不可用时沿用内置设定，允许本轮正常生成。
+		if err = runtimeconfig.LoadJSON(c.Cache, runtimeconfig.AiAssistantConfigKey, config); err == nil {
+			input.AssistantName = config.GetAssistantName()
+			input.AssistantInstructions = config.GetAssistantInstructions()
+		}
 		reply, err = c.aiRuntime.RunChat(ctx, input, onDelta)
 	} else if onDelta == nil {
 		reply, err = c.aiRuntime.Run(ctx, input)

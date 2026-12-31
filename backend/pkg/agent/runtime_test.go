@@ -66,6 +66,18 @@ func TestResolvePromptRoutesUnmatchedPrivateMetricsToBI(t *testing.T) {
 	}
 }
 
+// TestResolvePromptIncludesAssistantConfiguration 验证助手自称和行为指令保留原工具规则。
+func TestResolvePromptIncludesAssistantConfiguration(t *testing.T) {
+	prompt := (&Runtime{}).resolvePrompt(t.Context(), RuntimeInput{
+		Terminal: "admin", AssistantName: "能源助手", AssistantInstructions: "用简体中文说明数据口径。",
+	})
+	for _, expected := range []string{"能源助手", "用简体中文说明数据口径。", "bi_query_service_ask_bi_query", "approval rules above"} {
+		if !strings.Contains(prompt, expected) {
+			t.Fatalf("系统提示词缺少 %q", expected)
+		}
+	}
+}
+
 // TestBuildUserMessageKeepsCheckpointPDF 验证审批检查点模式仍将 PDF 内容作为可恢复的文件输入发送。
 func TestBuildUserMessageKeepsCheckpointPDF(t *testing.T) {
 	runtime := &Runtime{}

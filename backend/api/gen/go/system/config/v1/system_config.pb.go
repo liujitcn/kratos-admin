@@ -24,6 +24,75 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// AiAssistantConfig AI 助手的展示与行为配置。
+type AiAssistantConfig struct {
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	AssistantName         string                 `protobuf:"bytes,1,opt,name=assistant_name,json=assistantName,proto3" json:"assistant_name,omitempty"`                         // AI 助手名称
+	WelcomeMessage        string                 `protobuf:"bytes,2,opt,name=welcome_message,json=welcomeMessage,proto3" json:"welcome_message,omitempty"`                      // AI 首页欢迎语
+	AssistantInstructions string                 `protobuf:"bytes,3,opt,name=assistant_instructions,json=assistantInstructions,proto3" json:"assistant_instructions,omitempty"` // AI 助手行为指令
+	AssistantIconUrl      string                 `protobuf:"bytes,4,opt,name=assistant_icon_url,json=assistantIconUrl,proto3" json:"assistant_icon_url,omitempty"`              // AI 助手图标的本地上传地址
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *AiAssistantConfig) Reset() {
+	*x = AiAssistantConfig{}
+	mi := &file_system_config_v1_system_config_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AiAssistantConfig) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AiAssistantConfig) ProtoMessage() {}
+
+func (x *AiAssistantConfig) ProtoReflect() protoreflect.Message {
+	mi := &file_system_config_v1_system_config_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AiAssistantConfig.ProtoReflect.Descriptor instead.
+func (*AiAssistantConfig) Descriptor() ([]byte, []int) {
+	return file_system_config_v1_system_config_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *AiAssistantConfig) GetAssistantName() string {
+	if x != nil {
+		return x.AssistantName
+	}
+	return ""
+}
+
+func (x *AiAssistantConfig) GetWelcomeMessage() string {
+	if x != nil {
+		return x.WelcomeMessage
+	}
+	return ""
+}
+
+func (x *AiAssistantConfig) GetAssistantInstructions() string {
+	if x != nil {
+		return x.AssistantInstructions
+	}
+	return ""
+}
+
+func (x *AiAssistantConfig) GetAssistantIconUrl() string {
+	if x != nil {
+		return x.AssistantIconUrl
+	}
+	return ""
+}
+
 // BaseLogFallbackConfig 日志入库回退配置。
 // 审计日志队列异常或无法入库时，写入回退文件，后续由定时任务重新写入日志表。
 type BaseLogFallbackConfig struct {
@@ -35,7 +104,7 @@ type BaseLogFallbackConfig struct {
 
 func (x *BaseLogFallbackConfig) Reset() {
 	*x = BaseLogFallbackConfig{}
-	mi := &file_system_config_v1_system_config_proto_msgTypes[0]
+	mi := &file_system_config_v1_system_config_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -47,7 +116,7 @@ func (x *BaseLogFallbackConfig) String() string {
 func (*BaseLogFallbackConfig) ProtoMessage() {}
 
 func (x *BaseLogFallbackConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_system_config_v1_system_config_proto_msgTypes[0]
+	mi := &file_system_config_v1_system_config_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -60,7 +129,7 @@ func (x *BaseLogFallbackConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BaseLogFallbackConfig.ProtoReflect.Descriptor instead.
 func (*BaseLogFallbackConfig) Descriptor() ([]byte, []int) {
-	return file_system_config_v1_system_config_proto_rawDescGZIP(), []int{0}
+	return file_system_config_v1_system_config_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *BaseLogFallbackConfig) GetFilePath() string {
@@ -81,7 +150,7 @@ type SecurityProxyConfig struct {
 
 func (x *SecurityProxyConfig) Reset() {
 	*x = SecurityProxyConfig{}
-	mi := &file_system_config_v1_system_config_proto_msgTypes[1]
+	mi := &file_system_config_v1_system_config_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -93,7 +162,7 @@ func (x *SecurityProxyConfig) String() string {
 func (*SecurityProxyConfig) ProtoMessage() {}
 
 func (x *SecurityProxyConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_system_config_v1_system_config_proto_msgTypes[1]
+	mi := &file_system_config_v1_system_config_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -106,7 +175,7 @@ func (x *SecurityProxyConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecurityProxyConfig.ProtoReflect.Descriptor instead.
 func (*SecurityProxyConfig) Descriptor() ([]byte, []int) {
-	return file_system_config_v1_system_config_proto_rawDescGZIP(), []int{1}
+	return file_system_config_v1_system_config_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *SecurityProxyConfig) GetTrustProxy() bool {
@@ -137,7 +206,7 @@ type SecurityScriptConfig struct {
 
 func (x *SecurityScriptConfig) Reset() {
 	*x = SecurityScriptConfig{}
-	mi := &file_system_config_v1_system_config_proto_msgTypes[2]
+	mi := &file_system_config_v1_system_config_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -149,7 +218,7 @@ func (x *SecurityScriptConfig) String() string {
 func (*SecurityScriptConfig) ProtoMessage() {}
 
 func (x *SecurityScriptConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_system_config_v1_system_config_proto_msgTypes[2]
+	mi := &file_system_config_v1_system_config_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -162,7 +231,7 @@ func (x *SecurityScriptConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecurityScriptConfig.ProtoReflect.Descriptor instead.
 func (*SecurityScriptConfig) Descriptor() ([]byte, []int) {
-	return file_system_config_v1_system_config_proto_rawDescGZIP(), []int{2}
+	return file_system_config_v1_system_config_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *SecurityScriptConfig) GetReadOnlyPaths() []string {
@@ -213,7 +282,7 @@ type SecurityOutboundConfig struct {
 
 func (x *SecurityOutboundConfig) Reset() {
 	*x = SecurityOutboundConfig{}
-	mi := &file_system_config_v1_system_config_proto_msgTypes[3]
+	mi := &file_system_config_v1_system_config_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -225,7 +294,7 @@ func (x *SecurityOutboundConfig) String() string {
 func (*SecurityOutboundConfig) ProtoMessage() {}
 
 func (x *SecurityOutboundConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_system_config_v1_system_config_proto_msgTypes[3]
+	mi := &file_system_config_v1_system_config_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -238,7 +307,7 @@ func (x *SecurityOutboundConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecurityOutboundConfig.ProtoReflect.Descriptor instead.
 func (*SecurityOutboundConfig) Descriptor() ([]byte, []int) {
-	return file_system_config_v1_system_config_proto_rawDescGZIP(), []int{3}
+	return file_system_config_v1_system_config_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *SecurityOutboundConfig) GetAllowedHosts() []string {
@@ -280,7 +349,7 @@ type SecurityKeyValue struct {
 
 func (x *SecurityKeyValue) Reset() {
 	*x = SecurityKeyValue{}
-	mi := &file_system_config_v1_system_config_proto_msgTypes[4]
+	mi := &file_system_config_v1_system_config_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -292,7 +361,7 @@ func (x *SecurityKeyValue) String() string {
 func (*SecurityKeyValue) ProtoMessage() {}
 
 func (x *SecurityKeyValue) ProtoReflect() protoreflect.Message {
-	mi := &file_system_config_v1_system_config_proto_msgTypes[4]
+	mi := &file_system_config_v1_system_config_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -305,7 +374,7 @@ func (x *SecurityKeyValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecurityKeyValue.ProtoReflect.Descriptor instead.
 func (*SecurityKeyValue) Descriptor() ([]byte, []int) {
-	return file_system_config_v1_system_config_proto_rawDescGZIP(), []int{4}
+	return file_system_config_v1_system_config_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *SecurityKeyValue) GetKey() string {
@@ -333,7 +402,7 @@ type SecurityIdentityConfig struct {
 
 func (x *SecurityIdentityConfig) Reset() {
 	*x = SecurityIdentityConfig{}
-	mi := &file_system_config_v1_system_config_proto_msgTypes[5]
+	mi := &file_system_config_v1_system_config_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -345,7 +414,7 @@ func (x *SecurityIdentityConfig) String() string {
 func (*SecurityIdentityConfig) ProtoMessage() {}
 
 func (x *SecurityIdentityConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_system_config_v1_system_config_proto_msgTypes[5]
+	mi := &file_system_config_v1_system_config_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -358,7 +427,7 @@ func (x *SecurityIdentityConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecurityIdentityConfig.ProtoReflect.Descriptor instead.
 func (*SecurityIdentityConfig) Descriptor() ([]byte, []int) {
-	return file_system_config_v1_system_config_proto_rawDescGZIP(), []int{5}
+	return file_system_config_v1_system_config_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *SecurityIdentityConfig) GetReservedUsernames() []string {
@@ -386,7 +455,7 @@ type SecurityMigrationConfig struct {
 
 func (x *SecurityMigrationConfig) Reset() {
 	*x = SecurityMigrationConfig{}
-	mi := &file_system_config_v1_system_config_proto_msgTypes[6]
+	mi := &file_system_config_v1_system_config_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -398,7 +467,7 @@ func (x *SecurityMigrationConfig) String() string {
 func (*SecurityMigrationConfig) ProtoMessage() {}
 
 func (x *SecurityMigrationConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_system_config_v1_system_config_proto_msgTypes[6]
+	mi := &file_system_config_v1_system_config_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -411,7 +480,7 @@ func (x *SecurityMigrationConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecurityMigrationConfig.ProtoReflect.Descriptor instead.
 func (*SecurityMigrationConfig) Descriptor() ([]byte, []int) {
-	return file_system_config_v1_system_config_proto_rawDescGZIP(), []int{6}
+	return file_system_config_v1_system_config_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *SecurityMigrationConfig) GetBackfillSensitiveData() bool {
@@ -432,7 +501,16 @@ var File_system_config_v1_system_config_proto protoreflect.FileDescriptor
 
 const file_system_config_v1_system_config_proto_rawDesc = "" +
 	"\n" +
-	"$system/config/v1/system_config.proto\x12\x10system.config.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\"\xda\x01\n" +
+	"$system/config/v1/system_config.proto\x12\x10system.config.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\"\xd2\a\n" +
+	"\x11AiAssistantConfig\x12\xf7\x01\n" +
+	"\x0eassistant_name\x18\x01 \x01(\tB\xcf\x01\xbaG\x12\x92\x02\x0fAI 助手名称\xbaH\xb6\x01\xba\x01\xb2\x01\n" +
+	".system.admin.runtime.ai_assistant.name.invalid\x12=AI 助手名称不能超过 32 字，也不能只包含空白\x1aAthis == '' || (this.size() <= 32 && this.matches('[^\\\\s\\\\p{Z}]'))R\rassistantName\x12\xba\x01\n" +
+	"\x0fwelcome_message\x18\x02 \x01(\tB\x90\x01\xbaG\x15\x92\x02\x12AI 首页欢迎语\xbaHu\xba\x01r\n" +
+	"4system.admin.runtime.ai_assistant.welcome.max_length\x12&AI 首页欢迎语不能超过 100 字\x1a\x12this.size() <= 100R\x0ewelcomeMessage\x12\xd5\x01\n" +
+	"\x16assistant_instructions\x18\x03 \x01(\tB\x9d\x01\xbaG\x18\x92\x02\x15AI 助手行为指令\xbaH\x7f\xba\x01|\n" +
+	"9system.admin.runtime.ai_assistant.instructions.max_length\x12*AI 助手行为指令不能超过 4000 字\x1a\x13this.size() <= 4000R\x15assistantInstructions\x12\xad\x02\n" +
+	"\x12assistant_icon_url\x18\x04 \x01(\tB\xfe\x01\xbaG'\x92\x02$AI 助手图标的本地上传地址\xbaH\xd0\x01\xba\x01\xcc\x01\n" +
+	".system.admin.runtime.ai_assistant.icon.invalid\x12\"请上传有效的 AI 助手图标\x1avthis == '' || this.matches('^/data/ai-assistant-icon/images/[0-9]{4}/[0-9]{2}/[0-9]{2}/[0-9]+[.](?i:png|jpe?g|webp)$')R\x10assistantIconUrl\"\xda\x01\n" +
 	"\x15BaseLogFallbackConfig\x12\xc0\x01\n" +
 	"\tfile_path\x18\x01 \x01(\tB\xa2\x01\xbaG!\x92\x02\x1e日志入库回退目录路径\xbaH{\xba\x01x\n" +
 	"9system.admin.runtime.base_log_fallback.file_path.required\x12*日志入库回退目录路径不能为空\x1a\x0fthis.size() > 0R\bfilePath\"\xb5\x01\n" +
@@ -475,18 +553,19 @@ func file_system_config_v1_system_config_proto_rawDescGZIP() []byte {
 	return file_system_config_v1_system_config_proto_rawDescData
 }
 
-var file_system_config_v1_system_config_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_system_config_v1_system_config_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_system_config_v1_system_config_proto_goTypes = []any{
-	(*BaseLogFallbackConfig)(nil),   // 0: system.config.v1.BaseLogFallbackConfig
-	(*SecurityProxyConfig)(nil),     // 1: system.config.v1.SecurityProxyConfig
-	(*SecurityScriptConfig)(nil),    // 2: system.config.v1.SecurityScriptConfig
-	(*SecurityOutboundConfig)(nil),  // 3: system.config.v1.SecurityOutboundConfig
-	(*SecurityKeyValue)(nil),        // 4: system.config.v1.SecurityKeyValue
-	(*SecurityIdentityConfig)(nil),  // 5: system.config.v1.SecurityIdentityConfig
-	(*SecurityMigrationConfig)(nil), // 6: system.config.v1.SecurityMigrationConfig
+	(*AiAssistantConfig)(nil),       // 0: system.config.v1.AiAssistantConfig
+	(*BaseLogFallbackConfig)(nil),   // 1: system.config.v1.BaseLogFallbackConfig
+	(*SecurityProxyConfig)(nil),     // 2: system.config.v1.SecurityProxyConfig
+	(*SecurityScriptConfig)(nil),    // 3: system.config.v1.SecurityScriptConfig
+	(*SecurityOutboundConfig)(nil),  // 4: system.config.v1.SecurityOutboundConfig
+	(*SecurityKeyValue)(nil),        // 5: system.config.v1.SecurityKeyValue
+	(*SecurityIdentityConfig)(nil),  // 6: system.config.v1.SecurityIdentityConfig
+	(*SecurityMigrationConfig)(nil), // 7: system.config.v1.SecurityMigrationConfig
 }
 var file_system_config_v1_system_config_proto_depIdxs = []int32{
-	4, // 0: system.config.v1.SecurityIdentityConfig.account_renames:type_name -> system.config.v1.SecurityKeyValue
+	5, // 0: system.config.v1.SecurityIdentityConfig.account_renames:type_name -> system.config.v1.SecurityKeyValue
 	1, // [1:1] is the sub-list for method output_type
 	1, // [1:1] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
@@ -505,7 +584,7 @@ func file_system_config_v1_system_config_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_system_config_v1_system_config_proto_rawDesc), len(file_system_config_v1_system_config_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

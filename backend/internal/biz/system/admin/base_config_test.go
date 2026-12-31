@@ -1,10 +1,18 @@
 package biz
 
 import (
+	"bytes"
+	"encoding/base64"
+	"image"
+	"image/jpeg"
+	"image/png"
 	"net/http"
+	"strings"
 	"testing"
 
-	"github.com/go-kratos/kratos/v3/errors"
+	kratoserrors "github.com/go-kratos/kratos/v3/errors"
+	"github.com/go-kratos/kratos/v3/transport"
+	"github.com/liujitcn/kratos-admin/backend/adapter/kit"
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
 	adminv1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/system/admin/v1"
 	basebiz "github.com/liujitcn/kratos-admin/backend/internal/biz/base"
@@ -14,13 +22,18 @@ import (
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
 	commonv1 "github.com/liujitcn/kratos-core/api/gen/go/common/v1"
 	"github.com/liujitcn/kratos-core/biz"
+	coreconst "github.com/liujitcn/kratos-core/const"
+	"github.com/liujitcn/kratos-kit/auth/authn/engine"
+	authdata "github.com/liujitcn/kratos-kit/auth/data"
 	"github.com/liujitcn/kratos-kit/cache/memory"
+	kitgorm "github.com/liujitcn/kratos-kit/database/gorm"
+	"github.com/liujitcn/kratos-kit/oss/local"
 )
 
 // TestRequiredProtocolRejectsDestructiveEdits 验证两端协议都不能删除、停用、移走或改为空正文。
 func TestRequiredProtocolRejectsDestructiveEdits(t *testing.T) {
 	client, database := newSecurityData(t, new(models.BaseConfig))
-	config := NewBaseConfigCase(&biz.BaseCase{}, nil, data.NewBaseConfigRepository(database), nil, nil)
+	config := NewBaseConfigCase(&biz.BaseCase{}, nil, data.NewBaseConfigRepository(database), nil, nil, nil)
 	ctx := t.Context()
 	for _, site := range []basev1.BaseConfigSite{basev1.BaseConfigSite_BASE_CONFIG_SITE_ADMIN, basev1.BaseConfigSite_BASE_CONFIG_SITE_APP} {
 		id := int64(site)
@@ -29,10 +42,10 @@ func TestRequiredProtocolRejectsDestructiveEdits(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err = config.DeleteBaseConfig(ctx, "2,3"); errors.Code(err) != http.StatusBadRequest {
+		if err = config.DeleteBaseConfig(ctx, "2,3"); kratoserrors.Code(err) != http.StatusBadRequest {
 			t.Fatalf("应拒绝批量删除必需协议: %v", err)
 		}
-		if err = config.SetBaseConfigStatus(ctx, &adminv1.SetBaseConfigStatusRequest{Id: id, Status: 2}); errors.Code(err) != http.StatusBadRequest {
+		if err = config.SetBaseConfigStatus(ctx, &adminv1.SetBaseConfigStatusRequest{Id: id, Status: 2}); kratoserrors.Code(err) != http.StatusBadRequest {
 			t.Fatalf("应拒绝停用必需协议: %v", err)
 		}
 		for _, test := range []struct {
@@ -51,7 +64,7 @@ func TestRequiredProtocolRejectsDestructiveEdits(t *testing.T) {
 			err = config.UpdateBaseConfig(ctx, &adminv1.BaseConfigForm{
 				Id: id, Site: test.site, Key: test.key, Type: test.typ, Value: &commonv1.SecretCrypto{Text: test.value}, Status: test.status,
 			})
-			if errors.Code(err) != http.StatusBadRequest {
+			if kratoserrors.Code(err) != http.StatusBadRequest {
 				t.Fatalf("应拒绝破坏协议可用性的编辑 %+v: %v", test, err)
 			}
 		}
@@ -59,6 +72,192 @@ func TestRequiredProtocolRejectsDestructiveEdits(t *testing.T) {
 		stored, err = config.FindByID(ctx, id)
 		if err != nil || stored.Status != original.Status || stored.Value != original.Value {
 			t.Fatalf("拒绝编辑后协议内容或状态发生变化: %v", err)
+		}
+	}
+}
+
+// TestAiAssistantConfigSharedEditors 验证双入口共同写入同一条记录并刷新展示配置。
+func TestAiAssistantConfigSharedEditors(t *testing.T) {
+	client, database := newSecurityData(t, new(models.BaseConfig), new(models.BaseLanguage), new(models.BaseI18N), new(models.BaseFile))
+	cache, cleanup, err := memory.NewMemory()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+
+	ossClient := local.NewOSS(t.TempDir())
+	var icon bytes.Buffer
+	if err = png.Encode(&icon, image.NewRGBA(image.Rect(0, 0, 1, 1))); err != nil {
+		t.Fatal(err)
+	}
+	const iconDirectory = "ai-assistant-icon/images/2026/12/31"
+	const iconURL = "/data/" + iconDirectory + "/123.png"
+	if _, err = ossClient.UploadByByte("123.png", iconDirectory, icon.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	if err = client.DB.Create(&models.BaseFile{
+		TenantID: 1, LinkURL: iconDirectory + "/123.png", MimeType: "image/png",
+		Size: int64(icon.Len()), AccessMode: int32(basev1.BaseFileAccessMode_BASE_FILE_ACCESS_MODE_PUBLIC),
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	baseCase := &biz.BaseCase{Cache: cache, OSS: ossClient}
+	tx := data.NewTransaction(database)
+	configRepo := data.NewBaseConfigRepository(database)
+	languageRepo := data.NewBaseLanguageRepository(database)
+	i18nRepo := data.NewBaseI18NRepository(database)
+	languages := NewBaseLanguageCase(baseCase, tx, languageRepo)
+	i18nCase := NewBaseI18nCase(baseCase, i18nRepo, languages, nil)
+	admin := NewBaseConfigCase(baseCase, tx, configRepo, data.NewBaseFileRepository(database), i18nCase, new(kit.SecretFieldRuntime))
+	if err = admin.RefreshBaseConfig(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	identity := &authdata.UserTokenPayload{TenantId: 1, TenantCode: kitgorm.DefaultTenantCode, UserId: 1, RoleCode: coreconst.BASE_ROLE_CODE_ADMIN}
+	authCtx := engine.ContextWithAuthClaims(t.Context(), identity.MakeAuthClaims())
+	readCtx := transport.NewServerContext(authCtx, assistantConfigTransport{operation: adminv1.OperationBaseConfigServiceGetBaseConfig})
+	writeCtx := transport.NewServerContext(authCtx, assistantConfigTransport{operation: adminv1.OperationBaseConfigServiceUpdateBaseConfig})
+	var page *adminv1.PageBaseConfigResponse
+	page, err = admin.PageBaseConfig(authCtx, &adminv1.PageBaseConfigRequest{
+		Site: new(basev1.BaseConfigSite_BASE_CONFIG_SITE_SYSTEM), Type: new(adminv1.BaseConfigType_BASE_CONFIG_TYPE_FORM),
+		Status: new(commonv1.Status_STATUS_ENABLE), Key: new(runtimeconfig.AiAssistantConfigKey), PageNum: 1, PageSize: 100,
+	})
+	if err != nil || len(page.GetBaseConfigs()) != 1 || page.GetBaseConfigs()[0].GetValue() != "" {
+		t.Fatalf("通用列表应定位唯一的助手表单且不返回表单值：%v，错误 %v", page, err)
+	}
+	recordID := page.GetBaseConfigs()[0].GetId()
+	var form *adminv1.BaseConfigForm
+	form, err = admin.GetBaseConfig(readCtx, recordID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	form.Value.Text = `{"assistant_name":"能源助手","welcome_message":"开始问数","assistant_instructions":"只使用已授权的数据。","assistant_icon_url":"` + iconURL + `"}`
+	if err = admin.UpdateBaseConfig(writeCtx, form); err != nil {
+		t.Fatal(err)
+	}
+	page, err = admin.PageBaseConfig(authCtx, &adminv1.PageBaseConfigRequest{
+		Key: new(runtimeconfig.AiAssistantConfigKey), PageNum: 1, PageSize: 100,
+	})
+	if err != nil || len(page.GetBaseConfigs()) != 1 || page.GetBaseConfigs()[0].GetValue() != "" {
+		t.Fatal("通用列表不应返回已经填写的助手表单内容")
+	}
+	form, err = admin.GetBaseConfig(readCtx, recordID)
+	if err != nil || !strings.Contains(form.GetValue().GetText(), "能源助手") || !strings.Contains(form.GetValue().GetText(), iconURL) {
+		t.Fatalf("通用详情未读取到已保存助手配置：%v，错误 %v", form, err)
+	}
+	form.Value.Text = `{"assistant_name":"问数助手","assistant_instructions":"按权限读取数据。","assistant_icon_url":"` + iconURL + `"}`
+	if err = admin.UpdateBaseConfig(writeCtx, form); err != nil {
+		t.Fatal(err)
+	}
+	saved := new(runtimeconfig.AiAssistantConfig)
+	err = runtimeconfig.LoadJSON(cache, runtimeconfig.AiAssistantConfigKey, saved)
+	if err != nil || saved.GetAssistantName() != "问数助手" || saved.GetWelcomeMessage() != "" ||
+		saved.GetAssistantInstructions() != "按权限读取数据。" || saved.GetAssistantIconUrl() != iconURL {
+		t.Fatalf("运行配置缓存未读取到通用表单保存值：%v，错误 %v", saved, err)
+	}
+
+	public := basebiz.NewConfigCase(baseCase, configRepo, i18nRepo, nil, languageRepo, nil, nil)
+	for _, site := range []basev1.BaseConfigSite{basev1.BaseConfigSite_BASE_CONFIG_SITE_ADMIN, basev1.BaseConfigSite_BASE_CONFIG_SITE_APP} {
+		var result *basev1.GetConfigResponse
+		result, err = public.GetConfig(t.Context(), &basev1.GetConfigRequest{Site: site})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var name, displayIcon string
+		for _, item := range result.GetConfigs() {
+			if item.GetKey() == "aiAssistantName" {
+				name = item.GetValue()
+			}
+			if item.GetKey() == "aiAssistantIconUrl" {
+				displayIcon = item.GetValue()
+			}
+			if item.GetKey() == runtimeconfig.AiAssistantConfigKey || strings.Contains(item.GetValue(), "按权限读取数据。") {
+				t.Fatalf("站点 %d 下发了助手私有配置", site)
+			}
+		}
+		if site == basev1.BaseConfigSite_BASE_CONFIG_SITE_ADMIN && (name != "问数助手" || displayIcon != iconURL) ||
+			site == basev1.BaseConfigSite_BASE_CONFIG_SITE_APP && (name != "" || displayIcon != "") {
+			t.Fatalf("站点 %d 返回了错误的助手名称 %q 或图标 %q", site, name, displayIcon)
+		}
+	}
+
+	other := &authdata.UserTokenPayload{TenantId: 2, TenantCode: "other", UserId: 2, RoleCode: coreconst.BASE_ROLE_CODE_ADMIN}
+	otherCtx := engine.ContextWithAuthClaims(t.Context(), other.MakeAuthClaims())
+	if _, err = admin.GetBaseConfig(otherCtx, recordID); kratoserrors.Code(err) != 403 {
+		t.Fatalf("其他租户应无权读取助手配置，错误 %v", err)
+	}
+	if err = admin.UpdateBaseConfig(authCtx, form); kratoserrors.Code(err) != 403 {
+		t.Fatalf("非配置接口的调用应无权保存助手配置，错误 %v", err)
+	}
+}
+
+// assistantConfigTransport 为配置权限测试提供真实操作名。
+type assistantConfigTransport struct {
+	transport.Transporter
+	operation string
+}
+
+// Operation 返回调用的配置接口操作名。
+func (tr assistantConfigTransport) Operation() string { return tr.operation }
+
+// TestAiAssistantConfigValidation 验证名称字数、空白、上传路径和图标限制。
+func TestAiAssistantConfigValidation(t *testing.T) {
+	for _, test := range []struct {
+		value string
+		valid bool
+	}{
+		{value: `{}`, valid: true},
+		{value: `{"assistant_name":"能源助手","assistant_icon_url":"/data/ai-assistant-icon/images/2026/12/31/123.png"}`, valid: true},
+		{value: `{"assistant_name":"　 "}`},
+		{value: `{"assistant_name":"` + strings.Repeat("能", 33) + `"}`},
+		{value: `{"assistant_icon_url":"https://example.invalid/icon.png"}`},
+		{value: `{"assistant_icon_url":"/data/config/images/2026/12/31/123.png"}`},
+	} {
+		err := runtimeconfig.ValidateJSON(runtimeconfig.AiAssistantConfigKey, test.value)
+		if (err == nil) != test.valid {
+			t.Errorf("表单 %s 校验结果：%v", test.value, err)
+		}
+	}
+	var pngIcon, jpegIcon, oversized bytes.Buffer
+	pixel := image.NewRGBA(image.Rect(0, 0, 1, 1))
+	err := png.Encode(&pngIcon, pixel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = jpeg.Encode(&jpegIcon, pixel, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err = png.Encode(&oversized, image.NewRGBA(image.Rect(0, 0, 2049, 1))); err != nil {
+		t.Fatal(err)
+	}
+	var webp, animatedWebP []byte
+	webp, err = base64.StdEncoding.DecodeString("UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAdQsUo0qP+BiOh/AAA=")
+	if err != nil {
+		t.Fatal(err)
+	}
+	animatedWebP, err = base64.StdEncoding.DecodeString("UklGRogAAABXRUJQVlA4WAoAAAACAAAAAAAAAAAAQU5JTQYAAAAAAAAAAABBTk1GKgAAAAAAAAAAAAAAAAAAAHgAAAJWUDhMEQAAAC8AAAAAB1CxSjSo/4GI6H8AAEFOTUYqAAAAAAAAAAAAAAAAAAAAeAAAAFZQOEwRAAAALwAAAAAHUPP+N73/gYjofwAA")
+	if err != nil {
+		t.Fatal(err)
+	}
+	content := pngIcon.Bytes()
+	animated := append(append(append([]byte(nil), content[:33]...), []byte{0, 0, 0, 0, 'a', 'c', 'T', 'L', 0, 0, 0, 0}...), content[33:]...)
+	for _, test := range []struct {
+		name, mime string
+		content    []byte
+		valid      bool
+	}{
+		{name: "静态 PNG", mime: "image/png", content: content, valid: true},
+		{name: "静态 JPEG", mime: "image/jpeg", content: jpegIcon.Bytes(), valid: true},
+		{name: "静态 WebP", mime: "image/webp", content: webp, valid: true},
+		{name: "缺少 PNG 结尾", mime: "image/png", content: content[:len(content)-12]},
+		{name: "仅有 JPEG 签名", mime: "image/jpeg", content: jpegIcon.Bytes()[:3]},
+		{name: "截断 WebP", mime: "image/webp", content: webp[:24]},
+		{name: "包含 PNG 动画块", mime: "image/png", content: animated},
+		{name: "动态 WebP", mime: "image/webp", content: animatedWebP},
+		{name: "PNG 宽度超限", mime: "image/png", content: oversized.Bytes()},
+	} {
+		err = validateAiAssistantIconContent(test.mime, test.content)
+		if (err == nil) != test.valid {
+			t.Errorf("%s：校验结果 %v，期望合法 %t", test.name, err, test.valid)
 		}
 	}
 }

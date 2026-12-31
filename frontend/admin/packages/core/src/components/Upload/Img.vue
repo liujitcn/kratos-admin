@@ -93,13 +93,14 @@ const uuid = ref("id-" + generateUUID());
 
 // 查看图片
 const imgViewVisible = ref(false);
+const uploading = ref(false);
 // 获取 el-form 组件上下文
 const formContext = inject(formContextKey, void 0);
 // 获取 el-form-item 组件上下文
 const formItemContext = inject(formItemContextKey, void 0);
 // 判断是否禁用上传和删除
 const self_disabled = computed(() => {
-  return props.disabled || formContext?.disabled;
+  return uploading.value || props.disabled || formContext?.disabled;
 });
 const displayImageUrl = computed(() => formatSrc(props.imageUrl));
 
@@ -109,18 +110,23 @@ const displayImageUrl = computed(() => formatSrc(props.imageUrl));
  * */
 const emit = defineEmits<{
   "update:imageUrl": [value: string];
+  "uploading-change": [value: boolean];
 }>();
 /** 执行单图自定义上传并同步图片地址。 */
 const handleHttpUpload = async (options: UploadRequestOptions) => {
+  uploading.value = true;
+  emit("uploading-change", true);
   try {
     // 优先使用页面显式传入的业务上传类型，避免不同业务图片都落到同一个 image 分类。
     const api = props.api ?? (file => defFileService.UploadFile(file, props.uploadType, props.accessMode));
     const data = await api(options.file);
     emit("update:imageUrl", data.url);
     // 调用 el-form 内部的校验方法（可自动校验）
-    formItemContext?.prop && formContext?.validateField([formItemContext.prop as string]);
-  } catch (error) {
-    options.onError(error as any);
+    if (formItemContext?.prop) void formContext?.validateField([formItemContext.prop as string], () => undefined);
+    return data;
+  } finally {
+    uploading.value = false;
+    emit("uploading-change", false);
   }
 };
 
@@ -144,7 +150,8 @@ const editImg = () => {
  * @param rawFile 选择的文件
  * */
 const beforeUpload: UploadProps["beforeUpload"] = rawFile => {
-  const imgSize = rawFile.size / 1024 / 1024 < props.fileSize;
+  if (self_disabled.value) return false;
+  const imgSize = rawFile.size / 1024 / 1024 <= props.fileSize;
   const imgType = props.fileType.includes(rawFile.type as File.ImageMimeType);
   if (!imgType)
     ElNotification({

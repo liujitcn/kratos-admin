@@ -184,6 +184,7 @@ export const adminModules = [systemAdminModule];
 | 用户管理 | `system/base/user/index`        |
 | 个人中心 | `system/profile/index`          |
 | AI助手 → AI助手 | `system/ai/chat/index` |
+| AI助手 → 助手配置 | `system/ai/config/index` |
 | API 文档 | `system/tool/api-doc/index`     |
 
 不再兼容 `base/user/index`、`profile/index` 等无模块前缀路径。不同业务模块可以拥有同名 `views`，core 会按 `<module>/<view>` 解析，不发生覆盖。

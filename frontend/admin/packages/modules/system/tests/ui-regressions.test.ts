@@ -56,6 +56,33 @@ test("AI chat welcome copy and composer placeholder use the registered system lo
   }
 });
 
+test("两个 AI 配置入口在图标上传完毕前暂停保存，保存响应不覆盖草稿", async () => {
+  const [upload, fields, page, systemDialog] = await Promise.all([
+    readSource("../../core/src/components/Upload/Img.vue"),
+    readSource("src/config/ai-assistant.ts"),
+    readSource("src/views/ai/config/index.vue"),
+    readSource("src/views/base/config/index.vue")
+  ]);
+
+  assert.match(fields, /field\.prop === "assistant_icon_url"[\s\S]*onUploadingChange/);
+  assert.match(upload, /emit\("uploading-change", true\)[\s\S]*emit\("update:imageUrl", data\.url\)[\s\S]*finally[\s\S]*emit\("uploading-change", false\)/);
+  assert.match(page, /aiAssistantFields\(uploading => \{\s*iconUploading\.value = uploading/);
+  assert.match(page, /if \(saving\.value \|\| iconUploading\.value \|\| !canSave\.value/);
+  assert.doesNotMatch(page, /Object\.assign\(form, payload\)/);
+  assert.match(systemDialog, /:confirm-loading="saving \|\| assistantIconUploading"/);
+  assert.match(systemDialog, /async function handleSubmit\(\) \{\s*if \(saving\.value \|\| assistantIconUploading\.value\) return/);
+});
+
+test("AI 助手专页使用通用系统配置的查询、编辑和授权", async () => {
+  const page = await readSource("src/views/ai/config/index.vue");
+  assert.ok(page.includes('BUTTONS.value["base:config:update"]'));
+  assert.ok(page.includes("defBaseConfigService.PageBaseConfig({"));
+  assert.ok(page.includes("config.key === aiAssistantConfig.key"));
+  assert.ok(page.includes("defBaseConfigService.GetBaseConfig({ id: item.id })"));
+  assert.ok(page.includes("defBaseConfigService.UpdateBaseConfig({"));
+  assert.ok(page.includes("encryptSecret(JSON.stringify(payload))"));
+});
+
 test("AI聊天模型选择器位于输入框操作区，空态和会话态共用", async () => {
   const [chatPanel, sender, selector, styles] = await Promise.all([
     readSource("src/views/ai/chat/components/ChatPanel.vue"),

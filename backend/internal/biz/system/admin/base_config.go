@@ -1,15 +1,23 @@
 package biz
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	_ "image/jpeg" // 注册助手图标的 JPEG 解码器。
+	_ "image/png"  // 注册助手图标的 PNG 解码器。
+	"io"
+	"net/http"
 	"strings"
 	"sync"
 
 	_const "github.com/liujitcn/kratos-admin/backend/internal/const"
 
+	"github.com/go-kratos/kratos/v3/transport"
 	"github.com/liujitcn/kratos-admin/backend/adapter/kit"
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
 	adminv1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/system/admin/v1"
@@ -25,7 +33,13 @@ import (
 	"github.com/liujitcn/go-utils/mapper"
 	_string "github.com/liujitcn/go-utils/string"
 	"github.com/liujitcn/gorm-kit/repository"
+	authdata "github.com/liujitcn/kratos-kit/auth/data"
+	kitgorm "github.com/liujitcn/kratos-kit/database/gorm"
+	"golang.org/x/image/riff"
+	_ "golang.org/x/image/webp" // 注册助手图标的 WebP 解码器。
+	"google.golang.org/protobuf/encoding/protojson"
 	"gorm.io/gen/field"
+	"gorm.io/gorm"
 )
 
 // BaseConfigCase 配置业务实例
@@ -33,6 +47,7 @@ type BaseConfigCase struct {
 	*biz.BaseCase
 	*data.BaseConfigRepository
 	tx             data.Transaction
+	baseFileRepo   *data.BaseFileRepository
 	baseI18nCase   *BaseI18nCase
 	secretFields   *kit.SecretFieldRuntime
 	formMapper     *mapper.CopierMapper[adminv1.BaseConfigForm, models.BaseConfig]
@@ -42,11 +57,12 @@ type BaseConfigCase struct {
 }
 
 // NewBaseConfigCase 创建配置业务实例
-func NewBaseConfigCase(baseCase *biz.BaseCase, tx data.Transaction, baseConfigRepo *data.BaseConfigRepository, baseI18nCase *BaseI18nCase, secretFields *kit.SecretFieldRuntime) *BaseConfigCase {
+func NewBaseConfigCase(baseCase *biz.BaseCase, tx data.Transaction, baseConfigRepo *data.BaseConfigRepository, baseFileRepo *data.BaseFileRepository, baseI18nCase *BaseI18nCase, secretFields *kit.SecretFieldRuntime) *BaseConfigCase {
 	return &BaseConfigCase{
 		BaseCase:             baseCase,
 		tx:                   tx,
 		BaseConfigRepository: baseConfigRepo,
+		baseFileRepo:         baseFileRepo,
 		baseI18nCase:         baseI18nCase,
 		secretFields:         secretFields,
 		formMapper:           mapper.NewCopierMapper[adminv1.BaseConfigForm, models.BaseConfig](),
@@ -93,7 +109,7 @@ func (c *BaseConfigCase) RefreshBaseConfig(ctx context.Context) error {
 	return c.refreshAfterWrite(ctx, sites...)
 }
 
-// PageBaseConfig 分页查询配置
+// PageBaseConfig 分页查询配置并隐藏表单值和敏感配置值。
 func (c *BaseConfigCase) PageBaseConfig(ctx context.Context, req *adminv1.PageBaseConfigRequest) (*adminv1.PageBaseConfigResponse, error) {
 	query := c.Query(ctx).BaseConfig
 	opts := make([]repository.QueryOption, 0, 6)
@@ -146,9 +162,9 @@ func (c *BaseConfigCase) PageBaseConfig(ctx context.Context, req *adminv1.PageBa
 	}
 	for _, item := range list {
 		baseConfig := c.mapper.ToDTO(item)
-		// 敏感配置与表单配置不下发值（直接置空，不报错），其余配置回明文供列表展示。
-		if item.Type != int32(adminv1.BaseConfigType_BASE_CONFIG_TYPE_FORM) && !kit.IsSecretConfigKey(item.Key) {
-			baseConfig.Value = item.Value
+		// Mapper 会复制值，列表必须显式清除表单和敏感配置内容。
+		if item.Type == int32(adminv1.BaseConfigType_BASE_CONFIG_TYPE_FORM) || kit.IsSecretConfigKey(item.Key) {
+			baseConfig.Value = ""
 		}
 		baseConfig.I18ns = i18ns[item.ID]
 		resList = append(resList, baseConfig)
@@ -165,6 +181,11 @@ func (c *BaseConfigCase) GetBaseConfig(ctx context.Context, id int64) (*adminv1.
 	baseConfig, err := c.FindByID(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	if baseConfig.Key == runtimeconfig.AiAssistantConfigKey {
+		if err = c.checkAiAssistantConfigAccess(ctx); err != nil {
+			return nil, err
+		}
 	}
 	res := c.formMapper.ToDTO(baseConfig)
 	res.Value = &commonv1.SecretCrypto{}
@@ -193,6 +214,26 @@ func (c *BaseConfigCase) GetBaseConfig(ctx context.Context, id int64) (*adminv1.
 	res.NameI18ns = nameI18ns[id]
 	res.ValueI18ns = valueI18ns[id]
 	return res, nil
+}
+
+// checkAiAssistantConfigAccess 限制平台级助手配置只能由平台管理员查看和修改。
+func (c *BaseConfigCase) checkAiAssistantConfigAccess(ctx context.Context) error {
+	identity, err := c.GetAuthInfo(ctx)
+	if err != nil {
+		return err
+	}
+	if identity.TenantCode != kitgorm.DefaultTenantCode ||
+		(identity.RoleCode != coreconst.BASE_ROLE_CODE_SUPER && identity.RoleCode != coreconst.BASE_ROLE_CODE_ADMIN) {
+		return errorsx.PermissionDenied("仅平台管理员可管理 AI 助手配置")
+	}
+	// 通用配置也可被代理工具加载，助手行为设置仅允许通过配置接口维护。
+	if request, ok := transport.FromServerContext(ctx); ok {
+		switch request.Operation() {
+		case adminv1.OperationBaseConfigServiceGetBaseConfig, adminv1.OperationBaseConfigServiceUpdateBaseConfig:
+			return nil
+		}
+	}
+	return errorsx.PermissionDenied("请通过 AI 助手配置或系统配置页面操作")
 }
 
 // GetConfigValue 读取启用状态的系统配置值并解密为明文，仅供服务端消费使用。
@@ -246,6 +287,9 @@ func (c *BaseConfigCase) SetConfigValue(ctx context.Context, site int32, key, va
 // CreateBaseConfig 创建配置并校验协议和表单配置的值域。
 func (c *BaseConfigCase) CreateBaseConfig(ctx context.Context, req *adminv1.BaseConfigForm) error {
 	entity := c.formMapper.ToEntity(req)
+	if entity.Key == runtimeconfig.AiAssistantConfigKey {
+		return errorsx.InvalidArgument("AI 助手配置由系统初始化，请编辑已有配置")
+	}
 	entity.Value = req.GetValue().GetText()
 	if entity.Value == "" {
 		return errorsx.InvalidArgument("配置值不能为空")
@@ -282,6 +326,13 @@ func (c *BaseConfigCase) UpdateBaseConfig(ctx context.Context, req *adminv1.Base
 	if err != nil {
 		return err
 	}
+	if oldConfig.Key == runtimeconfig.AiAssistantConfigKey {
+		if err = c.checkAiAssistantConfigAccess(ctx); err != nil {
+			return err
+		}
+	} else if req.GetKey() == runtimeconfig.AiAssistantConfigKey {
+		return errorsx.InvalidArgument("AI 助手配置由系统初始化，请编辑已有配置")
+	}
 
 	entity := c.formMapper.ToEntity(req)
 	entity.ID = req.GetId()
@@ -300,6 +351,11 @@ func (c *BaseConfigCase) UpdateBaseConfig(ctx context.Context, req *adminv1.Base
 	}
 	if err := validateFormConfig(entity, oldConfig); err != nil {
 		return err
+	}
+	if entity.Key == runtimeconfig.AiAssistantConfigKey {
+		if err = c.validateAiAssistantIcon(ctx, entity.Value); err != nil {
+			return err
+		}
 	}
 	if err := validateBaseConfigValue(entity); err != nil {
 		return err
@@ -322,6 +378,47 @@ func (c *BaseConfigCase) UpdateBaseConfig(ctx context.Context, req *adminv1.Base
 		return err
 	}
 	return nil
+}
+
+// validateAiAssistantIcon 校验已通过表单校验的助手图标对应的文件和归属。
+func (c *BaseConfigCase) validateAiAssistantIcon(ctx context.Context, value string) error {
+	config := new(runtimeconfig.AiAssistantConfig)
+	err := protojson.Unmarshal([]byte(value), config)
+	if err != nil {
+		return wrapRuntimeConfigValidationError(err)
+	}
+	if config.GetAssistantIconUrl() == "" {
+		return nil
+	}
+	var identity *authdata.UserTokenPayload
+	identity, err = c.GetAuthInfo(ctx)
+	if err != nil {
+		return err
+	}
+	objectPath := strings.TrimPrefix(config.GetAssistantIconUrl(), "/data/")
+	query := c.baseFileRepo.Query(ctx).BaseFile
+	opts := []repository.QueryOption{
+		repository.Where(query.LinkURL.Eq(objectPath)),
+		repository.Where(query.TenantID.Eq(identity.TenantId)),
+		repository.Where(query.AccessMode.Eq(int32(basev1.BaseFileAccessMode_BASE_FILE_ACCESS_MODE_PUBLIC))),
+	}
+	var file *models.BaseFile
+	file, err = c.baseFileRepo.Find(ctx, opts...)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return errorsx.InvalidArgument("请上传有效的 AI 助手图标")
+	}
+	if err != nil {
+		return errorsx.Internal("查询 AI 助手图标失败").WithCause(err)
+	}
+	if file.Size <= 0 || file.Size > 2<<20 {
+		return errorsx.InvalidArgument("AI 助手图标不能超过 2 MB")
+	}
+	var content []byte
+	content, err = c.OSS.GetFileByte(objectPath)
+	if err != nil {
+		return errorsx.Internal("读取 AI 助手图标失败").WithCause(err)
+	}
+	return validateAiAssistantIconContent(file.MimeType, content)
 }
 
 // DeleteBaseConfig 删除允许移除的配置。
@@ -492,6 +589,9 @@ func (c *BaseConfigCase) refreshFormBaseConfig(ctx context.Context) error {
 				Value:  value,
 				Status: coreconst.STATUS_STATUS_ENABLE,
 			}
+			if key == runtimeconfig.AiAssistantConfigKey {
+				entity.Name = "AI 助手配置"
+			}
 			err = c.Create(ctx, entity)
 			if err != nil {
 				return fmt.Errorf("初始化表单系统配置失败: %w", err)
@@ -629,4 +729,81 @@ func validateBaseConfigValue(entity *models.BaseConfig) error {
 		return errorsx.InvalidArgument("配置值格式无效").WithCause(err)
 	}
 	return nil
+}
+
+// validateAiAssistantIconContent 拒绝超限、无法解码及带动画的助手图标。
+func validateAiAssistantIconContent(mime string, content []byte) error {
+	if len(content) == 0 || len(content) > 2<<20 {
+		return errorsx.InvalidArgument("AI 助手图标不能超过 2 MB")
+	}
+	if http.DetectContentType(content) != mime {
+		return errorsx.InvalidArgument("AI 助手图标格式不正确")
+	}
+	switch mime {
+	case "image/jpeg":
+	case "image/png":
+		for chunks := content[8:]; len(chunks) >= 12; {
+			size := uint64(binary.BigEndian.Uint32(chunks[:4])) + 12
+			if size > uint64(len(chunks)) {
+				return errorsx.InvalidArgument("AI 助手图标格式不正确")
+			}
+			kind := string(chunks[4:8])
+			if kind == "acTL" {
+				return errorsx.InvalidArgument("AI 助手图标仅支持静态图片")
+			}
+			if kind == "IDAT" {
+				break
+			}
+			chunks = chunks[size:]
+		}
+	case "image/webp":
+		if err := validateStaticAiAssistantWebP(content); err != nil {
+			return err
+		}
+	default:
+		return errorsx.InvalidArgument("AI 助手图标仅支持静态 PNG、JPG 或 WebP")
+	}
+	config, _, err := image.DecodeConfig(bytes.NewReader(content))
+	if err != nil {
+		return errorsx.InvalidArgument("AI 助手图标格式不正确")
+	}
+	// 先限制像素尺寸，再完整解码，避免压缩图片的解码内存远超文件大小。
+	if config.Width <= 0 || config.Height <= 0 || config.Width > 2048 || config.Height > 2048 {
+		return errorsx.InvalidArgument("AI 助手图标宽高均不能超过 2048 像素")
+	}
+	if _, _, err = image.Decode(bytes.NewReader(content)); err != nil {
+		return errorsx.InvalidArgument("AI 助手图标格式不正确")
+	}
+	return nil
+}
+
+// validateStaticAiAssistantWebP 检查 WebP 动画标志及动画数据块。
+func validateStaticAiAssistantWebP(content []byte) error {
+	_, reader, err := riff.NewReader(bytes.NewReader(content))
+	if err != nil {
+		return errorsx.InvalidArgument("AI 助手图标格式不正确")
+	}
+	for {
+		var kind riff.FourCC
+		var chunk io.Reader
+		kind, _, chunk, err = reader.Next()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return errorsx.InvalidArgument("AI 助手图标格式不正确")
+		}
+		switch string(kind[:]) {
+		case "ANIM", "ANMF":
+			return errorsx.InvalidArgument("AI 助手图标仅支持静态图片")
+		case "VP8X":
+			var flags [1]byte
+			if _, err = io.ReadFull(chunk, flags[:]); err != nil {
+				return errorsx.InvalidArgument("AI 助手图标格式不正确")
+			}
+			if flags[0]&0x02 != 0 {
+				return errorsx.InvalidArgument("AI 助手图标仅支持静态图片")
+			}
+		}
+	}
 }

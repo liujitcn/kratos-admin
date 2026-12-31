@@ -21,6 +21,8 @@ import (
 )
 
 const (
+	// AiAssistantConfigKey 表示 AI 助手表单配置键。
+	AiAssistantConfigKey = "aiAssistantConfig"
 	// BaseLogFallbackKey 表示日志入库回退配置键。
 	BaseLogFallbackKey = "baseLogFallback"
 	// SecurityProxyKey 表示反向代理安全配置键。
@@ -42,6 +44,9 @@ const (
 	// RedactedValue 表示管理端返回的敏感配置占位值。
 	RedactedValue = "[REDACTED]"
 )
+
+// AiAssistantConfig 表示 AI 助手展示与行为配置。
+type AiAssistantConfig = configv1.AiAssistantConfig
 
 // BaseLogFallbackConfig 表示日志入库回退配置。
 type BaseLogFallbackConfig = configv1.BaseLogFallbackConfig
@@ -660,9 +665,17 @@ func isRedactedJSONValue(value json.RawMessage) bool {
 	return text == RedactedValue
 }
 
-// builtinDefinitions 返回内置运行配置定义清单（日志兜底与各安全配置），作为 Registry 的初始注册项。
+// builtinDefinitions 返回内置运行配置定义清单，作为 Registry 的初始注册项。
 func builtinDefinitions() []Definition {
 	return []Definition{
+		{
+			Key:            AiAssistantConfigKey,
+			New:            func() proto.Message { return new(AiAssistantConfig) },
+			Default:        func() proto.Message { return new(AiAssistantConfig) },
+			Owner:          "admin",
+			NameKey:        "system.ai.config.title",
+			DescriptionKey: "system.ai.config.description",
+		},
 		{
 			Key:            BaseLogFallbackKey,
 			New:            func() proto.Message { return new(BaseLogFallbackConfig) },

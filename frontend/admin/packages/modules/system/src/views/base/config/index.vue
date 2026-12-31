@@ -17,7 +17,7 @@
       :title="t(dialog.titleKey, { resource: t('system.base.config.resource') })"
       width="min(1280px, calc(100vw - 32px))"
       align-center
-      :confirm-loading="saving"
+      :confirm-loading="saving || assistantIconUploading"
       @confirm="handleSubmit"
       @close="handleCloseDialog"
     >
@@ -122,6 +122,7 @@
                 ref="valueFormRef"
                 :model="formValue"
                 :fields="localizedFormFields"
+                :disabled="saving"
                 :col-span="12"
                 :gutter="24"
                 label-width="10em"
@@ -141,11 +142,11 @@
 import { confirmAction } from "@liujitcn/kratos-admin-core/utils";
 import { computed, h, nextTick, reactive, ref, watch } from "vue";
 import { useDebounceFn } from "@vueuse/core";
-import type { FormItemRule, UploadUserFile } from "element-plus";
+import type { UploadUserFile } from "element-plus";
 import type { ColumnProps, HeaderActionProps, ProTableInstance } from "@liujitcn/kratos-admin-core/components/ProTable/interface";
 import ProTable from "@liujitcn/kratos-admin-core/components/ProTable";
 import ProForm from "@liujitcn/kratos-admin-core/components/ProForm/index.vue";
-import { runtimeConfigDefinitions, type RuntimeConfigModel } from "@liujitcn/kratos-admin-system/config";
+import { aiAssistantConfig, aiAssistantFields, localizeRuntimeConfigFields, runtimeConfigDefinitions, type RuntimeConfigModel } from "@liujitcn/kratos-admin-system/config";
 import ProDialog from "@liujitcn/kratos-admin-core/components/Dialog/ProDialog.vue";
 import type { ProFormField, ProFormOption, ProFormInstance } from "@liujitcn/kratos-admin-core/components/ProForm/interface";
 import DictLabel from "@liujitcn/kratos-admin-core/components/Dict/DictLabel.vue";
@@ -206,6 +207,10 @@ const basicFormRef = ref<ProFormInstance>();
 const activeTab = ref("basic");
 
 const saving = ref(false);
+const assistantIconUploading = ref(false);
+const assistantFields = aiAssistantFields(uploading => {
+  assistantIconUploading.value = uploading;
+});
 const valueFormRef = ref<ProFormInstance>();
 const formValue = ref<RuntimeConfigModel>({});
 /** 动态字符串列表类型的编辑值。 */
@@ -215,40 +220,9 @@ const multiTextValue = ref<MultiTextItem[]>([]);
 /** 文件类型的上传编辑值。 */
 const fileInfo = ref<UploadUserFile>();
 const formDefinition = computed(() => runtimeConfigDefinitions.find(item => item.key === formData.key));
-const localizedFormFields = computed<ProFormField[]>(() =>
-  (formDefinition.value?.fields ?? []).map(field => ({
-    prop: field.prop,
-    label: t(field.labelKey),
-    component: field.component,
-    props: field.props,
-    itemProps: field.itemProps,
-    options: field.options,
-    colSpan: field.colSpan,
-    rowBreakBefore: field.rowBreakBefore,
-    visible: field.visible,
-    labelTooltip: field.labelTooltipKey ? t(field.labelTooltipKey) : undefined,
-    valueType: field.valueType,
-    rules: field.rules?.map(rule => {
-      const formRule: FormItemRule = {
-        required: Boolean(rule.required),
-        type: (field.component === "input-number" && !rule.type ? "number" : rule.type) as FormItemRule["type"],
-        trigger: rule.trigger,
-        message: t(
-          rule.messageKey,
-          rule.messageArgs
-            ? Object.fromEntries(
-                Object.entries(rule.messageArgs).map(([key, value]) => [
-                  key,
-                  typeof value === "object" ? t(value.key) : typeof value === "boolean" ? String(value) : value
-                ])
-              )
-            : undefined
-        )
-      };
-      return Object.assign(formRule, rule);
-    })
-  }))
-);
+const localizedFormFields = computed(() => localizeRuntimeConfigFields(
+  formDefinition.value?.key === aiAssistantConfig.key ? assistantFields : formDefinition.value?.fields ?? []
+));
 
 const dialog = reactive({
   titleKey: "common.action.create_resource",
@@ -562,6 +536,7 @@ const columns = computed<ColumnProps[]>(() => [
 
 /** 渲染系统配置名称翻译预览。 */
 function renderConfigNameCell(row: BaseConfig) {
+  if (row.key === aiAssistantConfig.key) return t(aiAssistantConfig.titleKey);
   return h(DynamicI18nCell, {
     source: row.name,
     targetKey: "base_config.name",
@@ -815,6 +790,7 @@ function handleCloseDialog() {
  * 重置系统配置表单，避免新增时保留旧值。
  */
 function resetForm() {
+  assistantIconUploading.value = false;
   nameI18nValues.value = [];
   valueI18nValues.value = [];
   basicFormRef.value?.resetFields();
@@ -840,6 +816,7 @@ function resetForm() {
  * 提交系统配置表单。
  */
 async function handleSubmit() {
+  if (saving.value || assistantIconUploading.value) return;
   if (formData.type === BaseConfigType.BASE_CONFIG_TYPE_BOOLEAN) {
     formData.value = formData.value === "true" ? "true" : "false";
   }
@@ -872,6 +849,7 @@ async function handleSubmit() {
     normalizeRuntimeConfigValue();
     formData.value = JSON.stringify(formValue.value);
   }
+  if (saving.value || assistantIconUploading.value) return;
   saving.value = true;
   try {
     const submitData = JSON.parse(JSON.stringify(formData)) as BaseConfigForm;

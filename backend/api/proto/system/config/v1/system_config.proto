@@ -5,6 +5,42 @@ package system.config.v1;
 import "buf/validate/validate.proto";
 import "gnostic/openapi/v3/annotations.proto";
 
+// AiAssistantConfig AI 助手的展示与行为配置。
+message AiAssistantConfig {
+  string assistant_name = 1 [
+    (gnostic.openapi.v3.property) = {description: "AI 助手名称"},
+    (buf.validate.field).cel = {
+      id: "system.admin.runtime.ai_assistant.name.invalid"
+      message: "AI 助手名称不能超过 32 字，也不能只包含空白"
+      expression: "this == '' || (this.size() <= 32 && this.matches('[^\\\\s\\\\p{Z}]'))"
+    }
+  ]; // AI 助手名称
+  string welcome_message = 2 [
+    (gnostic.openapi.v3.property) = {description: "AI 首页欢迎语"},
+    (buf.validate.field).cel = {
+      id: "system.admin.runtime.ai_assistant.welcome.max_length"
+      message: "AI 首页欢迎语不能超过 100 字"
+      expression: "this.size() <= 100"
+    }
+  ]; // AI 首页欢迎语
+  string assistant_instructions = 3 [
+    (gnostic.openapi.v3.property) = {description: "AI 助手行为指令"},
+    (buf.validate.field).cel = {
+      id: "system.admin.runtime.ai_assistant.instructions.max_length"
+      message: "AI 助手行为指令不能超过 4000 字"
+      expression: "this.size() <= 4000"
+    }
+  ]; // AI 助手行为指令
+  string assistant_icon_url = 4 [
+    (gnostic.openapi.v3.property) = {description: "AI 助手图标的本地上传地址"},
+    (buf.validate.field).cel = {
+      id: "system.admin.runtime.ai_assistant.icon.invalid"
+      message: "请上传有效的 AI 助手图标"
+      expression: "this == '' || this.matches('^/data/ai-assistant-icon/images/[0-9]{4}/[0-9]{2}/[0-9]{2}/[0-9]+[.](?i:png|jpe?g|webp)$')"
+    }
+  ]; // AI 助手图标的本地上传地址
+}
+
 // BaseLogFallbackConfig 日志入库回退配置。
 // 审计日志队列异常或无法入库时，写入回退文件，后续由定时任务重新写入日志表。
 message BaseLogFallbackConfig {

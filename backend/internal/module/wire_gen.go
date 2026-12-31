@@ -86,6 +86,7 @@ func BuildModules(registry *model.Registry, dispatcher *aiautomation.Dispatcher,
 		return nil, nil, err
 	}
 	baseConfigRepository := data2.NewBaseConfigRepository(dataData)
+	baseFileRepository := data2.NewBaseFileRepository(dataData)
 	baseI18NRepository := data2.NewBaseI18NRepository(dataData)
 	baseLanguageRepository := data2.NewBaseLanguageRepository(dataData)
 	baseLanguageCase := biz3.NewBaseLanguageCase(baseCase, transaction, baseLanguageRepository)
@@ -97,7 +98,7 @@ func BuildModules(registry *model.Registry, dispatcher *aiautomation.Dispatcher,
 	if err != nil {
 		return nil, nil, err
 	}
-	baseConfigCase := biz3.NewBaseConfigCase(baseCase, transaction, baseConfigRepository, baseI18nCase, secretFieldRuntime)
+	baseConfigCase := biz3.NewBaseConfigCase(baseCase, transaction, baseConfigRepository, baseFileRepository, baseI18nCase, secretFieldRuntime)
 	baseDeptRepository := data2.NewBaseDeptRepository(dataData)
 	basePostRepository := data2.NewBasePostRepository(dataData)
 	baseRoleRepository := data2.NewBaseRoleRepository(dataData)
@@ -118,7 +119,6 @@ func BuildModules(registry *model.Registry, dispatcher *aiautomation.Dispatcher,
 	baseMessageDispatchRepository := data2.NewBaseMessageDispatchRepository(dataData)
 	baseMessageDeliveryRepository := data2.NewBaseMessageDeliveryRepository(dataData)
 	oauthClientRepository := data2.NewOauthClientRepository(dataData)
-	baseFileRepository := data2.NewBaseFileRepository(dataData)
 	baseThirdAccountRepository := data2.NewBaseThirdAccountRepository(dataData)
 	baseUserMFARepository := data2.NewBaseUserMFARepository(dataData)
 	baseUserMFATotpRepository := data2.NewBaseUserMFATotpRepository(dataData)

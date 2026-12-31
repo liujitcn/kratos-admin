@@ -6,6 +6,18 @@
 
 /* eslint-disable */
 
+/** AiAssistantConfig AI 助手的展示与行为配置。 */
+export interface AiAssistantConfig {
+  /** AI 助手名称 */
+  assistant_name: string;
+  /** AI 首页欢迎语 */
+  welcome_message: string;
+  /** AI 助手行为指令 */
+  assistant_instructions: string;
+  /** AI 助手图标的本地上传地址 */
+  assistant_icon_url: string;
+}
+
 /**
  * BaseLogFallbackConfig 日志入库回退配置。
  * 审计日志队列异常或无法入库时，写入回退文件，后续由定时任务重新写入日志表。

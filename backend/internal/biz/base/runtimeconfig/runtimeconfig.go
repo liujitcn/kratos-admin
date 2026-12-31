@@ -9,6 +9,8 @@ import (
 )
 
 const (
+	// AiAssistantConfigKey 表示 AI 助手表单配置键。
+	AiAssistantConfigKey = runtimeconfig.AiAssistantConfigKey
 	// BaseLogFallbackKey 表示日志入库回退配置键。
 	BaseLogFallbackKey = runtimeconfig.BaseLogFallbackKey
 	// SecurityProxyKey 表示反向代理安全配置键。
@@ -28,6 +30,9 @@ const (
 	// RedactedValue 表示管理端返回的敏感配置占位值。
 	RedactedValue = runtimeconfig.RedactedValue
 )
+
+// AiAssistantConfig 表示 AI 助手展示与行为配置。
+type AiAssistantConfig = runtimeconfig.AiAssistantConfig
 
 // BaseLogFallbackConfig 表示日志入库回退配置。
 type BaseLogFallbackConfig = runtimeconfig.BaseLogFallbackConfig

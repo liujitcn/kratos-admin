@@ -38,7 +38,11 @@
         </section>
 
         <section v-if="isEmptyState" class="agent-chat-empty">
-          <el-icon class="agent-chat-empty__icon"><ChatDotRound /></el-icon>
+          <el-image v-if="assistantAppearance.icon" :src="formatSrc(assistantAppearance.icon)" class="agent-chat-empty__icon" fit="contain">
+            <template #error><el-icon class="agent-chat-empty__icon"><ChatDotRound /></el-icon></template>
+          </el-image>
+          <el-icon v-else class="agent-chat-empty__icon"><ChatDotRound /></el-icon>
+          <p v-if="!branchOrigin && assistantAppearance.name && assistantAppearance.welcome.trim()">{{ assistantAppearance.name }}</p>
           <h2>{{ branchOrigin ? t("system.ai.chat.branch.continue") : welcomeTitle }}</h2>
           <p>{{ t("system.ai.chat.welcome_description") }}</p>
           <div v-if="shortcutVisibleList.length" class="agent-empty-shortcuts">
@@ -54,7 +58,7 @@
           </div>
         </section>
 
-        <ol v-else-if="messages.length" class="agent-message-list" :aria-label="t('system.ai.chat.title.assistant')">
+        <ol v-else-if="messages.length" class="agent-message-list" :aria-label="assistantAppearance.name || t('system.ai.chat.title.assistant')">
           <li
             v-for="item in visibleMessages"
             :key="item.key"
@@ -421,7 +425,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, ref, watch } from "vue";
+import { computed, defineAsyncComponent, nextTick, onMounted, ref, watch } from "vue";
 import type { Component } from "vue";
 import { useElementBounding, useResizeObserver } from "@vueuse/core";
 import {
@@ -443,13 +447,16 @@ import { ElMessage } from "element-plus";
 import type { ButtonInstance } from "element-plus";
 import { getCurrentLocale, t } from "@liujitcn/kratos-admin-core";
 import { copyText } from "@liujitcn/kratos-admin-core/utils";
-import { formatDateTime } from "@liujitcn/kratos-admin-core/format";
+import { defConfigService } from "@liujitcn/kratos-admin-core/api/base/v1/config";
+import { formatDateTime, formatSrc } from "@liujitcn/kratos-admin-core/format";
+import { BaseConfigSite } from "@liujitcn/kratos-admin-core/rpc/base/v1/config";
 import type { AiAction } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_message";
 import { AiMessageStatus, type AiSession } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_session";
 import type { AiProviderModelOption } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_provider";
 import type { AiKnowledgeOption } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_knowledge";
 import type { AiShortcut, AiToolCall } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_tool";
 import { resolveModelDisplayName } from "@liujitcn/kratos-admin-system/components/AiModelSelector/modelDisplay";
+import { resolveAssistantWelcome } from "../../../../components/ai/assistant-appearance";
 import { resolvePersistedMessage } from "../../../../utils/persisted-message";
 import { isAIGeneratedAttachment } from "../attachment";
 import { resolveTimestamp } from "../message";
@@ -601,12 +608,25 @@ function scrollToLatest() {
   if (container) container.scrollTop = container.scrollHeight;
 }
 
-const welcomeTitle = computed(() => {
-  const hour = new Date().getHours();
-  if (hour < 12) return t("system.ai.chat.welcome.morning");
-  if (hour < 18) return t("system.ai.chat.welcome.afternoon");
-  return t("system.ai.chat.welcome.evening");
-});
+const assistantAppearance = ref({ name: "", welcome: "", icon: "" });
+const welcomeTitle = computed(() => resolveAssistantWelcome(assistantAppearance.value.name, assistantAppearance.value.welcome));
+
+/** 每次打开工作台时读取当前的助手展示配置，获取失败时沿用内置外观。 */
+async function loadAssistantAppearance() {
+  try {
+    const { configs } = await defConfigService.GetConfig({ site: BaseConfigSite.BASE_CONFIG_SITE_ADMIN });
+    const values = new Map(configs.map(({ key, value }) => [key, value]));
+    assistantAppearance.value = {
+      name: values.get("aiAssistantName") ?? "",
+      welcome: values.get("aiAssistantWelcomeMessage") ?? "",
+      icon: values.get("aiAssistantIconUrl") ?? ""
+    };
+  } catch {
+    assistantAppearance.value = { name: "", welcome: "", icon: "" };
+  }
+}
+
+onMounted(loadAssistantAppearance);
 
 const SHORTCUT_BATCH_SIZE = 4;
 const shortcutBatchIndex = ref(0);

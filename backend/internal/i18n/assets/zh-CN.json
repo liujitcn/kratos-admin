@@ -1,4 +1,49 @@
 {
+  "legacy.error.4aea25bc6715f104": {
+    "other": "AI 助手图标宽高均不能超过 2048 像素"
+  },
+  "legacy.error.f559cdcbb1b36716": {
+    "other": "仅平台管理员可管理 AI 助手配置"
+  },
+  "legacy.error.16176028178bb9ca": {
+    "other": "请通过 AI 助手配置或系统配置页面操作"
+  },
+  "legacy.error.4d54cc4a77b5f164": {
+    "other": "请上传有效的 AI 助手图标"
+  },
+  "legacy.error.c8bbb72125c720a8": {
+    "other": "查询 AI 助手图标失败"
+  },
+  "legacy.error.d22ec7c93fc1f015": {
+    "other": "AI 助手图标不能超过 2 MB"
+  },
+  "legacy.error.f5ce8d2cd4ff55db": {
+    "other": "读取 AI 助手图标失败"
+  },
+  "legacy.error.2147fe08a8b146f0": {
+    "other": "AI 助手配置由系统初始化，请编辑已有配置"
+  },
+  "legacy.error.c952e71e9832fdb4": {
+    "other": "AI 助手图标格式不正确"
+  },
+  "legacy.error.7557be278ae4adcf": {
+    "other": "AI 助手图标仅支持静态图片"
+  },
+  "legacy.error.6ebe90f9cba49ca8": {
+    "other": "AI 助手图标仅支持静态 PNG、JPG 或 WebP"
+  },
+  "system.admin.runtime.ai_assistant.name.invalid": {
+    "other": "AI 助手名称不能超过 32 字，也不能只包含空白"
+  },
+  "system.admin.runtime.ai_assistant.welcome.max_length": {
+    "other": "AI 首页欢迎语不能超过 100 字"
+  },
+  "system.admin.runtime.ai_assistant.instructions.max_length": {
+    "other": "AI 助手行为指令不能超过 4000 字"
+  },
+  "system.admin.runtime.ai_assistant.icon.invalid": {
+    "other": "请上传有效的 AI 助手图标"
+  },
   "ai.plugin.aipluginform.code": {
     "other": "稳定编码不合法"
   },

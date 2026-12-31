@@ -185,6 +185,10 @@ type ToolConfig struct {
 // 业务层在进入 Runtime 前完成鉴权、会话归属、附件读取、历史消息查询等工作；
 // Runtime 只负责将这些输入组装成 Eino 消息和当前轮用户消息。
 type RuntimeInput struct {
+	// AssistantName 是管理端给当前会话配置的助手自称。
+	AssistantName string
+	// AssistantInstructions 是管理端配置的职责和回答要求，不参与工具鉴权。
+	AssistantInstructions string
 	// ContextSummary 是业务层读取的候选内部摘要，必须由运行时验证来源。
 	ContextSummary *ContextSummary
 	// SaveContextSummary 在摘要成功后保存缓存，不得改变原消息。
