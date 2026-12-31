@@ -9049,6 +9049,22 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/base.v1.CurrentPasswordPolicy'
+    /api/v1/base/agreement/confirmation:
+        post:
+            tags:
+                - ConfigService
+            description: 確認指定終端目前的協議。
+            operationId: ConfigService_ConfirmAgreement
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/base.v1.ConfirmAgreementRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content: {}
     /api/v1/base/ai/automation:
         get:
             tags:
@@ -12603,6 +12619,22 @@ components:
                     type: string
                     description: 配置value
             description: 系統配置項
+        base.v1.ConfirmAgreementRequest:
+            type: object
+            properties:
+                site:
+                    enum:
+                        - BASE_CONFIG_SITE_UNSPECIFIED
+                        - BASE_CONFIG_SITE_SYSTEM
+                        - BASE_CONFIG_SITE_ADMIN
+                        - BASE_CONFIG_SITE_APP
+                    type: string
+                    description: 終端類型：2 管理端，3 行動端
+                    format: enum
+                agreement_version:
+                    type: string
+                    description: 已確認的協議版本
+            description: 終端協議確認請求。
         base.v1.ConfirmMfaEnrollmentRequest:
             type: object
             properties:
@@ -12905,6 +12937,12 @@ components:
                 existing_account_only:
                     type: boolean
                     description: 僅恢復已繫結賬號的會話，不自動註冊
+                recovery_refresh_token:
+                    type: string
+                    description: 待還原工作階段的重新整理權杖
+                agreement_version:
+                    type: string
+                    description: 本次恢復使用的移動端協議版本
             description: 三方登入會話建立請求
         base.v1.CreateOauthSessionResponse:
             type: object

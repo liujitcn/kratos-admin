@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/runtimeconfig"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/sessionregistry"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/useridentity"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/username"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/securityconfig"
@@ -914,7 +915,7 @@ func (c *BaseUserCase) revokeUserToken(userID int64) error {
 	if c.userToken == nil {
 		return nil
 	}
-	if err := c.userToken.RemoveToken(userID); err != nil {
+	if err := sessionregistry.RemoveAll(c.Cache, c.userToken, userID); err != nil {
 		return errorsx.Internal("撤销用户登录令牌失败").WithCause(err)
 	}
 	return nil

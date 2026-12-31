@@ -5,7 +5,8 @@ import {
 } from '../rpc/base/v1/file'
 import { formatSrc } from './index'
 import { getLocaleRequestHeaders, t } from '../locales'
-import { getRequestAccessToken, sourceClient } from './http'
+import { AuthPromptError, getRequestAccessToken, sourceClient } from './http'
+import { getSessionVersion, getWechatAgreementRevision, retryAfterWechatAgreement } from './auth'
 
 // 文件上传-兼容小程序端、H5端、App端
 export const uploadFile = async (
@@ -13,19 +14,13 @@ export const uploadFile = async (
   filePath: string,
   accessMode = BaseFileAccessMode.BASE_FILE_ACCESS_MODE_AUTHORIZED,
 ): Promise<FileInfo> => {
-  const token = await getRequestAccessToken()
-  const res = await uni.uploadFile({
+  const res = await uploadWithAgreement({
     url: '/v1/base/file',
     name: 'file',
     filePath: filePath,
     formData: {
       fileType: fileType,
       accessMode: String(accessMode),
-    },
-    header: {
-      ...getLocaleRequestHeaders(),
-      'source-client': sourceClient,
-      ...(token ? { Authorization: token } : {}),
     },
   })
   if (res.statusCode === 200) {
@@ -53,8 +48,7 @@ export const multiUploadFile = async (
   files: any,
   accessMode = BaseFileAccessMode.BASE_FILE_ACCESS_MODE_AUTHORIZED,
 ): Promise<FileInfo[]> => {
-  const token = await getRequestAccessToken()
-  const res = await uni.uploadFile({
+  const res = await uploadWithAgreement({
     url: '/v1/base/file/multi',
     name: 'file',
     filePath: '',
@@ -62,11 +56,6 @@ export const multiUploadFile = async (
     formData: {
       fileType: fileType,
       accessMode: String(accessMode),
-    },
-    header: {
-      ...getLocaleRequestHeaders(),
-      'source-client': sourceClient,
-      ...(token ? { Authorization: token } : {}),
     },
   })
   if (res.statusCode === 200) {
@@ -76,6 +65,30 @@ export const multiUploadFile = async (
     await uni.showToast({ icon: 'error', title: t('core.file.upload_failed') })
     return []
   }
+}
+
+/** 上传被协议校验拦截时，在同一会话内确认后重试一次。 */
+async function uploadWithAgreement(options: Parameters<typeof uni.uploadFile>[0]) {
+  const send = (token: string) =>
+    uni.uploadFile({
+      ...options,
+      header: { ...getLocaleRequestHeaders(), 'source-client': sourceClient, Authorization: token },
+    })
+  const token = await getRequestAccessToken()
+  const session = getSessionVersion()
+  const revision = getWechatAgreementRevision()
+  const response = await send(token)
+  const retry = await retryAfterWechatAgreement(
+    response.statusCode,
+    response.data,
+    session,
+    revision,
+  )
+  if (retry === false) throw new AuthPromptError()
+  if (!retry) return response
+  const nextToken = await getRequestAccessToken()
+  if (session !== getSessionVersion()) throw new AuthPromptError()
+  return send(nextToken)
 }
 
 /** 从文件路径解析文件名与扩展名，兼容 Windows/Unix 分隔符与隐藏文件。 */

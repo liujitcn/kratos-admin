@@ -20,6 +20,7 @@ export class AuthServiceImpl implements AuthService {
       method: 'GET',
       authMode: 'required',
       showError: !quiet,
+      skipWechatPreparation: quiet,
       data: request,
     })
   }

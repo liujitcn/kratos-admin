@@ -2,8 +2,11 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 
+	_string "github.com/liujitcn/go-utils/string"
 	"github.com/liujitcn/gorm-kit/repository"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/sessionregistry"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
 	coredata "github.com/liujitcn/kratos-core/data"
@@ -119,7 +122,18 @@ func (s *PermissionStoreAdapter) ListMenusByIDs(ctx context.Context, ids []int64
 		if item == nil {
 			continue
 		}
-		result = append(result, coredata.MenuRecord{ID: item.ID, API: item.API})
+		api := item.API
+		operations := _string.ConvertJsonStringToStringArray(api)
+		withAgreement := sessionregistry.WithAgreementOperations(operations)
+		if len(withAgreement) != len(operations) {
+			var payload []byte
+			payload, err = json.Marshal(withAgreement)
+			if err != nil {
+				return nil, err
+			}
+			api = string(payload)
+		}
+		result = append(result, coredata.MenuRecord{ID: item.ID, API: api})
 	}
 	return result, nil
 }

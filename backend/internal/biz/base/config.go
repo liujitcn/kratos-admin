@@ -14,12 +14,14 @@ import (
 	"github.com/liujitcn/kratos-core/errorsx"
 	"github.com/liujitcn/kratos-kit/auth/authn/engine"
 	authdata "github.com/liujitcn/kratos-kit/auth/data"
+	"github.com/liujitcn/kratos-kit/cache"
 	"github.com/liujitcn/kratos-kit/database/gorm"
 
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
 	adminv1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/system/admin/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/ai"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/runtimeconfig"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/sessionregistry"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/username"
 	_const "github.com/liujitcn/kratos-admin/backend/internal/const"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
@@ -94,19 +96,27 @@ func (c *ConfigCase) GetConfig(ctx context.Context, req *basev1.GetConfigRequest
 	if err != nil {
 		return nil, err
 	}
-	site := int32(req.GetSite())
-	var cached string
-	cached, err = c.Cache.Get(_const.BaseConfigCacheKey(site))
+	var configs []*basev1.ConfigItem
+	configs, err = c.loadRuntimeConfig(ctx, int32(req.GetSite()))
+	if err != nil {
+		return nil, err
+	}
+	var localized []*basev1.ConfigItem
+	localized, err = c.localizeRuntimeConfigValues(ctx, c.appendRuntimeConfig(configs, translatorEnabled))
+	if err != nil {
+		return nil, err
+	}
+	return &basev1.GetConfigResponse{Configs: localized}, nil
+}
+
+// loadRuntimeConfig 读取站点原文快照，缓存未命中时回查当前启用配置。
+func (c *ConfigCase) loadRuntimeConfig(ctx context.Context, site int32) ([]*basev1.ConfigItem, error) {
+	cached, err := c.Cache.Get(_const.BaseConfigCacheKey(site))
 	if err == nil {
-		configs := make([]*basev1.ConfigItem, 0)
+		var configs []*basev1.ConfigItem
 		err = json.Unmarshal([]byte(cached), &configs)
 		if err == nil && runtimeConfigIDsPresent(configs) {
-			var localized []*basev1.ConfigItem
-			localized, err = c.localizeRuntimeConfigValues(ctx, c.appendRuntimeConfig(configs, translatorEnabled))
-			if err != nil {
-				return nil, err
-			}
-			return &basev1.GetConfigResponse{Configs: localized}, nil
+			return configs, nil
 		}
 	}
 
@@ -130,25 +140,83 @@ func (c *ConfigCase) GetConfig(ctx context.Context, req *basev1.GetConfigRequest
 			Value: item.Value,
 		})
 	}
-	var localized []*basev1.ConfigItem
-	localized, err = c.localizeRuntimeConfigValues(ctx, c.appendRuntimeConfig(configs, translatorEnabled))
-	if err != nil {
-		return nil, err
-	}
-	response := &basev1.GetConfigResponse{
-		Configs: localized,
-	}
 	var payload []byte
 	payload, err = json.Marshal(configs)
 	if err != nil {
 		log.Error(fmt.Sprintf("MarshalBaseConfigCache %v", err))
-		return response, nil
+		return configs, nil
 	}
 	err = c.Cache.Set(_const.BaseConfigCacheKey(site), string(payload), _const.BASE_CONFIG_CACHE_EXPIRE)
 	if err != nil {
 		log.Error(fmt.Sprintf("SetBaseConfigCache %v", err))
 	}
-	return response, nil
+	return configs, nil
+}
+
+// ConfirmAgreement 核对已验证的会话用途和协议版本后，保存对应终端的确认记录。
+func (c *ConfigCase) ConfirmAgreement(ctx context.Context, req *basev1.ConfirmAgreementRequest) error {
+	version := req.GetAgreementVersion()
+	var err error
+	switch req.GetSite() {
+	case basev1.BaseConfigSite_BASE_CONFIG_SITE_ADMIN:
+		sessionID := sessionregistry.AdminSessionID(ctx)
+		if sessionID == "" {
+			return errorsx.PermissionDenied("仅管理端会话可以确认管理端协议")
+		}
+		if version == "" || sessionregistry.ValidatedAdminAgreement(ctx) != version {
+			return sessionregistry.AdminAgreementRequired()
+		}
+		err = sessionregistry.SaveAdminAgreement(c.Cache, sessionID, version)
+	case basev1.BaseConfigSite_BASE_CONFIG_SITE_APP:
+		sessionID := sessionregistry.WechatSessionID(ctx)
+		if sessionID == "" {
+			return errorsx.PermissionDenied("仅微信小程序会话可以确认移动端协议")
+		}
+		if version == "" || sessionregistry.ValidatedAgreement(ctx, true) != version {
+			return errorsx.InvalidArgument("协议内容已更新，请刷新并重新确认")
+		}
+		err = sessionregistry.ConfirmWechatAgreement(c.Cache, sessionID, version)
+	default:
+		return errorsx.InvalidArgument("终端类型必须为管理端或移动端")
+	}
+	if err != nil {
+		return errorsx.Internal("保存协议确认失败").WithCause(err)
+	}
+	return nil
+}
+
+// CheckAdminAgreement 校验管理端会话已确认当前协议。
+func (c *ConfigCase) CheckAdminAgreement(ctx context.Context, sessionID string) error {
+	return c.checkAgreement(ctx, sessionID, _const.BASE_CONFIG_SITE_ADMIN, sessionregistry.AdminAgreementVersion)
+}
+
+// CheckWechatAgreement 校验微信会话已确认当前移动端协议。
+func (c *ConfigCase) CheckWechatAgreement(ctx context.Context, sessionID string) error {
+	return c.checkAgreement(ctx, sessionID, _const.BASE_CONFIG_SITE_APP, sessionregistry.WechatAgreementVersion)
+}
+
+// checkAgreement 核对站点有效正文的版本与当前会话的确认记录。
+func (c *ConfigCase) checkAgreement(ctx context.Context, sessionID string, site int32, readAccepted func(cache.Cache, string) (string, error)) error {
+	configs, err := c.loadRuntimeConfig(ctx, site)
+	if err != nil {
+		return errorsx.Internal("读取协议版本失败").WithCause(err)
+	}
+	current := agreementVersion(configs)
+	if current == "" {
+		return errorsx.Conflict("协议正文尚未配置").WithMetadata(map[string]string{sessionregistry.AgreementConfigurationMissing: "true"})
+	}
+	var accepted string
+	accepted, err = readAccepted(c.Cache, sessionID)
+	if err != nil {
+		return errorsx.Internal("读取协议确认失败").WithCause(err)
+	}
+	if accepted != current {
+		if site == _const.BASE_CONFIG_SITE_ADMIN {
+			return sessionregistry.AdminAgreementRequired()
+		}
+		return errorsx.Conflict("协议内容已更新，请刷新并重新确认").WithMetadata(map[string]string{"agreement_confirmation_required": "true"})
+	}
+	return nil
 }
 
 // translatorEnabled 判断是否存在可用翻译器：优先翻译模型，未配置时回退配置文件翻译器。
@@ -326,7 +394,6 @@ func runtimeConfigIDsPresent(configs []*basev1.ConfigItem) bool {
 // appendRuntimeConfig 仅从宿主上下文附加版本，并以原始协议计算摘要，防止缓存或翻译改写同意依据。
 func (c *ConfigCase) appendRuntimeConfig(configs []*basev1.ConfigItem, enabled bool) []*basev1.ConfigItem {
 	result := make([]*basev1.ConfigItem, 0, len(configs)+3)
-	var privacy, service string
 	seen := make(map[string]bool)
 	for _, item := range configs {
 		if item.GetKey() == _const.I18N_DRAFT_CONFIG_KEY || item.GetKey() == "version" || item.GetKey() == "agreementVersion" || seen[item.GetKey()] {
@@ -334,21 +401,36 @@ func (c *ConfigCase) appendRuntimeConfig(configs []*basev1.ConfigItem, enabled b
 		}
 		seen[item.GetKey()] = true
 		result = append(result, item)
-		if item.GetKey() == "privacyProtocol" {
-			privacy = item.GetValue()
-		}
-		if item.GetKey() == "serviceProtocol" {
-			service = item.GetValue()
-		}
 	}
 	var version string
 	if c.Context != nil {
 		version = c.GetAppInfo().GetVersion()
 	}
-	digest := sha256.Sum256([]byte(privacy + "\x00" + service))
 	return append(result,
 		&basev1.ConfigItem{Key: _const.I18N_DRAFT_CONFIG_KEY, Value: strconv.FormatBool(enabled)},
 		&basev1.ConfigItem{Key: "version", Value: version},
-		&basev1.ConfigItem{Key: "agreementVersion", Value: hex.EncodeToString(digest[:])},
+		&basev1.ConfigItem{Key: "agreementVersion", Value: agreementVersion(result)},
 	)
+}
+
+// agreementVersion 用两份有效原文计算站点协议摘要，正文缺失时没有可确认版本。
+func agreementVersion(configs []*basev1.ConfigItem) string {
+	var privacy, service *basev1.ConfigItem
+	for _, item := range configs {
+		switch item.GetKey() {
+		case _const.BASE_CONFIG_KEY_PRIVACY_PROTOCOL:
+			if privacy == nil {
+				privacy = item
+			}
+		case _const.BASE_CONFIG_KEY_SERVICE_PROTOCOL:
+			if service == nil {
+				service = item
+			}
+		}
+	}
+	if strings.TrimSpace(privacy.GetValue()) == "" || strings.TrimSpace(service.GetValue()) == "" {
+		return ""
+	}
+	digest := sha256.Sum256([]byte(privacy.GetValue() + "\x00" + service.GetValue()))
+	return hex.EncodeToString(digest[:])
 }

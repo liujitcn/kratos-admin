@@ -5,7 +5,7 @@ import type { BaseMenu, ListBaseMenuResponse } from './rpc/system/app/v1/base_me
 import { resolveStaticView } from './module'
 import { matchLogicalPath, parseLogicalQuery } from './navigation-pattern.mjs'
 import { buildMenuTree, resolveRootMenuId } from './navigation-tree.mjs'
-import { getSessionVersion, hasValidToken } from './utils/auth'
+import { getSessionVersion, hasValidToken, prepareWechatRequest } from './utils/auth'
 import { redirectToLogin } from './utils/navigation'
 import { getCurrentLocale, t } from './locales'
 import { useSettingStore } from './stores'
@@ -303,6 +303,22 @@ export function navigateAppRoute(rawRoute: string, options: { replace?: boolean 
     return
   }
   // 守卫拦截用替换式跳转：登录页顶掉当前页，返回时不再弹回被拦截的页面形成循环。
+  const preparing = resolved.menu.access === 'AUTHENTICATED' ? prepareWechatRequest(true) : undefined
+  if (preparing) {
+    void preparing.then((allowed) => {
+      if (allowed) navigateResolvedAppRoute(rawRoute, resolved, options)
+    }).catch(() => undefined)
+    return
+  }
+  navigateResolvedAppRoute(rawRoute, resolved, options)
+}
+
+/** 在认证检查通过后进入目标页面，无需再次触发检查。 */
+function navigateResolvedAppRoute(
+  rawRoute: string,
+  resolved: ResolvedAppRoute,
+  options: { replace?: boolean },
+): void {
   if (resolved.menu.access === 'AUTHENTICATED' && !hasValidToken()) {
     redirectToLogin(`/pages/bootstrap/index?route=${encodeURIComponent(rawRoute)}`)
     return

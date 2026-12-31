@@ -212,8 +212,11 @@ func (c *BaseConfigCase) GetConfigValue(ctx context.Context, site int32, key str
 	return c.secretFields.DecryptConfigValue(list[0].Value)
 }
 
-// SetConfigValue 更新服务端消费的系统配置值并刷新对应站点缓存。
+// SetConfigValue 更新服务端消费的系统配置值并保护必需的协议正文。
 func (c *BaseConfigCase) SetConfigValue(ctx context.Context, site int32, key, value string) error {
+	if isRequiredProtocol(site, key) && strings.TrimSpace(value) == "" {
+		return requiredProtocolError()
+	}
 	var err error
 	if runtimeconfig.IsSupportedKey(key) {
 		value, err = runtimeconfig.CanonicalJSON(key, value)
@@ -240,12 +243,15 @@ func (c *BaseConfigCase) SetConfigValue(ctx context.Context, site int32, key, va
 	return c.refreshAfterWrite(ctx, site)
 }
 
-// CreateBaseConfig 创建配置并校验表单类型的结构和值域。
+// CreateBaseConfig 创建配置并校验协议和表单配置的值域。
 func (c *BaseConfigCase) CreateBaseConfig(ctx context.Context, req *adminv1.BaseConfigForm) error {
 	entity := c.formMapper.ToEntity(req)
 	entity.Value = req.GetValue().GetText()
 	if entity.Value == "" {
 		return errorsx.InvalidArgument("配置值不能为空")
+	}
+	if err := validateRequiredProtocol(entity, nil); err != nil {
+		return err
 	}
 	if err := validateFormConfig(entity, nil); err != nil {
 		return err
@@ -270,7 +276,7 @@ func (c *BaseConfigCase) CreateBaseConfig(ctx context.Context, req *adminv1.Base
 	return c.refreshAfterWrite(ctx, entity.Site)
 }
 
-// UpdateBaseConfig 更新配置，合并表单敏感值并刷新运行缓存。
+// UpdateBaseConfig 更新配置，保护协议配置身份并刷新运行缓存。
 func (c *BaseConfigCase) UpdateBaseConfig(ctx context.Context, req *adminv1.BaseConfigForm) error {
 	oldConfig, err := c.FindByID(ctx, req.GetId())
 	if err != nil {
@@ -283,6 +289,9 @@ func (c *BaseConfigCase) UpdateBaseConfig(ctx context.Context, req *adminv1.Base
 	entity.Value = req.GetValue().GetText()
 	if entity.Value == "" && entity.Type != int32(adminv1.BaseConfigType_BASE_CONFIG_TYPE_FILE) {
 		entity.Value = oldConfig.Value
+	}
+	if err = validateRequiredProtocol(entity, oldConfig); err != nil {
+		return err
 	}
 	// 表单配置内嵌的 SecretCrypto 密文先解密为明文，再进入校验与合并。
 	entity.Value, err = c.secretFields.DecryptConfigEmbeddedCrypto(entity.Key, entity.Value)
@@ -315,7 +324,7 @@ func (c *BaseConfigCase) UpdateBaseConfig(ctx context.Context, req *adminv1.Base
 	return nil
 }
 
-// DeleteBaseConfig 删除配置
+// DeleteBaseConfig 删除允许移除的配置。
 func (c *BaseConfigCase) DeleteBaseConfig(ctx context.Context, id string) error {
 	ids := _string.ConvertStringToInt64Array(id)
 	list, err := c.ListByIDs(ctx, ids)
@@ -324,6 +333,9 @@ func (c *BaseConfigCase) DeleteBaseConfig(ctx context.Context, id string) error 
 	}
 
 	for _, item := range list {
+		if isRequiredProtocol(item.Site, item.Key) {
+			return requiredProtocolError()
+		}
 		if item.Type == int32(adminv1.BaseConfigType_BASE_CONFIG_TYPE_FORM) {
 			return errorsx.WithMessageKey(errorsx.InvalidArgument("表单配置不允许删除或停用"), "system.admin.base.config.form.protected", nil)
 		}
@@ -350,11 +362,15 @@ func (c *BaseConfigCase) DeleteBaseConfig(ctx context.Context, id string) error 
 	return c.refreshAfterWrite(ctx, siteList...)
 }
 
-// SetBaseConfigStatus 设置配置状态
+// SetBaseConfigStatus 设置配置状态，必需的协议配置只能保持启用。
 func (c *BaseConfigCase) SetBaseConfigStatus(ctx context.Context, req *adminv1.SetBaseConfigStatusRequest) error {
 	baseConfig, err := c.FindByID(ctx, req.GetId())
 	if err != nil {
 		return err
+	}
+	if isRequiredProtocol(baseConfig.Site, baseConfig.Key) &&
+		(req.GetStatus() != coreconst.STATUS_STATUS_ENABLE || strings.TrimSpace(baseConfig.Value) == "" || !isTranslatableConfigType(baseConfig.Type)) {
+		return requiredProtocolError()
 	}
 	if baseConfig.Type == int32(adminv1.BaseConfigType_BASE_CONFIG_TYPE_FORM) && req.GetStatus() != coreconst.STATUS_STATUS_ENABLE {
 		return errorsx.WithMessageKey(errorsx.InvalidArgument("表单配置不允许删除或停用"), "system.admin.base.config.form.protected", nil)
@@ -526,6 +542,30 @@ func wrapRuntimeConfigValidationError(err error) error {
 // isTranslatableConfigType 判断配置值是否支持机器翻译和动态译文。
 func isTranslatableConfigType(configType int32) bool {
 	return configType == int32(adminv1.BaseConfigType_BASE_CONFIG_TYPE_TEXT) || configType == int32(adminv1.BaseConfigType_BASE_CONFIG_TYPE_RICH_TEXT)
+}
+
+// isRequiredProtocol 判断配置是否为用户必须阅读的协议正文。
+func isRequiredProtocol(site int32, key string) bool {
+	return (site == _const.BASE_CONFIG_SITE_ADMIN || site == _const.BASE_CONFIG_SITE_APP) &&
+		(key == _const.BASE_CONFIG_KEY_PRIVACY_PROTOCOL || key == _const.BASE_CONFIG_KEY_SERVICE_PROTOCOL)
+}
+
+// validateRequiredProtocol 允许发布正文，禁止改名、迁移、停用或将正文变为不可读。
+func validateRequiredProtocol(entity, previous *models.BaseConfig) error {
+	if previous != nil && isRequiredProtocol(previous.Site, previous.Key) &&
+		(entity.Site != previous.Site || entity.Key != previous.Key) {
+		return requiredProtocolError()
+	}
+	if isRequiredProtocol(entity.Site, entity.Key) &&
+		(entity.Status != coreconst.STATUS_STATUS_ENABLE || !isTranslatableConfigType(entity.Type) || strings.TrimSpace(entity.Value) == "") {
+		return requiredProtocolError()
+	}
+	return nil
+}
+
+// requiredProtocolError 返回破坏协议配置可用性时的业务错误。
+func requiredProtocolError() error {
+	return errorsx.InvalidArgument("协议配置必须启用并保留可阅读的正文，不能删除或修改位置和编码")
 }
 
 // validateFormConfig 校验表单配置归属、不可变标识和 JSON，并保留未修改的敏感值。

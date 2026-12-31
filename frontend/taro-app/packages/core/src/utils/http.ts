@@ -4,7 +4,11 @@ import {
   getRefreshToken,
   getSessionVersion,
   getToken,
+  getWechatAgreementRevision,
   hasValidToken,
+  rememberWechatRecovery,
+  prepareWechatRequest,
+  retryAfterWechatAgreement,
   setRefreshToken,
   setToken,
   setTokenExpiresIn,
@@ -56,7 +60,7 @@ export const AUTH_SILENT_LOGOUT_EVENT = 'auth:silent-logout'
 /** 接口认证模式。 */
 export type AuthMode = 'none' | 'optional' | 'required'
 /** Taro 请求参数扩展。 */
-export type HttpRequestOptions = Taro.request.Option & { authMode?: AuthMode; showError?: boolean }
+export type HttpRequestOptions = Taro.request.Option & { authMode?: AuthMode; showError?: boolean; skipWechatPreparation?: boolean }
 
 /** 请求层处理过的认证缺失或失效错误，页面无需重复提示。 */
 export class AuthPromptError extends Error {
@@ -126,10 +130,15 @@ async function sendRequest<T>(
   options: HttpRequestOptions,
   retriedAsAnonymous: boolean,
   authRetried: boolean,
+  agreementRetried = false,
 ): Promise<T> {
   const requestUrl = String(options.url)
   const authMode = resolveAuthMode(options, requestUrl)
   const showError = options.showError !== false
+  if (!authRetried && !agreementRetried && !retriedAsAnonymous && authMode === 'required' &&
+      !options.skipWechatPreparation && (await prepareWechatRequest(showError)) === false) {
+    throw new AuthPromptError()
+  }
   const session = getSessionVersion()
   const accessToken = authRetried
     ? getToken()
@@ -138,20 +147,26 @@ async function sendRequest<T>(
     throw new Error(t('common.message.request_error'))
   }
 
+  const agreementRevision = getWechatAgreementRevision()
   try {
     const response = await Taro.request({
       ...options,
       url: resolveRequestUrl(requestUrl),
       timeout: options.timeout || 10000,
       header: {
+        ...getLoginAgreementHeaders(),
         ...options.header,
         'source-client': sourceClient,
         ...getLocaleRequestHeaders(),
-        ...getLoginAgreementHeaders(),
         ...(accessToken ? { Authorization: accessToken } : {}),
       },
     })
     const responseData = response.data as ErrorData | null | undefined
+    if (accessToken && !agreementRetried && !options.skipWechatPreparation && showError) {
+      const retry = await retryAfterWechatAgreement(response.statusCode, responseData, session, agreementRevision)
+      if (retry) return sendRequest<T>(options, false, authRetried, true)
+      if (retry === false) throw new AuthPromptError()
+    }
     const ok = response.statusCode >= 200 && response.statusCode < 300
     const unauthorized = response.statusCode === 401 || (ok && isUnauthenticatedResponse(responseData))
     if (unauthorized && accessToken) {
@@ -160,12 +175,18 @@ async function sendRequest<T>(
         try {
           if (accessToken === getToken() || !hasValidToken()) await handleTokenRefresh()
           if (session === getSessionVersion() && hasValidToken()) {
-            return sendRequest<T>(options, false, true)
+            return sendRequest<T>(options, false, true, agreementRetried)
           }
         } catch (error) {
           // 网络失败时保留可续期会话，公共接口可以暂时匿名读取。
           if (!isRefreshTokenUnauthorized(error) && authMode === 'required') throw response
         }
+      }
+      if (!authRetried && authMode === 'required' && !getRefreshToken() && !getToken() &&
+          !options.skipWechatPreparation) {
+        const prepared = await prepareWechatRequest(showError)
+        if (prepared && hasValidToken()) return sendRequest<T>(options, false, true, agreementRetried)
+        if (prepared === false) throw new AuthPromptError()
       }
       if (getToken() && session !== getSessionVersion()) throw response
       if (!getRefreshToken()) {
@@ -189,7 +210,7 @@ async function sendRequest<T>(
     if (
       typeof error === 'object' &&
       error &&
-      ('statusCode' in error || String((error as { errMsg?: string }).errMsg).includes('abort'))
+      ('statusCode' in error || error instanceof AuthPromptError || String((error as { errMsg?: string }).errMsg).includes('abort'))
     ) {
       throw error
     }
@@ -200,6 +221,9 @@ async function sendRequest<T>(
 
 /** 获取请求可用访问令牌，供流式请求复用。 */
 export async function getRequestAccessToken(authMode: AuthMode = 'required'): Promise<string> {
+  if (authMode === 'required' && (await prepareWechatRequest(true)) === false) {
+    throw new AuthPromptError()
+  }
   return getAccessTokenByMode(authMode)
 }
 
@@ -234,6 +258,7 @@ function handleTokenRefresh(): Promise<void> {
   const promise = refreshAccessTokenWithCrossTabLock(session)
     .catch((error) => {
       if (session === getSessionVersion() && token === getRefreshToken() && isRefreshTokenUnauthorized(error)) {
+        if (process.env.TARO_ENV === 'weapp') rememberWechatRecovery(token)
         silentClearAuthData()
       }
       throw error

@@ -23,7 +23,7 @@ var (
 	_ redact.Redactor
 	_ codes.Code
 	_ status.Status
-	_ basev1.GetConfigRequest
+	_ basev1.ConfirmAgreementRequest
 	_ commonv1.Status
 	_ validate.Rule
 	_ emptypb.Empty

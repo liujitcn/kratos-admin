@@ -8,6 +8,7 @@ import (
 	"github.com/go-kratos/kratos/v3/middleware"
 	"github.com/go-kratos/kratos/v3/transport"
 	"github.com/liujitcn/gorm-kit/repository"
+	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/loginpolicy"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/password"
 	_const "github.com/liujitcn/kratos-admin/backend/internal/const"
@@ -87,7 +88,7 @@ func passwordChangeOperation(operation string) bool {
 		"/base.v1.AccountService/GetCurrentPasswordPolicy",
 		"/base.v1.AccountService/UpdateUserPassword":
 		return true
-	case "/base.v1.LoginService/Logout":
+	case basev1.OperationLoginServiceLogout, basev1.OperationConfigServiceConfirmAgreement:
 		return true
 	default:
 		return false

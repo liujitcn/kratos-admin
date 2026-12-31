@@ -8,7 +8,8 @@ import {
 } from '../../../navigation'
 import type { BootstrapViewKey } from '../../../module'
 import { useI18n } from '../../../locales'
-import { useSettingStore, useUserStore } from '../../../stores'
+import { useSettingStore } from '../../../stores'
+import { resumeWechatSession } from '../../../utils/wechat-session'
 
 /** 启动与错误状态页。 */
 export default function StatusPage() {
@@ -25,12 +26,7 @@ export default function StatusPage() {
     void settings.loadData()
       .catch(() => undefined)
       .then(() => {
-        if (process.env.TARO_ENV === 'weapp') {
-          void useUserStore
-            .getState()
-            .restoreWechatSession(settings.getData('agreementVersion'))
-            .catch(() => undefined)
-        }
+        if (process.env.TARO_ENV === 'weapp') resumeWechatSession()
         return initializeAppNavigation()
       })
       .then(() => {

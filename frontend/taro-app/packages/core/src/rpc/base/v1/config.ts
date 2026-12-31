@@ -5,6 +5,7 @@
 // source: base/v1/config.proto
 
 /* eslint-disable */
+import type { Empty } from "../../google/protobuf/empty";
 
 /** 系统配置位置。 */
 export enum BaseConfigSite {
@@ -16,6 +17,14 @@ export enum BaseConfigSite {
   BASE_CONFIG_SITE_ADMIN = 2,
   /** BASE_CONFIG_SITE_APP - 移动端。 */
   BASE_CONFIG_SITE_APP = 3,
+}
+
+/** 终端协议确认请求。 */
+export interface ConfirmAgreementRequest {
+  /** 终端类型：2 管理端，3 移动端 */
+  site: BaseConfigSite;
+  /** 已确认的协议版本 */
+  agreement_version: string;
 }
 
 /** 获取系统配置条件 */
@@ -70,4 +79,6 @@ export interface ConfigService {
   GetConfig(request: GetConfigRequest): Promise<GetConfigResponse>;
   /** 获取当前租户的自定义国际化覆盖项 */
   GetI18nCustom(request: GetI18nCustomRequest): Promise<GetI18nCustomResponse>;
+  /** 确认指定终端的当前协议。 */
+  ConfirmAgreement(request: ConfirmAgreementRequest): Promise<Empty>;
 }

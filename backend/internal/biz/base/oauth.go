@@ -33,6 +33,7 @@ import (
 	"github.com/liujitcn/go-utils/crypto"
 	"github.com/liujitcn/go-utils/id"
 	"github.com/liujitcn/gorm-kit/repository"
+	"github.com/liujitcn/kratos-kit/locker"
 	"github.com/liujitcn/kratos-kit/oauth"
 	"github.com/liujitcn/kratos-kit/oauth/provider"
 	"google.golang.org/protobuf/types/known/structpb"
@@ -294,6 +295,9 @@ func (c *OauthCase) CreateOauthSession(ctx context.Context, req *basev1.CreateOa
 	if req.GetProvider() != string(oauth.WechatMini) {
 		return nil, errorsx.InvalidArgument("登录方式不支持")
 	}
+	if !req.GetExistingAccountOnly() && req.GetRecoveryRefreshToken() != "" {
+		return nil, errorsx.InvalidArgument("恢复凭据只能用于微信会话恢复")
+	}
 	var err error
 	autoRegister := false
 	if !req.GetExistingAccountOnly() {
@@ -320,11 +324,14 @@ func (c *OauthCase) CreateOauthSession(ctx context.Context, req *basev1.CreateOa
 	if err != nil {
 		return nil, err
 	}
+	if req.GetExistingAccountOnly() && (req.GetRecoveryRefreshToken() == "" || sessionregistry.ValidatedAgreement(ctx, false) == "") {
+		return nil, errorsx.Unauthenticated("微信会话不能自动恢复")
+	}
 	if err = c.loginCase.ValidateExternalLogin(ctx, user); err != nil {
 		return nil, err
 	}
 	var loginRes *basev1.LoginResponse
-	loginRes, err = c.loginCase.IssueWechatMiniLogin(ctx, user)
+	loginRes, err = c.loginCase.IssueWechatMiniLogin(ctx, user, req.GetRecoveryRefreshToken())
 	if err != nil {
 		return nil, err
 	}
@@ -373,7 +380,7 @@ func (c *OauthCase) BindOauthSession(ctx context.Context, req *basev1.BindOauthS
 				return err
 			}
 		}
-		loginRes, err = c.loginCase.IssueWechatMiniLogin(txCtx, user)
+		loginRes, err = c.loginCase.IssueWechatMiniLogin(txCtx, user, "")
 		return err
 	})
 	if err != nil {
@@ -545,6 +552,12 @@ func (c *OauthCase) ExchangeOauthTicket(ctx context.Context, req *basev1.Exchang
 		return nil, errorsx.Unauthenticated("三方登录票据无效").WithCause(err)
 	}
 	if payload.Identity != nil {
+		if version := sessionregistry.ValidatedAdminAgreement(ctx); version != "" && payload.AccessToken != "" {
+			err = c.loginCase.saveOauthAdminAgreement(payload.Identity.UserId, payload.AccessToken, version)
+			if err != nil {
+				return nil, err
+			}
+		}
 		loginaudit.Record(ctx, payload.Identity)
 	}
 	return &basev1.ExchangeOauthTicketResponse{
@@ -563,7 +576,7 @@ func (c *OauthCase) ExchangeOauthTicket(ctx context.Context, req *basev1.Exchang
 }
 
 // UnbindOauthAccount 解绑当前用户三方账号。
-func (c *OauthCase) UnbindOauthAccount(ctx context.Context, req *basev1.UnbindOauthAccountRequest) error {
+func (c *OauthCase) UnbindOauthAccount(ctx context.Context, req *basev1.UnbindOauthAccountRequest) (err error) {
 	authInfo, err := c.GetAuthInfo(ctx)
 	if err != nil {
 		return err
@@ -574,6 +587,22 @@ func (c *OauthCase) UnbindOauthAccount(ctx context.Context, req *basev1.UnbindOa
 			return errorsx.ResourceNotFound("三方账号未绑定")
 		}
 		return errorsx.Internal("解绑三方账号失败").WithCause(err)
+	}
+	if req.GetProvider() == string(oauth.WechatMini) {
+		var lease locker.Lease
+		lease, err = sessionregistry.AcquireMutation(ctx, c.loginCase.loginLocker, authInfo.UserId, time.Minute)
+		if err != nil {
+			return errorsx.Conflict("账号会话正在更新，请稍后重试").WithCause(err)
+		}
+		ctx = lease.Context()
+		defer func() {
+			if releaseErr := lease.Release(); releaseErr != nil {
+				err = errorsx.Internal("释放会话锁失败").WithCause(errors.Join(err, releaseErr))
+			}
+		}()
+		if err = sessionregistry.InvalidateWechatRecovery(c.Cache, authInfo.UserId); err != nil {
+			return errorsx.Internal("撤销微信会话恢复凭据失败").WithCause(err)
+		}
 	}
 	err = c.baseThirdAccountCase.DeleteByUserProvider(ctx, authInfo.TenantId, authInfo.UserId, req.GetProvider())
 	if err != nil {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { useSettingStore, useThemeStore } from '../../../stores'
+import { finishWechatAgreementPrompt, getWechatAgreementPrompt } from '../../../utils/wechat-session'
 import { ref } from 'vue'
 import { useI18n } from '../../../locales'
 import KratosNavBar from '../../../components/KratosNavBar.uvue'
@@ -9,6 +10,8 @@ const settingStore = useSettingStore()
 const themeStore = useThemeStore()
 const { t } = useI18n()
 const content = ref('')
+const confirming = ref(false)
+const accepted = ref(false)
 const pageTitle = ref(t('core.navigation.protocol'))
 
 const protocolClassMap: Record<string, string> = {
@@ -75,7 +78,24 @@ const loadProtocol = async (type?: string) => {
 }
 
 onLoad((query) => {
+  const agreement = query?.confirm === '1' ? getWechatAgreementPrompt() : undefined
+  if (agreement) {
+    pageTitle.value = t('core.protocol.updated')
+    content.value = decorateProtocolContent(agreement.service + agreement.privacy)
+    confirming.value = true
+    return
+  }
   void loadProtocol(query?.type)
+})
+
+/** 等确认页离开后再继续等待中的业务请求。 */
+const confirmAgreement = () => {
+  accepted.value = true
+  void uni.navigateBack().catch(() => { accepted.value = false })
+}
+
+onUnload(() => {
+  if (confirming.value) finishWechatAgreementPrompt(accepted.value)
 })
 </script>
 <template>
@@ -83,6 +103,9 @@ onLoad((query) => {
     <KratosNavBar :title="pageTitle" />
     <view class="protocol-card">
       <rich-text class="protocol-content" :nodes="content" />
+      <button v-if="confirming" class="protocol-confirm" type="primary" :disabled="accepted" @click="confirmAgreement">
+        {{ t('core.protocol.accept_update') }}
+      </button>
     </view>
   </view>
 </template>
@@ -102,6 +125,10 @@ onLoad((query) => {
   border-radius: var(--kratos-page-radius);
   background-color: var(--kratos-color-surface);
   box-shadow: var(--kratos-glow-soft);
+}
+
+.protocol-confirm {
+  margin-top: 32rpx;
 }
 
 .protocol-content {

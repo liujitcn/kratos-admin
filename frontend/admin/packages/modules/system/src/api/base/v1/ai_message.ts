@@ -1,4 +1,4 @@
-import service, { getRequestAccessToken, handleAuthExpired, requestBaseURL } from "@liujitcn/kratos-admin-core/request";
+import service, { fetchWithAdminAgreement, handleAuthExpired, requestBaseURL } from "@liujitcn/kratos-admin-core/request";
 import { getLocaleRequestHeaders, resolveRequestErrorMessage, t } from "@liujitcn/kratos-admin-core";
 import type { ListAiMessageRequest, ListAiMessageResponse } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_session";
 import type {
@@ -48,15 +48,13 @@ async function resolveStreamErrorMessage(response: Response): Promise<string> {
 
 /** 使用 direct stream 发送 AI 助手消息，并返回原始 Fetch Response 供调用方消费。 */
 export async function SendAiMessageStream(request: SendAiMessageRequest, options?: AiMessageStreamOptions): Promise<Response> {
-  const accessToken = await getRequestAccessToken();
   const headers: Record<string, string> = {
     Accept: "text/event-stream",
     "Content-Type": "application/json;charset=utf-8",
     ...getLocaleRequestHeaders()
   };
-  if (accessToken) headers.Authorization = accessToken;
 
-  const response = await fetch(`${requestBaseURL}${AI_SESSION_URL}/${request.session_id}/message`, {
+  const response = await fetchWithAdminAgreement(`${requestBaseURL}${AI_SESSION_URL}/${request.session_id}/message`, {
     method: "POST",
     headers,
     body: JSON.stringify(request),

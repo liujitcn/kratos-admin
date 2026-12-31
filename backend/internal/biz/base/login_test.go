@@ -1,13 +1,16 @@
 package biz
 
 import (
+	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
 	kratoserrors "github.com/go-kratos/kratos/v3/errors"
 	"github.com/liujitcn/go-utils/crypto"
 	basev1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/sessionregistry"
 	_const "github.com/liujitcn/kratos-admin/backend/internal/const"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/datatest"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
@@ -22,6 +25,113 @@ import (
 	"github.com/liujitcn/kratos-kit/locker"
 	"gorm.io/gorm"
 )
+
+type logoutTestLocker struct {
+	locker.Locker
+	busy chan struct{}
+	once sync.Once
+}
+
+// TestLogoutRevokesRotatedSession 验证退出等待刷新释放用户锁，并撤销轮换后的令牌与确认记录。
+func TestLogoutRevokesRotatedSession(t *testing.T) {
+	store, cleanup, err := cache.NewCache(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(cleanup)
+	var locks locker.Locker
+	locks, err = locker.NewLocker(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if closeErr := locks.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	var signer engine.Authenticator
+	signer, err = jwt.NewAuthenticator(jwt.WithKey([]byte("logout-rotation-test-only")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tokens := authdata.NewUserToken(store, signer, "logout-access:", "logout-refresh:", time.Hour, time.Hour)
+	testLocker := &logoutTestLocker{Locker: locks, busy: make(chan struct{})}
+	login := &LoginCase{BaseCase: &biz.BaseCase{Cache: store}, loginLocker: testLocker, userToken: tokens}
+	user := &authdata.UserTokenPayload{UserId: 1, UserName: "user"}
+	record := sessionregistry.NewRecord(user.UserId, user.UserName, "", "", "", "", "", "", time.Now())
+	record.AccessToken, record.RefreshToken, err = tokens.GenerateTokenForSession(user, record.SessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = sessionregistry.Register(store, record); err != nil {
+		t.Fatal(err)
+	}
+	if err = sessionregistry.SaveAdminAgreement(store, record.SessionID, "confirmed"); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
+	defer cancel()
+	var lock locker.Lease
+	lock, err = sessionregistry.AcquireMutation(ctx, locks, user.UserId, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if releaseErr := lock.Release(); releaseErr != nil {
+			t.Error(releaseErr)
+		}
+	}()
+	ctx = sessionregistry.ContextWithAdminSession(engine.ContextWithAuthClaims(ctx, user.MakeAuthClaims()), record.SessionID)
+	result := make(chan error, 1)
+	go func() {
+		result <- login.Logout(ctx, &basev1.LogoutRequest{})
+	}()
+	select {
+	case <-testLocker.busy:
+	case <-ctx.Done():
+		t.Fatal("退出未等待刷新持有的锁")
+	}
+	var nextAccess, nextRefresh string
+	nextAccess, err = tokens.GenerateAccessTokenForSession(user, record.SessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nextRefresh, err = tokens.GenerateRefreshTokenForSession(user, record.SessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = sessionregistry.UpdateTokens(store, record.SessionID, nextAccess, nextRefresh, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err = lock.Release(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err = <-result:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-ctx.Done():
+		t.Fatal("刷新完成后退出未返回")
+	}
+	if tokens.IsAccessTokenValid(user.UserId, nextAccess) || tokens.IsRefreshTokenValid(user.UserId, nextRefresh) {
+		t.Fatal("退出后仍可使用轮换后的令牌")
+	}
+	var accepted string
+	accepted, err = sessionregistry.AdminAgreementVersion(store, record.SessionID)
+	if err != nil || accepted != "" {
+		t.Fatalf("退出未删除协议确认记录: %v", err)
+	}
+}
+
+// Acquire 在遇到刷新持锁时通知测试，随后交由真实内存锁处理。
+func (l *logoutTestLocker) Acquire(ctx context.Context, key string, ttl time.Duration) (locker.Lease, error) {
+	lease, err := l.Locker.Acquire(ctx, key, ttl)
+	if errors.Is(err, locker.ErrNotObtained) {
+		l.once.Do(func() { close(l.busy) })
+	}
+	return lease, err
+}
 
 // TestLoginWithUserName 验证密码登录接受资料中的用户名，单独的用户编号无法登录。
 func TestLoginWithUserName(t *testing.T) {

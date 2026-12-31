@@ -9259,5 +9259,71 @@
   },
   "legacy.error.70151d6cd96aaf49": {
     "other": "This document number is already in use for this document type"
+  },
+  "legacy.error.8094f241b5e9f893": {
+    "other": "Only an admin session can confirm the admin agreements"
+  },
+  "legacy.error.317d33ce962b7527": {
+    "other": "Could not save the agreement confirmation"
+  },
+  "legacy.error.2d7af2dfc8472375": {
+    "other": "Could not read the agreement confirmation"
+  },
+  "legacy.error.d38f2ed8eaeb2569": {
+    "other": "The admin agreements have changed. Please review and accept them."
+  },
+  "legacy.error.7b05bce31aa5b772": {
+    "other": "The account sessions are being updated. Please try again."
+  },
+  "legacy.error.fdef89c5a6f6549a": {
+    "other": "Could not release the session lock"
+  },
+  "legacy.error.a6a8a75a5ee7e192": {
+    "other": "Only a WeChat Mini Program session can confirm the mobile agreements"
+  },
+  "legacy.error.901b51cab82567ba": {
+    "other": "The recovery credential can only restore a WeChat session"
+  },
+  "legacy.error.78988585be18ef8a": {
+    "other": "The WeChat session cannot be restored automatically"
+  },
+  "legacy.error.b080d1be312bd7b8": {
+    "other": "Could not revoke the WeChat session recovery credential"
+  },
+  "legacy.error.2170372354c462f4": {
+    "other": "Could not read the WeChat session to restore"
+  },
+  "legacy.error.2b5a9eb179c7c4c1": {
+    "other": "Your password must be changed. Please sign in."
+  },
+  "legacy.error.096833ca6af1e8a2": {
+    "other": "Could not clear the expired WeChat session"
+  },
+  "legacy.error.d6dce4a059de0428": {
+    "other": "Could not verify the WeChat session revocation status"
+  },
+  "openapi.wechat_session.recovery_refresh_token": {
+    "other": "Refresh token for the session to restore"
+  },
+  "base.config.confirm_agreement.site.invalid": {
+    "other": "The site must be admin or mobile"
+  },
+  "openapi.agreement.confirm": {
+    "other": "Accept the current agreements for the specified site."
+  },
+  "openapi.agreement.request": {
+    "other": "Request to accept the site agreements."
+  },
+  "openapi.agreement.site": {
+    "other": "Site: 2 for admin, 3 for mobile"
+  },
+  "openapi.agreement.version": {
+    "other": "Version of the agreements being accepted"
+  },
+  "legacy.error.1be9c585429cfac1": {
+    "other": "The site must be admin or mobile"
+  },
+  "legacy.error.3980b79e8cf961a9": {
+    "other": "Agreement settings must remain enabled with readable text. Their location and key cannot be changed, and they cannot be deleted."
   }
 }

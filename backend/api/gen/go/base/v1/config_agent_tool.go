@@ -11,6 +11,7 @@ import (
 
 	tool "github.com/cloudwego/eino/components/tool"
 	utils "github.com/cloudwego/eino/components/tool/utils"
+	emptypb "google.golang.org/protobuf/types/known/emptypb"
 )
 
 // NewConfigServiceAgentTools 创建Base系统配置公共服务的 Agent Tool。
@@ -29,6 +30,12 @@ func NewConfigServiceAgentTools(configServiceServer ConfigServiceServer) ([]tool
 		return nil, err
 	}
 	ts = append(ts, getI18nCustomTool)
+	var confirmAgreementTool tool.InvokableTool
+	confirmAgreementTool, err = NewConfigServiceConfirmAgreementAgentTool(configServiceServer)
+	if err != nil {
+		return nil, err
+	}
+	ts = append(ts, confirmAgreementTool)
 	return ts, nil
 }
 
@@ -56,6 +63,20 @@ func NewConfigServiceGetI18nCustomAgentTool(configServiceServer ConfigServiceSer
 				req = &GetI18nCustomRequest{}
 			}
 			return configServiceServer.GetI18nCustom(ctx, req)
+		},
+	)
+}
+
+// NewConfigServiceConfirmAgreementAgentTool 创建确认指定终端的当前协议的 Agent Tool。
+func NewConfigServiceConfirmAgreementAgentTool(configServiceServer ConfigServiceServer) (tool.InvokableTool, error) {
+	return utils.InferTool[*ConfirmAgreementRequest, *emptypb.Empty](
+		"base_v1_config_service_confirm_agreement",
+		"确认指定终端的当前协议。",
+		func(ctx context.Context, req *ConfirmAgreementRequest) (*emptypb.Empty, error) {
+			if req == nil {
+				req = &ConfirmAgreementRequest{}
+			}
+			return configServiceServer.ConfirmAgreement(ctx, req)
 		},
 	)
 }

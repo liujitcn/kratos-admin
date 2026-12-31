@@ -1,6 +1,7 @@
-import { RichText, View } from '@tarojs/components'
-import Taro, { useLoad } from '@tarojs/taro'
-import { useState } from 'react'
+import { Button, RichText, View } from '@tarojs/components'
+import Taro, { useLoad, useUnload } from '@tarojs/taro'
+import { useRef, useState } from 'react'
+import { finishWechatAgreementPrompt, getWechatAgreementPrompt } from '../../../utils/wechat-session'
 import { useSettingStore, useThemeStore } from '../../../stores'
 import { useI18n } from '../../../locales'
 import KratosNavBar from '../../../components/KratosNavBar'
@@ -44,9 +45,20 @@ export default function ProtocolPage() {
   const { t } = useI18n()
   const themeStore = useThemeStore()
   const [content, setContent] = useState('')
+  const [confirming, setConfirming] = useState(false)
+  const confirmPage = useRef(false)
+  const accepted = useRef(false)
   const [pageTitle, setPageTitle] = useState(t('core.navigation.protocol'))
 
   useLoad((query) => {
+    const agreement = query?.confirm === '1' ? getWechatAgreementPrompt() : undefined
+    if (agreement) {
+      setPageTitle(t('core.protocol.updated'))
+      setContent(decorateProtocolContent(agreement.service + agreement.privacy))
+      confirmPage.current = true
+      setConfirming(true)
+      return
+    }
     const isPrivacy = query?.type === 'privacy'
     const title = isPrivacy ? t('core.protocol.privacy') : t('core.protocol.service')
     setPageTitle(title)
@@ -68,11 +80,25 @@ export default function ProtocolPage() {
       })
   })
 
+  useUnload(() => {
+    if (confirmPage.current) finishWechatAgreementPrompt(accepted.current)
+  })
+
   return (
     <View className={`protocol-page ${themeStore.theme === 'light' ? 'theme-light' : 'theme-dark'}`}>
       <KratosNavBar title={pageTitle} />
       <View className='protocol-card'>
         <RichText className='protocol-content' nodes={content} />
+        {confirming && (
+          <Button className='protocol-confirm' type='primary' onClick={() => {
+            if (accepted.current) return
+            accepted.current = true
+            void Taro.navigateBack().catch(() => { accepted.current = false })
+          }}
+          >
+            {t('core.protocol.accept_update')}
+          </Button>
+        )}
       </View>
     </View>
   )

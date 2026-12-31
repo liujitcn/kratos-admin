@@ -6,6 +6,8 @@ kratos-admin 前端底座包。它不包含具体业务模块，提供登录、M
 
 浏览器认证使用 Cookie-only 刷新令牌与内存访问令牌。Core 不持久化任何访问令牌或刷新令牌，刷新请求统一携带 `X-Refresh-Token-Transport: cookie` 并启用凭据 Cookie。
 
+管理端协议更新由底座统一处理。新版确认记录绑定当前服务端会话，核心请求层共用一个确认弹窗，接受后重试被拦截的请求。 有效会话通过公共协议确认接口提交 `site=2` 和当前协议版本。协议配置须保持启用且正文可读。登出在服务端撤销会话成功后完成。宿主只需更新前后端依赖并维护系统配置中的管理端协议正文。
+
 内置组件文档视图 `kratos-admin/demo/docs/index` 聚合已注册模块的 `ADMIN_COMPONENT_DOCS` 扩展；`src/demo.ts` 导出文档契约，`src/views/demo/docs/examples/` 维护 Core 组件清单和本地演示。Core 不依赖业务模块，System 与 BI 自行贡献说明和惰性示例。参数元数据由 workspace 根命令 `pnpm generate:component-docs` 生成，禁止手改 JSON。
 
 ## 目录结构

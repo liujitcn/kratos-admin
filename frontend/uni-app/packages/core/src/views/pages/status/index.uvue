@@ -5,7 +5,8 @@ import BootstrapStatus from '../../../components/BootstrapStatus.uvue'
 import { initializeAppNavigation, launchAppStatus, navigateAppRoute } from '../../../navigation'
 import type { BootstrapViewKey } from '../../../module'
 import { useI18n } from '../../../locales'
-import { useSettingStore, useUserStore } from '../../../stores'
+import { useSettingStore } from '../../../stores'
+import { resumeWechatSession } from '../../../utils/wechat-session'
 
 const state = ref<BootstrapViewKey>('BOOTSTRAP_LOADING')
 const detail = ref('')
@@ -22,11 +23,7 @@ onLoad((options) => {
     .loadData()
     .then(() => {
       // #ifdef MP-WEIXIN
-      void useUserStore()
-        .restoreWechatSession(useSettingStore().getData('agreementVersion'))
-        .catch(() => {
-          // 普通启动链路继续使用当前导航配置。
-        })
+      resumeWechatSession()
       // #endif
       return initializeAppNavigation()
     })

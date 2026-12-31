@@ -10,6 +10,7 @@ import (
 	context "context"
 
 	http "github.com/go-kratos/kratos/v3/transport/http"
+	emptypb "google.golang.org/protobuf/types/known/emptypb"
 )
 
 // This is a compile-time assertion to ensure that this generated file
@@ -18,10 +19,13 @@ var _ = new(context.Context)
 
 const _ = http.SupportPackageIsVersion3
 
+const OperationConfigServiceConfirmAgreement = "/base.v1.ConfigService/ConfirmAgreement"
 const OperationConfigServiceGetConfig = "/base.v1.ConfigService/GetConfig"
 const OperationConfigServiceGetI18nCustom = "/base.v1.ConfigService/GetI18nCustom"
 
 type ConfigServiceHTTPServer interface {
+	// ConfirmAgreement 确认指定终端的当前协议。
+	ConfirmAgreement(context.Context, *ConfirmAgreementRequest) (*emptypb.Empty, error)
 	// GetConfig 获取系统配置
 	GetConfig(context.Context, *GetConfigRequest) (*GetConfigResponse, error)
 	// GetI18nCustom 获取当前租户的自定义国际化覆盖项
@@ -32,6 +36,7 @@ func RegisterConfigServiceHTTPServer(s *http.Server, srv ConfigServiceHTTPServer
 	r := s.Route("/")
 	r.Handle("GET", "/api/v1/base/config", _ConfigService_GetConfig0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/base/config/i18n-custom", _ConfigService_GetI18nCustom0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/base/agreement/confirmation", _ConfigService_ConfirmAgreement0_HTTP_Handler(srv))
 }
 
 func _ConfigService_GetConfig0_HTTP_Handler(srv ConfigServiceHTTPServer) func(ctx http.Context) error {
@@ -72,7 +77,28 @@ func _ConfigService_GetI18nCustom0_HTTP_Handler(srv ConfigServiceHTTPServer) fun
 	}
 }
 
+func _ConfigService_ConfirmAgreement0_HTTP_Handler(srv ConfigServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ConfirmAgreementRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationConfigServiceConfirmAgreement)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ConfirmAgreement(ctx, req.(*ConfirmAgreementRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*emptypb.Empty)
+		return ctx.Result(200, reply)
+	}
+}
+
 type ConfigServiceHTTPClient interface {
+	// ConfirmAgreement 确认指定终端的当前协议。
+	ConfirmAgreement(ctx context.Context, req *ConfirmAgreementRequest, opts ...http.CallOption) (rsp *emptypb.Empty, err error)
 	// GetConfig 获取系统配置
 	GetConfig(ctx context.Context, req *GetConfigRequest, opts ...http.CallOption) (rsp *GetConfigResponse, err error)
 	// GetI18nCustom 获取当前租户的自定义国际化覆盖项
@@ -85,6 +111,24 @@ type ConfigServiceHTTPClientImpl struct {
 
 func NewConfigServiceHTTPClient(client *http.Client) ConfigServiceHTTPClient {
 	return &ConfigServiceHTTPClientImpl{client}
+}
+
+// ConfirmAgreement 确认指定终端的当前协议。
+func (c *ConfigServiceHTTPClientImpl) ConfirmAgreement(ctx context.Context, in *ConfirmAgreementRequest, opts ...http.CallOption) (*emptypb.Empty, error) {
+	var out emptypb.Empty
+	pattern := "/api/v1/base/agreement/confirmation"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationConfigServiceConfirmAgreement),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 // GetConfig 获取系统配置

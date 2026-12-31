@@ -33,7 +33,6 @@ test('启动状态页使用配置 Logo，加载失败时隐藏图片', () => {
 test('微信登录仍在等待时已进入首页，恢复后不再次跳转', async () => {
   const script = statusPage.match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1]
   const { code } = transformSync(script, { loader: 'ts', format: 'cjs' })
-  const restored = Promise.withResolvers()
   const opened = Promise.withResolvers()
   let load
   let navigationCount = 0
@@ -50,13 +49,11 @@ test('微信登录仍在等待时已进入首页，恢复后不再次跳转', as
     '../../../locales': { useI18n: () => ({ t: (key) => key }) },
     '../../../stores': {
       useSettingStore: () => ({ loadData: async () => {}, getData: () => 'current' }),
-      useUserStore: () => ({
-        restoreWechatSession(version) {
-          assert.equal(version, 'current')
-          restoreCount++
-          return restored.promise
-        },
-      }),
+    },
+    '../../../utils/wechat-session': {
+      resumeWechatSession() {
+        restoreCount++
+      },
     },
     '../../../navigation': {
       async initializeAppNavigation() {
@@ -78,7 +75,5 @@ test('微信登录仍在等待时已进入首页，恢复后不再次跳转', as
   assert.deepEqual(await opened.promise, { route: 'app/home', replace: true })
   assert.equal(restoreCount, 1)
   assert.equal(navigationCount, 1)
-  restored.resolve(true)
-  await restored.promise
   assert.equal(opens, 1)
 })

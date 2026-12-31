@@ -9,6 +9,8 @@ import { build } from 'esbuild'
 
 const TOKEN_URL = '/v1/base/token'
 const WECHAT_SESSION_URL = '/v1/base/oauth/session'
+const CONFIG_URL = '/v1/base/config'
+const AGREEMENT_URL = '/v1/base/agreement/confirmation'
 const PROFILE_URL = '/v1/app/auth/profile'
 const MENU_URL = '/v1/app/base/menu'
 const BILLS_URL = '/v1/app/ledger/bills'
@@ -28,6 +30,7 @@ async function loadRuntime(t) {
   const modals = []
   const toasts = []
   const launches = []
+  const navigations = []
   let requestInterceptor
   let wechatLoginCalls = 0
   const platform = {
@@ -75,6 +78,12 @@ async function loadRuntime(t) {
     async showToast(options) {
       toasts.push(options)
     },
+    onAppShow(callback) {
+      platform.show = callback
+    },
+    async navigateTo(options) {
+      navigations.push(options.url)
+    },
     reLaunch(options) {
       launches.push(options.url)
     },
@@ -85,6 +94,7 @@ async function loadRuntime(t) {
       contents: `
         export * from './http.ts'
         export * from './auth.ts'
+        export * from './wechat-session.ts'
         export { useUserStore } from '../stores/modules/user.ts'
         export { registerUserStoreExtension } from '../stores/modules/user.ts'
         export { LoginStatus } from '../rpc/base/v1/login.ts'
@@ -130,6 +140,7 @@ async function loadRuntime(t) {
     modals,
     toasts,
     launches,
+    navigations,
     getWechatLoginCalls: () => wechatLoginCalls,
     createUserStore: () => runtime.useUserStore(runtime.createPinia()),
     signIn(expires = 3600) {
@@ -140,7 +151,7 @@ async function loadRuntime(t) {
   }
 }
 
-test('静默恢复只请求已绑定账号、去重且加载已登录资料，不冒记协议确认', async (t) => {
+test('静默恢复只请求已绑定账号并加载资料，不记录额外协议确认', async (t) => {
   const { runtime, platform, requests, modals, toasts, createUserStore, getWechatLoginCalls } =
     await loadRuntime(t)
   const user = createUserStore()
@@ -151,6 +162,7 @@ test('静默恢复只请求已绑定账号、去重且加载已登录资料，�
     },
   })
   user.rememberWechatLoginAgreement('current')
+  runtime.rememberWechatRecovery('old-refresh')
   platform.respondTo = (request) => {
     const data = request.url.endsWith(WECHAT_SESSION_URL)
       ? { ...renewal, status: runtime.LoginStatus.LOGIN_STATUS_AUTHENTICATED }
@@ -160,9 +172,7 @@ test('静默恢复只请求已绑定账号、去重且加载已登录资料，�
     request.success({ statusCode: 200, data })
   }
 
-  const restoring = user.restoreWechatSession('current')
-  assert.equal(await user.restoreWechatSession('current'), false)
-  assert.equal(await restoring, true)
+  assert.equal(await user.restoreWechatSession('current'), true)
   assert.equal(getWechatLoginCalls(), 1)
   assert.equal(user.userInfo.user_name, 'wechat-user')
   assert.equal(user.isAuthenticated(), true)
@@ -171,6 +181,8 @@ test('静默恢复只请求已绑定账号、去重且加载已登录资料，�
     provider: 'wechatmini',
     code: 'wechat-code',
     existing_account_only: true,
+    recovery_refresh_token: 'old-refresh',
+    agreement_version: 'current',
   })
   assert.equal(requests[0].header['X-Agreement-Accepted'], undefined)
   assert.equal(
@@ -196,7 +208,7 @@ test('未曾确认协议、协议变更、可续期或主动退出时不调用�
 
 test('未绑定、二次验证、改密要求与请求失败均保留游客身份且无提示', async (t) => {
   const { runtime, platform, requests, modals, toasts, createUserStore } = await loadRuntime(t)
-  for (const respondTo of [
+  for (const [index, respondTo] of [
     (request) => request.success({ statusCode: 200, data: { binding_required: true } }),
     (request) =>
       request.success({
@@ -210,11 +222,13 @@ test('未绑定、二次验证、改密要求与请求失败均保留游客身�
       }),
     (request) => request.success({ statusCode: 403, data: { message: '账号已禁用' } }),
     (request) => request.fail({ errMsg: 'request:fail' }),
-  ]) {
+  ].entries()) {
     const user = createUserStore()
     user.rememberWechatLoginAgreement('current')
+    runtime.rememberWechatRecovery('old-refresh')
     platform.respondTo = respondTo
-    assert.equal(await user.restoreWechatSession('current'), false)
+    if (index >= 3) await assert.rejects(user.restoreWechatSession('current'))
+    else assert.equal(await user.restoreWechatSession('current'), false)
     assert.equal(runtime.getRefreshToken(), '')
     assert.equal(user.isAuthenticated(), false)
   }
@@ -233,6 +247,7 @@ test('静默请求发出后退出或进入主动登录页，忽略晚到的登�
     platform.page = 'pages/index/index'
     const user = createUserStore()
     user.rememberWechatLoginAgreement('current')
+    runtime.rememberWechatRecovery('old-refresh')
     const pending = Promise.withResolvers()
     platform.respondTo = pending.resolve
     const restoring = user.restoreWechatSession('current')
@@ -245,6 +260,144 @@ test('静默请求发出后退出或进入主动登录页，忽略晚到的登�
     assert.equal(await restoring, false)
     assert.equal(runtime.getToken(), '')
   }
+})
+
+test('uni-app 协议更新时共用确认页，退出保留会话，确认后再提交业务请求', async (t) => {
+  const { runtime, platform, requests, navigations, createUserStore, signIn, storage } =
+    await loadRuntime(t)
+  const user = createUserStore()
+  runtime.startWechatSession()
+  signIn()
+  user.rememberWechatLoginAgreement('previous')
+  const config = {
+    agreementVersion: 'current',
+    serviceProtocol: '新服务条款',
+    privacyProtocol: '新隐私政策',
+    captchaType: 'digit',
+  }
+  platform.respondTo = (request) => {
+    const data = request.url.endsWith(CONFIG_URL)
+      ? { configs: Object.entries(config).map(([key, value]) => ({ key, value })) }
+      : {}
+    request.success({ statusCode: 200, data })
+  }
+  const cancelled = runtime.http({ url: BILLS_URL, method: 'POST' })
+  await setImmediate()
+  assert.deepEqual(runtime.getWechatAgreementPrompt(), {
+    version: 'current',
+    service: '新服务条款',
+    privacy: '新隐私政策',
+  })
+  runtime.finishWechatAgreementPrompt(false)
+  await assert.rejects(cancelled, runtime.AuthPromptError)
+  assert.equal(storage.get('access_token'), 'Bearer stale')
+  assert.equal(runtime.getWechatAgreement(), 'previous')
+
+  const requestsWaiting = ['GET', 'POST'].map((method) => runtime.http({ url: BILLS_URL, method }))
+  await setImmediate()
+  assert.equal(navigations.length, 2)
+  assert.equal(requests.filter(({ url }) => url.endsWith(BILLS_URL)).length, 0)
+  runtime.finishWechatAgreementPrompt(true)
+  await Promise.all(requestsWaiting)
+  const confirmations = requests.filter(({ url }) => url.endsWith(AGREEMENT_URL))
+  assert.equal(confirmations.length, 1)
+  assert.deepEqual(confirmations[0].data, { site: 3, agreement_version: 'current' })
+  assert.equal(requests.filter(({ url }) => url.endsWith(BILLS_URL)).length, 2)
+  assert.equal(runtime.getWechatAgreement(), 'current')
+})
+
+test('uni-app 遇到服务端协议拦截时拒绝缓存旧正文，配置恢复后确认并继续', async (t) => {
+  const { runtime, platform, requests, navigations, createUserStore, signIn } = await loadRuntime(t)
+  const user = createUserStore()
+  runtime.startWechatSession()
+  signIn()
+  let version = 'a'.repeat(64)
+  let accepted = version
+  let configOffline = false
+  let executions = 0
+  user.rememberWechatLoginAgreement(version)
+  platform.respondTo = (request) => {
+    if (request.url.endsWith(CONFIG_URL)) {
+      if (configOffline) {
+        request.fail({ errMsg: 'offline' })
+        return
+      }
+      request.success({
+        statusCode: 200,
+        data: {
+          configs: Object.entries({
+            agreementVersion: version,
+            serviceProtocol: version[0],
+            privacyProtocol: '隐私政策',
+            captchaType: 'digit',
+          }).map(([key, value]) => ({ key, value })),
+        },
+      })
+    } else if (request.url.endsWith(AGREEMENT_URL)) {
+      assert.deepEqual(request.data, { site: 3, agreement_version: version })
+      accepted = version
+      request.success({ statusCode: 200, data: {} })
+    } else if (accepted !== version) {
+      request.success({
+        statusCode: 409,
+        data: { metadata: { agreement_confirmation_required: 'true' } },
+      })
+    } else {
+      executions++
+      request.success({ statusCode: 200, data: {} })
+    }
+  }
+  await runtime.http({ url: BILLS_URL, method: 'POST' })
+  version = 'b'.repeat(64)
+  configOffline = true
+  await assert.rejects(runtime.http({ url: BILLS_URL, method: 'POST' }), runtime.AuthPromptError)
+  assert.equal(executions, 1)
+  assert.equal(navigations.length, 0)
+  assert.equal(requests.filter(({ url }) => url.endsWith(CONFIG_URL)).length, 2)
+  configOffline = false
+  const waiting = runtime.http({ url: BILLS_URL, method: 'POST' })
+  await setImmediate()
+  assert.equal(runtime.getWechatAgreementPrompt()?.service, 'b')
+  runtime.finishWechatAgreementPrompt(true)
+  await waiting
+  assert.equal(accepted, version)
+  assert.equal(executions, 2)
+})
+
+test('uni-app 并发业务请求等待同一次自然过期恢复', async (t) => {
+  const { runtime, platform, requests, getWechatLoginCalls, createUserStore, signIn } =
+    await loadRuntime(t)
+  const user = createUserStore()
+  runtime.startWechatSession()
+  signIn(0)
+  user.rememberWechatLoginAgreement('current')
+  const config = {
+    agreementVersion: 'current',
+    serviceProtocol: '服务',
+    privacyProtocol: '隐私',
+    captchaType: 'digit',
+  }
+  runtime.registerUserStoreExtension({
+    onLogin: () => runtime.http({ url: BILLS_URL, method: 'GET' }),
+  })
+  platform.respondTo = (request) => {
+    if (request.url.endsWith(TOKEN_URL)) {
+      request.success({ statusCode: 401, data: {} })
+      return
+    }
+    const data = request.url.endsWith(CONFIG_URL)
+      ? { configs: Object.entries(config).map(([key, value]) => ({ key, value })) }
+      : request.url.endsWith(WECHAT_SESSION_URL)
+        ? { ...renewal, status: runtime.LoginStatus.LOGIN_STATUS_AUTHENTICATED }
+        : {}
+    request.success({ statusCode: 200, data })
+  }
+  await Promise.all(['GET', 'POST'].map((method) => runtime.http({ url: BILLS_URL, method })))
+  assert.equal(getWechatLoginCalls(), 1)
+  assert.equal(requests.filter(({ url }) => url.endsWith(TOKEN_URL)).length, 1)
+  assert.equal(requests.filter(({ url }) => url.endsWith(WECHAT_SESSION_URL)).length, 1)
+  assert.equal(requests.filter(({ url }) => url.endsWith(BILLS_URL)).length, 3)
+  assert.equal(requests.at(-1).header.Authorization, 'Bearer renewed')
 })
 
 test('游客与公共请求不携带访问令牌，登录页缺少会话时不弹窗', async (t) => {

@@ -646,10 +646,10 @@ test("项目授权主体选项遵循当前租户请求范围", async () => {
   assert.doesNotMatch(block, /tenant_id: tenantId/);
 });
 
-test("退出登录完成后等待路由跳转到登录页", async () => {
+test("退出成功后才等待路由跳转到登录页", async () => {
   const source = await readSource("../../core/src/layouts/components/Header/components/Avatar.vue");
   assert.match(source, /const logout = async \(\) =>/);
-  assert.match(source, /await userStore\.logout\(\);[\s\S]*?await router\.replace\(LOGIN_URL\);/);
+  assert.match(source, /if \(!await userStore\.logout\(\)\) return;[\s\S]*?await router\.replace\(LOGIN_URL\);/);
 });
 
 test("角色权限树默认展开且可切换父子联动", async () => {

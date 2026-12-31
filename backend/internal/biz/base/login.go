@@ -171,30 +171,56 @@ func (c *LoginCase) VerifyCaptcha(ctx context.Context, req *basev1.VerifyCaptcha
 	}, nil
 }
 
-// Logout 退出登录。
-func (c *LoginCase) Logout(ctx context.Context, _ *basev1.LogoutRequest) error {
+// Logout 等待令牌轮换结束并撤销已认证的当前会话。
+func (c *LoginCase) Logout(ctx context.Context, _ *basev1.LogoutRequest) (err error) {
 	authInfo, err := c.GetAuthInfo(ctx)
 	if err != nil {
 		return err
 	}
-	var record sessionregistry.Record
-	record, err = sessionregistry.FindByAccessToken(c.Cache, c.userToken, authInfo.UserId, sessionregistry.AccessToken(ctx))
-	if err != nil {
-		return errorsx.Unauthenticated("当前会话已失效").WithCause(err)
+	sessionID := sessionregistry.AdminSessionID(ctx)
+	if sessionID == "" {
+		sessionID = sessionregistry.WechatSessionID(ctx)
 	}
-	if err = sessionregistry.Remove(c.Cache, c.userToken, record); err != nil {
+	if sessionID == "" {
+		return errorsx.Unauthenticated("当前会话已失效")
+	}
+	var lease locker.Lease
+	lease, err = sessionregistry.WaitForMutation(ctx, c.loginLocker, authInfo.UserId)
+	if err != nil {
+		return errorsx.Conflict("账号会话正在更新，请稍后重试").WithCause(err)
+	}
+	defer func() {
+		if releaseErr := lease.Release(); releaseErr != nil {
+			err = errorsx.Internal("释放会话锁失败").WithCause(errors.Join(err, releaseErr))
+		}
+	}()
+	if err = lease.Context().Err(); err != nil {
+		return errorsx.Internal("退出登录失败").WithCause(err)
+	}
+	if err = sessionregistry.RevokeByID(c.Cache, c.userToken, authInfo.UserId, sessionID); err != nil {
 		return errorsx.Internal("退出登录失败").WithCause(err)
 	}
 	return nil
 }
 
 // RefreshToken 刷新认证令牌。
-func (c *LoginCase) RefreshToken(ctx context.Context, req *basev1.RefreshTokenRequest) (*basev1.RefreshTokenResponse, error) {
+func (c *LoginCase) RefreshToken(ctx context.Context, req *basev1.RefreshTokenRequest) (response *basev1.RefreshTokenResponse, err error) {
 	refreshToken := req.GetRefreshToken()
 	authInfo, err := c.getAuthInfoByRefreshToken(refreshToken)
 	if err != nil {
 		return nil, err
 	}
+	var lease locker.Lease
+	lease, err = sessionregistry.AcquireMutation(ctx, c.loginLocker, authInfo.UserId, time.Minute)
+	if err != nil {
+		return nil, errorsx.Conflict("账号会话正在更新，请稍后重试").WithCause(err)
+	}
+	ctx = lease.Context()
+	defer func() {
+		if releaseErr := lease.Release(); releaseErr != nil {
+			err = errorsx.Internal("释放会话锁失败").WithCause(errors.Join(err, releaseErr))
+		}
+	}()
 	var record sessionregistry.Record
 	record, err = sessionregistry.FindByRefreshToken(c.Cache, c.userToken, authInfo.UserId, refreshToken)
 	if err != nil {
@@ -207,8 +233,10 @@ func (c *LoginCase) RefreshToken(ctx context.Context, req *basev1.RefreshTokenRe
 		_, err = sessionstate.Validate(c.Cache, record.SessionID, time.Now())
 		if err != nil {
 			if errors.Is(err, sessionstate.ErrStateNotFound) || errors.Is(err, sessionstate.ErrIdleExpired) || errors.Is(err, sessionstate.ErrMaxLifetimeExpired) {
-				if err = sessionregistry.Remove(c.Cache, c.userToken, record); err != nil {
-					return nil, errorsx.Internal("撤销过期会话失败").WithCause(err)
+				if !record.WechatMini || errors.Is(err, sessionstate.ErrStateNotFound) {
+					if err = sessionregistry.Remove(c.Cache, c.userToken, record); err != nil {
+						return nil, errorsx.Internal("撤销过期会话失败").WithCause(err)
+					}
 				}
 				return nil, errorsx.Unauthenticated("会话已超时，请重新登录")
 			}
@@ -251,6 +279,7 @@ func (c *LoginCase) RefreshToken(ctx context.Context, req *basev1.RefreshTokenRe
 	if err != nil {
 		return nil, errorsx.Internal("刷新认证令牌失败").WithCause(err)
 	}
+	refreshExpiresAt := time.Now().Add(time.Duration(c.userToken.GetRefreshTokenExpires()) * time.Second)
 	var nextRefreshToken string
 	nextRefreshToken, err = c.userToken.GenerateRefreshTokenForSession(authInfo, record.SessionID)
 	if err != nil {
@@ -262,7 +291,7 @@ func (c *LoginCase) RefreshToken(ctx context.Context, req *basev1.RefreshTokenRe
 	if err = c.Cache.Del(refreshTokenAuthKey(refreshToken)); err != nil {
 		return nil, errorsx.Internal("刷新认证令牌失败").WithCause(err)
 	}
-	if err = sessionregistry.UpdateTokens(c.Cache, record.SessionID, accessToken, nextRefreshToken); err != nil {
+	if err = sessionregistry.UpdateTokens(c.Cache, record.SessionID, accessToken, nextRefreshToken, refreshExpiresAt); err != nil {
 		return nil, errorsx.Internal("更新登录会话失败").WithCause(err)
 	}
 	if requiresServerSession(authInfo.RoleCode) {
@@ -313,7 +342,7 @@ func (c *LoginCase) VerifyMfa(ctx context.Context, req *basev1.VerifyMfaRequest)
 	if err != nil {
 		return nil, err
 	}
-	return c.issueUserToken(ctx, user, false)
+	return c.issueUserToken(ctx, user, false, "")
 }
 
 // BeginMfaEnrollment 开始登录阶段的强制 MFA 绑定。
@@ -433,18 +462,18 @@ func (c *LoginCase) IssueUserLogin(ctx context.Context, user *models.BaseUser) (
 	if decision != nil {
 		return decision, nil
 	}
-	return c.issueUserToken(ctx, user, false)
+	return c.issueUserToken(ctx, user, false, "")
 }
 
 // IssueWechatMiniLogin 在微信凭证已验证后签发仅用于应用端的会话。
-func (c *LoginCase) IssueWechatMiniLogin(ctx context.Context, user *models.BaseUser) (*basev1.LoginResponse, error) {
-	return c.issueUserToken(ctx, user, true)
+func (c *LoginCase) IssueWechatMiniLogin(ctx context.Context, user *models.BaseUser, recoveryRefreshToken string) (*basev1.LoginResponse, error) {
+	return c.issueUserToken(ctx, user, true, recoveryRefreshToken)
 }
 
 // issueUserToken 校验账号关联状态，并按统一并发登录策略签发指定用途的会话令牌。
-func (c *LoginCase) issueUserToken(ctx context.Context, user *models.BaseUser, wechatMini bool) (response *basev1.LoginResponse, err error) {
+func (c *LoginCase) issueUserToken(ctx context.Context, user *models.BaseUser, wechatMini bool, recoveryRefreshToken string) (response *basev1.LoginResponse, err error) {
 	var lease locker.Lease
-	lease, err = c.loginLocker.Acquire(ctx, fmt.Sprintf("shared:auth:login:lock:%d", user.ID), 5*time.Minute)
+	lease, err = sessionregistry.AcquireMutation(ctx, c.loginLocker, user.ID, 5*time.Minute)
 	if err != nil {
 		return nil, errorsx.Conflict("账号正在登录，请稍后重试").WithCause(err)
 	}
@@ -461,16 +490,55 @@ func (c *LoginCase) issueUserToken(ctx context.Context, user *models.BaseUser, w
 		return nil, err
 	}
 	allowConcurrentLogin := false
-	if authInfo.RoleCode != _const.BASE_ROLE_CODE_USER && authInfo.RoleCode != _const.BASE_ROLE_CODE_AUTHUSER {
+	status := basev1.LoginStatus_LOGIN_STATUS_AUTHENTICATED
+	if requiresServerSession(authInfo.RoleCode) {
 		var policySet loginpolicy.PolicySet
 		policySet, err = loginpolicy.LoadFromCacheStrict(c.Cache)
 		if err != nil {
 			return nil, errorsx.Internal("读取登录策略失败").WithCause(err)
 		}
 		allowConcurrentLogin = policySet.AllowConcurrentLoginFor(user.TenantID, user.ID)
+		passwordExpired := password.IsExpiredAtWithMaxAge(user.PasswordChangedAt, time.Now(), policySet.PasswordMaxAgeDaysFor(user.TenantID, user.ID))
+		if user.MustChangePassword == adminconst.BASE_USER_PASSWORD_CHANGE_STATUS_REQUIRED || passwordExpired {
+			status = basev1.LoginStatus_LOGIN_STATUS_PASSWORD_CHANGE_REQUIRED
+		}
+	}
+	agreementVersion := sessionregistry.ValidatedAdminAgreement(ctx)
+	if wechatMini {
+		agreementVersion = sessionregistry.ValidatedAgreement(ctx, true)
+	}
+	var previous sessionregistry.Record
+	if recoveryRefreshToken != "" {
+		previous, err = sessionregistry.FindExpiredWechatRecovery(c.Cache, user.ID, recoveryRefreshToken, time.Now())
+		if isLoginCacheMiss(err) {
+			return nil, errorsx.Unauthenticated("微信会话不能自动恢复")
+		}
+		if err != nil {
+			return nil, errorsx.Internal("读取待恢复微信会话失败").WithCause(err)
+		}
+		if status == basev1.LoginStatus_LOGIN_STATUS_PASSWORD_CHANGE_REQUIRED {
+			return nil, errorsx.PermissionDenied("密码需要更新，请主动登录")
+		}
+		if agreementVersion == "" {
+			agreementVersion, err = sessionregistry.WechatAgreementVersion(c.Cache, previous.SessionID)
+			if err != nil {
+				return nil, errorsx.Internal("读取协议确认失败").WithCause(err)
+			}
+			if agreementVersion == "" || agreementVersion != sessionregistry.ValidatedAgreement(ctx, false) {
+				return nil, errorsx.InvalidArgument("协议内容已更新，请刷新并重新确认").WithMetadata(map[string]string{"agreement_confirmation_required": "true"})
+			}
+		}
+		if err = sessionregistry.Remove(c.Cache, c.userToken, previous); err != nil {
+			return nil, errorsx.Internal("清理已过期微信会话失败").WithCause(err)
+		}
 	}
 	if !allowConcurrentLogin {
-		if err = sessionregistry.RemoveAll(c.Cache, c.userToken, authInfo.UserId); err != nil {
+		if recoveryRefreshToken != "" {
+			err = sessionregistry.RemoveActive(c.Cache, c.userToken, authInfo.UserId)
+		} else {
+			err = sessionregistry.RemoveAll(c.Cache, c.userToken, authInfo.UserId)
+		}
+		if err != nil {
 			return nil, errorsx.Internal("清理旧登录会话失败").WithCause(err)
 		}
 	}
@@ -479,13 +547,17 @@ func (c *LoginCase) issueUserToken(ctx context.Context, user *models.BaseUser, w
 	// 生成访问令牌
 	var accessToken string
 	var refreshToken string
+	issuedAt := time.Now()
 	accessToken, refreshToken, err = c.userToken.GenerateTokenForSession(authInfo, sessionID)
 	if err != nil {
 		return nil, errorsx.Internal("登录失败").WithCause(err)
 	}
-	record := sessionregistry.NewRecord(authInfo.UserId, authInfo.UserName, authInfo.TenantCode, loginClientIP(ctx), loginDevice(ctx), loginUserAgent(ctx), accessToken, refreshToken, time.Now())
+	record := sessionregistry.NewRecord(authInfo.UserId, authInfo.UserName, authInfo.TenantCode, loginClientIP(ctx), loginDevice(ctx), loginUserAgent(ctx), accessToken, refreshToken, issuedAt)
 	record.SessionID = sessionID
 	record.WechatMini = wechatMini
+	if wechatMini {
+		record.RefreshExpiresAt = issuedAt.Add(time.Duration(c.userToken.GetRefreshTokenExpires()) * time.Second)
+	}
 	err = c.setRefreshTokenAuth(refreshToken, authInfo, c.userToken.GetRefreshTokenExpires())
 	if err != nil {
 		cleanupErr := sessionregistry.Remove(c.Cache, c.userToken, record)
@@ -502,24 +574,31 @@ func (c *LoginCase) issueUserToken(ctx context.Context, user *models.BaseUser, w
 		cleanupErr := sessionregistry.Remove(c.Cache, c.userToken, record)
 		return nil, errorsx.Internal("保存登录会话失败").WithCause(errors.Join(err, cleanupErr))
 	}
+	if agreementVersion != "" {
+		if wechatMini {
+			err = sessionregistry.ConfirmWechatAgreement(c.Cache, sessionID, agreementVersion)
+		} else {
+			err = sessionregistry.SaveAdminAgreement(c.Cache, sessionID, agreementVersion)
+		}
+		if err != nil {
+			cleanupErr := sessionregistry.Remove(c.Cache, c.userToken, record)
+			return nil, errorsx.Internal("保存协议确认失败").WithCause(errors.Join(err, cleanupErr))
+		}
+	}
+	if recoveryRefreshToken != "" {
+		// 签发期间若有整账号撤销，清理刚创建的会话并返回失效。
+		err = sessionregistry.CheckWechatRecoveryRevocation(c.Cache, previous)
+		if err != nil {
+			cleanupErr := sessionregistry.Remove(c.Cache, c.userToken, record)
+			if isLoginCacheMiss(err) && cleanupErr == nil {
+				return nil, errorsx.Unauthenticated("微信会话不能自动恢复")
+			}
+			return nil, errorsx.Internal("复核微信会话撤销状态失败").WithCause(errors.Join(err, cleanupErr))
+		}
+	}
 	if err = ctx.Err(); err != nil {
 		cleanupErr := sessionregistry.Remove(c.Cache, c.userToken, record)
 		return nil, errorsx.Internal("登录租约已失效").WithCause(errors.Join(err, cleanupErr))
-	}
-	status := basev1.LoginStatus_LOGIN_STATUS_AUTHENTICATED
-	passwordExpired := false
-	if authInfo.RoleCode != _const.BASE_ROLE_CODE_USER && authInfo.RoleCode != _const.BASE_ROLE_CODE_AUTHUSER {
-		var policySet loginpolicy.PolicySet
-		policySet, err = loginpolicy.LoadFromCacheStrict(c.Cache)
-		if err != nil {
-			cleanupErr := sessionregistry.Remove(c.Cache, c.userToken, record)
-			return nil, errorsx.Internal("读取密码策略失败").WithCause(errors.Join(err, cleanupErr))
-		}
-		passwordExpired = password.IsExpiredAtWithMaxAge(user.PasswordChangedAt, time.Now(), policySet.PasswordMaxAgeDaysFor(user.TenantID, user.ID))
-	}
-	if authInfo.RoleCode != _const.BASE_ROLE_CODE_USER && authInfo.RoleCode != _const.BASE_ROLE_CODE_AUTHUSER &&
-		(user.MustChangePassword == adminconst.BASE_USER_PASSWORD_CHANGE_STATUS_REQUIRED || passwordExpired) {
-		status = basev1.LoginStatus_LOGIN_STATUS_PASSWORD_CHANGE_REQUIRED
 	}
 	loginaudit.Record(ctx, authInfo)
 	return &basev1.LoginResponse{
@@ -529,6 +608,18 @@ func (c *LoginCase) issueUserToken(ctx context.Context, user *models.BaseUser, w
 		ExpiresIn:    c.userToken.GetAccessTokenExpires(),
 		Status:       status,
 	}, nil
+}
+
+// saveOauthAdminAgreement 在浏览器兑换登录票据时记录对协议的同意。
+func (c *LoginCase) saveOauthAdminAgreement(userID int64, accessToken, version string) error {
+	record, err := sessionregistry.FindByAccessToken(c.Cache, c.userToken, userID, accessToken)
+	if err != nil {
+		return errorsx.Internal("读取登录会话失败").WithCause(err)
+	}
+	if err = sessionregistry.SaveAdminAgreement(c.Cache, record.SessionID, version); err != nil {
+		return errorsx.Internal("保存协议确认失败").WithCause(err)
+	}
+	return nil
 }
 
 // RefreshTokenExpiresIn 返回刷新令牌有效期，供 HTTP Cookie 生命周期使用。

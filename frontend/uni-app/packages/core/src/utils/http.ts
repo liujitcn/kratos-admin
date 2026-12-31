@@ -10,7 +10,11 @@ import {
   getRefreshToken,
   getSessionVersion,
   getToken,
+  getWechatAgreementRevision,
   hasValidToken,
+  rememberWechatRecovery,
+  prepareWechatRequest,
+  retryAfterWechatAgreement,
   setRefreshToken,
   setToken,
   setTokenExpiresIn,
@@ -68,6 +72,7 @@ type HttpRequestOptions = UniApp.RequestOptions & {
   authMode?: AuthMode
   /** 后台请求可交由调用方处理失败，关闭通用错误提示。 */
   showError?: boolean
+  skipWechatPreparation?: boolean
 }
 
 /** 认证缺失或失效错误：抛出前请求层已弹窗引导重新登录，页面侧无需重复提示。 */
@@ -105,10 +110,10 @@ const httpInterceptor = {
     options.timeout = options.timeout || 10000
     // 3. 添加当前客户端平台标识
     options.header = {
+      ...getLoginAgreementHeaders(),
       ...options.header,
       'source-client': sourceClient,
       ...getLocaleRequestHeaders(),
-      ...getLoginAgreementHeaders(),
     }
     // 4. 添加 token 请求头标识
     const accessToken = getToken()
@@ -186,13 +191,24 @@ async function sendRequest<T>(
   options: HttpRequestOptions,
   authMode: AuthMode,
   authRetried = false,
+  agreementRetried = false,
 ): Promise<T> {
+  if (
+    !authRetried &&
+    !agreementRetried &&
+    authMode === 'required' &&
+    !options.skipWechatPreparation &&
+    (await prepareWechatRequest(options.showError !== false)) === false
+  ) {
+    throw new AuthPromptError()
+  }
   const sessionVersion = getSessionVersion()
   const accessToken = authRetried ? getToken() : await getAccessTokenByMode(authMode)
   if (accessToken && sessionVersion !== getSessionVersion()) {
     throw new Error(t('common.message.request_error'))
   }
 
+  const agreementRevision = getWechatAgreementRevision()
   const response = await new Promise<UniApp.RequestSuccessCallbackResult>((resolve, reject) => {
     uni.request({
       ...options,
@@ -207,6 +223,21 @@ async function sendRequest<T>(
     throw error
   })
   const data = response.data as Data | null | undefined
+  if (
+    accessToken &&
+    !agreementRetried &&
+    !options.skipWechatPreparation &&
+    options.showError !== false
+  ) {
+    const retry = await retryAfterWechatAgreement(
+      response.statusCode,
+      data,
+      sessionVersion,
+      agreementRevision,
+    )
+    if (retry) return sendRequest<T>(options, authMode, authRetried, true)
+    if (retry === false) throw new AuthPromptError()
+  }
   const ok = response.statusCode >= 200 && response.statusCode < 300
   const unauthorized = response.statusCode === 401 || (ok && isUnauthenticatedResponse(data))
   if (unauthorized && accessToken) {
@@ -224,8 +255,20 @@ async function sendRequest<T>(
         }
       }
       if (sessionVersion === getSessionVersion() && hasValidToken()) {
-        return sendRequest<T>(options, authMode, true)
+        return sendRequest<T>(options, authMode, true, agreementRetried)
       }
+    }
+    if (
+      !authRetried &&
+      authMode === 'required' &&
+      !getRefreshToken() &&
+      !getToken() &&
+      !options.skipWechatPreparation
+    ) {
+      const prepared = await prepareWechatRequest(options.showError !== false)
+      if (prepared && hasValidToken())
+        return sendRequest<T>(options, authMode, true, agreementRetried)
+      if (prepared === false) throw new AuthPromptError()
     }
     if (getToken() && sessionVersion !== getSessionVersion()) throw response
     // 续期成功后的单个接口拒绝访问时保留会话，可选鉴权仍允许匿名读取。
@@ -249,6 +292,9 @@ let isPromptingRelogin = false
 
 /** 获取请求可用访问令牌，供 direct stream 等非 uni.request 场景复用。 */
 export async function getRequestAccessToken(authMode: AuthMode = 'required') {
+  if (authMode === 'required' && (await prepareWechatRequest(true)) === false) {
+    throw new AuthPromptError()
+  }
   return getAccessTokenByMode(authMode)
 }
 
@@ -275,6 +321,9 @@ function handleTokenRefresh(): Promise<void> {
         refreshToken === getRefreshToken() &&
         isRefreshTokenUnauthorized(error)
       ) {
+        // #ifdef MP-WEIXIN
+        rememberWechatRecovery(refreshToken)
+        // #endif
         silentClearAuthData()
       }
       throw error

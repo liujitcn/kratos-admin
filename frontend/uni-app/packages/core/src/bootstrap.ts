@@ -1,3 +1,4 @@
+import { startWechatSession } from './utils/wechat-session'
 import type { Pinia } from 'pinia'
 import type { App, Component } from 'vue'
 import { registerKratosAppModules, type KratosAppModule } from './module'
@@ -63,5 +64,6 @@ export function bootstrapKratosApp(options: KratosAppBootstrapOptions) {
     })
   const app = options.createSSRApp(options.app)
   app.use(options.pinia)
+  startWechatSession()
   return { app }
 }

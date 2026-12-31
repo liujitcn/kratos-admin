@@ -79,14 +79,26 @@ export class OauthServiceImpl implements OauthService {
   }
 
   /** 创建三方登录会话 */
-  CreateOauthSession(request: CreateOauthSessionRequest): Promise<CreateOauthSessionResponse> {
+  CreateOauthSession(
+    request: CreateOauthSessionRequest,
+    confirmAgreement = false,
+  ): Promise<CreateOauthSessionResponse> {
     return http<CreateOauthSessionResponse>({
       url: `${OAUTH_SESSION_URL}`,
       method: 'POST',
       authMode: 'none',
       showError: !request.existing_account_only,
       data: request,
-      header: { Authorization: 'no-auth' },
+      header: {
+        Authorization: 'no-auth',
+        ...(confirmAgreement
+          ? {
+              'X-Agreement-Accepted': 'true',
+              'X-Agreement-Version': request.agreement_version || '',
+              'X-Agreement-Site': '3',
+            }
+          : {}),
+      },
     })
   }
 

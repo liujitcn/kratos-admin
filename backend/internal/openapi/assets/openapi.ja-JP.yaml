@@ -9049,6 +9049,22 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/base.v1.CurrentPasswordPolicy'
+    /api/v1/base/agreement/confirmation:
+        post:
+            tags:
+                - ConfigService
+            description: 确认指定端末の現在のプロトコル。
+            operationId: ConfigService_ConfirmAgreement
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/base.v1.ConfirmAgreementRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content: {}
     /api/v1/base/ai/automation:
         get:
             tags:
@@ -12603,6 +12619,22 @@ components:
                     type: string
                     description: 設定value
             description: システム設定項目
+        base.v1.ConfirmAgreementRequest:
+            type: object
+            properties:
+                site:
+                    enum:
+                        - BASE_CONFIG_SITE_UNSPECIFIED
+                        - BASE_CONFIG_SITE_SYSTEM
+                        - BASE_CONFIG_SITE_ADMIN
+                        - BASE_CONFIG_SITE_APP
+                    type: string
+                    description: 端末種類：2 管理端，3 モバイル
+                    format: enum
+                agreement_version:
+                    type: string
+                    description: 已确认のプロトコルバージョン
+            description: 端末プロトコル确认リクエスト。
         base.v1.ConfirmMfaEnrollmentRequest:
             type: object
             properties:
@@ -12905,6 +12937,12 @@ components:
                 existing_account_only:
                     type: boolean
                     description: 連携済みのアカウントのセッションのみを復元し、自動登録は行いません。
+                recovery_refresh_token:
+                    type: string
+                    description: 待復元セッションのリフレッシュトークン
+                agreement_version:
+                    type: string
+                    description: 今回の復元使用量のモバイルプロトコルバージョン
             description: サードパーティーログインセッション作成リクエスト
         base.v1.CreateOauthSessionResponse:
             type: object

@@ -9259,5 +9259,71 @@
   },
   "legacy.error.70151d6cd96aaf49": {
     "other": "该证件号已被使用"
+  },
+  "legacy.error.8094f241b5e9f893": {
+    "other": "仅管理端会话可以确认管理端协议"
+  },
+  "legacy.error.317d33ce962b7527": {
+    "other": "保存协议确认失败"
+  },
+  "legacy.error.2d7af2dfc8472375": {
+    "other": "读取协议确认失败"
+  },
+  "legacy.error.d38f2ed8eaeb2569": {
+    "other": "管理端协议已更新，请阅读并确认"
+  },
+  "legacy.error.7b05bce31aa5b772": {
+    "other": "账号会话正在更新，请稍后重试"
+  },
+  "legacy.error.fdef89c5a6f6549a": {
+    "other": "释放会话锁失败"
+  },
+  "legacy.error.a6a8a75a5ee7e192": {
+    "other": "仅微信小程序会话可以确认移动端协议"
+  },
+  "legacy.error.901b51cab82567ba": {
+    "other": "恢复凭据只能用于微信会话恢复"
+  },
+  "legacy.error.78988585be18ef8a": {
+    "other": "微信会话不能自动恢复"
+  },
+  "legacy.error.b080d1be312bd7b8": {
+    "other": "撤销微信会话恢复凭据失败"
+  },
+  "legacy.error.2170372354c462f4": {
+    "other": "读取待恢复微信会话失败"
+  },
+  "legacy.error.2b5a9eb179c7c4c1": {
+    "other": "密码需要更新，请主动登录"
+  },
+  "legacy.error.096833ca6af1e8a2": {
+    "other": "清理已过期微信会话失败"
+  },
+  "legacy.error.d6dce4a059de0428": {
+    "other": "复核微信会话撤销状态失败"
+  },
+  "openapi.wechat_session.recovery_refresh_token": {
+    "other": "待恢复会话的刷新令牌"
+  },
+  "base.config.confirm_agreement.site.invalid": {
+    "other": "终端类型必须为管理端或移动端"
+  },
+  "openapi.agreement.confirm": {
+    "other": "确认指定终端的当前协议。"
+  },
+  "openapi.agreement.request": {
+    "other": "终端协议确认请求。"
+  },
+  "openapi.agreement.site": {
+    "other": "终端类型：2 管理端，3 移动端"
+  },
+  "openapi.agreement.version": {
+    "other": "已确认的协议版本"
+  },
+  "legacy.error.1be9c585429cfac1": {
+    "other": "终端类型必须为管理端或移动端"
+  },
+  "legacy.error.3980b79e8cf961a9": {
+    "other": "协议配置必须启用并保留可阅读的正文，不能删除或修改位置和编码"
   }
 }

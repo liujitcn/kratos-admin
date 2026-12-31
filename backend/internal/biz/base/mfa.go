@@ -1447,7 +1447,7 @@ func (c *MfaCase) revokeUserSession(userID int64) error {
 		return nil
 	}
 	refreshToken := c.userToken.GetRefreshToken(userID)
-	if err := c.userToken.RemoveToken(userID); err != nil {
+	if err := sessionregistry.RemoveAll(c.Cache, c.userToken, userID); err != nil {
 		return err
 	}
 	if refreshToken == "" {

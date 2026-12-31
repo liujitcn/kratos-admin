@@ -46,6 +46,7 @@ export class LoginServiceImpl implements LoginService {
       url: `${SESSION_URL}`,
       method: 'DELETE',
       authMode: 'required',
+      skipWechatPreparation: true,
       data: request,
     })
   }

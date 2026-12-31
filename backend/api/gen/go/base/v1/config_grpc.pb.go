@@ -12,6 +12,7 @@ import (
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
+	emptypb "google.golang.org/protobuf/types/known/emptypb"
 )
 
 // This is a compile-time assertion to ensure that this generated file
@@ -20,8 +21,9 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	ConfigService_GetConfig_FullMethodName     = "/base.v1.ConfigService/GetConfig"
-	ConfigService_GetI18nCustom_FullMethodName = "/base.v1.ConfigService/GetI18nCustom"
+	ConfigService_GetConfig_FullMethodName        = "/base.v1.ConfigService/GetConfig"
+	ConfigService_GetI18nCustom_FullMethodName    = "/base.v1.ConfigService/GetI18nCustom"
+	ConfigService_ConfirmAgreement_FullMethodName = "/base.v1.ConfigService/ConfirmAgreement"
 )
 
 // ConfigServiceClient is the client API for ConfigService service.
@@ -34,6 +36,8 @@ type ConfigServiceClient interface {
 	GetConfig(ctx context.Context, in *GetConfigRequest, opts ...grpc.CallOption) (*GetConfigResponse, error)
 	// 获取当前租户的自定义国际化覆盖项
 	GetI18nCustom(ctx context.Context, in *GetI18nCustomRequest, opts ...grpc.CallOption) (*GetI18nCustomResponse, error)
+	// 确认指定终端的当前协议。
+	ConfirmAgreement(ctx context.Context, in *ConfirmAgreementRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 }
 
 type configServiceClient struct {
@@ -64,6 +68,16 @@ func (c *configServiceClient) GetI18nCustom(ctx context.Context, in *GetI18nCust
 	return out, nil
 }
 
+func (c *configServiceClient) ConfirmAgreement(ctx context.Context, in *ConfirmAgreementRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, ConfigService_ConfirmAgreement_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ConfigServiceServer is the server API for ConfigService service.
 // All implementations must embed UnimplementedConfigServiceServer
 // for forward compatibility.
@@ -74,6 +88,8 @@ type ConfigServiceServer interface {
 	GetConfig(context.Context, *GetConfigRequest) (*GetConfigResponse, error)
 	// 获取当前租户的自定义国际化覆盖项
 	GetI18nCustom(context.Context, *GetI18nCustomRequest) (*GetI18nCustomResponse, error)
+	// 确认指定终端的当前协议。
+	ConfirmAgreement(context.Context, *ConfirmAgreementRequest) (*emptypb.Empty, error)
 	mustEmbedUnimplementedConfigServiceServer()
 }
 
@@ -89,6 +105,9 @@ func (UnimplementedConfigServiceServer) GetConfig(context.Context, *GetConfigReq
 }
 func (UnimplementedConfigServiceServer) GetI18nCustom(context.Context, *GetI18nCustomRequest) (*GetI18nCustomResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetI18nCustom not implemented")
+}
+func (UnimplementedConfigServiceServer) ConfirmAgreement(context.Context, *ConfirmAgreementRequest) (*emptypb.Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method ConfirmAgreement not implemented")
 }
 func (UnimplementedConfigServiceServer) mustEmbedUnimplementedConfigServiceServer() {}
 func (UnimplementedConfigServiceServer) testEmbeddedByValue()                       {}
@@ -147,6 +166,24 @@ func _ConfigService_GetI18nCustom_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ConfigService_ConfirmAgreement_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConfirmAgreementRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConfigServiceServer).ConfirmAgreement(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConfigService_ConfirmAgreement_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConfigServiceServer).ConfirmAgreement(ctx, req.(*ConfirmAgreementRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ConfigService_ServiceDesc is the grpc.ServiceDesc for ConfigService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -161,6 +198,10 @@ var ConfigService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetI18nCustom",
 			Handler:    _ConfigService_GetI18nCustom_Handler,
+		},
+		{
+			MethodName: "ConfirmAgreement",
+			Handler:    _ConfigService_ConfirmAgreement_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	adminv1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/system/admin/v1"
 	appv1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/system/app/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/sessionregistry"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/sessionstate"
 	_const "github.com/liujitcn/kratos-admin/backend/internal/const"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/datatest"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
@@ -111,8 +113,18 @@ func TestWechatMiniSession(t *testing.T) {
 		t.Fatalf("静默登录改变了账号数量 %d，错误 %v", count, err)
 	}
 
-	result, err := oauthCase.CreateOauthSession(t.Context(), &basev1.CreateOauthSessionRequest{
+	version := strings.Repeat("a", 64)
+	newVersion := strings.Repeat("b", 64)
+	confirmed := sessionregistry.WithValidatedAgreement(t.Context(), version, true)
+	recovery := &basev1.CreateOauthSessionRequest{
 		Provider: string(oauth.WechatMini), Code: "bound-openid", ExistingAccountOnly: new(true),
+	}
+	if _, err = oauthCase.CreateOauthSession(t.Context(), recovery); errors.Code(err) != http.StatusUnauthorized {
+		t.Fatalf("仅凭已绑定的微信身份不能静默恢复: %v", err)
+	}
+	var result *basev1.CreateOauthSessionResponse
+	result, err = oauthCase.CreateOauthSession(confirmed, &basev1.CreateOauthSessionRequest{
+		Provider: string(oauth.WechatMini), Code: "bound-openid",
 	})
 	if err != nil || result.GetStatus() != basev1.LoginStatus_LOGIN_STATUS_AUTHENTICATED ||
 		result.GetAccessToken() == "" || result.GetMfaChallengeId() != "" {
@@ -161,11 +173,78 @@ func TestWechatMiniSession(t *testing.T) {
 		t.Fatalf("小程序会话不能在已启用 MFA 时添加替代因子，错误 %v", err)
 	}
 
-	refreshed, err := loginCase.RefreshToken(t.Context(), &basev1.RefreshTokenRequest{RefreshToken: new(result.GetRefreshToken())})
+	var refreshed *basev1.RefreshTokenResponse
+	refreshed, err = loginCase.RefreshToken(t.Context(), &basev1.RefreshTokenRequest{RefreshToken: new(result.GetRefreshToken())})
 	if err != nil {
 		t.Fatal(err)
 	}
 	verifyScope(refreshed.GetAccessToken())
+
+	var record sessionregistry.Record
+	record, err = sessionregistry.FindByRefreshToken(cache, tokens, user.ID, refreshed.GetRefreshToken())
+	if err != nil {
+		t.Fatal(err)
+	}
+	appSite := basev1.BaseConfigSite_BASE_CONFIG_SITE_APP
+	confirmation := &basev1.ConfirmAgreementRequest{Site: appSite, AgreementVersion: newVersion}
+	confirmCtx := sessionregistry.WithValidatedAgreement(sessionregistry.ContextWithWechatSession(t.Context(), record.SessionID), newVersion, true)
+	if err = configCase.ConfirmAgreement(confirmCtx, &basev1.ConfirmAgreementRequest{Site: appSite, AgreementVersion: version}); errors.Code(err) != http.StatusBadRequest {
+		t.Fatalf("应拒绝过期协议版本: %v", err)
+	}
+	adminCtx := sessionregistry.WithValidatedAgreement(sessionregistry.ContextWithAdminSession(t.Context(), "admin-session"), newVersion, true)
+	if err = configCase.ConfirmAgreement(adminCtx, confirmation); errors.Code(err) != http.StatusForbidden {
+		t.Fatalf("管理端会话不能确认移动端协议: %v", err)
+	}
+	if err = configCase.ConfirmAgreement(confirmCtx, confirmation); err != nil {
+		t.Fatalf("未保存新版协议确认: %v", err)
+	}
+	recovery.AgreementVersion = new(newVersion)
+	recoveryCtx := sessionregistry.WithValidatedAgreement(t.Context(), newVersion, false)
+	recovery.RecoveryRefreshToken = new(refreshed.GetRefreshToken())
+	if _, err = oauthCase.CreateOauthSession(recoveryCtx, recovery); errors.Code(err) != http.StatusUnauthorized {
+		t.Fatalf("仍有效的会话应通过正常续期处理: %v", err)
+	}
+	if _, err = sessionstate.Start(cache, record.SessionID, "", "", time.Now().Add(-48*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	recovery.RecoveryRefreshToken = new(result.GetRefreshToken())
+	if _, err = oauthCase.CreateOauthSession(recoveryCtx, recovery); errors.Code(err) != http.StatusUnauthorized {
+		t.Fatalf("轮换前的凭据不能恢复: %v", err)
+	}
+	recovery.RecoveryRefreshToken = new(refreshed.GetRefreshToken())
+	latestVersion := strings.Repeat("c", 64)
+	recovery.AgreementVersion = new(latestVersion)
+	recoveryCtx = sessionregistry.WithValidatedAgreement(t.Context(), latestVersion, false)
+	if _, err = oauthCase.CreateOauthSession(recoveryCtx, recovery); errors.FromError(err).Metadata["agreement_confirmation_required"] != "true" {
+		t.Fatalf("协议更新后应要求主动确认: %v", err)
+	}
+	var restored *basev1.CreateOauthSessionResponse
+	restored, err = oauthCase.CreateOauthSession(sessionregistry.WithValidatedAgreement(recoveryCtx, latestVersion, true), recovery)
+	if err != nil || restored.GetStatus() != basev1.LoginStatus_LOGIN_STATUS_AUTHENTICATED {
+		t.Fatalf("确认当前协议后应恢复自然过期的会话: %v", err)
+	}
+	verifyScope(restored.GetAccessToken())
+	if _, err = oauthCase.CreateOauthSession(recoveryCtx, recovery); errors.Code(err) != http.StatusUnauthorized {
+		t.Fatalf("已消费的恢复凭据不能再次使用: %v", err)
+	}
+	record, err = sessionregistry.FindByRefreshToken(cache, tokens, user.ID, restored.GetRefreshToken())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = sessionstate.Start(cache, record.SessionID, "", "", time.Now().Add(-48*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	// 模拟有效令牌索引已过期，撤销仍应阻止保留在恢复索引中的旧凭据。
+	if err = tokens.RemoveToken(user.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err = sessionregistry.RemoveAll(cache, tokens, user.ID); err != nil {
+		t.Fatal(err)
+	}
+	recovery.RecoveryRefreshToken = new(restored.GetRefreshToken())
+	if _, err = oauthCase.CreateOauthSession(recoveryCtx, recovery); errors.Code(err) != http.StatusUnauthorized {
+		t.Fatalf("主动撤销后应拒绝恢复: %v", err)
+	}
 
 	if err = client.Delete(&models.BaseThirdAccount{ID: 1}).Error; err != nil {
 		t.Fatal(err)

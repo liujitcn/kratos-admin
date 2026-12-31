@@ -1,6 +1,8 @@
-import service from "@/utils/request";
+import service, { AGREEMENT_CONFIRMATION_URL } from "@/utils/request";
+import type { Empty } from "@/rpc/google/protobuf/empty";
 import type {
   ConfigService,
+  ConfirmAgreementRequest,
   GetConfigRequest,
   GetConfigResponse,
   GetI18nCustomRequest,
@@ -19,6 +21,11 @@ export class ConfigServiceImpl implements ConfigService {
       params: request,
       headers: { Authorization: "no-auth" }
     });
+  }
+
+  /** 确认指定终端的当前协议。 */
+  ConfirmAgreement(request: ConfirmAgreementRequest): Promise<Empty> {
+    return service<ConfirmAgreementRequest, Empty>({ url: AGREEMENT_CONFIRMATION_URL, method: "post", data: request });
   }
 
   /** 获取当前租户的自定义国际化覆盖项。 */

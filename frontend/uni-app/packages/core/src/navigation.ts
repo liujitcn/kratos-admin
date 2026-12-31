@@ -1,7 +1,12 @@
 import { computed, readonly, ref } from 'vue'
 import { defBaseMenuService } from './api/system/app/v1/base_menu'
 import type { BaseMenu, ListBaseMenuResponse } from './rpc/system/app/v1/base_menu'
-import { getRefreshToken, getSessionVersion, hasValidToken } from './utils/auth'
+import {
+  getRefreshToken,
+  getSessionVersion,
+  hasValidToken,
+  prepareWechatRequest,
+} from './utils/auth'
 import { redirectToLogin } from './utils/navigation'
 import { resolveStaticView } from './module'
 import { matchLogicalPath, parseLogicalQuery } from './navigation-pattern.mjs'
@@ -276,6 +281,25 @@ export function navigateAppRoute(rawRoute: string, options: { replace?: boolean 
     launchAppStatus('NOT_FOUND')
     return
   }
+  const preparing =
+    resolved.menu.access === 'AUTHENTICATED' ? prepareWechatRequest(true) : undefined
+  if (preparing) {
+    void preparing
+      .then((allowed) => {
+        if (allowed) navigateResolvedAppRoute(rawRoute, resolved, options)
+      })
+      .catch(() => undefined)
+    return
+  }
+  navigateResolvedAppRoute(rawRoute, resolved, options)
+}
+
+/** 在认证检查通过后进入目标页面，无需再次触发检查。 */
+function navigateResolvedAppRoute(
+  rawRoute: string,
+  resolved: ResolvedAppRoute,
+  options: { replace?: boolean },
+): void {
   // 守卫拦截用替换式跳转：登录页顶掉当前页，返回时不再弹回被拦截的页面形成循环。
   // 访问令牌可由业务请求续期，路由守卫只拦截未持有任何可续期凭据的用户。
   if (resolved.menu.access === 'AUTHENTICATED' && !hasValidToken() && !getRefreshToken()) {

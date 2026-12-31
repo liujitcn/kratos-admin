@@ -66,7 +66,7 @@ test("公共认证接口返回 401 时展示后端业务错误", async () => {
   assert.match(responseInterceptor, /const isUnauthorized = status === 401 \|\| code === 401/);
   assert.match(
     responseInterceptor,
-    /if \(isUnauthorized && !shouldSkipAuthExpiredPrompt\(requestConfig\)\)[\s\S]*?handleAuthExpired\(\);[\s\S]*?else if \(data\)[\s\S]*?showRequestError\(displayMessage\)/
+    /if \(isUnauthorized && !shouldSkipAuthExpiredPrompt\(requestConfig\)\)[\s\S]*?handleAuthExpired\(\);\s*\} else if \(isPasswordChangeRequired\(data\)\) \{\s*handlePasswordChangeRequired\(displayMessage\);\s*\} else \{\s*showRequestError\(displayMessage\);/
   );
 });
 

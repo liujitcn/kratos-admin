@@ -59,6 +59,7 @@ import (
 type Module struct {
 	secretCrypto   *secretcrypto.Service
 	baseConfigCase *biz.BaseConfigCase
+	configCase     *basemfa.ConfigCase
 	redactResolver *kit.RedactPolicyResolver
 	baseServices   *base.Services
 	adminServices  *admin.Services
@@ -92,6 +93,7 @@ func NewModules(
 	aiRuntime *ai.Runtime,
 	catalog *i18n.I18n,
 	baseConfigCase *biz.BaseConfigCase,
+	configCase *basemfa.ConfigCase,
 	aiProviderCase *biz.AiProviderCase,
 	aiModelCase *biz.AiModelCase,
 	baseLoginPolicyCase *biz.BaseLoginPolicyCase,
@@ -170,6 +172,7 @@ func NewModules(
 	dispatcher.Bind(aiAutomationCase.Dispatch)
 	instance := &Module{
 		baseConfigCase: baseConfigCase,
+		configCase:     configCase,
 		redactResolver: redactResolver,
 		secretCrypto:   secretCryptoService,
 		baseServices:   baseServices,
@@ -303,13 +306,14 @@ func boolToInt32(value bool) int32 {
 	return 0
 }
 
-// RegisterGRPC 注册 Admin 的全部 gRPC 服务。
+// RegisterGRPC 注册 Admin 的全部 gRPC 服务及会话协议校验。
 func (m *Module) RegisterGRPC(registrar grpc.ServiceRegistrar) {
 	if server, ok := registrar.(*kratosGRPC.Server); ok {
 		policyMiddleware := passwordpolicy.NewMiddleware(m.adminServices.BaseUserRepository, m.adminServices.BaseCase.Cache)
 		sessionMiddleware := sessionpolicy.NewMiddleware(m.adminServices.BaseCase, m.adminServices.UserToken)
+		agreementMiddleware := sessionpolicy.NewAgreementMiddleware(m.configCase.CheckAdminAgreement, m.configCase.CheckWechatAgreement)
 		// Core 默认按错误原因选择通用文案，先补充冲突错误的原始消息键和接口位置。
-		server.Use("/*", middleware.Chain(m.adminServices.LogMiddleware, sessionMiddleware, policyMiddleware, conflictmessage.NewConflictMessageKeyMiddleware(), m.secretCrypto.Middleware()))
+		server.Use("/*", middleware.Chain(m.adminServices.LogMiddleware, sessionMiddleware, agreementMiddleware, policyMiddleware, conflictmessage.NewConflictMessageKeyMiddleware(), m.secretCrypto.Middleware()))
 		server.Use("/system.admin.v1.RuntimeLogService/*", middleware.Chain(m.adminServices.LogMiddleware, sessionMiddleware, policyMiddleware, serverlogstream.RuntimeAccessMiddleware(), conflictmessage.NewConflictMessageKeyMiddleware()))
 	}
 	m.baseServices.RegisterGRPC(registrar)
@@ -320,7 +324,7 @@ func (m *Module) RegisterGRPC(registrar grpc.ServiceRegistrar) {
 	m.biServices.RegisterGRPC(registrar)
 }
 
-// RegisterHTTP 注册 Admin 的全部 HTTP 服务，并把根路径重定向到管理端 SPA 入口。
+// RegisterHTTP 注册 Admin 的全部 HTTP 服务及会话协议校验，并把根路径重定向到管理端 SPA 入口。
 func (m *Module) RegisterHTTP(server *http.Server) {
 	// 静态目录只注册 /admin 等子目录路由，根路径补一条跳转，避免直接访问端口时 404。
 	server.Handle("/", nethttp.RedirectHandler("/admin", nethttp.StatusFound))
@@ -332,6 +336,7 @@ func (m *Module) RegisterHTTP(server *http.Server) {
 	m.biServices.RegisterHTTP(server)
 	policyMiddleware := passwordpolicy.NewMiddleware(m.adminServices.BaseUserRepository, m.adminServices.BaseCase.Cache)
 	sessionMiddleware := sessionpolicy.NewMiddleware(m.adminServices.BaseCase, m.adminServices.UserToken)
+	agreementMiddleware := sessionpolicy.NewAgreementMiddleware(m.configCase.CheckAdminAgreement, m.configCase.CheckWechatAgreement)
 	// Kratos matcher 对同一 selector 是整体替换而非追加，全局链必须一次性注册完整，
 	// 否则会覆盖 adminServices 已注册的审计、会话与策略中间件。
 	server.Use("/*", middleware.Chain(
@@ -339,6 +344,7 @@ func (m *Module) RegisterHTTP(server *http.Server) {
 		oauth.NewClientMiddleware(m.adminServices.OauthClientRepository, m.adminServices.BaseAPICase),
 		m.adminServices.LogMiddleware,
 		sessionMiddleware,
+		agreementMiddleware,
 		policyMiddleware,
 		conflictmessage.NewConflictMessageKeyMiddleware(),
 		m.secretCrypto.Middleware(),
@@ -348,6 +354,7 @@ func (m *Module) RegisterHTTP(server *http.Server) {
 		oauth.NewClientMiddleware(m.adminServices.OauthClientRepository, m.adminServices.BaseAPICase),
 		m.adminServices.LogMiddleware,
 		sessionMiddleware,
+		agreementMiddleware,
 		policyMiddleware,
 		serverlogstream.RuntimeAccessMiddleware(),
 		conflictmessage.NewConflictMessageKeyMiddleware(),

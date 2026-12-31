@@ -229,8 +229,7 @@ const returnToLogin = async () => {
 
   loggingOut.value = true;
   try {
-    await userStore.logout();
-    await router.replace(LOGIN_URL);
+    if (await userStore.logout()) await router.replace(LOGIN_URL);
   } finally {
     loggingOut.value = false;
   }

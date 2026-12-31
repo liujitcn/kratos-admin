@@ -9259,5 +9259,71 @@
   },
   "legacy.error.70151d6cd96aaf49": {
     "other": "この証明書番号は同じ種類の証明書で既に使用されています"
+  },
+  "legacy.error.8094f241b5e9f893": {
+    "other": "管理画面の規約に同意できるのは管理画面のセッションのみです"
+  },
+  "legacy.error.317d33ce962b7527": {
+    "other": "規約への同意を保存できませんでした"
+  },
+  "legacy.error.2d7af2dfc8472375": {
+    "other": "規約への同意を取得できませんでした"
+  },
+  "legacy.error.d38f2ed8eaeb2569": {
+    "other": "管理画面の規約が更新されました。内容をご確認のうえ同意してください"
+  },
+  "legacy.error.7b05bce31aa5b772": {
+    "other": "アカウントのセッションを更新しています。しばらくしてから再試行してください"
+  },
+  "legacy.error.fdef89c5a6f6549a": {
+    "other": "セッションのロックを解除できませんでした"
+  },
+  "legacy.error.a6a8a75a5ee7e192": {
+    "other": "モバイルの規約に同意できるのは WeChat ミニプログラムのセッションのみです"
+  },
+  "legacy.error.901b51cab82567ba": {
+    "other": "復旧用の認証情報は WeChat セッションの復旧にのみ使用できます"
+  },
+  "legacy.error.78988585be18ef8a": {
+    "other": "WeChat セッションを自動で復旧できません"
+  },
+  "legacy.error.b080d1be312bd7b8": {
+    "other": "WeChat セッションの復旧用認証情報を取り消せませんでした"
+  },
+  "legacy.error.2170372354c462f4": {
+    "other": "復旧対象の WeChat セッションを取得できませんでした"
+  },
+  "legacy.error.2b5a9eb179c7c4c1": {
+    "other": "パスワードの変更が必要です。ログインしてください"
+  },
+  "legacy.error.096833ca6af1e8a2": {
+    "other": "期限切れの WeChat セッションを削除できませんでした"
+  },
+  "legacy.error.d6dce4a059de0428": {
+    "other": "WeChat セッションが取り消されているか確認できませんでした"
+  },
+  "openapi.wechat_session.recovery_refresh_token": {
+    "other": "復旧するセッションのリフレッシュトークン"
+  },
+  "base.config.confirm_agreement.site.invalid": {
+    "other": "端末の種類は管理画面またはモバイルを指定してください"
+  },
+  "openapi.agreement.confirm": {
+    "other": "指定した端末の現在の規約に同意します。"
+  },
+  "openapi.agreement.request": {
+    "other": "端末の規約への同意リクエスト。"
+  },
+  "openapi.agreement.site": {
+    "other": "端末の種類：2 は管理画面、3 はモバイル"
+  },
+  "openapi.agreement.version": {
+    "other": "同意する規約のバージョン"
+  },
+  "legacy.error.1be9c585429cfac1": {
+    "other": "端末の種類は管理画面またはモバイルを指定してください"
+  },
+  "legacy.error.3980b79e8cf961a9": {
+    "other": "規約の設定は有効にし、閲覧できる本文を保持してください。削除や対象端末、キーの変更はできません。"
   }
 }

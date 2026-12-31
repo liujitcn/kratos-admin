@@ -18,6 +18,11 @@ import {
   setRefreshToken,
   getRefreshToken,
   getSessionVersion,
+  clearWechatLogin,
+  clearWechatRecovery,
+  getWechatAgreement,
+  getWechatRecovery,
+  setWechatAgreement,
   clearToken,
   setTokenExpiresIn,
   hasValidToken,
@@ -25,7 +30,6 @@ import {
 import { useSettingStore } from './setting'
 
 const AUTH_SILENT_LOGOUT_EVENT = 'auth:silent-logout'
-const WECHAT_LOGIN_AGREEMENT_KEY = 'kratos-uni-app:wechat-login-agreement'
 let silentLogoutEventHandler: (() => void) | undefined
 
 /** 用户状态扩展生命周期处理器。 */
@@ -67,7 +71,6 @@ export const useUserStore = defineStore(
   () => {
     // 会员信息
     const userInfo = ref<UserProfileForm>()
-    let wechatRestoreAttempted = false
 
     /** 判断当前本地登录态是否仍然可用。 */
     function isAuthenticated() {
@@ -99,7 +102,10 @@ export const useUserStore = defineStore(
       } catch {
         if (sessionVersion === getSessionVersion()) settingStore.resetI18nCustom()
       }
-      if (sessionVersion === getSessionVersion()) await runUserStoreExtensions('onLogin')
+      if (sessionVersion === getSessionVersion()) {
+        const extensions = runUserStoreExtensions('onLogin')
+        if (!quiet) await extensions
+      }
     }
 
     /**
@@ -159,52 +165,59 @@ export const useUserStore = defineStore(
       })
     }
 
-    /** 记录当前设备已主动确认的协议版本，供后续微信启动时恢复会话。 */
+    /** 记录服务端已确认的微信登录协议版本。 */
     function rememberWechatLoginAgreement(version: string) {
-      if (version) uni.setStorageSync(WECHAT_LOGIN_AGREEMENT_KEY, version)
+      setWechatAgreement(version)
     }
 
-    /** 后台只恢复已绑定的微信会话，失败或需要交互时保持游客态。 */
-    async function restoreWechatSession(agreementVersion: string | undefined): Promise<boolean> {
+    /** 用新的微信凭证恢复自然过期的原会话，结果不会覆盖退出或随后建立的会话。 */
+    async function restoreWechatSession(
+      agreementVersion: string,
+      confirmAgreement = false,
+    ): Promise<boolean> {
       // #ifdef MP-WEIXIN
-      if (wechatRestoreAttempted || !agreementVersion) return false
-      const sessionVersion = getSessionVersion()
+      const recovery = getWechatRecovery()
+      const session = getSessionVersion()
       const canRestore = () => {
         const pages = getCurrentPages()
+        const route = pages[pages.length - 1]?.route
         return (
-          sessionVersion === getSessionVersion() &&
-          agreementVersion === uni.getStorageSync(WECHAT_LOGIN_AGREEMENT_KEY) &&
+          session === getSessionVersion() &&
+          recovery === getWechatRecovery() &&
           !hasValidToken() &&
           !getRefreshToken() &&
-          pages[pages.length - 1]?.route !== 'pages/login/login'
+          route !== 'pages/login/login' &&
+          route !== 'pages/login/recovery'
         )
       }
-      if (!canRestore()) return false
-      wechatRestoreAttempted = true
-      try {
-        const { code } = await wx.login({ timeout: 3000 })
-        if (!code || !canRestore()) return false
-        const data = await defOauthService.CreateOauthSession({
+      if (!recovery || !getWechatAgreement() || !agreementVersion || !canRestore()) return false
+      const { code } = await wx.login({ timeout: 3000 })
+      if (!code || !canRestore()) return false
+      const data = await defOauthService.CreateOauthSession(
+        {
           provider: 'wechatmini',
           code,
           existing_account_only: true,
-        })
-        if (
-          !canRestore() ||
-          data.binding_required ||
-          data.status !== LoginStatus.LOGIN_STATUS_AUTHENTICATED ||
-          !shouldApplyLoginToken(data)
-        ) {
-          return false
-        }
-        userInfo.value = undefined
-        const login = applyLoginToken(data, true)
-        const appliedSession = getSessionVersion()
-        await Promise.all([login, getUserProfile(true).catch(() => undefined)])
-        return appliedSession === getSessionVersion() && hasValidToken()
-      } catch {
-        // 微信凭证或服务端暂时不可用时，保留现有的主动登录入口。
+          recovery_refresh_token: recovery,
+          agreement_version: agreementVersion,
+        },
+        confirmAgreement,
+      )
+      if (!canRestore()) return false
+      if (
+        data.binding_required ||
+        data.status !== LoginStatus.LOGIN_STATUS_AUTHENTICATED ||
+        !shouldApplyLoginToken(data)
+      ) {
+        clearWechatRecovery()
+        return false
       }
+      userInfo.value = undefined
+      const login = applyLoginToken(data, true)
+      rememberWechatLoginAgreement(agreementVersion)
+      const appliedSession = getSessionVersion()
+      await Promise.all([login, getUserProfile(true).catch(() => undefined)])
+      return appliedSession === getSessionVersion() && hasValidToken()
       // #endif
       return false
     }
@@ -248,7 +261,7 @@ export const useUserStore = defineStore(
      * 登出
      */
     async function logout() {
-      uni.removeStorageSync(WECHAT_LOGIN_AGREEMENT_KEY)
+      clearWechatLogin()
       try {
         if (hasValidToken() || getRefreshToken()) await defLoginService.Logout({})
       } finally {
@@ -264,7 +277,7 @@ export const useUserStore = defineStore(
      */
     async function clearUserData() {
       clearToken()
-      uni.removeStorageSync(WECHAT_LOGIN_AGREEMENT_KEY)
+      clearWechatLogin()
       userInfo.value = undefined
       useSettingStore().resetI18nCustom()
       await runUserStoreExtensions('onLogout')
@@ -285,7 +298,7 @@ export const useUserStore = defineStore(
         return true
       }
       // 用户资料可能尚未加载，访问令牌也可以由下一次请求续期。
-      if (hasValidToken() || getRefreshToken()) {
+      if (hasValidToken() || getRefreshToken() || (getWechatAgreement() && getWechatRecovery())) {
         return true
       }
       silentLogout()

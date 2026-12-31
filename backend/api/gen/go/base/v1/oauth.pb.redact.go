@@ -288,6 +288,10 @@ func (x *CreateOauthSessionRequest) Redact() {
 	// Safe field: Code
 
 	// Safe field: ExistingAccountOnly
+
+	// Safe field: RecoveryRefreshToken
+
+	// Safe field: AgreementVersion
 }
 
 // Ensure BindOauthSessionRequest implements the Redactor interface at compile time.

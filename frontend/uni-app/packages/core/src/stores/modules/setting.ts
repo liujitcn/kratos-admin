@@ -18,7 +18,7 @@ export const useSettingStore = defineStore('setting', () => {
   // #ifndef MP-WEIXIN
   const aiEnabled = ref(false)
   // #endif
-  let loading: Promise<void> | undefined
+  let loading: Promise<boolean> | undefined
 
   /** 读取移动端配置项。 */
   const getData = (key: string): string | undefined => {
@@ -26,7 +26,7 @@ export const useSettingStore = defineStore('setting', () => {
   }
 
   /** 加载并校验移动端必需配置。 */
-  const loadData = async () => {
+  const loadData = async (quiet = false) => {
     if (loading) {
       return loading
     }
@@ -34,14 +34,17 @@ export const useSettingStore = defineStore('setting', () => {
     const request = (async () => {
       let res
       try {
-        res = await defConfigService.GetConfig({
-          site: BaseConfigSite.BASE_CONFIG_SITE_APP,
-        })
+        res = await defConfigService.GetConfig(
+          {
+            site: BaseConfigSite.BASE_CONFIG_SITE_APP,
+          },
+          quiet,
+        )
       } catch {
         // #ifndef MP-WEIXIN
         aiEnabled.value = false
         // #endif
-        return
+        return false
       }
       const nextData = new Map<string, string>()
       res.configs.forEach((item) => {
@@ -67,11 +70,12 @@ export const useSettingStore = defineStore('setting', () => {
       // #ifndef MP-WEIXIN
       aiEnabled.value = res.ai_enabled === true
       // #endif
+      return true
     })()
     loading = request
 
     try {
-      await request
+      return await request
     } finally {
       loading = undefined
     }

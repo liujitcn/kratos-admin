@@ -5,6 +5,7 @@ package base.v1;
 import "buf/validate/validate.proto";
 import "gnostic/openapi/v3/annotations.proto";
 import "google/api/annotations.proto";
+import "google/protobuf/empty.proto";
 
 // Base系统配置公共服务
 service ConfigService {
@@ -21,6 +22,21 @@ service ConfigService {
       get: "/api/v1/base/config/i18n-custom"
     };
   }
+
+  // 确认指定终端的当前协议。
+  rpc ConfirmAgreement(ConfirmAgreementRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      post: "/api/v1/base/agreement/confirmation"
+      body: "*"
+    };
+  }
+}
+
+// 终端协议确认请求。
+message ConfirmAgreementRequest {
+  BaseConfigSite site = 1 [(gnostic.openapi.v3.property) = {description: "终端类型：2 管理端，3 移动端"}, (buf.validate.field).cel = {id: "base.config.confirm_agreement.site.invalid" message: "终端类型必须为管理端或移动端" expression: "this in [2, 3]"}]; // 终端类型：2 管理端，3 移动端
+
+  string agreement_version = 2 [(gnostic.openapi.v3.property) = {description: "已确认的协议版本"}, (buf.validate.field).string.pattern = "^[a-f0-9]{64}$"]; // 已确认的协议版本
 }
 
 // 系统配置位置。

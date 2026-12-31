@@ -96,7 +96,7 @@ const logout = async () => {
   if (!confirmed) return;
 
   // 1.执行退出登录接口并清理本地状态
-  await userStore.logout();
+  if (!await userStore.logout()) return;
 
   // 2.等待重定向到登录页完成
   await router.replace(LOGIN_URL);

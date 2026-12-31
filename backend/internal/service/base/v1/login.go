@@ -51,15 +51,14 @@ func (s *LoginService) VerifyCaptcha(ctx context.Context, req *basev1.VerifyCapt
 	return res, nil
 }
 
-// Logout 登出
+// Logout 在撤销服务端会话后清除浏览器认证 Cookie。
 func (s *LoginService) Logout(ctx context.Context, req *basev1.LogoutRequest) (*emptypb.Empty, error) {
-	// 无论访问令牌是否仍然有效，都先清理浏览器中的认证 Cookie，避免退出后刷新页面恢复登录态或继续读取私有文件。
-	authcookie.Clear(ctx)
 	err := s.loginCase.Logout(ctx, req)
 	if err != nil {
 		log.Error(fmt.Sprintf("Logout %v", err))
 		return nil, errorsx.WrapInternal(err, "退出登录失败")
 	}
+	authcookie.Clear(ctx)
 	return &emptypb.Empty{}, nil
 }
 

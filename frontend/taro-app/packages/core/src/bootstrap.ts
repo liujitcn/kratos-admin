@@ -1,3 +1,4 @@
+import { startWechatSession } from './utils/wechat-session'
 import {
   registerKratosTaroModules,
   type KratosTaroModule,
@@ -73,6 +74,7 @@ export function bootstrapKratosTaroApp(options: KratosTaroBootstrapOptions): voi
     onSilentLogout: initializeAppNavigation,
   })
   useUserStore.getState().hydrate()
+  startWechatSession()
   void useSettingStore.getState().loadData().then(() => initializeAppNavigation()).catch((error) => {
     console.warn('application configuration unavailable', error)
   })

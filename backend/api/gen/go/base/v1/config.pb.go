@@ -16,6 +16,7 @@ import (
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	emptypb "google.golang.org/protobuf/types/known/emptypb"
 )
 
 const (
@@ -82,6 +83,59 @@ func (BaseConfigSite) EnumDescriptor() ([]byte, []int) {
 	return file_base_v1_config_proto_rawDescGZIP(), []int{0}
 }
 
+// 终端协议确认请求。
+type ConfirmAgreementRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Site             BaseConfigSite         `protobuf:"varint,1,opt,name=site,proto3,enum=base.v1.BaseConfigSite" json:"site,omitempty"`                    // 终端类型：2 管理端，3 移动端
+	AgreementVersion string                 `protobuf:"bytes,2,opt,name=agreement_version,json=agreementVersion,proto3" json:"agreement_version,omitempty"` // 已确认的协议版本
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ConfirmAgreementRequest) Reset() {
+	*x = ConfirmAgreementRequest{}
+	mi := &file_base_v1_config_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmAgreementRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmAgreementRequest) ProtoMessage() {}
+
+func (x *ConfirmAgreementRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_base_v1_config_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmAgreementRequest.ProtoReflect.Descriptor instead.
+func (*ConfirmAgreementRequest) Descriptor() ([]byte, []int) {
+	return file_base_v1_config_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ConfirmAgreementRequest) GetSite() BaseConfigSite {
+	if x != nil {
+		return x.Site
+	}
+	return BaseConfigSite_BASE_CONFIG_SITE_UNSPECIFIED
+}
+
+func (x *ConfirmAgreementRequest) GetAgreementVersion() string {
+	if x != nil {
+		return x.AgreementVersion
+	}
+	return ""
+}
+
 // 获取系统配置条件
 type GetConfigRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -92,7 +146,7 @@ type GetConfigRequest struct {
 
 func (x *GetConfigRequest) Reset() {
 	*x = GetConfigRequest{}
-	mi := &file_base_v1_config_proto_msgTypes[0]
+	mi := &file_base_v1_config_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -104,7 +158,7 @@ func (x *GetConfigRequest) String() string {
 func (*GetConfigRequest) ProtoMessage() {}
 
 func (x *GetConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_base_v1_config_proto_msgTypes[0]
+	mi := &file_base_v1_config_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -117,7 +171,7 @@ func (x *GetConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConfigRequest.ProtoReflect.Descriptor instead.
 func (*GetConfigRequest) Descriptor() ([]byte, []int) {
-	return file_base_v1_config_proto_rawDescGZIP(), []int{0}
+	return file_base_v1_config_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *GetConfigRequest) GetSite() BaseConfigSite {
@@ -139,7 +193,7 @@ type ConfigItem struct {
 
 func (x *ConfigItem) Reset() {
 	*x = ConfigItem{}
-	mi := &file_base_v1_config_proto_msgTypes[1]
+	mi := &file_base_v1_config_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -151,7 +205,7 @@ func (x *ConfigItem) String() string {
 func (*ConfigItem) ProtoMessage() {}
 
 func (x *ConfigItem) ProtoReflect() protoreflect.Message {
-	mi := &file_base_v1_config_proto_msgTypes[1]
+	mi := &file_base_v1_config_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -164,7 +218,7 @@ func (x *ConfigItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigItem.ProtoReflect.Descriptor instead.
 func (*ConfigItem) Descriptor() ([]byte, []int) {
-	return file_base_v1_config_proto_rawDescGZIP(), []int{1}
+	return file_base_v1_config_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ConfigItem) GetId() int64 {
@@ -199,7 +253,7 @@ type GetConfigResponse struct {
 
 func (x *GetConfigResponse) Reset() {
 	*x = GetConfigResponse{}
-	mi := &file_base_v1_config_proto_msgTypes[2]
+	mi := &file_base_v1_config_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -211,7 +265,7 @@ func (x *GetConfigResponse) String() string {
 func (*GetConfigResponse) ProtoMessage() {}
 
 func (x *GetConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_base_v1_config_proto_msgTypes[2]
+	mi := &file_base_v1_config_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -224,7 +278,7 @@ func (x *GetConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConfigResponse.ProtoReflect.Descriptor instead.
 func (*GetConfigResponse) Descriptor() ([]byte, []int) {
-	return file_base_v1_config_proto_rawDescGZIP(), []int{2}
+	return file_base_v1_config_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *GetConfigResponse) GetConfigs() []*ConfigItem {
@@ -251,7 +305,7 @@ type GetI18nCustomRequest struct {
 
 func (x *GetI18nCustomRequest) Reset() {
 	*x = GetI18nCustomRequest{}
-	mi := &file_base_v1_config_proto_msgTypes[3]
+	mi := &file_base_v1_config_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -263,7 +317,7 @@ func (x *GetI18nCustomRequest) String() string {
 func (*GetI18nCustomRequest) ProtoMessage() {}
 
 func (x *GetI18nCustomRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_base_v1_config_proto_msgTypes[3]
+	mi := &file_base_v1_config_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -276,7 +330,7 @@ func (x *GetI18nCustomRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetI18nCustomRequest.ProtoReflect.Descriptor instead.
 func (*GetI18nCustomRequest) Descriptor() ([]byte, []int) {
-	return file_base_v1_config_proto_rawDescGZIP(), []int{3}
+	return file_base_v1_config_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GetI18nCustomRequest) GetSite() BaseConfigSite {
@@ -296,7 +350,7 @@ type GetI18nCustomResponse struct {
 
 func (x *GetI18nCustomResponse) Reset() {
 	*x = GetI18nCustomResponse{}
-	mi := &file_base_v1_config_proto_msgTypes[4]
+	mi := &file_base_v1_config_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -308,7 +362,7 @@ func (x *GetI18nCustomResponse) String() string {
 func (*GetI18nCustomResponse) ProtoMessage() {}
 
 func (x *GetI18nCustomResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_base_v1_config_proto_msgTypes[4]
+	mi := &file_base_v1_config_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -321,7 +375,7 @@ func (x *GetI18nCustomResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetI18nCustomResponse.ProtoReflect.Descriptor instead.
 func (*GetI18nCustomResponse) Descriptor() ([]byte, []int) {
-	return file_base_v1_config_proto_rawDescGZIP(), []int{4}
+	return file_base_v1_config_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetI18nCustomResponse) GetItems() []*I18nCustomItem {
@@ -343,7 +397,7 @@ type I18nCustomItem struct {
 
 func (x *I18nCustomItem) Reset() {
 	*x = I18nCustomItem{}
-	mi := &file_base_v1_config_proto_msgTypes[5]
+	mi := &file_base_v1_config_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -355,7 +409,7 @@ func (x *I18nCustomItem) String() string {
 func (*I18nCustomItem) ProtoMessage() {}
 
 func (x *I18nCustomItem) ProtoReflect() protoreflect.Message {
-	mi := &file_base_v1_config_proto_msgTypes[5]
+	mi := &file_base_v1_config_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -368,7 +422,7 @@ func (x *I18nCustomItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use I18nCustomItem.ProtoReflect.Descriptor instead.
 func (*I18nCustomItem) Descriptor() ([]byte, []int) {
-	return file_base_v1_config_proto_rawDescGZIP(), []int{5}
+	return file_base_v1_config_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *I18nCustomItem) GetLocale() string {
@@ -396,7 +450,11 @@ var File_base_v1_config_proto protoreflect.FileDescriptor
 
 const file_base_v1_config_proto_rawDesc = "" +
 	"\n" +
-	"\x14base/v1/config.proto\x12\abase.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\"\x90\x02\n" +
+	"\x14base/v1/config.proto\x12\abase.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1bgoogle/protobuf/empty.proto\"\xc8\x02\n" +
+	"\x17ConfirmAgreementRequest\x12\xca\x01\n" +
+	"\x04site\x18\x01 \x01(\x0e2\x17.base.v1.BaseConfigSiteB\x9c\x01\xbaG+\x92\x02(终端类型：2 管理端，3 移动端\xbaHk\xba\x01h\n" +
+	"*base.config.confirm_agreement.site.invalid\x12*终端类型必须为管理端或移动端\x1a\x0ethis in [2, 3]R\x04site\x12`\n" +
+	"\x11agreement_version\x18\x02 \x01(\tB3\xbaG\x1b\x92\x02\x18已确认的协议版本\xbaH\x12r\x102\x0e^[a-f0-9]{64}$R\x10agreementVersion\"\x90\x02\n" +
 	"\x10GetConfigRequest\x12\xfb\x01\n" +
 	"\x04site\x18\x02 \x01(\x0e2\x17.base.v1.BaseConfigSiteB\xcd\x01\xbaG&\x92\x02#位置：枚举【BaseConfigSite】\xbaH\xa0\x01\xba\x01>\n" +
 	"\x1dbase.config.get.site.required\x12\x12位置不能为空\x1a\tthis != 0\xba\x01W\n" +
@@ -423,10 +481,11 @@ const file_base_v1_config_proto_rawDesc = "" +
 	"\x1cBASE_CONFIG_SITE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17BASE_CONFIG_SITE_SYSTEM\x10\x01\x12\x1a\n" +
 	"\x16BASE_CONFIG_SITE_ADMIN\x10\x02\x12\x18\n" +
-	"\x14BASE_CONFIG_SITE_APP\x10\x032\xe9\x01\n" +
+	"\x14BASE_CONFIG_SITE_APP\x10\x032\xe7\x02\n" +
 	"\rConfigService\x12_\n" +
 	"\tGetConfig\x12\x19.base.v1.GetConfigRequest\x1a\x1a.base.v1.GetConfigResponse\"\x1b\x82\xd3\xe4\x93\x02\x15\x12\x13/api/v1/base/config\x12w\n" +
-	"\rGetI18nCustom\x12\x1d.base.v1.GetI18nCustomRequest\x1a\x1e.base.v1.GetI18nCustomResponse\"'\x82\xd3\xe4\x93\x02!\x12\x1f/api/v1/base/config/i18n-customB\x9b\x01\n" +
+	"\rGetI18nCustom\x12\x1d.base.v1.GetI18nCustomRequest\x1a\x1e.base.v1.GetI18nCustomResponse\"'\x82\xd3\xe4\x93\x02!\x12\x1f/api/v1/base/config/i18n-custom\x12|\n" +
+	"\x10ConfirmAgreement\x12 .base.v1.ConfirmAgreementRequest\x1a\x16.google.protobuf.Empty\".\x82\xd3\xe4\x93\x02(:\x01*\"#/api/v1/base/agreement/confirmationB\x9b\x01\n" +
 	"\vcom.base.v1B\vConfigProtoP\x01ZBgithub.com/liujitcn/kratos-admin/backend/api/gen/go/base/v1;basev1\xa2\x02\x03BXX\xaa\x02\aBase.V1\xca\x02\aBase\\V1\xe2\x02\x13Base\\V1\\GPBMetadata\xea\x02\bBase::V1b\x06proto3"
 
 var (
@@ -442,30 +501,35 @@ func file_base_v1_config_proto_rawDescGZIP() []byte {
 }
 
 var file_base_v1_config_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_base_v1_config_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_base_v1_config_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_base_v1_config_proto_goTypes = []any{
-	(BaseConfigSite)(0),           // 0: base.v1.BaseConfigSite
-	(*GetConfigRequest)(nil),      // 1: base.v1.GetConfigRequest
-	(*ConfigItem)(nil),            // 2: base.v1.ConfigItem
-	(*GetConfigResponse)(nil),     // 3: base.v1.GetConfigResponse
-	(*GetI18nCustomRequest)(nil),  // 4: base.v1.GetI18nCustomRequest
-	(*GetI18nCustomResponse)(nil), // 5: base.v1.GetI18nCustomResponse
-	(*I18nCustomItem)(nil),        // 6: base.v1.I18nCustomItem
+	(BaseConfigSite)(0),             // 0: base.v1.BaseConfigSite
+	(*ConfirmAgreementRequest)(nil), // 1: base.v1.ConfirmAgreementRequest
+	(*GetConfigRequest)(nil),        // 2: base.v1.GetConfigRequest
+	(*ConfigItem)(nil),              // 3: base.v1.ConfigItem
+	(*GetConfigResponse)(nil),       // 4: base.v1.GetConfigResponse
+	(*GetI18nCustomRequest)(nil),    // 5: base.v1.GetI18nCustomRequest
+	(*GetI18nCustomResponse)(nil),   // 6: base.v1.GetI18nCustomResponse
+	(*I18nCustomItem)(nil),          // 7: base.v1.I18nCustomItem
+	(*emptypb.Empty)(nil),           // 8: google.protobuf.Empty
 }
 var file_base_v1_config_proto_depIdxs = []int32{
-	0, // 0: base.v1.GetConfigRequest.site:type_name -> base.v1.BaseConfigSite
-	2, // 1: base.v1.GetConfigResponse.configs:type_name -> base.v1.ConfigItem
-	0, // 2: base.v1.GetI18nCustomRequest.site:type_name -> base.v1.BaseConfigSite
-	6, // 3: base.v1.GetI18nCustomResponse.items:type_name -> base.v1.I18nCustomItem
-	1, // 4: base.v1.ConfigService.GetConfig:input_type -> base.v1.GetConfigRequest
-	4, // 5: base.v1.ConfigService.GetI18nCustom:input_type -> base.v1.GetI18nCustomRequest
-	3, // 6: base.v1.ConfigService.GetConfig:output_type -> base.v1.GetConfigResponse
-	5, // 7: base.v1.ConfigService.GetI18nCustom:output_type -> base.v1.GetI18nCustomResponse
-	6, // [6:8] is the sub-list for method output_type
-	4, // [4:6] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	0, // 0: base.v1.ConfirmAgreementRequest.site:type_name -> base.v1.BaseConfigSite
+	0, // 1: base.v1.GetConfigRequest.site:type_name -> base.v1.BaseConfigSite
+	3, // 2: base.v1.GetConfigResponse.configs:type_name -> base.v1.ConfigItem
+	0, // 3: base.v1.GetI18nCustomRequest.site:type_name -> base.v1.BaseConfigSite
+	7, // 4: base.v1.GetI18nCustomResponse.items:type_name -> base.v1.I18nCustomItem
+	2, // 5: base.v1.ConfigService.GetConfig:input_type -> base.v1.GetConfigRequest
+	5, // 6: base.v1.ConfigService.GetI18nCustom:input_type -> base.v1.GetI18nCustomRequest
+	1, // 7: base.v1.ConfigService.ConfirmAgreement:input_type -> base.v1.ConfirmAgreementRequest
+	4, // 8: base.v1.ConfigService.GetConfig:output_type -> base.v1.GetConfigResponse
+	6, // 9: base.v1.ConfigService.GetI18nCustom:output_type -> base.v1.GetI18nCustomResponse
+	8, // 10: base.v1.ConfigService.ConfirmAgreement:output_type -> google.protobuf.Empty
+	8, // [8:11] is the sub-list for method output_type
+	5, // [5:8] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_base_v1_config_proto_init() }
@@ -479,7 +543,7 @@ func file_base_v1_config_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_base_v1_config_proto_rawDesc), len(file_base_v1_config_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   6,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

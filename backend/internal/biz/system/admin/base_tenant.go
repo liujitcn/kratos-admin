@@ -15,6 +15,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/liujitcn/kratos-admin/backend/adapter/kit"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/sessionregistry"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/username"
 
 	"github.com/go-kratos/kratos/v3/log"
@@ -552,7 +553,7 @@ func (c *BaseTenantCase) revokeTenantUserTokens(ctx context.Context, tenantID in
 		return errorsx.Internal("查询租户用户失败").WithCause(err)
 	}
 	for _, user := range users {
-		if err = c.userToken.RemoveToken(user.ID); err != nil {
+		if err = sessionregistry.RemoveAll(c.Cache, c.userToken, user.ID); err != nil {
 			return errorsx.Internal("撤销租户用户登录令牌失败").WithCause(err)
 		}
 	}
@@ -729,7 +730,7 @@ func (c *BaseTenantCase) deleteTenantData(ctx context.Context, tenantIDs []int64
 	}
 	if c.userToken != nil {
 		for _, userID := range userIDs {
-			if err = c.userToken.RemoveToken(userID); err != nil {
+			if err = sessionregistry.RemoveAll(c.Cache, c.userToken, userID); err != nil {
 				return errorsx.Internal("撤销租户用户登录令牌失败").WithCause(err)
 			}
 		}

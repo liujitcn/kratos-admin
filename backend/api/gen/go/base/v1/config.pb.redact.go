@@ -11,6 +11,7 @@ import (
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
+	emptypb "google.golang.org/protobuf/types/known/emptypb"
 )
 
 // Reference imports to suppress errors if they are not otherwise used.
@@ -21,6 +22,7 @@ var (
 	_ codes.Code
 	_ status.Status
 	_ validate.Rule
+	_ emptypb.Empty
 )
 
 // RegisterRedactedConfigServiceServer wraps the ConfigServiceServer with the redacted server and registers the service in GRPC
@@ -71,6 +73,31 @@ func (s *redactedConfigServiceServer) GetI18nCustom(ctx context.Context, in *Get
 		redact.ApplyWith(redact.WithDirection(redact.WithOperation(ctx, "/base.v1.ConfigService/GetI18nCustom"), redact.DirectionResponse), nil, res)
 	}
 	return res, err
+}
+
+// ConfirmAgreement is the redacted wrapper for the actual ConfigServiceServer.ConfirmAgreement method
+// Unary RPC
+func (s *redactedConfigServiceServer) ConfirmAgreement(ctx context.Context, in *ConfirmAgreementRequest) (*emptypb.Empty, error) {
+	res, err := s.srv.ConfirmAgreement(ctx, in)
+	if !s.bypass.CheckInternal(ctx) {
+		// Apply redaction to the response
+		redact.ApplyWith(redact.WithDirection(redact.WithOperation(ctx, "/base.v1.ConfigService/ConfirmAgreement"), redact.DirectionResponse), nil, res)
+	}
+	return res, err
+}
+
+// Ensure ConfirmAgreementRequest implements the Redactor interface at compile time.
+var _ redact.Redactor = (*ConfirmAgreementRequest)(nil)
+
+// Redact method implementation for ConfirmAgreementRequest
+func (x *ConfirmAgreementRequest) Redact() {
+	if x == nil {
+		return
+	}
+
+	// Safe field: Site
+
+	// Safe field: AgreementVersion
 }
 
 // Ensure GetConfigRequest implements the Redactor interface at compile time.

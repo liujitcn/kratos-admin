@@ -38,6 +38,7 @@ async function loadRuntime(t, environment = 'weapp') {
   const requests = []
   const notices = []
   const launches = []
+  const navigations = []
   const storage = new Map()
   const handlers = new Map()
   const pages = [{ route: 'pages/status/index' }]
@@ -67,6 +68,7 @@ async function loadRuntime(t, environment = 'weapp') {
     getStorageSync: (key) => storage.get(key),
     setStorageSync: (key, value) => storage.set(key, value),
     removeStorageSync: (key) => storage.delete(key),
+    onAppShow: (callback) => handlers.set('show', callback),
     useLoad: (callback) => callback({ bootstrap: '1' }),
     getCurrentPages: () => pages,
     login() {
@@ -84,6 +86,7 @@ async function loadRuntime(t, environment = 'weapp') {
       notices.push(options)
       return { confirm: false }
     },
+    navigateTo: async ({ url }) => navigations.push(url),
     reLaunch: async ({ url }) => {
       launches.push(url)
       pages[0] = { route: url.slice(1) }
@@ -106,6 +109,9 @@ async function loadRuntime(t, environment = 'weapp') {
         export { useUserStore, registerUserStoreExtension, startUserStoreEventBridge } from './stores/user'
         export { initializeAppNavigation, useAppNavigation } from './navigation'
         export { LoginStatus } from './rpc/base/v1/login'
+        export * from './utils/wechat-session'
+        export { http, AuthPromptError } from './utils/http'
+        export { rememberWechatRecovery, getWechatAgreement } from './utils/auth'
       `,
       loader: 'ts',
     },
@@ -171,6 +177,7 @@ async function loadRuntime(t, environment = 'weapp') {
     ],
   })
   const runtime = await import(pathToFileURL(output).href)
+  runtime.startWechatSession()
   runtime.startUserStoreEventBridge()
   runtime.registerUserStoreExtension({ onLogin: runtime.initializeAppNavigation })
   return {
@@ -178,6 +185,11 @@ async function loadRuntime(t, environment = 'weapp') {
     user: runtime.useUserStore.getState(),
     backend,
     launches,
+    navigations,
+    rememberExpiredAgreement() {
+      runtime.useUserStore.getState().rememberWechatLoginAgreement(agreementVersion)
+      runtime.rememberWechatRecovery('expired-refresh')
+    },
     notices,
     pages,
     platform,
@@ -189,7 +201,6 @@ async function loadRuntime(t, environment = 'weapp') {
 test('Taro 引导页先进入游客首页，微信恢复成功后再更新资料和菜单', async (t) => {
   const {
     StatusPage,
-    user,
     backend,
     storage,
     useUserStore,
@@ -197,10 +208,11 @@ test('Taro 引导页先进入游客首页，微信恢复成功后再更新资料
     launches,
     requests,
     notices,
+    rememberExpiredAgreement,
   } = await loadRuntime(t)
   const oauth = defer()
   const requested = defer()
-  user.rememberWechatLoginAgreement(agreementVersion)
+  rememberExpiredAgreement()
   backend.set('/v1/base/oauth/session', (options) => {
     requested.resolve(options)
     return oauth.promise
@@ -216,6 +228,8 @@ test('Taro 引导页先进入游客首页，微信恢复成功后再更新资料
     provider: 'wechatmini',
     code: 'wechat-code',
     existing_account_only: true,
+    agreement_version: agreementVersion,
+    recovery_refresh_token: 'expired-refresh',
   })
   oauth.resolve(success(session))
   await flush()
@@ -228,8 +242,8 @@ test('Taro 引导页先进入游客首页，微信恢复成功后再更新资料
 test('未绑定账号、需要交互或请求失败时保持 Taro 游客态', async (t) => {
   for (const scenario of ['unbound', 'mfa', 'unauthorized', 'network']) {
     await t.test(scenario, async (subtest) => {
-      const { user, backend, storage, notices, requests, LoginStatus } = await loadRuntime(subtest)
-      user.rememberWechatLoginAgreement(agreementVersion)
+      const { user, backend, storage, notices, requests, LoginStatus, rememberExpiredAgreement } = await loadRuntime(subtest)
+      rememberExpiredAgreement()
       backend.set('/v1/base/oauth/session', () => {
         if (scenario === 'unbound') return success({ binding_required: true })
         if (scenario === 'mfa')
@@ -237,7 +251,11 @@ test('未绑定账号、需要交互或请求失败时保持 Taro 游客态', as
         if (scenario === 'unauthorized') return { statusCode: 401 }
         throw new Error('network unavailable')
       })
-      assert.equal(await user.restoreWechatSession(agreementVersion), false)
+      if (scenario === 'unauthorized' || scenario === 'network') {
+        await assert.rejects(user.restoreWechatSession(agreementVersion))
+      } else {
+        assert.equal(await user.restoreWechatSession(agreementVersion), false)
+      }
       assert.equal(storage.has('access_token'), false)
       assert.equal(requests.length, 1)
       assert.deepEqual(notices, [])
@@ -279,8 +297,8 @@ test('未确认当前协议或已进入主动登录页时跳过 Taro 静默恢�
 test('主动退出或建立新会话后，丢弃迟到的微信 OAuth 响应', async (t) => {
   for (const replace of [false, true]) {
     await t.test(replace ? 'new session' : 'logout', async (subtest) => {
-      const { user, backend, storage, platform } = await loadRuntime(subtest)
-      user.rememberWechatLoginAgreement(agreementVersion)
+      const { user, backend, storage, platform, rememberExpiredAgreement } = await loadRuntime(subtest)
+      rememberExpiredAgreement()
       const oauth = defer()
       const requested = defer()
       backend.set('/v1/base/oauth/session', () => {
@@ -304,7 +322,7 @@ test('主动退出或建立新会话后，丢弃迟到的微信 OAuth 响应', a
 })
 
 test('游客菜单和用户资料的迟到响应不会覆盖其他会话', async (t) => {
-  const { user, backend, initializeAppNavigation, useAppNavigation, useUserStore } =
+  const { user, backend, initializeAppNavigation, useAppNavigation, useUserStore, rememberExpiredAgreement } =
     await loadRuntime(t)
   const anonymous = defer()
   const profile = defer()
@@ -313,7 +331,7 @@ test('游客菜单和用户资料的迟到响应不会覆盖其他会话', async
   )
   backend.set('/v1/app/auth/profile', () => profile.promise)
   const guestMenus = initializeAppNavigation()
-  user.rememberWechatLoginAgreement(agreementVersion)
+  rememberExpiredAgreement()
   const restoration = user.restoreWechatSession(agreementVersion)
   await flush()
   assert.equal(useAppNavigation.getState().menus[1].title, '已登录')
@@ -339,6 +357,46 @@ test('在途续期完成后，保留随后建立的新会话', async (t) => {
   assert.equal(storage.get('refresh_token'), 'wechat-refresh')
 })
 
+test('Taro 已自然过期的会话确认新版协议后恢复，并发请求继续原操作', async (t) => {
+  const {
+    AuthPromptError, backend, finishWechatAgreementPrompt, getWechatAgreement,
+    getWechatAgreementPrompt, http, navigations, requests, rememberExpiredAgreement,
+  } = await loadRuntime(t)
+  rememberExpiredAgreement()
+  const current = 'b'.repeat(64)
+  const config = { agreementVersion: current, serviceProtocol: '新的服务条款',
+    privacyProtocol: '新的隐私协议', captchaType: 'digit' }
+  backend.set('/v1/base/config', () => success({
+    configs: Object.entries(config).map(([key, value]) => ({ key, value })),
+  }))
+  backend.set('/v1/base/oauth/session', ({ header }) => header['X-Agreement-Accepted'] === 'true'
+    ? success(session)
+    : { statusCode: 400, data: { metadata: { agreement_confirmation_required: 'true' } } })
+  backend.set('/v1/app/business', () => success({ done: true }))
+
+  const post = http({ url: '/v1/app/business', method: 'POST' })
+  await flush()
+  assert.deepEqual(getWechatAgreementPrompt(), {
+    version: current, service: config.serviceProtocol, privacy: config.privacyProtocol,
+  })
+  finishWechatAgreementPrompt(false)
+  await assert.rejects(post, AuthPromptError)
+  assert.equal(getWechatAgreement(), agreementVersion)
+
+  const business = ['POST', 'GET'].map((method) => http({ url: '/v1/app/business', method }))
+  await flush()
+  assert.equal(navigations.length, 2)
+  assert.equal(requests.filter(({ url }) => url.endsWith('/business')).length, 0)
+  finishWechatAgreementPrompt(true)
+  assert.deepEqual(await Promise.all(business), [{ done: true }, { done: true }])
+  assert.equal(getWechatAgreement(), current)
+  const confirmed = requests.filter(({ url, header }) =>
+    url.endsWith('/oauth/session') && header['X-Agreement-Accepted'] === 'true')
+  assert.equal(confirmed.length, 1)
+  assert.equal(confirmed[0].header['X-Agreement-Version'], current)
+  assert.equal(requests.filter(({ url }) => url.endsWith('/business')).length, 2)
+})
+
 test('Taro H5 引导页保留原启动流程', async (t) => {
   const { StatusPage, user, platform, storage, launches } = await loadRuntime(t, 'h5')
   storage.set('kratos-taro-app:wechat-login-agreement', agreementVersion)
@@ -347,4 +405,65 @@ test('Taro H5 引导页保留原启动流程', async (t) => {
   await flush()
   assert.deepEqual(launches, ['/pages/index/index'])
   assert.equal(platform.loginCalls, 0)
+})
+
+test('Taro 有效会话通过公共接口确认移动端协议后继续业务请求', async (t) => {
+  const {
+    user, backend, finishWechatAgreementPrompt, getWechatAgreement, getWechatAgreementPrompt, http, requests,
+  } = await loadRuntime(t)
+  await user.applyLoginToken(session)
+  user.rememberWechatLoginAgreement('b'.repeat(64))
+  const confirmationURL = '/v1/base/agreement/confirmation'
+  backend.set(confirmationURL, () => success({}))
+  backend.set('/v1/app/business', () => success({ done: true }))
+  const business = http({ url: '/v1/app/business', method: 'POST' })
+  await flush()
+  assert.equal(getWechatAgreementPrompt()?.version, agreementVersion)
+  assert.equal(requests.some(({ url }) => url.endsWith('/business')), false)
+  finishWechatAgreementPrompt(true)
+  assert.deepEqual(await business, { done: true })
+  const confirmations = requests.filter(({ url }) => url.endsWith(confirmationURL))
+  assert.equal(confirmations.length, 1)
+  assert.equal(confirmations[0].header.Authorization, 'Bearer wechat-access')
+  assert.deepEqual(confirmations[0].data, { site: 3, agreement_version: agreementVersion })
+  assert.equal(getWechatAgreement(), agreementVersion)
+})
+
+test('Taro 在配置检查间隔内收到服务端拦截时重新获取正文，并发请求只确认一次', async (t) => {
+  const { user, backend, finishWechatAgreementPrompt, getWechatAgreementPrompt, http, navigations, requests } =
+    await loadRuntime(t)
+  await user.applyLoginToken(session)
+  user.rememberWechatLoginAgreement(agreementVersion)
+  let published = agreementVersion
+  let accepted = agreementVersion
+  let executions = 0
+  const businessPath = '/v1/app/business'
+  const confirmationPath = '/v1/base/agreement/confirmation'
+  backend.set(businessPath, () => {
+    if (accepted !== published) {
+      return { statusCode: 409, data: { metadata: { agreement_confirmation_required: 'true' } } }
+    }
+    executions++
+    return success({ done: true })
+  })
+  backend.set(confirmationPath, ({ data }) => {
+    assert.deepEqual(data, { site: 3, agreement_version: published })
+    accepted = published
+    return success({})
+  })
+  await http({ url: businessPath, method: 'POST' })
+  published = 'b'.repeat(64)
+  backend.set('/v1/base/config', () => success({
+    configs: Object.entries({ agreementVersion: published, serviceProtocol: '新正文', privacyProtocol: '新隐私政策', captchaType: 'digit' })
+      .map(([key, value]) => ({ key, value })),
+  }))
+  const waiting = ['POST', 'PUT'].map((method) => http({ url: businessPath, method }))
+  await flush()
+  assert.equal(executions, 1)
+  assert.equal(navigations.length, 1)
+  assert.deepEqual(getWechatAgreementPrompt(), { version: published, service: '新正文', privacy: '新隐私政策' })
+  finishWechatAgreementPrompt(true)
+  await Promise.all(waiting)
+  assert.equal(executions, 3)
+  assert.equal(requests.filter(({ url }) => url.endsWith(confirmationPath)).length, 1)
 })

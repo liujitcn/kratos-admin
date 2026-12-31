@@ -286,7 +286,7 @@ func (c *PasswordRecoveryCase) ConfirmPasswordRecovery(ctx context.Context, req 
 	}
 	userID := user.ID
 	var lease locker.Lease
-	lease, err = c.loginCase.loginLocker.Acquire(ctx, fmt.Sprintf("shared:auth:login:lock:%d", userID), time.Minute)
+	lease, err = sessionregistry.AcquireMutation(ctx, c.loginCase.loginLocker, userID, time.Minute)
 	if err != nil {
 		return nil, errorsx.Conflict("账号正在更新，请稍后重试").WithCause(err)
 	}

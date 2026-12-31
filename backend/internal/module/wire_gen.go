@@ -269,7 +269,12 @@ func BuildModules(registry *model.Registry, dispatcher *aiautomation.Dispatcher,
 		return nil, nil, err
 	}
 	runtimeLogService := admin.NewRuntimeLogService(runtimeLogCase)
-	baseSessionCase := biz3.NewBaseSessionCase(baseCase, userToken)
+	v, cleanup2, err := sessionregistry.NewLoginLocker(config2)
+	if err != nil {
+		cleanup()
+		return nil, nil, err
+	}
+	baseSessionCase := biz3.NewBaseSessionCase(baseCase, userToken, v)
 	baseSessionService := admin.NewBaseSessionService(baseSessionCase)
 	baseLoginPolicyRepository := data2.NewBaseLoginPolicyRepository(dataData)
 	baseLoginPolicyRuleRepository := data2.NewBaseLoginPolicyRuleRepository(dataData)
@@ -402,6 +407,7 @@ func BuildModules(registry *model.Registry, dispatcher *aiautomation.Dispatcher,
 	}
 	adminTools, err := ParseAdminAgentTools(services)
 	if err != nil {
+		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
@@ -426,11 +432,13 @@ func BuildModules(registry *model.Registry, dispatcher *aiautomation.Dispatcher,
 	}
 	appTools, err := ParseAppAgentTools(appServices)
 	if err != nil {
+		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
 	aiCheckPointStore, err := data3.NewAiCheckPointStore(aiToolApprovalRepository)
 	if err != nil {
+		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
@@ -444,6 +452,7 @@ func BuildModules(registry *model.Registry, dispatcher *aiautomation.Dispatcher,
 	baseUserCase2 := biz2.NewBaseUserCase(baseCase, baseUserRepository)
 	data5, err := data4.NewData(databases)
 	if err != nil {
+		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
@@ -455,11 +464,6 @@ func BuildModules(registry *model.Registry, dispatcher *aiautomation.Dispatcher,
 	bizBaseDeptCase := biz2.NewBaseDeptCase(baseCase, baseDeptRepository)
 	mfa := config.ParseMfaConfig(config2)
 	mfaCase := biz2.NewMfaCase(baseCase, transaction, baseUserMFARepository, baseUserMFARecoveryRepository, baseUserMFATotpRepository, baseUserMFAWebauthnRepository, baseUserCase2, configCase, userToken, mfa)
-	v, cleanup2, err := sessionregistry.NewLoginLocker(config2)
-	if err != nil {
-		cleanup()
-		return nil, nil, err
-	}
 	loginCase := biz2.NewLoginCase(baseCase, bizBaseDeptCase, bizBaseRoleCase, baseUserCase2, baseTenantRepository, baseDictRepository, baseDictItemRepository, mfaCase, userToken, v)
 	aiAutomationCase := biz2.NewAiAutomationCase(baseCase, transaction, aiAutomationRepository, aiAutomationRunRepository, baseUserRepository, bizAiSessionCase, aiMessageCase, loginCase, aiPluginCase)
 	aiAutomationService := base.NewAiAutomationService(aiAutomationCase)
@@ -635,7 +639,7 @@ func BuildModules(registry *model.Registry, dispatcher *aiautomation.Dispatcher,
 		BiQueryRecord: biQueryRecordService,
 		BiDashboard:   biDashboardService,
 	}
-	modules, err := NewModules(dispatcher, aiAutomationCase, baseServices, adminServices, aiShortcutService, services2, ragServices, biServices, biRegistry, biQueryCase, biQueryRecordCase, biSourceCase, aiRuntime, catalog, baseConfigCase, aiProviderCase, aiModelCase, baseLoginPolicyCase, baseUserCase, baseTenantProjectGrantCase, baseOauthProviderCase, aiFileRepository, redactResolver, rateLimitResolver, secretFieldRuntime, mfaCase, aiPluginCase)
+	modules, err := NewModules(dispatcher, aiAutomationCase, baseServices, adminServices, aiShortcutService, services2, ragServices, biServices, biRegistry, biQueryCase, biQueryRecordCase, biSourceCase, aiRuntime, catalog, baseConfigCase, configCase, aiProviderCase, aiModelCase, baseLoginPolicyCase, baseUserCase, baseTenantProjectGrantCase, baseOauthProviderCase, aiFileRepository, redactResolver, rateLimitResolver, secretFieldRuntime, mfaCase, aiPluginCase)
 	if err != nil {
 		cleanup2()
 		cleanup()

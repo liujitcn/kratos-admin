@@ -64,7 +64,15 @@ export interface CreateOauthSessionRequest {
   /** 三方授权码 */
   code: string;
   /** 仅恢复已绑定账号的会话，不自动注册 */
-  existing_account_only?: boolean | undefined;
+  existing_account_only?:
+    | boolean
+    | undefined;
+  /** 待恢复会话的刷新令牌 */
+  recovery_refresh_token?:
+    | string
+    | undefined;
+  /** 本次恢复使用的移动端协议版本 */
+  agreement_version?: string | undefined;
 }
 
 /** 绑定已有账号的三方登录会话创建条件 */

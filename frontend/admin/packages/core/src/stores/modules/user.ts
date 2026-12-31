@@ -112,15 +112,18 @@ export const useUserStore = defineStore("admin-user", {
       this.setTokenExpiresAt(0);
       this.setUserInfo({ ...defaultUserInfo });
     },
-    /** 退出登录 */
+    /** 服务端撤销会话成功后再清理本地登录态。 */
     async logout() {
+      if (this.isLoggingOut) return false;
       this.isLoggingOut = true;
       try {
         await defLoginService.Logout({});
-      } catch {
-        // 退出接口返回异常时，前端仍需清理本地登录态，避免用户卡在当前会话。
-      } finally {
         this.clearAuthData();
+        return true;
+      } catch {
+        // 请求层已显示错误，保留会话供用户重试。
+        return false;
+      } finally {
         this.isLoggingOut = false;
       }
     }

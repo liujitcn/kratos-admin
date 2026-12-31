@@ -25,7 +25,7 @@ var (
 	_ status.Status
 	_ commonv1.Status
 	_ commonv1.DoubleValues
-	_ basev1.GetConfigRequest
+	_ basev1.ConfirmAgreementRequest
 	_ validate.Rule
 	_ emptypb.Empty
 )

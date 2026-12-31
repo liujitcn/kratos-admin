@@ -9259,5 +9259,71 @@
   },
   "legacy.error.70151d6cd96aaf49": {
     "other": "該證件號碼已在相同證件類型中使用"
+  },
+  "legacy.error.8094f241b5e9f893": {
+    "other": "僅管理端工作階段可確認管理端協議"
+  },
+  "legacy.error.317d33ce962b7527": {
+    "other": "無法儲存協議確認記錄"
+  },
+  "legacy.error.2d7af2dfc8472375": {
+    "other": "無法讀取協議確認記錄"
+  },
+  "legacy.error.d38f2ed8eaeb2569": {
+    "other": "管理端協議已更新，請閱讀並確認"
+  },
+  "legacy.error.7b05bce31aa5b772": {
+    "other": "帳號工作階段正在更新，請稍後再試"
+  },
+  "legacy.error.fdef89c5a6f6549a": {
+    "other": "無法釋放工作階段鎖定"
+  },
+  "legacy.error.a6a8a75a5ee7e192": {
+    "other": "僅微信小程式工作階段可確認行動端協議"
+  },
+  "legacy.error.901b51cab82567ba": {
+    "other": "復原憑證僅可用於還原微信工作階段"
+  },
+  "legacy.error.78988585be18ef8a": {
+    "other": "無法自動還原微信工作階段"
+  },
+  "legacy.error.b080d1be312bd7b8": {
+    "other": "無法撤銷微信工作階段的復原憑證"
+  },
+  "legacy.error.2170372354c462f4": {
+    "other": "無法讀取待還原的微信工作階段"
+  },
+  "legacy.error.2b5a9eb179c7c4c1": {
+    "other": "密碼需要更新，請手動登入"
+  },
+  "legacy.error.096833ca6af1e8a2": {
+    "other": "無法清除已過期的微信工作階段"
+  },
+  "legacy.error.d6dce4a059de0428": {
+    "other": "無法核對微信工作階段的撤銷狀態"
+  },
+  "openapi.wechat_session.recovery_refresh_token": {
+    "other": "待還原工作階段的重新整理權杖"
+  },
+  "base.config.confirm_agreement.site.invalid": {
+    "other": "終端類型必須為管理端或行動端"
+  },
+  "openapi.agreement.confirm": {
+    "other": "確認指定終端目前的協議。"
+  },
+  "openapi.agreement.request": {
+    "other": "終端協議確認請求。"
+  },
+  "openapi.agreement.site": {
+    "other": "終端類型：2 管理端，3 行動端"
+  },
+  "openapi.agreement.version": {
+    "other": "已確認的協議版本"
+  },
+  "legacy.error.1be9c585429cfac1": {
+    "other": "終端類型必須為管理端或行動端"
+  },
+  "legacy.error.3980b79e8cf961a9": {
+    "other": "協議設定必須啟用並保留可閱讀的正文，不得刪除或修改位置和代碼"
   }
 }

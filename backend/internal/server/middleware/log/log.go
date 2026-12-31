@@ -42,6 +42,7 @@ import (
 	adminv1 "github.com/liujitcn/kratos-admin/backend/api/gen/go/system/admin/v1"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/loginaudit"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/runtimeconfig"
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/sessionregistry"
 	"github.com/liujitcn/kratos-admin/backend/internal/biz/securityconfig"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
@@ -212,8 +213,31 @@ func (m *Middleware) Handle(next middleware.Handler) middleware.Handler {
 			snapshot = m.captureResourceSnapshot(ctx, request, req)
 		}
 		ctx = loginaudit.WithCapture(ctx)
-		if _, login := loginType(request.Operation); login && request.AgreementAccepted {
+		_, login := loginType(request.Operation)
+		confirmation := request.Operation == basev1.OperationConfigServiceConfirmAgreement
+		recovery := false
+		if confirm, ok := req.(*basev1.ConfirmAgreementRequest); confirmation && ok {
+			request.AgreementVersion = confirm.GetAgreementVersion()
+			request.AgreementSite = strconv.Itoa(int(confirm.GetSite()))
+			request.AgreementAccepted = true
+		}
+		if exchange, ok := req.(*basev1.CreateOauthSessionRequest); ok && exchange.GetExistingAccountOnly() && exchange.GetRecoveryRefreshToken() != "" {
+			recovery = true
+			request.AgreementAccepted = request.AgreementAccepted && request.AgreementSite == "3" && request.AgreementVersion == exchange.GetAgreementVersion()
+			request.AgreementVersion = exchange.GetAgreementVersion()
+			request.AgreementSite = "3"
+		}
+		if confirmation || recovery || login && request.AgreementAccepted {
 			err = m.validateAgreement(ctx, request)
+			if err == nil && request.AgreementSite == "2" && request.AgreementAccepted {
+				ctx = sessionregistry.WithValidatedAdminAgreement(ctx, request.AgreementVersion)
+			}
+			if err == nil && request.AgreementSite == "3" {
+				ctx = sessionregistry.WithValidatedAgreement(ctx, request.AgreementVersion, false)
+				if request.AgreementAccepted {
+					ctx = sessionregistry.WithValidatedAgreement(ctx, request.AgreementVersion, true)
+				}
+			}
 		}
 		if err == nil {
 			reply, err = next(ctx, req)
@@ -223,7 +247,7 @@ func (m *Middleware) Handle(next middleware.Handler) middleware.Handler {
 		request.ReasonCode = reasonCode
 		request.Reason = reason
 		request.OccurredAt = startedAt
-		if _, ok := loginType(request.Operation); ok {
+		if login {
 			if identity := loginaudit.FromContext(ctx); err == nil && identity != nil {
 				request.UserID = identity.UserId
 				request.UserName = identity.UserName
@@ -232,8 +256,11 @@ func (m *Middleware) Handle(next middleware.Handler) middleware.Handler {
 			}
 			m.enqueue(adminTask{Kind: "login", Request: request, Payload: req})
 		}
-		if response, ok := reply.(interface{ GetStatus() basev1.LoginStatus }); ok && err == nil && (response.GetStatus() == basev1.LoginStatus_LOGIN_STATUS_AUTHENTICATED || response.GetStatus() == basev1.LoginStatus_LOGIN_STATUS_PASSWORD_CHANGE_REQUIRED) && request.UserID > 0 && request.AgreementAccepted {
-			m.enqueue(adminTask{Kind: "consent", Request: request})
+		if err == nil && request.UserID > 0 && request.AgreementAccepted {
+			response, ok := reply.(interface{ GetStatus() basev1.LoginStatus })
+			if confirmation || ok && (response.GetStatus() == basev1.LoginStatus_LOGIN_STATUS_AUTHENTICATED || response.GetStatus() == basev1.LoginStatus_LOGIN_STATUS_PASSWORD_CHANGE_REQUIRED) {
+				m.enqueue(adminTask{Kind: "consent", Request: request})
+			}
 		}
 		permissionOperation := isPermissionOperation(request)
 		if isOperation(request) && !permissionOperation {
@@ -270,12 +297,15 @@ func (m *Middleware) validateAgreement(ctx context.Context, info request) error 
 			content[row.Key] = row.Value
 		}
 	}
-	if content["privacyProtocol"] == "" || content["serviceProtocol"] == "" {
+	if strings.TrimSpace(content["privacyProtocol"]) == "" || strings.TrimSpace(content["serviceProtocol"]) == "" {
 		return errorsx.Internal("协议正文尚未配置")
 	}
 	digest := sha256.Sum256([]byte(content["privacyProtocol"] + "\x00" + content["serviceProtocol"]))
 	if info.AgreementVersion != hex.EncodeToString(digest[:]) {
-		return errorsx.InvalidArgument("协议内容已更新，请刷新并重新确认")
+		if site == int32(basev1.BaseConfigSite_BASE_CONFIG_SITE_ADMIN) {
+			return sessionregistry.AdminAgreementRequired()
+		}
+		return errorsx.InvalidArgument("协议内容已更新，请刷新并重新确认").WithMetadata(map[string]string{"agreement_confirmation_required": "true"})
 	}
 	return nil
 }

@@ -1,11 +1,13 @@
 <template>
   <el-config-provider :locale="elementLocale" :size="assemblySize" :button="buttonConfig">
     <router-view></router-view>
+    <AdminAgreementDialog />
   </el-config-provider>
 </template>
 
 <script setup lang="ts">
 import { reactive, computed } from "vue";
+import AdminAgreementDialog from "@/layouts/components/AdminAgreementDialog.vue";
 import { useTheme } from "@/hooks/useTheme";
 import { ElConfigProvider } from "element-plus";
 import { useGlobalStore } from "@/stores/modules/global";

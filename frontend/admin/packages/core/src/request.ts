@@ -2,6 +2,7 @@ export { default } from "./utils/request";
 export {
   ensureAccessToken,
   getRequestAccessToken,
+  fetchWithAdminAgreement,
   handlePasswordChangeRequired,
   handleAuthExpired,
   hasValidAccessToken,

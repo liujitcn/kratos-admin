@@ -9049,6 +9049,22 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/base.v1.CurrentPasswordPolicy'
+    /api/v1/base/agreement/confirmation:
+        post:
+            tags:
+                - ConfigService
+            description: 确认指定终端的当前协议。
+            operationId: ConfigService_ConfirmAgreement
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/base.v1.ConfirmAgreementRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content: {}
     /api/v1/base/ai/automation:
         get:
             tags:
@@ -12603,6 +12619,22 @@ components:
                     type: string
                     description: 配置value
             description: 系统配置项
+        base.v1.ConfirmAgreementRequest:
+            type: object
+            properties:
+                site:
+                    enum:
+                        - BASE_CONFIG_SITE_UNSPECIFIED
+                        - BASE_CONFIG_SITE_SYSTEM
+                        - BASE_CONFIG_SITE_ADMIN
+                        - BASE_CONFIG_SITE_APP
+                    type: string
+                    description: 终端类型：2 管理端，3 移动端
+                    format: enum
+                agreement_version:
+                    type: string
+                    description: 已确认的协议版本
+            description: 终端协议确认请求。
         base.v1.ConfirmMfaEnrollmentRequest:
             type: object
             properties:
@@ -12905,6 +12937,12 @@ components:
                 existing_account_only:
                     type: boolean
                     description: 仅恢复已绑定账号的会话，不自动注册
+                recovery_refresh_token:
+                    type: string
+                    description: 待恢复会话的刷新令牌
+                agreement_version:
+                    type: string
+                    description: 本次恢复使用的移动端协议版本
             description: 三方登录会话创建请求
         base.v1.CreateOauthSessionResponse:
             type: object

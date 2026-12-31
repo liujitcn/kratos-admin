@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-
 	"sort"
 	"strings"
 	"sync"
@@ -19,6 +18,7 @@ import (
 	"github.com/liujitcn/go-utils/id"
 	"github.com/liujitcn/kratos-kit/auth/data"
 	"github.com/liujitcn/kratos-kit/cache"
+	"github.com/liujitcn/kratos-kit/locker"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -31,19 +31,25 @@ const (
 // indexMu 保护内存缓存返回的索引映射快照；跨实例写入仍使用缓存原子哈希操作。
 var indexMu sync.Mutex
 
+// AcquireMutation 串行化同一用户的签发、轮换、恢复及主动撤销。
+func AcquireMutation(ctx context.Context, locks locker.Locker, userID int64, ttl time.Duration) (locker.Lease, error) {
+	return locks.Acquire(ctx, fmt.Sprintf("shared:auth:login:lock:%d", userID), ttl)
+}
+
 // Record 保存一个登录会话的展示信息和令牌关联信息。
 type Record struct {
-	SessionID    string    `json:"session_id"`
-	UserID       int64     `json:"user_id"`
-	UserName     string    `json:"user_name"`
-	TenantCode   string    `json:"tenant_code"`
-	ClientIP     string    `json:"client_ip"`
-	Device       string    `json:"device"`
-	UserAgent    string    `json:"user_agent"`
-	AccessToken  string    `json:"access_token"`
-	RefreshToken string    `json:"refresh_token"`
-	IssuedAt     time.Time `json:"issued_at"`
-	WechatMini   bool      `json:"wechat_mini,omitempty"`
+	SessionID        string    `json:"session_id"`
+	UserID           int64     `json:"user_id"`
+	UserName         string    `json:"user_name"`
+	TenantCode       string    `json:"tenant_code"`
+	ClientIP         string    `json:"client_ip"`
+	Device           string    `json:"device"`
+	UserAgent        string    `json:"user_agent"`
+	AccessToken      string    `json:"access_token"`
+	RefreshToken     string    `json:"refresh_token"`
+	IssuedAt         time.Time `json:"issued_at"`
+	WechatMini       bool      `json:"wechat_mini,omitempty"`
+	RefreshExpiresAt time.Time `json:"refresh_expires_at,omitzero"`
 }
 
 // NewRecord 创建一个新的登录会话记录。
@@ -59,20 +65,30 @@ func Register(store cache.Cache, record Record) error {
 	if err := saveRecord(store, record); err != nil {
 		return err
 	}
+	if err := indexWechatRecovery(store, record); err != nil {
+		return err
+	}
 	indexMu.Lock()
 	defer indexMu.Unlock()
 	return store.HSet(indexKey, record.SessionID, "1")
 }
 
 // UpdateTokens 更新会话轮换后的令牌关联。
-func UpdateTokens(store cache.Cache, sessionID, accessToken, refreshToken string) error {
+func UpdateTokens(store cache.Cache, sessionID, accessToken, refreshToken string, refreshExpiresAt time.Time) error {
 	record, err := Get(store, sessionID)
 	if err != nil {
 		return err
 	}
+	if err = removeWechatRecovery(store, record); err != nil {
+		return err
+	}
 	record.AccessToken = accessToken
 	record.RefreshToken = refreshToken
-	return saveRecord(store, record)
+	record.RefreshExpiresAt = refreshExpiresAt
+	if err = saveRecord(store, record); err != nil {
+		return err
+	}
+	return indexWechatRecovery(store, record)
 }
 
 // Get 读取指定登录会话记录。
@@ -174,7 +190,11 @@ func FindByRefreshToken(store cache.Cache, userToken *data.UserToken, userID int
 
 // Remove 撤销并删除指定登录会话。
 func Remove(store cache.Cache, userToken *data.UserToken, record Record) error {
-	err := userToken.RemoveTokenForSession(record.UserID, record.SessionID, record.AccessToken, record.RefreshToken)
+	err := removeWechatRecovery(store, record)
+	if err != nil {
+		return err
+	}
+	err = userToken.RemoveTokenForSession(record.UserID, record.SessionID, record.AccessToken, record.RefreshToken)
 	if err != nil {
 		return err
 	}
@@ -187,14 +207,43 @@ func Remove(store cache.Cache, userToken *data.UserToken, record Record) error {
 	if err = store.Del(recordKey(record.SessionID)); err != nil {
 		return err
 	}
+	if err = store.Del(wechatAgreementKey(record.SessionID)); err != nil && !isCacheMiss(err) {
+		return err
+	}
+	if err = store.Del(adminAgreementKey(record.SessionID)); err != nil && !isCacheMiss(err) {
+		return err
+	}
 	if err = removeIndex(store, record.SessionID); err != nil && !isCacheMiss(err) {
 		return err
 	}
 	return nil
 }
 
+// RevokeByID 在会话变更锁内撤销指定用户的当前会话，已撤销时幂等成功。
+func RevokeByID(store cache.Cache, userToken *data.UserToken, userID int64, sessionID string) error {
+	record, err := Get(store, sessionID)
+	if isCacheMiss(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if record.UserID != userID {
+		return errors.New("登录会话与当前用户不匹配")
+	}
+	return Remove(store, userToken, record)
+}
+
 // RemoveAll 撤销用户的全部登录会话。
 func RemoveAll(store cache.Cache, userToken *data.UserToken, userID int64) error {
+	if err := InvalidateWechatRecovery(store, userID); err != nil {
+		return err
+	}
+	return RemoveActive(store, userToken, userID)
+}
+
+// RemoveActive 撤销仍在令牌索引中的会话，不修改整账号撤销时间。
+func RemoveActive(store cache.Cache, userToken *data.UserToken, userID int64) error {
 	sessions, err := userToken.GetTokenSessions(userID)
 	if err != nil {
 		return err

@@ -15,17 +15,19 @@ import (
 	"github.com/liujitcn/kratos-core/errorsx"
 	"github.com/liujitcn/kratos-kit/auth/data"
 	"github.com/liujitcn/kratos-kit/database/gorm"
+	"github.com/liujitcn/kratos-kit/locker"
 )
 
 // BaseSessionCase 提供当前登录会话查询和批量撤销能力。
 type BaseSessionCase struct {
 	*biz.BaseCase
-	userToken *data.UserToken
+	userToken   *data.UserToken
+	loginLocker locker.Locker
 }
 
 // NewBaseSessionCase 创建会话管理业务实例。
-func NewBaseSessionCase(baseCase *biz.BaseCase, userToken *data.UserToken) *BaseSessionCase {
-	return &BaseSessionCase{BaseCase: baseCase, userToken: userToken}
+func NewBaseSessionCase(baseCase *biz.BaseCase, userToken *data.UserToken, loginLocker locker.Locker) *BaseSessionCase {
+	return &BaseSessionCase{BaseCase: baseCase, userToken: userToken, loginLocker: loginLocker}
 }
 
 // ListCurrentBaseSessions 只查询认证用户本人的有效会话并标记当前设备。
@@ -130,7 +132,7 @@ func (c *BaseSessionCase) PageOnlineBaseSessions(ctx context.Context, req *admin
 }
 
 // RevokeBaseSession 下线指定用户会话。
-func (c *BaseSessionCase) RevokeBaseSession(ctx context.Context, req *adminv1.RevokeBaseSessionRequest) error {
+func (c *BaseSessionCase) RevokeBaseSession(ctx context.Context, req *adminv1.RevokeBaseSessionRequest) (err error) {
 	authInfo, err := c.GetAuthInfo(ctx)
 	if err != nil {
 		return err
@@ -143,6 +145,20 @@ func (c *BaseSessionCase) RevokeBaseSession(ctx context.Context, req *adminv1.Re
 	if authInfo.TenantCode != gorm.DefaultTenantCode && record.TenantCode != authInfo.TenantCode {
 		return errorsx.PermissionDenied("不能下线其他租户的在线用户")
 	}
+	var lease locker.Lease
+	lease, err = sessionregistry.AcquireMutation(ctx, c.loginLocker, record.UserID, time.Minute)
+	if err != nil {
+		return errorsx.Conflict("账号会话正在更新，请稍后重试").WithCause(err)
+	}
+	defer func() {
+		if releaseErr := lease.Release(); releaseErr != nil {
+			err = errorsx.Internal("释放会话锁失败").WithCause(errors.Join(err, releaseErr))
+		}
+	}()
+	record, err = sessionregistry.Get(c.Cache, record.SessionID)
+	if err != nil {
+		return errorsx.ResourceNotFound("在线会话不存在").WithCause(err)
+	}
 	if err = sessionregistry.Remove(c.Cache, c.userToken, record); err != nil {
 		return errorsx.Internal("下线在线用户失败").WithCause(err)
 	}
@@ -151,7 +167,7 @@ func (c *BaseSessionCase) RevokeBaseSession(ctx context.Context, req *adminv1.Re
 }
 
 // RevokeAllBaseSessions 撤销当前用户的全部访问和刷新令牌。
-func (c *BaseSessionCase) RevokeAllBaseSessions(ctx context.Context) error {
+func (c *BaseSessionCase) RevokeAllBaseSessions(ctx context.Context) (err error) {
 	authInfo, err := c.GetAuthInfo(ctx)
 	if err != nil {
 		return err
@@ -159,6 +175,16 @@ func (c *BaseSessionCase) RevokeAllBaseSessions(ctx context.Context) error {
 	if c.userToken == nil {
 		return errorsx.Internal("会话令牌管理器未配置")
 	}
+	var lease locker.Lease
+	lease, err = sessionregistry.AcquireMutation(ctx, c.loginLocker, authInfo.UserId, time.Minute)
+	if err != nil {
+		return errorsx.Conflict("账号会话正在更新，请稍后重试").WithCause(err)
+	}
+	defer func() {
+		if releaseErr := lease.Release(); releaseErr != nil {
+			err = errorsx.Internal("释放会话锁失败").WithCause(errors.Join(err, releaseErr))
+		}
+	}()
 	if err = sessionregistry.RemoveAll(c.Cache, c.userToken, authInfo.UserId); err != nil {
 		return errorsx.Internal("撤销全部会话失败").WithCause(err)
 	}

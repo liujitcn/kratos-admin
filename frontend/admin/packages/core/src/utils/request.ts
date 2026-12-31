@@ -1,4 +1,5 @@
 import { getLoginAgreementHeaders } from "@/utils/loginAgreement";
+import { adminAgreement, requiresAdminAgreement } from "@/utils/adminAgreement";
 import axios, { type InternalAxiosRequestConfig, type AxiosResponse, type AxiosError, type AxiosRequestConfig } from "axios";
 import qs from "qs";
 import { reactive } from "vue";
@@ -18,6 +19,10 @@ const TOKEN_URL = "/v1/base/token";
 const REFRESH_EXPIRY_COOKIE = "kratos_refresh_exp";
 const REFRESH_TOKEN_TRANSPORT_HEADER = "X-Refresh-Token-Transport";
 const REFRESH_TOKEN_TRANSPORT_COOKIE = "cookie";
+/** 标识使用管理端 Cookie 会话协议的浏览器请求。 */
+const adminSessionHeaders = { [REFRESH_TOKEN_TRANSPORT_HEADER]: REFRESH_TOKEN_TRANSPORT_COOKIE };
+/** 管理端协议确认接口，必须独立于原请求的重放流程。 */
+export const AGREEMENT_CONFIRMATION_URL = "/v1/base/agreement/confirmation";
 const PASSWORD_CHANGE_REQUIRED_METADATA_KEY = "password_change_required";
 const PASSWORD_CHANGE_STATE_STORAGE_KEY = "admin-password-change-required";
 const CAPTCHA_URL = "/v1/base/captcha";
@@ -83,6 +88,9 @@ function compactTenantProjectQueryParams(value: unknown): unknown {
 type RetryableRequestConfig = InternalAxiosRequestConfig & {
   /** 标记当前请求已经因认证失败重试过，避免刷新失败时递归重放。 */
   _authRetried?: boolean;
+  _adminAgreementRetried?: boolean;
+  _adminAgreementRevision?: number;
+  _authVersion?: number;
 };
 
 /** 统一的结构化错误响应。 */
@@ -147,15 +155,17 @@ function getUserStore() {
   return useUserStore(pinia);
 }
 
+/** 判断当前请求是否用于撤销会话。 */
+function isLogoutRequest(config: InternalAxiosRequestConfig) {
+  return config.url === SESSION_URL && config.method?.toLowerCase() === "delete";
+}
+
 /** 判断当前请求是否需要跳过认证头 */
 function shouldSkipAuth(config: InternalAxiosRequestConfig) {
   if (config.headers.Authorization === "no-auth") return true;
 
-  const requestUrl = config.url ?? "";
-  const requestMethod = String(config.method ?? "").toLowerCase();
   // 登录请求会显式声明 no-auth，登出请求则必须带访问令牌让服务端清理会话和刷新令牌。
-  if (requestUrl === SESSION_URL && requestMethod === "delete") return false;
-  return NO_AUTH_URL_SET.has(requestUrl);
+  return !isLogoutRequest(config) && NO_AUTH_URL_SET.has(config.url ?? "");
 }
 
 /** 判断当前请求是否不应触发登录失效弹窗 */
@@ -164,15 +174,6 @@ function shouldSkipAuthExpiredPrompt(config?: InternalAxiosRequestConfig) {
 
   const requestUrl = config.url ?? "";
   return AUTH_EXPIRED_EXCLUDED_URL_SET.has(requestUrl);
-}
-
-/** 判断当前请求是否需要静默掉错误提示。 */
-function shouldSkipErrorMessage(config?: InternalAxiosRequestConfig) {
-  if (!config) return false;
-
-  const requestUrl = config.url ?? "";
-  const requestMethod = String(config.method ?? "").toLowerCase();
-  return requestUrl === SESSION_URL && requestMethod === "delete";
 }
 
 /** 判断当前是否处于退出或认证失效过渡状态。 */
@@ -326,17 +327,25 @@ export function handleAuthExpired() {
 // 请求拦截器
 service.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
-    const requestUrl = config.url ?? "";
-    const requestMethod = String(config.method ?? "").toLowerCase();
     const skipAuth = shouldSkipAuth(config);
-    const isLogoutRequest = requestUrl === SESSION_URL && requestMethod === "delete";
-    if (isAuthTransitioning() && !skipAuth && !isLogoutRequest) {
+    const loggingOut = isLogoutRequest(config);
+    if (isAuthTransitioning() && !skipAuth && !loggingOut) {
       throw new axios.CanceledError();
     }
 
+    const requestConfig: RetryableRequestConfig = config;
+    requestConfig._authVersion ??= getUserStore().authVersion;
+    requestConfig._adminAgreementRevision = adminAgreement.revision;
+    if (loggingOut) {
+      // 先等本页已发出的刷新落地，退出请求才能用最新访问令牌。
+      await refreshPromise?.catch(() => undefined);
+    }
     const accessToken = skipAuth ? "" : await getRequestAccessToken();
+    if (!skipAuth && !loggingOut && (isAuthTransitioning() || requestConfig._authVersion !== getUserStore().authVersion)) {
+      throw new axios.CanceledError();
+    }
     Object.assign(config.headers, getLocaleRequestHeaders(), getLoginAgreementHeaders());
-    config.headers[REFRESH_TOKEN_TRANSPORT_HEADER] = REFRESH_TOKEN_TRANSPORT_COOKIE;
+    Object.assign(config.headers, adminSessionHeaders);
     // 登录、验证码、刷新令牌接口不携带访问令牌，避免请求头污染。
     if (!skipAuth && accessToken) {
       config.headers.Authorization = accessToken;
@@ -399,8 +408,30 @@ service.interceptors.response.use(
       return Promise.reject(error);
     }
 
+    if ((status === 409 || status === 400) && requestConfig && await requiresAdminAgreement(data)) {
+      if (requestConfig.url === AGREEMENT_CONFIRMATION_URL) return Promise.reject(error);
+      if (!shouldSkipAuth(requestConfig) && !requestConfig._adminAgreementRetried) {
+        requestConfig._adminAgreementRetried = true;
+        if (requestConfig._authVersion !== getUserStore().authVersion || requestConfig.signal?.aborted ||
+          !await waitForAdminAgreement(requestConfig._adminAgreementRevision)) {
+          return Promise.reject(new axios.CanceledError());
+        }
+        return service(requestConfig);
+      }
+    }
+
     // 业务请求仅在 401 时尝试刷新并重放，公共认证接口的 401 继续展示后端业务错误。
     const isUnauthorized = status === 401 || code === 401;
+    if (isUnauthorized && requestConfig && isLogoutRequest(requestConfig) && !requestConfig._authRetried && hasRefreshCookieHint()) {
+      // 访问令牌过期或被其他标签页轮换时，继续撤销 Cookie 对应的会话。
+      requestConfig._authRetried = true;
+      try {
+        await handleTokenRefresh(true);
+        return service(requestConfig);
+      } catch (refreshError) {
+        if (isRefreshTokenUnauthorized(refreshError)) clearRefreshExpiryCookie();
+      }
+    }
     if (isUnauthorized && !shouldSkipAuthExpiredPrompt(requestConfig)) {
       const userStore = getUserStore();
       if (
@@ -420,20 +451,41 @@ service.interceptors.response.use(
         }
       }
       handleAuthExpired();
-    } else if (data) {
-      if (!shouldSkipErrorMessage(requestConfig)) {
-        if (isPasswordChangeRequired(data)) {
-          handlePasswordChangeRequired(displayMessage);
-        } else {
-          showRequestError(displayMessage);
-        }
-      }
-    } else if (!shouldSkipErrorMessage(requestConfig)) {
+    } else if (isPasswordChangeRequired(data)) {
+      handlePasswordChangeRequired(displayMessage);
+    } else {
       showRequestError(displayMessage);
     }
     return Promise.reject(error);
   }
 );
+
+/** 等待管理端协议确认，期间退出或切换会话时取消业务操作。 */
+export async function waitForAdminAgreement(requestRevision = adminAgreement.revision) {
+  const authVersion = getUserStore().authVersion;
+  if (isAuthTransitioning()) return false;
+  return await adminAgreement.wait(requestRevision) && !isAuthTransitioning() && getUserStore().authVersion === authVersion;
+}
+
+/** 让采用原生 Fetch 的业务请求共享协议确认流程，并保留原始流式响应。 */
+export async function fetchWithAdminAgreement(url: string, init: RequestInit): Promise<Response> {
+  const authVersion = getUserStore().authVersion;
+  const revision = adminAgreement.revision;
+  const send = async () => {
+    const token = await getRequestAccessToken();
+    if (isAuthTransitioning() || getUserStore().authVersion !== authVersion) throw new axios.CanceledError();
+    const headers = new Headers(init.headers);
+    headers.set(REFRESH_TOKEN_TRANSPORT_HEADER, REFRESH_TOKEN_TRANSPORT_COOKIE);
+    if (token) headers.set("Authorization", token);
+    return fetch(url, { ...init, headers });
+  };
+  const response = await send();
+  if (response.status !== 409 || !await requiresAdminAgreement(await response.clone().json().catch(() => undefined))) return response;
+  if (init.signal?.aborted || authVersion !== getUserStore().authVersion || !await waitForAdminAgreement(revision)) {
+    throw new axios.CanceledError();
+  }
+  return send();
+}
 
 /** 以请求体、响应体顺序提供带类型约束的 HTTP 请求函数。 */
 function request<Request = unknown, Response = unknown>(config: AxiosRequestConfig<Request>): Promise<Response> {
@@ -455,11 +507,12 @@ function isRefreshTokenUnauthorized(error: unknown) {
 }
 
 /** 合并本页刷新，并在同源标签页间串行轮换 Cookie。 */
-async function handleTokenRefresh() {
+async function handleTokenRefresh(forLogout = false) {
   if (!refreshPromise) {
     const authVersion = getUserStore().authVersion;
     const refresh = async () => {
-      if (isAuthTransitioning() || getUserStore().authVersion !== authVersion) return;
+      const userStore = getUserStore();
+      if (userStore.authInvalidated || userStore.authVersion !== authVersion || (userStore.isLoggingOut && !forLogout)) return;
       try {
         await refreshAccessToken();
       } catch (error) {
@@ -495,7 +548,7 @@ async function refreshAccessToken() {
     }
   );
   const data = response.data;
-  if (userStore.authVersion !== authVersion || userStore.isLoggingOut || userStore.authInvalidated) {
+  if (userStore.authVersion !== authVersion || userStore.authInvalidated) {
     return;
   }
   userStore.updateTokenAuth(data.access_token, data.token_type ?? "", data.expires_in);

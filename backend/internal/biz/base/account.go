@@ -122,7 +122,7 @@ func (c *AccountCase) UpdateUserPassword(ctx context.Context, req *basev1.UserPa
 		return errorsx.Internal("修改密码失败").WithCause(err)
 	}
 	if c.userToken != nil {
-		if err = c.userToken.RemoveToken(authInfo.UserId); err != nil {
+		if err = sessionregistry.RemoveAll(c.Cache, c.userToken, authInfo.UserId); err != nil {
 			return errorsx.Internal("撤销用户登录令牌失败").WithCause(err)
 		}
 	}

@@ -11,12 +11,14 @@ import (
 
 	mcp "github.com/mark3labs/mcp-go/mcp"
 	server "github.com/mark3labs/mcp-go/server"
+	emptypb "google.golang.org/protobuf/types/known/emptypb"
 )
 
 // RegisterConfigServiceMCPTools 注册Base系统配置公共服务的 MCP Tool。
 func RegisterConfigServiceMCPTools(mcpServer *server.MCPServer, configServiceServer ConfigServiceServer) {
 	RegisterConfigServiceGetConfigMCPTool(mcpServer, configServiceServer)
 	RegisterConfigServiceGetI18nCustomMCPTool(mcpServer, configServiceServer)
+	RegisterConfigServiceConfirmAgreementMCPTool(mcpServer, configServiceServer)
 }
 
 // RegisterConfigServiceGetConfigMCPTool 注册获取系统配置的 MCP Tool。
@@ -59,6 +61,30 @@ func RegisterConfigServiceGetI18nCustomMCPTool(mcpServer *server.MCPServer, conf
 			}
 			var reply *GetI18nCustomResponse
 			reply, err = configServiceServer.GetI18nCustom(ctx, req)
+			if err != nil {
+				return mcp.NewToolResultError(err.Error()), nil
+			}
+			return mcp.NewToolResultJSON(reply)
+		},
+	)
+}
+
+// RegisterConfigServiceConfirmAgreementMCPTool 注册确认指定终端的当前协议的 MCP Tool。
+func RegisterConfigServiceConfirmAgreementMCPTool(mcpServer *server.MCPServer, configServiceServer ConfigServiceServer) {
+	mcpServer.AddTool(
+		mcp.NewTool("base_v1_config_service_confirm_agreement",
+			mcp.WithDescription("确认指定终端的当前协议。"),
+			mcp.WithInputSchema[*ConfirmAgreementRequest](),
+			mcp.WithOutputSchema[*emptypb.Empty](),
+		),
+		func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			req := &ConfirmAgreementRequest{}
+			err := request.BindArguments(req)
+			if err != nil {
+				return nil, err
+			}
+			var reply *emptypb.Empty
+			reply, err = configServiceServer.ConfirmAgreement(ctx, req)
 			if err != nil {
 				return mcp.NewToolResultError(err.Error()), nil
 			}

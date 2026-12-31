@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/liujitcn/kratos-admin/backend/internal/biz/base/sessionregistry"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
 	_const "github.com/liujitcn/kratos-core/const"
@@ -197,7 +198,7 @@ func (c *CasbinRuleCase) rebuildCasbinRuleByTenantRole(ctx context.Context, tena
 		return nil
 	}
 
-	operationSet := set.NewThreadUnsafeSet(operations...)
+	operationSet := set.NewThreadUnsafeSet(sessionregistry.WithAgreementOperations(operations)...)
 	var allAPIList []*models.BaseAPI
 	allAPIList, err = c.baseAPICase.List(ctx)
 	if err != nil {

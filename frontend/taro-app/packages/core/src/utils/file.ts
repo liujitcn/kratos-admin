@@ -2,16 +2,16 @@ import Taro from '@tarojs/taro'
 import { BaseFileAccessMode, type FileInfo, type MultiUploadFileResponse } from '../rpc/base/v1/file'
 import { getLocaleRequestHeaders, t } from '../locales'
 import { formatSrc } from './index'
-import { getRequestAccessToken, requestBaseURL, sourceClient } from './http'
+import { AuthPromptError, getRequestAccessToken, requestBaseURL, sourceClient } from './http'
+import { getSessionVersion, getWechatAgreementRevision, retryAfterWechatAgreement } from './auth'
 
-/** 上传单个文件。 */
+/** 上传单个文件，协议拦截时确认后在同一会话内重试一次。 */
 export async function uploadFile(
   fileType: string,
   filePath: string,
   accessMode = BaseFileAccessMode.BASE_FILE_ACCESS_MODE_AUTHORIZED,
 ): Promise<FileInfo> {
-  const token = await getRequestAccessToken()
-  const response = await Taro.uploadFile({
+  const send = (token: string) => Taro.uploadFile({
     url: `${requestBaseURL}/v1/base/file`,
     name: 'file',
     filePath,
@@ -22,6 +22,17 @@ export async function uploadFile(
       ...(token ? { Authorization: token } : {}),
     },
   })
+  const token = await getRequestAccessToken()
+  const session = getSessionVersion()
+  const revision = getWechatAgreementRevision()
+  let response = await send(token)
+  const retry = await retryAfterWechatAgreement(response.statusCode, response.data, session, revision)
+  if (retry === false) throw new AuthPromptError()
+  if (retry) {
+    const nextToken = await getRequestAccessToken()
+    if (session !== getSessionVersion()) throw new AuthPromptError()
+    response = await send(nextToken)
+  }
   if (response.statusCode !== 200) throw new Error(t('core.file.upload_failed'))
   return JSON.parse(response.data) as FileInfo
 }
