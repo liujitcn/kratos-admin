@@ -3,6 +3,7 @@
 ## 仓库结构
 - 修改 Go 后端、Proto、数据库或服务启动逻辑前，先读 [backend/AGENTS.md](backend/AGENTS.md)。
 - 修改管理端、uni-app、Taro 或前端公共脚本前，先读 [frontend/AGENTS.md](frontend/AGENTS.md)，再读涉及端的规则。跨端任务按改动范围同时读取。
+- 新增、修改或审查前端页面、组件、样式和交互前，必读 [UI 设计规范](docs/design-language.md)，按涉及端的规则和本项目用法验收。
 - `backend/migration`：版本化数据库迁移与初始化数据。新增 SQL 按执行依赖顺序追加到对应的已有脚本末尾，不得自行新增迁移文件或版本目录。方言、排序和国际化规则见 `backend/AGENTS.md`。
 - 模块业务代码不要散落到其他模块目录，避免跨目录职责漂移。
 
