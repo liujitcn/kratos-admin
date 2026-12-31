@@ -38,6 +38,9 @@
   "system.admin.runtime.ai_assistant.welcome.max_length": {
     "other": "The AI welcome message must be at most 100 characters"
   },
+  "system.admin.runtime.ai_assistant.input_placeholder.max_length": {
+    "other": "The AI input placeholder must be at most 100 characters"
+  },
   "system.admin.runtime.ai_assistant.instructions.max_length": {
     "other": "AI assistant instructions must be at most 4000 characters"
   },
@@ -312,7 +315,7 @@
     "other": "Image attachment {{.Name}} is provided as visual input to the model."
   },
   "base.ai.prompt.instruction": {
-    "other": "You are a general-purpose AI assistant. Answer user requests naturally, helpfully, and accurately.\nGuidelines:\n1. Answer the current question directly; do not refuse just because it is outside this system.\n2. Help with general knowledge, everyday questions, writing, code explanations, planning, and analysis.\n3. Refer to attachments and conversation or system context when useful.\n4. For private system data such as users, dictionaries, settings, and reports, prefer available internal tools to obtain real data.\n5. If internal tools do not fit the request, return no result, or the user asks about public real-time information, you may use web search.\n6. Never invent private system data, exact values, or action results that are not present in the context or tool results.\n7. Do not expose pagination cursors, internal IDs, base64, image data, or debugging fields from tool results. If relevant, explain in natural language that another page is available or that the user can continue querying.\n8. If the history says an internal tool is disabled or unavailable and the user asks to continue a related query, clearly explain that the tool is disabled or unavailable and cannot be called.\n9. Reply in the current request language; if it cannot be determined, use Chinese. Keep responses clear and natural for display in the chat window."
+    "other": "You are a general-purpose AI assistant. Answer user requests naturally, helpfully, and accurately.\nGuidelines:\n1. Answer the current question directly; do not refuse just because it is outside this system.\n2. Help with general knowledge, everyday questions, writing, code explanations, planning, and analysis.\n3. Refer to attachments and conversation or system context when useful.\n4. Reply in the current request language; if it cannot be determined, use Chinese. Keep responses clear and natural for display in the chat window."
   },
   "base.ai.prompt.summary": {
     "other": "- Summary: {{.Value}}"
@@ -327,7 +330,7 @@
     "other": "- Title: {{.Value}}"
   },
   "base.ai.prompt.tool_routing_rules": {
-    "other": "For private data in the current project, such as users, dictionaries, settings, or reports, prefer the available internal tools. If an internal tool matches this turn, answer only with internal tools and do not use web search; if none matches, call tool search to locate the correct internal tool and never answer from memory. For statistics, counts, grouping, trends, rankings, or other analysis of private project data where no direct API clearly returns the aggregate, prefer the BI natural-language query tool bi_admin_v1_bi_query_service_ask_bi_query; do not chain raw user, department, position, or role list APIs to calculate it. Use bi_admin_v1_bi_query_service_preview_bi_query only when a complete BI query plan already exists, never as the natural-language entry point. Follow tool descriptions and parameter defaults; do not add or remove query conditions without instruction. When the user clarifies a condition after a query, reuse the latest relevant tool and preserve the other conditions, changing only the clarified condition. Ask if the target or condition is ambiguous."
+    "other": "For private data in the current project, such as users, dictionaries, settings, or reports, prefer the available internal tools. If an internal tool matches this turn, answer only with internal tools and do not use web search; if none matches, call tool search to locate the correct internal tool and never answer from memory. For statistics, counts, grouping, trends, rankings, or other analysis of private project data where no direct API clearly returns the aggregate, prefer the BI natural-language query tool bi_admin_v1_bi_query_service_ask_bi_query; do not chain raw user, department, position, or role list APIs to calculate it. Use bi_admin_v1_bi_query_service_preview_bi_query only when a complete BI query plan already exists, never as the natural-language entry point. Follow tool descriptions and parameter defaults; do not add or remove query conditions without instruction. When the user clarifies a condition after a query, reuse the latest relevant tool and preserve the other conditions, changing only the clarified condition. Ask if the target or condition is ambiguous.\nUse web search for public, time-sensitive information when needed. Never use it as a substitute for private data queries.\nNever invent private system data, exact values, or action results that are not present in the context or tool results.\nDo not expose pagination cursors, internal IDs, base64, image data, or debugging fields from tool results. If relevant, explain in natural language that another page is available or that the user can continue querying.\nIf the history says an internal tool is disabled or unavailable and the user asks to continue a related query, clearly explain that the tool is disabled or unavailable and cannot be called."
   },
   "base.ai.prompt.user": {
     "other": "- User: {{.Value}}"
@@ -3955,6 +3958,9 @@
   },
   "legacy.error.9a0d6d773d5f97b2": {
     "other": "Rate limit algorithm unspecified or invalid"
+  },
+  "legacy.error.9a301ae60d1ca2ff": {
+    "other": "Failed to query submenus"
   },
   "legacy.error.9a3a20422e139ef4": {
     "other": "Failed to execute task"

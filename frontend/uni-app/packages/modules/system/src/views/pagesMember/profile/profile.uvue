@@ -13,8 +13,12 @@ import { formatSrc } from '@liujitcn/kratos-uni-app-core/utils/index'
 import { uploadFile } from '@liujitcn/kratos-uni-app-core/utils/file'
 import { navigateToLogin } from '@liujitcn/kratos-uni-app-core/utils/navigation'
 import defaultAvatar from '@liujitcn/kratos-uni-app-core/static/images/avatar.png'
-import { useI18n } from '@liujitcn/kratos-uni-app-core'
+import { useAppNavigation, useI18n } from '@liujitcn/kratos-uni-app-core'
 
+const { buttons } = useAppNavigation()
+const canEdit = computed(() => buttons.value.has('app:profile:update'))
+// 上传成功后还需调用资料保存接口。
+const canUpload = computed(() => canEdit.value && buttons.value.has('app:profile:avatar'))
 const userStore = useUserStore()
 const themeStore = useThemeStore()
 const { t } = useI18n()
@@ -79,6 +83,9 @@ const syncUserStoreProfile = (profile: UserProfileForm) => {
 }
 
 const genderList = ref<BaseDictForm_DictItem[]>([])
+const genderLabel = computed(() =>
+  genderList.value.find((item) => Number(item.value) === userInfo.value.gender)?.label,
+)
 
 /** loadData 同时读取资料和字典，全部就绪后再展示编辑区域。 */
 const loadData = async () => {
@@ -104,8 +111,9 @@ onLoad(() => {
 
   void loadData()
 })
-// 修改头像
+/** 允许更新头像时打开系统选图。 */
 const onAvatarChange = async () => {
+  if (!canUpload.value) return
   if (!userStore.ensureAuthenticated()) {
     navigateToLogin()
     return
@@ -159,6 +167,7 @@ const onAvatarChange = async () => {
 
 // 上传头像并同步个人资料与用户 Store。
 const uploadAvatar = async (file: string) => {
+  if (!canUpload.value) return
   if (!userStore.ensureAuthenticated()) {
     navigateToLogin()
     return
@@ -189,8 +198,9 @@ const onIdTypeChange: UniHelper.SelectorPickerOnChange = (ev) => {
 
 
 
-// 点击保存提交表单
+/** 校验并保存可编辑的个人资料。 */
 const onSubmit = async () => {
+  if (!canEdit.value) return
   if (!userStore.ensureAuthenticated()) {
     navigateToLogin()
     return
@@ -255,52 +265,59 @@ const onSubmit = async () => {
               <text class="k-pfx__ac">{{ userInfo?.user_name }}</text>
             </view>
           </view>
-          <text class="k-pfx__ent">{{ t('system.profile.avatar_change') }}</text>
+          <text v-if="canUpload" class="k-pfx__ent">{{ t('system.profile.avatar_change') }}</text>
         </view>
 
         <!-- 表单 -->
-        <view class="k-glass profile-form">
+        <view class="k-glass profile-form" :class="{ 'profile-form--readonly': !canEdit }">
           <view class="k-phd">
             <view class="k-phd__title">
               <view class="k-phd__mark" aria-hidden="true" />
               <text class="profile-title">{{ t('system.profile.title') }}</text>
             </view>
+            <text v-if="!canEdit" class="profile-readonly">{{ t('system.profile.read_only') }}</text>
           </view>
 
           <view class="k-field">
             <text class="k-field__k">{{ t('system.profile.user_name') }}</text>
             <input
-              v-if="userInfo.user_name_editable"
+              v-if="canEdit && userInfo.user_name_editable"
               v-model="userInfo.user_name"
               class="k-field__v profile-input"
               maxlength="50"
               :placeholder="t('system.profile.user_name')"
             />
-            <text v-else class="k-field__v">{{ userInfo?.user_name }}</text>
+            <text v-else class="k-field__v">{{ userInfo.user_name || '—' }}</text>
           </view>
           <view class="k-field">
             <text class="k-field__k">{{ t('system.profile.mobile') }}</text>
-            <input v-model="userInfo.phone" class="k-field__v profile-input" maxlength="20" :placeholder="t('system.profile.mobile')" />
+            <input v-if="canEdit" v-model="userInfo.phone" class="k-field__v profile-input" maxlength="20" :placeholder="t('system.profile.mobile')" />
+            <text v-else class="k-field__v">{{ userInfo.phone || '—' }}</text>
           </view>
           <view class="k-field">
             <text class="k-field__k">{{ t('system.profile.nick_name') }}</text>
             <input
+              v-if="canEdit"
               class="k-field__v profile-input"
               type="text"
               :placeholder="t('system.profile.nick_name_placeholder')"
               v-model="userInfo.nick_name"
             />
+            <text v-else class="k-field__v">{{ userInfo.nick_name || '—' }}</text>
           </view>
           <view class="k-field">
             <text class="k-field__k">{{ t('system.profile.email') }}</text>
             <input
+              v-if="canEdit"
               class="k-field__v profile-input"
               type="text"
               :placeholder="t('system.profile.email_placeholder')"
               v-model="userInfo.email"
             />
+            <text v-else class="k-field__v">{{ userInfo.email || '—' }}</text>
           </view>
           <picker
+            v-if="canEdit"
             mode="selector"
             :range="idTypeOptions"
             range-key="label"
@@ -312,18 +329,24 @@ const onSubmit = async () => {
               <text class="k-field__v">{{ idTypeLabel }}</text>
             </view>
           </picker>
+          <view v-else class="k-field">
+            <text class="k-field__k">{{ t('system.profile.id_type') }}</text>
+            <text class="k-field__v">{{ idTypeLabel }}</text>
+          </view>
           <view class="k-field">
             <text class="k-field__k">{{ t('system.profile.id_code') }}</text>
             <input
+              v-if="canEdit"
               class="k-field__v profile-input"
               type="text"
               :placeholder="t('system.profile.id_code_placeholder')"
               v-model="userInfo.id_code"
             />
+            <text v-else class="k-field__v">{{ userInfo.id_code || '—' }}</text>
           </view>
           <view class="k-field">
             <text class="k-field__k">{{ t('system.profile.gender') }}</text>
-            <radio-group class="profile-radios" @change="onGenderChange">
+            <radio-group v-if="canEdit" class="profile-radios" @change="onGenderChange">
               <label class="profile-radio" v-for="(item, index) in genderList" :key="index">
                 <radio
                   :value="item.value"
@@ -336,10 +359,11 @@ const onSubmit = async () => {
                 {{ item.label }}
               </label>
             </radio-group>
+            <text v-else class="k-field__v">{{ genderLabel || '—' }}</text>
           </view>
 
           <!-- 提交按钮 -->
-          <KratosSubmitButton :on-submit="onSubmit">{{ t('common.action.save') }}</KratosSubmitButton>
+          <KratosSubmitButton v-if="canEdit" :on-submit="onSubmit">{{ t('common.action.save') }}</KratosSubmitButton>
         </view>
       </template>
       <view v-else class="profile-loading">
@@ -412,6 +436,21 @@ const onSubmit = async () => {
   color: var(--kratos-color-text);
   font-size: 27rpx;
   font-weight: 700;
+}
+
+/* 只读时收起提交区留白，长账号和邮箱在本行内换行。 */
+.profile-form--readonly {
+  padding-bottom: 8rpx;
+}
+
+.profile-readonly {
+  font-size: 22rpx;
+  color: var(--kratos-color-text-muted);
+}
+
+.profile-form--readonly .k-field__v,
+.profile-id__meta {
+  word-break: break-all;
 }
 
 /* 统一输入框、只读内容与 Picker 行的最小高度，保持分隔线位置稳定。 */

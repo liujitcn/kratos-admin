@@ -420,7 +420,8 @@ func BuildModules(registry *model.Registry, dispatcher *aiautomation.Dispatcher,
 	bizBaseDictItemCase := biz4.NewBaseDictItemCase(baseCase, baseDictRepository, baseDictItemRepository)
 	bizBaseDictCase := biz4.NewBaseDictCase(baseCase, baseDictRepository, bizBaseDictItemCase)
 	appBaseDictService := app.NewBaseDictService(bizBaseDictCase)
-	bizBaseMenuCase := biz4.NewBaseMenuCase(baseCase, baseMenuRepository)
+	baseRoleCase2 := biz4.NewBaseRoleCase(baseCase, baseRoleRepository)
+	bizBaseMenuCase := biz4.NewBaseMenuCase(baseCase, baseMenuRepository, bizBaseUserCase, baseRoleCase2, baseI18nCase)
 	appBaseMenuService := app.NewBaseMenuService(bizBaseMenuCase)
 	appServices := app2.Services{
 		Auth:     appAuthService,

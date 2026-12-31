@@ -22,6 +22,7 @@ import {
   formatSrc,
   navigateToLogin,
   uploadFile,
+  useAppNavigation,
   useI18n,
   useThemeStore,
   useUserStore,
@@ -35,6 +36,10 @@ const ID_CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/
 /** ProfilePage 展示并编辑用户个人资料。 */
 export default function ProfilePage() {
   const { t } = useI18n()
+  const buttons = useAppNavigation((state) => state.buttons)
+  const canEdit = buttons.has('app:profile:update')
+  // 上传成功后还需调用资料保存接口。
+  const canUpload = canEdit && buttons.has('app:profile:avatar')
   const themeStore = useThemeStore()
   const [userInfo, setUserInfo] = useState<UserProfileForm>({
     user_name: '',
@@ -62,6 +67,7 @@ export default function ProfilePage() {
     },
     { label: t('system.profile.id_type.other'), value: BaseUserIDType.BASE_USER_ID_TYPE_OTHER },
   ]
+  const genderLabel = genderList.find((item) => Number(item.value) === userInfo.gender)?.label
   const idTypeIndex = Math.max(0, idTypeOptions.findIndex((item) => item.value === userInfo.id_type))
 
   useEffect(() => {
@@ -95,8 +101,9 @@ export default function ProfilePage() {
     if (requireAuth()) void loadData()
   })
 
+  /** 上传头像并保存个人资料。 */
   const uploadAvatar = async (filePath: string) => {
-    if (!requireAuth()) return
+    if (!canUpload || !requireAuth()) return
     try {
       const fileInfo = await uploadFile('avatar', filePath)
       const nextProfile = { ...userInfo, avatar: fileInfo.url }
@@ -109,8 +116,9 @@ export default function ProfilePage() {
     }
   }
 
+  /** 允许更新头像时打开系统选图。 */
   const onAvatarChange = async () => {
-    if (!requireAuth()) return
+    if (!canUpload || !requireAuth()) return
     const selected =
       process.env.TARO_ENV === 'weapp'
         ? await Taro.chooseMedia({ count: 1, mediaType: ['image'] })
@@ -124,8 +132,9 @@ export default function ProfilePage() {
     await uploadAvatar(filePath)
   }
 
+  /** 校验并保存可编辑的个人资料。 */
   const onSubmit = async () => {
-    if (!requireAuth()) return
+    if (!canEdit || !requireAuth()) return
     if (userInfo.email && !EMAIL_PATTERN.test(userInfo.email)) {
       await Taro.showToast({ icon: 'none', title: t('system.profile.email_invalid') })
       return
@@ -155,7 +164,7 @@ export default function ProfilePage() {
 
         {loadState === 'ready' ? (
           <>
-            <View className='k-glass k-glass--lit k-pfx profile-id' onClick={() => void onAvatarChange()}>
+            <View className='k-glass k-glass--lit k-pfx profile-id' onClick={canUpload ? onAvatarChange : undefined}>
               <View className='profile-id__main'>
                 <View className='k-pfx__av'>
                   <Image className='profile-av-img' src={userInfo.avatar ? formatSrc(userInfo.avatar) : defaultAvatar} mode='aspectFill' />
@@ -165,64 +174,82 @@ export default function ProfilePage() {
                   <View className='k-pfx__ac'>{userInfo.user_name}</View>
                 </View>
               </View>
-              <View className='k-pfx__ent'>{t('system.profile.avatar_change')}</View>
+              {canUpload && <View className='k-pfx__ent'>{t('system.profile.avatar_change')}</View>}
             </View>
 
-            <View className='k-glass profile-form'>
+            <View className={canEdit ? 'k-glass profile-form' : 'k-glass profile-form profile-form--readonly'}>
               <View className='k-phd'>
                 <View className='k-phd__title'>{t('system.profile.title')}</View>
+                {!canEdit && <Text className='profile-readonly'>{t('system.profile.read_only')}</Text>}
               </View>
 
               <View className='k-field'>
                 <Text className='k-field__k'>{t('system.profile.user_name')}</Text>
-                {userInfo.user_name_editable ? (
+                {canEdit && userInfo.user_name_editable ? (
                   <Input className='k-field__v profile-input' maxlength={50} value={userInfo.user_name} placeholder={t('system.profile.user_name')} onInput={(event) => setUserInfo((current) => ({ ...current, user_name: event.detail.value }))} />
-                ) : <Text className='k-field__v'>{userInfo.user_name}</Text>}
+                ) : <Text className='k-field__v'>{userInfo.user_name || '—'}</Text>}
               </View>
               <View className='k-field'>
                 <Text className='k-field__k'>{t('system.profile.mobile')}</Text>
-                <Input className='k-field__v profile-input' maxlength={20} placeholder={t('system.profile.mobile')} value={userInfo.phone} onInput={(event) => setUserInfo((current) => ({ ...current, phone: event.detail.value }))} />
+                {canEdit ? (
+                  <Input className='k-field__v profile-input' maxlength={20} placeholder={t('system.profile.mobile')} value={userInfo.phone} onInput={(event) => setUserInfo((current) => ({ ...current, phone: event.detail.value }))} />
+                ) : <Text className='k-field__v'>{userInfo.phone || '—'}</Text>}
               </View>
               <View className='k-field'>
                 <Text className='k-field__k'>{t('system.profile.nick_name')}</Text>
-                <Input className='k-field__v profile-input' placeholder={t('system.profile.nick_name_placeholder')} value={userInfo.nick_name} onInput={(event) => setUserInfo((current) => ({ ...current, nick_name: event.detail.value }))} />
+                {canEdit ? (
+                  <Input className='k-field__v profile-input' placeholder={t('system.profile.nick_name_placeholder')} value={userInfo.nick_name} onInput={(event) => setUserInfo((current) => ({ ...current, nick_name: event.detail.value }))} />
+                ) : <Text className='k-field__v'>{userInfo.nick_name || '—'}</Text>}
               </View>
               <View className='k-field'>
                 <Text className='k-field__k'>{t('system.profile.email')}</Text>
-                <Input className='k-field__v profile-input' type='text' placeholder={t('system.profile.email_placeholder')} value={userInfo.email} onInput={(event) => setUserInfo((current) => ({ ...current, email: event.detail.value }))} />
+                {canEdit ? (
+                  <Input className='k-field__v profile-input' type='text' placeholder={t('system.profile.email_placeholder')} value={userInfo.email} onInput={(event) => setUserInfo((current) => ({ ...current, email: event.detail.value }))} />
+                ) : <Text className='k-field__v'>{userInfo.email || '—'}</Text>}
               </View>
-              <Picker
-                mode='selector'
-                range={idTypeOptions.map((item) => item.label)}
-                value={idTypeIndex}
-                onChange={(event) => setUserInfo((current) => ({ ...current, id_type: idTypeOptions[Number(event.detail.value)]?.value ?? BaseUserIDType.BASE_USER_ID_TYPE_UNSPECIFIED }))}
-              >
-                <View className='k-field profile-field--sub'>
+              {canEdit ? (
+                <Picker
+                  mode='selector'
+                  range={idTypeOptions.map((item) => item.label)}
+                  value={idTypeIndex}
+                  onChange={(event) => setUserInfo((current) => ({ ...current, id_type: idTypeOptions[Number(event.detail.value)]?.value ?? BaseUserIDType.BASE_USER_ID_TYPE_UNSPECIFIED }))}
+                >
+                  <View className='k-field profile-field--sub'>
+                    <Text className='k-field__k'>{t('system.profile.id_type')}</Text>
+                    <Text className='k-field__v'>{idTypeOptions[idTypeIndex]?.label}</Text>
+                  </View>
+                </Picker>
+              ) : (
+                <View className='k-field'>
                   <Text className='k-field__k'>{t('system.profile.id_type')}</Text>
                   <Text className='k-field__v'>{idTypeOptions[idTypeIndex]?.label}</Text>
                 </View>
-              </Picker>
+              )}
               <View className='k-field'>
                 <Text className='k-field__k'>{t('system.profile.id_code')}</Text>
-                <Input className='k-field__v profile-input' type='text' placeholder={t('system.profile.id_code_placeholder')} value={userInfo.id_code} onInput={(event) => setUserInfo((current) => ({ ...current, id_code: event.detail.value }))} />
+                {canEdit ? (
+                  <Input className='k-field__v profile-input' type='text' placeholder={t('system.profile.id_code_placeholder')} value={userInfo.id_code} onInput={(event) => setUserInfo((current) => ({ ...current, id_code: event.detail.value }))} />
+                ) : <Text className='k-field__v'>{userInfo.id_code || '—'}</Text>}
               </View>
               <View className='k-field'>
                 <Text className='k-field__k'>{t('system.profile.gender')}</Text>
-                <RadioGroup className='profile-radios' onChange={(event) => setUserInfo((current) => ({ ...current, gender: Number(event.detail.value) }))}>
-                  {genderList.map((item) => (
-                    <Label className='profile-radio' key={item.value}>
-                      <Radio
-                        value={item.value}
-                        color={themeStore.colors.primary}
-                        checked={userInfo.gender === Number(item.value)}
-                      />
-                      {item.label}
-                    </Label>
-                  ))}
-                </RadioGroup>
+                {canEdit ? (
+                  <RadioGroup className='profile-radios' onChange={(event) => setUserInfo((current) => ({ ...current, gender: Number(event.detail.value) }))}>
+                    {genderList.map((item) => (
+                      <Label className='profile-radio' key={item.value}>
+                        <Radio
+                          value={item.value}
+                          color={themeStore.colors.primary}
+                          checked={userInfo.gender === Number(item.value)}
+                        />
+                        {item.label}
+                      </Label>
+                    ))}
+                  </RadioGroup>
+                ) : <Text className='k-field__v'>{genderLabel || '—'}</Text>}
               </View>
 
-              <KratosSubmitButton onSubmit={onSubmit}>{t('common.action.save')}</KratosSubmitButton>
+              {canEdit && <KratosSubmitButton onSubmit={onSubmit}>{t('common.action.save')}</KratosSubmitButton>}
             </View>
           </>
         ) : (

@@ -24209,6 +24209,11 @@ components:
                     description: logical route name
                 meta:
                     $ref: '#/components/schemas/system.app.v1.BaseMenuMeta'
+                buttons:
+                    type: array
+                    items:
+                        type: string
+                    description: button permission identifier list
             description: mobile menu
         system.app.v1.BaseMenuAppMeta:
             type: object

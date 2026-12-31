@@ -1,6 +1,6 @@
 import { Button, Input, ScrollView, Text, View } from '@tarojs/components'
 import { UniIcon } from '@liujitcn/kratos-taro-app-ui'
-import { t, useI18n, useThemeStore } from '@liujitcn/kratos-taro-app-core'
+import { t, useAppNavigation, useI18n, useThemeStore } from '@liujitcn/kratos-taro-app-core'
 import type { AiSession } from '../../../../rpc/base/v1/ai_session'
 import { workspaceTimestamp, type AiWorkspaceView } from '../workspace'
 import './SessionDrawer.scss'
@@ -13,11 +13,13 @@ type SessionDrawerProps = {
   loading: boolean
   sessions: AiSession[]
   activeSessionId: string
+  busyIds: string[]
   view: AiWorkspaceView
   pending: number
   onWorkspace: (view: AiWorkspaceView) => void
   onClose: () => void
   onCreate: () => void
+  onDelete: (session: AiSession) => void
   onSelect: (sessionID: string) => void
   onKeywordChange: (value: string) => void
 }
@@ -42,6 +44,7 @@ function formatSessionTime(session: AiSession) {
 /** AI 助手历史会话抽屉。 */
 export default function SessionDrawer(props: SessionDrawerProps) {
   useI18n()
+  const buttons = useAppNavigation((state) => state.buttons)
   const themeStore = useThemeStore()
   const primaryIconColor = themeStore.colors.aiPrimary
   const mutedIconColor = themeStore.colors.aiTextMuted
@@ -87,10 +90,12 @@ export default function SessionDrawer(props: SessionDrawerProps) {
         </View>
         <View className='session-drawer__head'>
           <View className='session-drawer__title'>{t('system.ai.history')}</View>
-          <Button className='session-create' hoverClass='none' onClick={props.onCreate}>
-            <UniIcon type='plusempty' size={16} color={primaryIconColor} />
-            <Text>{t('common.action.new')}</Text>
-          </Button>
+          {buttons.has('app:ai:session:create') && (
+            <Button className='session-create' disabled={props.loading} hoverClass='none' onClick={props.onCreate}>
+              <UniIcon type='plusempty' size={16} color={primaryIconColor} />
+              <Text>{t('common.action.new')}</Text>
+            </Button>
+          )}
         </View>
         <View className='session-search'>
           <UniIcon type='search' size={16} color={mutedIconColor} />
@@ -122,6 +127,19 @@ export default function SessionDrawer(props: SessionDrawerProps) {
                   {session.summary || t('system.ai.no_summary')}
                 </View>
               </View>
+              {!session.read_only && buttons.has('app:ai:session:delete') && (
+                <Button
+                  className='session-delete'
+                  disabled={props.busyIds.includes(session.id)}
+                  hoverClass='none'
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    props.onDelete(session)
+                  }}
+                >
+                  {t('common.action.delete')}
+                </Button>
+              )}
             </View>
           ))}
           {!props.loading && !props.sessions.length ? (

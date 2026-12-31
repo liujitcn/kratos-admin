@@ -29,6 +29,11 @@ page {
   padding: 0 20px;
 }
 
+/* 没有输入区时由滚动区避开底栏，最后一条消息仍可完整查看。 */
+.ai-body--no-composer {
+  margin-bottom: var(--kratos-tab-bar-space, calc(104px + env(safe-area-inset-bottom)));
+}
+
 .ai-body {
   flex: 1;
   min-height: 0;
@@ -36,6 +41,12 @@ page {
   /* 不设 padding-bottom：uni-app 端 scroll-view 的 padding-bottom 不参与滚到底收敛，
      滚到底后卡片与输入区的间距只由 message-row 与 chat-list 的下边距构成，此处保持一致。 */
   padding: 28px 20px 0;
+}
+
+.ai-body .k-empty__act {
+  width: auto;
+  min-width: 200px;
+  line-height: 1.5;
 }
 
 .chat-list {

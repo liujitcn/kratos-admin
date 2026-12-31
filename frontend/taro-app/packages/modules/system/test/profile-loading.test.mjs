@@ -5,7 +5,7 @@ import test from 'node:test'
 import { transform } from 'esbuild'
 
 /** loadProfile 用实际页面和可控请求复现首屏加载，保留 Hook 状态以检查后续渲染。 */
-async function loadProfile() {
+async function loadProfile(allowed = ['app:profile:update', 'app:profile:avatar']) {
   const source = await readFile(new URL('../src/views/pagesMember/profile/profile.tsx', import.meta.url), 'utf8')
   const { code } = await transform(source, { loader: 'tsx', format: 'cjs', jsxFactory: 'jsx', jsxFragment: 'fragment', define: { 'process.env.TARO_ENV': '"h5"' } })
   const state = []
@@ -54,6 +54,7 @@ async function loadProfile() {
       if (name === '@liujitcn/kratos-taro-app-core') return {
         useUserStore,
         useI18n: () => ({ t: key => key }),
+        useAppNavigation: (selector) => selector({ buttons: new Set(allowed) }),
         useThemeStore: () => ({ theme: 'light', colors: {} }),
         KratosNavBar: 'NavBar',
         KratosSubmitButton: 'SubmitButton',
@@ -92,6 +93,29 @@ test('资料和字典加载齐之前不显示空表单，加载后一次展示�
   assert.ok(findNode(tree, isForm))
   assert.equal(findNode(tree, node => node.type === 'Input' && node.props.value === 'profile@example.test').props.value, 'profile@example.test')
   assert.ok(findNode(tree, node => node.type === 'Picker' && node.props.value === 1))
+})
+
+test('没有修改权限时以文本展示资料，空值不显示输入提示，单独授权上传也不提供修改入口', async () => {
+  for (const allowed of [[], ['app:profile:avatar']]) {
+    const runtime = await loadProfile(allowed)
+    runtime.render()
+    runtime.start()
+    runtime.resolveProfile({
+      user_name: 'tester',
+      user_name_editable: true,
+      email: 'profile@example.test',
+      gender: 2,
+    })
+    runtime.resolveGender({ items: [{ value: '2', label: '女' }] })
+    await new Promise(setImmediate)
+    const tree = runtime.render()
+    for (const value of ['system.profile.read_only', 'profile@example.test', '女', '—']) {
+      assert.ok(findNode(tree, node => node.type === 'Text' && node.children.includes(value)))
+    }
+    assert.equal(findNode(tree, node => ['Input', 'Picker', 'RadioGroup', 'SubmitButton'].includes(node.type)), undefined)
+    assert.equal(findNode(tree, node => node.children?.includes('system.profile.avatar_change')), undefined)
+    assert.deepEqual(runtime.requests, [])
+  }
 })
 
 test('资料加载失败时保留错误提示，不开放默认值表单', async () => {

@@ -3,13 +3,16 @@ import Taro, { useLoad, useDidShow, useDidHide } from '@tarojs/taro'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   getCurrentLocale,
+  KratosEmpty,
   KratosNavBar,
   t,
   uploadFile,
   useAppTabBarVisible,
+  useAppNavigation,
   useI18n,
   useThemeStore,
 } from '@liujitcn/kratos-taro-app-core'
+import { UniIcon } from '@liujitcn/kratos-taro-app-ui'
 import { isAuthExpiredError } from '@liujitcn/kratos-taro-app-core/utils/http'
 import {
   defAiMessageService,
@@ -95,6 +98,8 @@ const STARTER_PROMPT_PAGE_SIZE = 4
 /** AiPage 展示 AI 助手对话与会话历史。 */
 export default function AiPage() {
   useI18n()
+  const buttons = useAppNavigation((state) => state.buttons)
+  const ready = useAppNavigation((state) => state.ready)
   const themeStore = useThemeStore()
   /** 底部导航是否真实渲染；未渲染时不预留导航高度，避免输入区下方出现空白带。 */
   const hasTabBar = useAppTabBarVisible('pagesMember/ai/index')
@@ -163,9 +168,15 @@ export default function AiPage() {
     if (!keyword) return sessions
     return sessions.filter((item) => item.title.includes(keyword) || item.summary.includes(keyword))
   }, [sessionKeyword, sessions])
+  const busySessionIds = useMemo(() => sessions
+    .filter(({ id }) => sendingSessionMap[id] || pendingActions.has(id) || loadingSessionID === id)
+    .map(({ id }) => id), [sessions, sendingSessionMap, pendingActions, loadingSessionID])
   const currentSessionReadOnly = Boolean(
     sessions.find((session) => session.id === activeSessionID)?.read_only,
   )
+  const canSend = !currentSessionReadOnly && buttons.has('app:ai:message:send') &&
+    (!!activeSessionID || buttons.has('app:ai:session:create'))
+  const canUpload = canSend && buttons.has('app:ai:message:upload')
   const isSessionReadOnly = (id: string) =>
     Boolean(sessionsRef.current.find((session) => session.id === id)?.read_only)
   const currentMessages = messages[activeSessionID] ?? []
@@ -180,9 +191,9 @@ export default function AiPage() {
   const editingItem = currentMessages.find((item) => item.key === editor?.key)
 
   /** 图标行与长按菜单共用权限；生成期间只允许复制其他轮次。 */
-  const actionsFor = (item: ChatMessageItem): MessageAction[] => {
+  const actionsFor = (item: ChatMessageItem, allowed = buttons): MessageAction[] => {
     if (regeneratingID === item.messageID) return []
-    const actions = resolveMessageActions(item, currentMessages, currentSessionReadOnly, speech.supported)
+    const actions = resolveMessageActions(item, currentMessages, currentSessionReadOnly, speech.supported, allowed)
     return generating ? actions.filter((action) => action === 'copy') : actions
   }
   const actionDisabled = (action: MessageAction, item: ChatMessageItem, locked = actionsDisabled) =>
@@ -219,7 +230,7 @@ export default function AiPage() {
           ? t('system.ai.placeholder.continue')
           : t('system.ai.placeholder.default')
   const sendBlocked =
-    currentSessionReadOnly ||
+    !canSend ||
     loadingSessions ||
     !!loadingSessionID ||
     uploadingAttachment ||
@@ -418,16 +429,26 @@ export default function AiPage() {
     handleAiError(event.payload, task)
   }
 
+  /** 显式新建与首次发送共用同一会话授权。 */
   const createRemoteSession = async () => {
-    const response = await defAiSessionService.CreateAiSession({
-      title: t('system.ai.new_session'),
-      terminal: AI_TERMINAL,
-      plugins: [],
-    })
-    const session = response.session ? normalizeSession(response.session) : undefined
-    if (!session) return ''
-    upsertSession(session)
-    return session.id
+    if (loadingSessionsRef.current || !useAppNavigation.getState().buttons.has('app:ai:session:create')) return ''
+    setLoadingSessions(true)
+    try {
+      const response = await defAiSessionService.CreateAiSession({
+        title: t('system.ai.new_session'),
+        terminal: AI_TERMINAL,
+        plugins: [],
+      })
+      if (!response.session) return ''
+      const session = normalizeSession(response.session)
+      upsertSession(session)
+      return session.id
+    } catch (error) {
+      showError(error, t('system.ai.create_session_failed'))
+      return ''
+    } finally {
+      setLoadingSessions(false)
+    }
   }
 
   const ensureActiveSession = async () => {
@@ -491,13 +512,14 @@ export default function AiPage() {
     }
   }
 
+  /** 首次加载只读取已有会话，空列表等用户发送或主动新建。 */
   const ensureSessionsLoaded = async () => {
     if (loadingSessionsRef.current || sessionsRef.current.length > 0) return
     setLoadingSessions(true)
     try {
       const response = await defAiSessionService.ListAiSession({})
       setSessions(normalizeSessionList(response.sessions))
-      await ensureActiveSession()
+      if (sessionsRef.current.length) await ensureActiveSession()
     } catch (error) {
       showError(error, t('system.ai.load_sessions_failed'))
     } finally {
@@ -689,6 +711,7 @@ export default function AiPage() {
     const sessionID = await ensureActiveSession()
     if (!sessionID || isSessionReadOnly(sessionID) || isSessionSending(sessionID)) return
     await waitForMessagesLoaded(sessionID)
+    if (!useAppNavigation.getState().buttons.has('app:ai:message:send')) return
     if (sessionID !== activeSessionIDRef.current || isSessionSending(sessionID) || pendingActionsRef.current.has(sessionID)) return
     const supplement = draft.text.trim()
     const text = draft.shortcut
@@ -775,18 +798,53 @@ export default function AiPage() {
     scrollChatToBottom()
   }
 
-  const createSession = async () => {
+  /** 确认后删除可写会话，只清理该会话的本地内容和草稿。 */
+  const deleteSession = async (session: AiSession) => {
+    const { id, title } = session
+    if (session.read_only || !buttons.has('app:ai:session:delete')) return
+    if (isSessionSending(id) || pendingActionsRef.current.has(id) || loadingSessionIDRef.current === id) return
+    pendingActionsRef.current.set(id, '')
+    setPendingActions(new Map(pendingActionsRef.current))
     try {
-      setActiveView('chat')
-      const sessionID = await createRemoteSession()
-      if (!sessionID) return
-      setActiveSessionID(sessionID)
-      updateSessionMessages(sessionID, [])
-      setSessionKeyword('')
-      setShowSessionDrawer(false)
+      const result = await Taro.showModal({
+        title: t('system.ai.delete_session'),
+        content: t('system.ai.delete_session_confirm', { title }),
+        confirmText: t('common.action.delete'),
+        cancelText: t('common.action.cancel'),
+        confirmColor: themeStore.colors.danger,
+      })
+      if (!result.confirm || !useAppNavigation.getState().buttons.has('app:ai:session:delete')) return
+      await defAiSessionService.DeleteAiSession({ id })
+      setSessions(sessionsRef.current.filter((item) => item.id !== id))
+      const nextMessages = { ...messagesRef.current }
+      delete nextMessages[id]
+      setMessages(nextMessages)
+      setDrafts((current) => {
+        const next = { ...current }
+        delete next[id]
+        return next
+      })
+      if (activeSessionIDRef.current === id) {
+        setActiveSessionID('')
+        if (sessionsRef.current.length) await ensureActiveSession()
+      }
     } catch (error) {
-      showError(error, t('system.ai.create_session_failed'))
+      showError(error, t('system.ai.delete_session_failed'))
+    } finally {
+      pendingActionsRef.current.delete(id)
+      setPendingActions(new Map(pendingActionsRef.current))
     }
+  }
+
+  /** 新建普通对话并关闭历史抽屉。 */
+  const createSession = async () => {
+    const sessionID = await createRemoteSession()
+    if (!sessionID) return
+    setActiveView('chat')
+    setActiveSessionID(sessionID)
+    updateSessionMessages(sessionID, [])
+    setSessionKeyword('')
+    setShowSessionDrawer(false)
   }
 
   /** 长按菜单不缓存动作列表，生成和只读状态变化时与气泡同步。 */
@@ -838,7 +896,7 @@ export default function AiPage() {
           confirmText: t('common.action.confirm'),
           cancelText: t('common.action.cancel'),
         })
-        if (!confirm || !isCurrent()) return
+        if (!confirm || !isCurrent() || !actionsFor(item, useAppNavigation.getState().buttons).includes(action)) return
       }
       if (action === 'edit' || action === 'retry' || action === 'regenerate') {
         pendingActionsRef.current.set(session.id, item.messageID)
@@ -893,8 +951,9 @@ export default function AiPage() {
     updateDraft((current) => ({ ...current, shortcut }))
   }
 
+  /** 选择并上传当前会话可用的图片附件。 */
   const handleAttachment = async () => {
-    if (currentSessionReadOnly || uploadingAttachment || currentSessionSending) return
+    if (!canUpload || uploadingAttachment || currentSessionSending) return
     if (draft.attachments.length >= MAX_ATTACHMENT_COUNT) {
       await Taro.showToast({
         icon: 'none',
@@ -915,6 +974,7 @@ export default function AiPage() {
         size: Number(result.tempFiles[index]?.size || 0),
       }))
       setUploadingAttachment(true)
+      if (!useAppNavigation.getState().buttons.has('app:ai:message:upload')) return
       const uploaded = await Promise.all(files.map((file) => uploadFile('ai', file.path)))
       const attachments = uploaded.map<AiAttachment>((file, index) => ({
         id: file.url || `${file.name}-${index}`,
@@ -1067,15 +1127,29 @@ export default function AiPage() {
           {currentRun ? ` · ${t(`system.ai.workspace.${currentRun.status}`)}` : ''}
         </View>
       ) : null}
+      {activeView === 'chat' && ready && hasMessages && !currentSessionReadOnly && !canSend && (
+        <View className='loading-session'>{t('system.ai.send_denied')}</View>
+      )}
       <ScrollView
-        className='ai-body'
+        className={canSend ? 'ai-body' : 'ai-body ai-body--no-composer'}
         style={{ display: activeView === 'chat' ? 'block' : 'none' }}
         scrollY
         scrollWithAnimation
         scrollIntoView={chatBottomAnchor}
         showScrollbar={false}
       >
-        {!hasMessages ? (
+        {!hasMessages && !canSend && ready && !loadingSessionID && !loadingSessions && (
+          <KratosEmpty
+            icon={<UniIcon type='chatboxes-filled' size={26} color='var(--kratos-color-primary)' />}
+            title={t('system.ai.empty_chat')}
+            description={currentSessionReadOnly ? '' : t(buttons.has('app:ai:message:send') ? 'system.ai.create_denied' : 'system.ai.send_denied')}
+          >
+            <Button className='k-empty__act' hoverClass='none' onClick={() => setShowSessionDrawer(true)}>
+              {t('system.ai.history')}
+            </Button>
+          </KratosEmpty>
+        )}
+        {!hasMessages && canSend && (
           <WelcomePanel
             greetingMessage={aiGreetingMessage}
             loading={loadingSessions || loadingShortcuts}
@@ -1086,7 +1160,8 @@ export default function AiPage() {
             }
             onShortcutTap={handleStarterPrompt}
           />
-        ) : (
+        )}
+        {hasMessages && (
           <View key={activeSessionID} className='chat-list'>
             {currentMessages.map((item) => (
               <View
@@ -1171,7 +1246,7 @@ export default function AiPage() {
           <View className='loading-session'>{t('system.ai.load_messages')}</View>
         ) : null}
       </ScrollView>
-      {activeView === 'chat' && !currentSessionReadOnly ? (
+      {activeView === 'chat' && canSend ? (
         <Composer
           key={activeSessionID}
           value={draft.text}
@@ -1192,6 +1267,7 @@ export default function AiPage() {
           sending={currentSessionSending}
           disabled={isSubmitDisabled}
           onChange={(text) => updateDraft((current) => ({ ...current, text }))}
+          canUpload={canUpload}
           onAttach={() => void handleAttachment()}
           onRecord={() => {
             setIsRecording((recording) => {
@@ -1214,7 +1290,7 @@ export default function AiPage() {
           }
         />
       ) : null}
-      {showShortcuts && starterShortcuts.length ? (
+      {canSend && showShortcuts && starterShortcuts.length ? (
         <DetailsSheet title={t('system.ai.shortcuts')} onClose={() => setShowShortcuts(false)}>
           {starterShortcuts.map((shortcut) => (
             <View
@@ -1237,11 +1313,13 @@ export default function AiPage() {
         loading={loadingSessions}
         sessions={filteredSessions}
         activeSessionId={activeSessionID}
+        busyIds={busySessionIds}
         view={activeView}
         pending={pendingCount}
         onWorkspace={changeWorkspace}
         onClose={() => setShowSessionDrawer(false)}
         onCreate={() => void createSession()}
+        onDelete={(session) => void deleteSession(session)}
         onSelect={selectSession}
         onKeywordChange={setSessionKeyword}
       />

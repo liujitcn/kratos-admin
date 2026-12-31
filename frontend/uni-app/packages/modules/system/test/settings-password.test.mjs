@@ -29,7 +29,9 @@ test('H5 修改密码和小程序首次重置共用设置入口及密码页', as
   )
 
   assert.match(settings, /#ifdef H5 \|\| MP-WEIXIN[\s\S]*ChangePasswordEntry[\s\S]*#endif/)
-  assert.match(component, /navigateAppRoute\('app\/password'\)/)
+  assert.match(component, /menu.viewKey === 'PASSWORD'/)
+  assert.match(component, /navigateAppView\('PASSWORD'\)/)
+  assert.match(page, /menu.viewKey === 'PASSWORD'/)
   assert.doesNotMatch(component, /change-password-dialog/)
   assert.match(page, /KratosNavBar/)
   assert.match(page, /defAccountService\.GetCurrentPasswordPolicy/)

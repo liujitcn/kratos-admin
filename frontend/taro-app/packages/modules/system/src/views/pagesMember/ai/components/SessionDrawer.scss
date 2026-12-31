@@ -1,5 +1,5 @@
 .session-create,
-.session-more {
+.session-delete {
   padding: 0;
   margin: 0;
   border-radius: 0;
@@ -159,15 +159,16 @@
   line-height: 32px;
 }
 
-.session-more {
+.session-delete {
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background-color: transparent;
+  min-width: 64px;
+  height: 64px;
+  padding: 0 8px;
+  color: var(--kratos-color-danger);
+  font-size: 24px;
 }
 
 .session-empty {

@@ -11,7 +11,7 @@ import { redirectToLogin } from './utils/navigation'
 import { resolveStaticView } from './module'
 import { matchLogicalPath, parseLogicalQuery } from './navigation-pattern.mjs'
 import { buildMenuTree, resolveRootMenuId } from './navigation-tree.mjs'
-import { getCurrentLocale, t } from './locales'
+import { t } from './locales'
 // #ifndef MP-WEIXIN
 import { useSettingStore } from './stores'
 // #endif
@@ -31,6 +31,8 @@ export interface AppMenu {
   inTabBar: boolean
   icon?: string
   selectedIcon?: string
+  /** 当前身份在此页面可用的按钮权限标识。 */
+  buttons?: string[]
 }
 
 /** uni-app 运行时使用的树形菜单节点。 */
@@ -51,138 +53,15 @@ export interface ResolvedAppRoute {
   query: Record<string, string>
 }
 
-const ANONYMOUS_CACHE_KEY = 'kratos-uni-app:navigation:anonymous'
-const AUTHENTICATED_CACHE_KEY = 'kratos-uni-app:navigation:authenticated'
 /** 固定移动端菜单根目录编号。 */
 export const APP_MENU_ROOT_ID = 99000000
-/** 构建内置兜底菜单，远端菜单不可用且无缓存时保证核心页面可达。 */
-const createDefaultMenus = (): AppMenu[] => [
-  {
-    id: 99010000,
-    parentId: APP_MENU_ROOT_ID,
-    name: 'AppHome',
-    path: 'app/home',
-    viewKey: 'HOME',
-    title: t('core.navigation.home'),
-    access: 'PUBLIC',
-    inTabBar: true,
-    icon: 'HOME_DEFAULT',
-    selectedIcon: 'HOME_SELECTED',
-  },
-  {
-    id: 99040000,
-    parentId: APP_MENU_ROOT_ID,
-    name: 'AppMessage',
-    path: 'app/message',
-    viewKey: 'MESSAGE_INBOX',
-    title: t('core.navigation.message'),
-    access: 'AUTHENTICATED',
-    inTabBar: true,
-    icon: 'MESSAGE_DEFAULT',
-    selectedIcon: 'MESSAGE_SELECTED',
-  },
-  {
-    id: 99050100,
-    parentId: 99040000,
-    name: 'AppMessageDetail',
-    path: 'app/message/detail',
-    viewKey: 'MESSAGE_DETAIL',
-    title: '',
-    access: 'AUTHENTICATED',
-    inTabBar: false,
-  },
-  {
-    id: 99090000,
-    parentId: APP_MENU_ROOT_ID,
-    name: 'AppMy',
-    path: 'app/my',
-    viewKey: 'PROFILE_HOME',
-    title: t('core.navigation.my'),
-    access: 'PUBLIC',
-    inTabBar: true,
-    icon: 'USER_DEFAULT',
-    selectedIcon: 'USER_SELECTED',
-  },
-  {
-    id: 99010100,
-    parentId: 99010000,
-    name: 'AppLogin',
-    path: 'app/login',
-    viewKey: 'LOGIN',
-    title: t('common.action.login'),
-    access: 'GUEST_ONLY',
-    inTabBar: false,
-  },
-  {
-    id: 99010101,
-    parentId: 99010100,
-    name: 'AppProtocol',
-    path: 'app/protocol/:type',
-    viewKey: 'PROTOCOL',
-    title: t('core.navigation.protocol'),
-    access: 'PUBLIC',
-    inTabBar: false,
-  },
-  {
-    id: 99090100,
-    parentId: 99090000,
-    name: 'AppProfile',
-    path: 'app/profile',
-    viewKey: 'PROFILE',
-    title: t('system.profile.title'),
-    access: 'AUTHENTICATED',
-    inTabBar: false,
-  },
-  {
-    id: 99090400,
-    parentId: 99090000,
-    name: 'AppPassword',
-    path: 'app/password',
-    viewKey: 'PASSWORD',
-    title: t('system.settings.password_title'),
-    access: 'AUTHENTICATED',
-    inTabBar: false,
-  },
-  {
-    id: 99090200,
-    parentId: 99090000,
-    name: 'AppSettings',
-    path: 'app/settings',
-    viewKey: 'SETTINGS',
-    title: t('core.settings.title'),
-    access: 'AUTHENTICATED',
-    inTabBar: false,
-  },
-  // #ifndef MP-WEIXIN
-  {
-    id: 99090300,
-    parentId: 99090000,
-    name: 'AppAi',
-    path: 'app/ai',
-    viewKey: 'AI',
-    title: t('system.ai.chat_title'),
-    access: 'AUTHENTICATED',
-    inTabBar: false,
-  },
-  // #endif
-  {
-    id: 99010200,
-    parentId: 99010000,
-    name: 'AppWebView',
-    path: 'app/webview',
-    viewKey: 'WEBVIEW',
-    title: '',
-    access: 'PUBLIC',
-    inTabBar: false,
-  },
-]
-
 const menus = ref<AppMenu[]>([])
 const ready = ref(false)
 const appMenuBadges = ref<Record<string, number>>({})
 const isH5Runtime = typeof window !== 'undefined'
 let tabNavigationTarget: string | undefined
 let navigationRequest = 0
+let pendingNavigation: Promise<void> | undefined
 let adapter: AppNavigationAdapter = {
   list: () => defBaseMenuService.ListBaseMenu(),
 }
@@ -214,43 +93,38 @@ export function setAppNavigationAdapter(nextAdapter: AppNavigationAdapter): void
   adapter = nextAdapter
 }
 
-/** 初始化导航，远端失败时保留当前身份最后成功配置。 */
-export async function initializeAppNavigation(): Promise<void> {
-  const request = ++navigationRequest
-  const sessionVersion = getSessionVersion()
-  const cacheKey = resolveCacheKey()
-  const cached = readCachedMenus(cacheKey)
-  menus.value = filterUnavailableMenus(cached ?? createDefaultMenus())
-  try {
-    const nextMenus = validateMenus(
-      filterUnavailableMenus(normalizeMenuResponse(await adapter.list())),
-    )
-    // 启动时匿名菜单的迟到响应不能盖过静默登录后的菜单。
-    if (request !== navigationRequest || sessionVersion !== getSessionVersion()) return
-    uni.setStorageSync(cacheKey, nextMenus)
-    menus.value = nextMenus
-  } catch (error) {
-    if (!cached) {
-      console.warn('navigation fallback to local defaults', error)
-    }
-  } finally {
-    ready.value = true
-  }
+/** 刷新时先清空旧权限，启动页和登录流程都等待当前会话的菜单。 */
+export function initializeAppNavigation(): Promise<void> {
+  pendingNavigation = loadAppNavigation(++navigationRequest, getSessionVersion())
+  return pendingNavigation
 }
 
-/** 根据已注册视图和服务端开关过滤 AI 菜单。 */
-function filterUnavailableMenus(nextMenus: AppMenu[]): AppMenu[] {
-  // #ifndef MP-WEIXIN
-  if (!resolveStaticView('AI') || !useSettingStore().aiEnabled)
-    return nextMenus.filter((menu) => menu.viewKey !== 'AI')
-  // #endif
-  return nextMenus
+/** 旧请求完成时跟随新请求，不能将刷新中的空列表当成最终结果。 */
+async function loadAppNavigation(request: number, session: number): Promise<void> {
+  menus.value = []
+  ready.value = false
+  let nextMenus: AppMenu[] = []
+  try {
+    const response = await adapter.list()
+    if (request === navigationRequest && session === getSessionVersion()) {
+      nextMenus = validateMenus(normalizeMenuResponse(response))
+    }
+  } catch (error) {
+    if (request === navigationRequest && session === getSessionVersion()) {
+      console.warn('navigation unavailable', error)
+    }
+  }
+  if (request !== navigationRequest) return pendingNavigation
+  if (session !== getSessionVersion()) return initializeAppNavigation()
+  menus.value = nextMenus
+  ready.value = true
 }
 
 /** 使用已经校验的整份配置进行原子切换。 */
 export function installAppNavigation(nextMenus: AppMenu[]): void {
   const snapshot = validateMenus(nextMenus).map((menu) => ({ ...menu }))
-  uni.setStorageSync(resolveCacheKey(), snapshot)
+  navigationRequest++
+  pendingNavigation = undefined
   menus.value = snapshot
   ready.value = true
 }
@@ -274,10 +148,33 @@ export function resolveAppRoute(rawRoute: string): ResolvedAppRoute | undefined 
   }
 }
 
+/** 登录后仅恢复新菜单中可达的目标，失效时改用首个可见标签页。 */
+export function resolveAppLoginTarget(url: string): string {
+  const current = menus.value
+  const [path, query = ''] = url.slice(1).split('?', 2)
+  if (path === 'pages/bootstrap/index') {
+    const target = parseLogicalQuery(query).route
+    if (target && resolveAppRoute(target)) return url
+  } else if (current.some((menu) => resolveStaticView(menu.viewKey) === path)) {
+    return url
+  }
+  const first = current.find((menu) => menu.inTabBar)
+  return first ? `/${resolveStaticView(first.viewKey)}` : '/pages/bootstrap/index'
+}
+
 /** 跳转逻辑路由，并执行与管理端一致的登录访问控制。 */
 export function navigateAppRoute(rawRoute: string, options: { replace?: boolean } = {}): void {
   const resolved = resolveAppRoute(rawRoute)
   if (!resolved) {
+    // 游客快照不含受保护的路由，登录后再按新身份解析站内深链接。
+    if (
+      !hasValidToken() &&
+      /^\/?app\/[^?]+/.test(rawRoute) &&
+      menus.value.some((menu) => menu.viewKey === 'LOGIN')
+    ) {
+      redirectToLogin(`/pages/bootstrap/index?route=${encodeURIComponent(rawRoute)}`)
+      return
+    }
     launchAppStatus('NOT_FOUND')
     return
   }
@@ -418,7 +315,7 @@ export function useAppMenuBadge(viewKey: string) {
 export function setAppPageTitle(route: string): void {
   const titleKey = pageTitleKeys[route]
   const menuTitle = menus.value.find((menu) => resolveStaticView(menu.viewKey) === route)?.title
-  const title = titleKey ? t(titleKey) : menuTitle
+  const title = menuTitle || (titleKey ? t(titleKey) : '')
   if (!title) return
   void uni.setNavigationBarTitle({ title })
 }
@@ -429,6 +326,7 @@ export function useAppNavigation() {
   const tabBar = computed(() => menuTree.value.filter((menu) => menu.inTabBar))
   return {
     menus: readonly(menus),
+    buttons: computed(() => new Set(menus.value.flatMap((menu) => menu.buttons ?? []))),
     menuTree,
     ready: readonly(ready),
     tabBar,
@@ -457,36 +355,9 @@ export function launchAppStatus(state: import('./module').BootstrapViewKey, deta
   uni.reLaunch({ url: `/${route}?${query}` })
 }
 
-/** 菜单缓存按登录身份和语言区分，避免不同身份或语言串用同一份配置。 */
-function resolveCacheKey(): string {
-  const identity = hasValidToken() ? AUTHENTICATED_CACHE_KEY : ANONYMOUS_CACHE_KEY
-  return `${identity}:${getCurrentLocale()}`
-}
-
-/** 读取本地缓存的菜单配置，结构损坏时清除缓存返回 undefined。 */
-function readCachedMenus(cacheKey: string): AppMenu[] | undefined {
-  const cached = uni.getStorageSync(cacheKey) as unknown
-  if (!Array.isArray(cached)) return
-  try {
-    // 缓存标题在保存时已按当时语言翻译，读取时对固定入口按当前语言重译。
-    const cachedMenus = (cached as AppMenu[]).map((menu) => ({
-      ...menu,
-      title:
-        menu.viewKey === 'HOME'
-          ? t('core.navigation.home')
-          : menu.viewKey === 'MESSAGE_INBOX'
-            ? t('core.navigation.message')
-            : resolveMenuTitle(menu.viewKey, menu.title),
-    }))
-    return validateMenus(cachedMenus)
-  } catch {
-    uni.removeStorageSync(cacheKey)
-  }
-}
-
 /** 将后端菜单响应整表转换为移动端菜单列表。 */
 function normalizeMenuResponse(response: ListBaseMenuResponse): AppMenu[] {
-  return response.items.map(normalizeMenu)
+  return (response.items ?? []).map(normalizeMenu)
 }
 
 /** 将后端菜单项映射为移动端菜单结构并补齐默认值。 */
@@ -500,36 +371,44 @@ function normalizeMenu(item: BaseMenu): AppMenu {
     name: item.name,
     path: item.path,
     viewKey,
-    title: resolveMenuTitle(viewKey, meta?.title ?? ''),
+    title: meta?.title || resolveMenuTitle(viewKey),
     access: (app?.access ?? 'AUTHENTICATED') as AppMenuAccess,
     inTabBar: app?.in_tab_bar ?? false,
     icon: meta?.icon,
     selectedIcon: app?.selected_icon,
+    buttons: item.buttons ?? [],
   }
 }
 
-/**
- * 菜单标题本地化：后端只下发源语言标题，viewKey 有本地化词条时优先取词条，
- * 语言切换立即生效；无词条的 viewKey（如管理端自定义页面）回退后端标题。
- */
-function resolveMenuTitle(viewKey: string, title: string): string {
+/** 只有后台未设置标题的系统页面才回退到本地译文。 */
+function resolveMenuTitle(viewKey: string): string {
   const titleKey = fallbackMenuTitleKeys[viewKey]
-  if (titleKey) {
-    const localized = t(titleKey)
-    // 词条缺失时 t() 返回 key 本身，此时退回后端标题而不是展示 key。
-    if (localized && localized !== titleKey) return localized
-  }
-  return title
+  return titleKey ? t(titleKey) : ''
 }
 
 /** 校验整份菜单的编号、命名、访问模式、父子层级与 tab 数量，任一不合法即拒绝整份配置。 */
 function validateMenus(nextMenus: AppMenu[]): AppMenu[] {
-  // 多端共用后端时菜单可能携带本应用未注册的视图键，过滤跳过而不是让整份菜单失效。
-  const knownMenus = nextMenus.filter((menu) => {
-    if (resolveStaticView(menu.viewKey)) return true
-    console.warn(t('core.navigation.error.view_key', { viewKey: menu.viewKey }))
-    return false
-  })
+  // 本端未注册或未启用的页面连同后代一起移除，保留对真正缺失父节点的校验。
+  const hidden = new Set<number>()
+  const children = new Map<number, number[]>()
+  for (const menu of nextMenus) {
+    if (!resolveStaticView(menu.viewKey)) {
+      console.warn(t('core.navigation.error.view_key', { viewKey: menu.viewKey }))
+      hidden.add(menu.id)
+    }
+    // #ifndef MP-WEIXIN
+    if (menu.viewKey === 'AI' && !useSettingStore().aiEnabled) hidden.add(menu.id)
+    // #endif
+    if (menu.parentId !== undefined) {
+      const siblings = children.get(menu.parentId) ?? []
+      siblings.push(menu.id)
+      children.set(menu.parentId, siblings)
+    }
+  }
+  for (const parent of hidden) {
+    for (const child of children.get(parent) ?? []) hidden.add(child)
+  }
+  const knownMenus = nextMenus.filter((menu) => !hidden.has(menu.id))
   const ids = new Set<number>()
   const names = new Set<string>()
   const paths = new Set<string>()
@@ -575,6 +454,6 @@ function validateMenus(nextMenus: AppMenu[]): AppMenu[] {
     }
   }
   const tabCount = knownMenus.filter((menu) => menu.parentId === APP_MENU_ROOT_ID).length
-  if (tabCount === 1 || tabCount > 5) throw new Error(t('core.navigation.error.tab_count'))
+  if (tabCount > 5) throw new Error(t('core.navigation.error.tab_count'))
   return knownMenus
 }

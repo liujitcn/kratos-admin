@@ -22,6 +22,7 @@ type InputEventValue = {
 const props = defineProps<{
   modelValue: string
   attachments: AiAttachment[]
+  canUpload: boolean
   /** 当前可供选择的供应商与模型。 */
   modelProviders: AiProviderModelOption[]
   /** 当前选中的供应商编号和模型名称。 */
@@ -154,7 +155,7 @@ function handleKnowledgeToggle(knowledgeId: number) {
       @remove="emit('remove-shortcut')"
     />
     <view class="composer-main">
-      <button class="attach-button" hover-class="none" @tap="emit('attach')">
+      <button v-if="canUpload" class="attach-button" hover-class="none" @tap="emit('attach')">
         <uni-icons type="plusempty" size="30" :color="iconColor" />
       </button>
       <view class="composer-card">

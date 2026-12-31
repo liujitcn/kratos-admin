@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { workspaceTimestamp, type AiWorkspaceView } from '../workspace'
 import type { AiSession } from '../../../../rpc/base/v1/ai_session'
-import { useI18n } from '@liujitcn/kratos-uni-app-core'
+import { useAppNavigation, useI18n } from '@liujitcn/kratos-uni-app-core'
 import { useThemeStore } from '@liujitcn/kratos-uni-app-core/stores'
 
 type InputEventValue = {
@@ -18,6 +18,7 @@ defineProps<{
   loading: boolean
   sessions: AiSession[]
   activeSessionId: string
+  busyIds: string[]
   view: AiWorkspaceView
   pending: number
 }>()
@@ -25,11 +26,13 @@ defineProps<{
 const emit = defineEmits<{
   close: []
   create: []
+  delete: [session: AiSession]
   workspace: [view: AiWorkspaceView]
   select: [sessionID: string]
   'update:keyword': [value: string]
 }>()
 const { t } = useI18n()
+const { buttons } = useAppNavigation()
 const themeStore = useThemeStore()
 const primaryIconColor = computed(() => themeStore.colors.aiPrimary)
 const mutedIconColor = computed(() => themeStore.colors.aiTextMuted)
@@ -106,7 +109,7 @@ function formatSessionTime(session: AiSession) {
     </view>
     <view class="session-drawer__head">
       <view class="session-drawer__title">{{ t('system.ai.history') }}</view>
-      <button class="session-create" hover-class="none" @tap="emit('create')">
+      <button v-if="buttons.has('app:ai:session:create')" class="session-create" :disabled="loading" hover-class="none" @tap="emit('create')">
         <uni-icons type="plusempty" size="16" :color="primaryIconColor" />
         <text class="session-create__label">{{ t('common.action.new') }}</text>
       </button>
@@ -138,6 +141,13 @@ function formatSessionTime(session: AiSession) {
           </view>
           <view class="session-summary">{{ session.summary || t('system.ai.no_summary') }}</view>
         </view>
+        <button
+          v-if="!session.read_only && buttons.has('app:ai:session:delete')"
+          class="session-delete"
+          :disabled="busyIds.includes(session.id)"
+          hover-class="none"
+          @tap.stop="emit('delete', session)"
+        >{{ t('common.action.delete') }}</button>
       </view>
       <view v-if="!loading && !sessions.length" class="session-empty">{{
         t('system.ai.no_matching_sessions')
@@ -148,7 +158,7 @@ function formatSessionTime(session: AiSession) {
 
 <style lang="scss" scoped>
 .session-create,
-.session-more {
+.session-delete {
   padding: 0;
   margin: 0;
   border-radius: 0;
@@ -322,24 +332,17 @@ function formatSessionTime(session: AiSession) {
   line-height: 32rpx;
 }
 
-.session-more {
+.session-delete {
   flex-shrink: 0;
   display: flex;
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 5rpx;
-  width: 56rpx;
-  height: 56rpx;
-  border-radius: 50%;
-  background: transparent;
-}
-
-.session-more__dot {
-  width: 6rpx;
-  height: 6rpx;
-  border-radius: 50%;
-  background: var(--kratos-color-text-muted, #8aa0b4);
+  min-width: 64rpx;
+  height: 64rpx;
+  padding: 0 8rpx;
+  color: var(--kratos-color-danger);
+  font-size: 24rpx;
 }
 
 .session-empty {

@@ -187,7 +187,7 @@ type ToolConfig struct {
 type RuntimeInput struct {
 	// AssistantName 是管理端给当前会话配置的助手自称。
 	AssistantName string
-	// AssistantInstructions 是管理端配置的职责和回答要求，不参与工具鉴权。
+	// AssistantInstructions 替代通用角色与回答风格，工具权限和审批规则始终由系统控制。
 	AssistantInstructions string
 	// ContextSummary 是业务层读取的候选内部摘要，必须由运行时验证来源。
 	ContextSummary *ContextSummary

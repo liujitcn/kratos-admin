@@ -79,12 +79,15 @@ export const returnFromLogin = async (): Promise<void> => {
   await uni.reLaunch({ url: homeTabPage })
 }
 
-/** restoreLoginRedirect 替换到本次访问目标，跳转成功后才清理保存的地址。 */
-export const restoreLoginRedirect = async (): Promise<void> => {
+/** restoreLoginRedirect 按登录后的可见菜单校验本次回跳，跳转成功后才清理保存的地址。 */
+export const restoreLoginRedirect = async (
+  resolveTarget?: (url: string) => string,
+): Promise<void> => {
   const savedRoute = uni.getStorageSync(LAST_ROUTE_KEY) || ''
   const normalizedRoute = `/${savedRoute.replace(/^\/+/, '')}`
-  const targetRoute =
+  const requested =
     savedRoute && !normalizedRoute.startsWith(LOGIN_PAGE) ? normalizedRoute : homeTabPage
+  const targetRoute = resolveTarget ? resolveTarget(requested) : requested
   if (targetRoute.startsWith(homeTabPage)) uni.setStorageSync('SwitchTabIndex', true)
   await uni.reLaunch({ url: targetRoute })
   if (savedRoute && uni.getStorageSync(LAST_ROUTE_KEY) === savedRoute) {

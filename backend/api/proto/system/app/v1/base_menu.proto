@@ -34,6 +34,8 @@ message BaseMenu {
   string name = 4 [(gnostic.openapi.v3.property) = {description: "逻辑路由名称"}]; // 逻辑路由名称
 
   BaseMenuMeta meta = 5 [(gnostic.openapi.v3.property) = {description: "移动端菜单元信息"}]; // 移动端菜单元信息
+
+  repeated string buttons = 6 [(gnostic.openapi.v3.property) = {description: "按钮权限标识列表"}]; // 按钮权限标识列表
 }
 
 // 移动端菜单元信息

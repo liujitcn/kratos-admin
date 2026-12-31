@@ -6,6 +6,7 @@ import {
   KratosNavBar,
   navigateAppRoute,
   navigateToLogin,
+  useAppNavigation,
   useI18n,
   useThemeStore,
   useUserStore,
@@ -27,19 +28,19 @@ export default function KratosMyPage({ children }: KratosMyPageProps) {
   const themeStore = useThemeStore()
   const profile = useUserStore((state) => state.userInfo)
   const isLoggedIn = useUserStore((state) => state.isAuthenticated())
-  const ensureAuthenticated = useUserStore((state) => state.ensureAuthenticated)
+  const menus = useAppNavigation((state) => state.menus)
+  const settings = menus.find((menu) => menu.viewKey === 'SETTINGS')
+  const profileMenu = menus.find((menu) => menu.viewKey === 'PROFILE')
+  const login = menus.find((menu) => menu.viewKey === 'LOGIN')
   const avatarText = (profile?.nick_name || 'U').slice(0, 1)
-  /** 个人卡账号行：登录展示账号，未登录提示去登录。 */
+  /** 个人卡账号行：仅在有登录入口时展示登录提示。 */
   const accountText =
-    isLoggedIn && profile ? profile.user_name || profile.nick_name || '' : t('system.profile.login_prompt')
+    isLoggedIn && profile ? profile.user_name || profile.nick_name || '' : login ? t('system.profile.login_prompt') : ''
 
-  /** 打开需要登录的公共页面。 */
-  const openAuthenticatedPage = (route: string) => {
-    if (!ensureAuthenticated()) {
-      navigateToLogin()
-      return
-    }
-    navigateAppRoute(route)
+  /** 仅在服务端提供对应入口时打开资料或登录。 */
+  const openProfile = () => {
+    if (!isLoggedIn && login) return navigateToLogin()
+    if (profileMenu) navigateAppRoute(profileMenu.path)
   }
 
   return (
@@ -54,13 +55,13 @@ export default function KratosMyPage({ children }: KratosMyPageProps) {
         <KratosNavBar
           title={t('core.navigation.my')}
           variant='tab'
-          action={{ icon: 'settings', label: t('system.settings.title'), onClick: () => openAuthenticatedPage('app/settings') }}
+          action={settings ? { icon: 'settings', label: settings.title, onClick: () => navigateAppRoute(settings.path) } : undefined}
         />
 
         <View className='my-stack'>
           <View
             className='k-glass k-glass--lit k-pfx my-profile'
-            onClick={() => navigateAppRoute('app/profile')}
+            onClick={profileMenu || login ? openProfile : undefined}
           >
             <View className='my-pfx-main'>
               {isLoggedIn && profile ? (
@@ -76,13 +77,13 @@ export default function KratosMyPage({ children }: KratosMyPageProps) {
                 <View className='k-pfx__nm'>
                   {isLoggedIn && profile ? profile.nick_name : t('system.profile.not_logged_in')}
                 </View>
-                <View className='k-pfx__ac'>{accountText}</View>
+                {accountText ? <View className='k-pfx__ac'>{accountText}</View> : null}
               </View>
             </View>
-            <View className='k-pfx__ent'>{t('system.profile.title')} ›</View>
+            {profileMenu || login ? <View className='k-pfx__ent'>{profileMenu?.title || login?.title} ›</View> : null}
           </View>
 
-          {AssistantEntry ? <AssistantEntry onOpen={openAuthenticatedPage} /> : null}
+          {AssistantEntry ? <AssistantEntry /> : null}
 
           {children}
         </View>

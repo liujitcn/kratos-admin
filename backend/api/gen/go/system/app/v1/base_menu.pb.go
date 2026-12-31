@@ -114,6 +114,7 @@ type BaseMenu struct {
 	Path          string                 `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`                          // 逻辑路由地址
 	Name          string                 `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`                          // 逻辑路由名称
 	Meta          *BaseMenuMeta          `protobuf:"bytes,5,opt,name=meta,proto3" json:"meta,omitempty"`                          // 移动端菜单元信息
+	Buttons       []string               `protobuf:"bytes,6,rep,name=buttons,proto3" json:"buttons,omitempty"`                    // 按钮权限标识列表
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -179,6 +180,13 @@ func (x *BaseMenu) GetName() string {
 func (x *BaseMenu) GetMeta() *BaseMenuMeta {
 	if x != nil {
 		return x.Meta
+	}
+	return nil
+}
+
+func (x *BaseMenu) GetButtons() []string {
+	if x != nil {
+		return x.Buttons
 	}
 	return nil
 }
@@ -320,13 +328,14 @@ const file_system_app_v1_base_menu_proto_rawDesc = "" +
 	"\x1dsystem/app/v1/base_menu.proto\x12\rsystem.app.v1\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\"\x15\n" +
 	"\x13ListBaseMenuRequest\"b\n" +
 	"\x14ListBaseMenuResponse\x12J\n" +
-	"\x05items\x18\x01 \x03(\v2\x17.system.app.v1.BaseMenuB\x1b\xbaG\x18\x92\x02\x15移动端扁平菜单R\x05items\"\x8a\x02\n" +
+	"\x05items\x18\x01 \x03(\v2\x17.system.app.v1.BaseMenuB\x1b\xbaG\x18\x92\x02\x15移动端扁平菜单R\x05items\"\xc4\x02\n" +
 	"\bBaseMenu\x12\x1e\n" +
 	"\x02id\x18\x01 \x01(\x03B\x0e\xbaG\v\x92\x02\b菜单IDR\x02id\x121\n" +
 	"\tparent_id\x18\x02 \x01(\x03B\x14\xbaG\x11\x92\x02\x0e父级菜单IDR\bparentId\x12,\n" +
 	"\x04path\x18\x03 \x01(\tB\x18\xbaG\x15\x92\x02\x12逻辑路由地址R\x04path\x12,\n" +
 	"\x04name\x18\x04 \x01(\tB\x18\xbaG\x15\x92\x02\x12逻辑路由名称R\x04name\x12O\n" +
-	"\x04meta\x18\x05 \x01(\v2\x1b.system.app.v1.BaseMenuMetaB\x1e\xbaG\x1b\x92\x02\x18移动端菜单元信息R\x04meta\"\xbd\x01\n" +
+	"\x04meta\x18\x05 \x01(\v2\x1b.system.app.v1.BaseMenuMetaB\x1e\xbaG\x1b\x92\x02\x18移动端菜单元信息R\x04meta\x128\n" +
+	"\abuttons\x18\x06 \x03(\tB\x1e\xbaG\x1b\x92\x02\x18按钮权限标识列表R\abuttons\"\xbd\x01\n" +
 	"\fBaseMenuMeta\x12(\n" +
 	"\x05title\x18\x01 \x01(\tB\x12\xbaG\x0f\x92\x02\f菜单标题R\x05title\x12+\n" +
 	"\x04icon\x18\x02 \x01(\tB\x12\xbaG\x0f\x92\x02\f菜单图标H\x00R\x04icon\x88\x01\x01\x12M\n" +

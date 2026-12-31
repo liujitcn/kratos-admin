@@ -130,7 +130,7 @@ async function loadNavigationRuntime(state, environment = 'weapp') {
             if (args.path === 'navigation-utils-test-runtime') {
               return {
                 loader: 'js',
-                contents: 'export function navigateToLogin() {}\nexport function redirectToLogin() {}',
+                contents: 'export function navigateToLogin() {}\nexport function redirectToLogin(url) { process.__KRATOS_TARO_TABS_TEST_STATE__.savedRoute = url }',
               }
             }
             if (args.path === 'module-test-runtime') {
@@ -419,4 +419,45 @@ test('外部业务模块覆盖首页并扩展到五个 tab 时，两端反复切
     assert.equal(state.switchTabCalls.length, 0)
     assert.deepEqual(state.navigationErrors, [])
   }
+})
+
+test('未注册的父菜单连同后代和按钮一起过滤，保留独立标签页', async () => {
+  const runtime = await loadNavigationRuntime(createState([]))
+  runtime.installAppNavigation([
+    { ...menus[2], parentId: menus[1].id, inTabBar: false, buttons: ['hidden'] },
+    { ...menus[1], viewKey: 'OTHER_CLIENT' },
+    { ...menus[0], buttons: ['visible'] },
+  ])
+  const navigation = runtime.useAppNavigation.getState()
+  assert.deepEqual(navigation.tabBar.map((item) => item.path), ['app/home'])
+  assert.deepEqual([...navigation.buttons], ['visible'])
+  assert.throws(() => runtime.installAppNavigation([{ ...menus[0], parentId: 123, inTabBar: false }]))
+})
+
+test('登录前保存站内深链接，登录后按新菜单校验逻辑和物理回跳地址', async () => {
+  const state = { ...createState([{ route: 'pages/status/index' }]), viewRoutes: {
+    LOGIN: 'pages/login/login', MESSAGE_DETAIL: 'pagesMember/message/detail',
+  } }
+  const runtime = await loadNavigationRuntime(state)
+  const login = {
+    id: 99010100, parentId: menus[0].id, name: 'AppLogin', path: 'app/login',
+    viewKey: 'LOGIN', access: 'GUEST_ONLY', inTabBar: false,
+  }
+  runtime.installAppNavigation([menus[0], login])
+  const target = 'app/message/detail?id=42&from=inbox'
+  runtime.navigateAppRoute(target, { replace: true })
+  assert.equal(state.savedRoute, `/pages/bootstrap/index?route=${encodeURIComponent(target)}`)
+  assert.equal(state.reLaunchCalls.length, 0)
+  runtime.installAppNavigation([menus[2], {
+    id: 99040100, parentId: menus[2].id, name: 'AppMessageDetail', path: 'app/message/detail',
+    viewKey: 'MESSAGE_DETAIL', access: 'AUTHENTICATED', inTabBar: false,
+  }])
+  assert.equal(runtime.resolveAppLoginTarget(state.savedRoute), state.savedRoute)
+  assert.equal(runtime.resolveAppLoginTarget('/pages/my/my'), '/pagesMember/message/index')
+  const allowed = '/pagesMember/message/detail?id=42'
+  assert.equal(runtime.resolveAppLoginTarget(allowed), allowed)
+  runtime.installAppNavigation([menus[0]])
+  assert.equal(runtime.resolveAppLoginTarget(state.savedRoute), '/pages/index/index')
+  runtime.navigateAppRoute(target)
+  assert.match(state.reLaunchCalls.at(-1).url, /NOT_FOUND/)
 })

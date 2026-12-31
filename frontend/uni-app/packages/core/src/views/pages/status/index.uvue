@@ -2,7 +2,7 @@
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import BootstrapStatus from '../../../components/BootstrapStatus.uvue'
-import { initializeAppNavigation, launchAppStatus, navigateAppRoute } from '../../../navigation'
+import { initializeAppNavigation, launchAppStatus, navigateAppRoute, useAppNavigation } from '../../../navigation'
 import type { BootstrapViewKey } from '../../../module'
 import { useI18n } from '../../../locales'
 import { useSettingStore } from '../../../stores'
@@ -28,9 +28,9 @@ onLoad((options) => {
       return initializeAppNavigation()
     })
     .then(() => {
-      navigateAppRoute(options?.route ? decodeURIComponent(options.route) : 'app/home', {
-        replace: true,
-      })
+      const target = options?.route ? decodeURIComponent(options.route) : useAppNavigation().tabBar.value[0]?.path
+      if (!target) return launchAppStatus('PAGE_UNAVAILABLE')
+      navigateAppRoute(target, { replace: true })
     })
     .catch((error) => {
       launchAppStatus('CONFIG_ERROR', resolveErrorMessage(error))
@@ -49,5 +49,8 @@ function resolveErrorMessage(error: unknown): string {
 </script>
 
 <template>
-  <BootstrapStatus :title="stateTitle" :detail="detail" />
+  <BootstrapStatus
+    :title="stateTitle"
+    :detail="detail || (state === 'PAGE_UNAVAILABLE' ? t('core.status.no_entry_hint') : '')"
+  />
 </template>

@@ -14,7 +14,7 @@ import { formatSrc } from '../../../utils'
 import { prepareLoginPage, restoreLoginRedirect, returnFromLogin } from '../../../utils/navigation'
 import { encryptPassword } from '../../../utils/secretCrypto'
 import { createWebAuthnCredential, getWebAuthnAssertion } from '../../../utils/webauthn'
-import { navigateAppRoute } from '../../../navigation'
+import { navigateAppRoute, resolveAppLoginTarget } from '../../../navigation'
 import { getLanguageOptions, useI18n, type SupportedLocale } from '../../../locales'
 import MfaRecoveryCodesDialog from '../../../components/MfaRecoveryCodesDialog.uvue'
 import MfaSetupPanel from '../../../components/MfaSetupPanel.uvue'
@@ -822,7 +822,7 @@ const loginSuccess = async () => {
   if (loginSuccessTimer) clearTimeout(loginSuccessTimer)
   loginSuccessTimer = setTimeout(() => {
     loginSuccessTimer = undefined
-    void restoreLoginRedirect()
+    void restoreLoginRedirect(resolveAppLoginTarget)
   }, 500)
 }
 

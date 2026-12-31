@@ -5,6 +5,7 @@ import {
   KratosNavBar,
   KratosEmpty,
   navigateAppView,
+  useAppNavigation,
   t,
   useThemeStore,
 } from '@liujitcn/kratos-taro-app-core'
@@ -19,6 +20,8 @@ import './message.scss'
 
 /** MessageInboxPage 展示站内信收件箱，并提供全部已读操作。 */
 export default function MessageInboxPage() {
+  const buttons = useAppNavigation((state) => state.buttons)
+  const canOpenDetail = useAppNavigation((state) => state.menus.some((menu) => menu.viewKey === 'MESSAGE_DETAIL'))
   const themeStore = useThemeStore()
   const [items, setItems] = useState<Notification[]>([])
   const [cursorId, setCursorId] = useState(0)
@@ -129,6 +132,7 @@ export default function MessageInboxPage() {
 
   /** 标记当前水位线之前的消息为已读。 */
   async function markAllRead() {
+    if (!buttons.has('app:message:readAll')) return
     const beforeDeliveryId = items.reduce((max, item) => Math.max(max, item.id), 0)
     if (beforeDeliveryId <= 0) return
     await defNotificationService.MarkAllNotificationRead({ before_delivery_id: beforeDeliveryId })
@@ -138,6 +142,7 @@ export default function MessageInboxPage() {
 
   /** toggleArchive 确认后归档消息，恢复操作沿用原有流程。 */
   async function toggleArchive(item: Notification) {
+    if (!buttons.has(item.archived_at ? 'app:message:restore' : 'app:message:archive')) return
     if (item.archived_at) await defNotificationService.RestoreNotification({ id: item.id })
     else {
       if (!item.allow_archive) return
@@ -158,7 +163,7 @@ export default function MessageInboxPage() {
 
   /** deleteItem 确认后删除消息并刷新列表和未读数。 */
   async function deleteItem(item: Notification) {
-    if (!item.allow_delete) return
+    if (!item.allow_delete || !buttons.has('app:message:delete')) return
     const result = await Taro.showModal({
       title: t('system.notification.action.delete'),
       content: t('system.notification.delete_confirm'),
@@ -173,9 +178,9 @@ export default function MessageInboxPage() {
     setUnreadTotal(await refreshNotificationSummary())
   }
 
-  /** 打开站内信详情。 */
-  async function openDetail(item: Notification) {
-    if (!item.read_at) await defNotificationService.MarkNotificationRead({ ids: [item.id] })
+  /** 仅在详情页可见时跳转，读取成功后由详情页处理已读状态。 */
+  function openDetail(item: Notification) {
+    if (!canOpenDetail) return
     navigateAppView('MESSAGE_DETAIL', { id: String(item.id) })
   }
 
@@ -199,32 +204,34 @@ export default function MessageInboxPage() {
       <KratosNavBar
         title={t('system.notification.title')}
         variant='tab'
-        action={selectedView !== NotificationView.NOTIFICATION_VIEW_ARCHIVED && unreadTotal > 0
+        action={buttons.has('app:message:readAll') && selectedView !== NotificationView.NOTIFICATION_VIEW_ARCHIVED && unreadTotal > 0
           ? { display: 'text', label: t('system.notification.mark_all_read'), onClick: () => void markAllRead().catch(() => undefined) }
           : undefined}
       />
-      <View className='k-chips'>
-        <View
-          className={`k-ch${categoryId === undefined ? ' k-ch--pri' : ''}`}
-          onClick={() => changeCategory()}
-        >
-          {t('system.notification.view.inbox')}
-        </View>
-        {categoryOptions.map((category) => (
+      {categoryOptions.length > 0 && (
+        <View className='k-chips'>
           <View
-            key={category.id}
-            className={`k-ch${categoryId === category.id ? ' k-ch--pri' : ''}`}
-            onClick={() => changeCategory(category.id)}
+            className={`k-ch${categoryId === undefined ? ' k-ch--pri' : ''}`}
+            onClick={() => changeCategory()}
           >
-            <UniIcon
-              type={resolveMessageCategoryIcon(category.icon)}
-              size={16}
-              color={category.color || '#64748b'}
-            />
-            {category.name}
+            {t('system.notification.view.inbox')}
           </View>
-        ))}
-      </View>
+          {categoryOptions.map((category) => (
+            <View
+              key={category.id}
+              className={`k-ch${categoryId === category.id ? ' k-ch--pri' : ''}`}
+              onClick={() => changeCategory(category.id)}
+            >
+              <UniIcon
+                type={resolveMessageCategoryIcon(category.icon)}
+                size={16}
+                color={category.color || '#64748b'}
+              />
+              {category.name}
+            </View>
+          ))}
+        </View>
+      )}
       <View className='k-pills message-tabs'>
         {viewOptions.map((option) => (
           <View
@@ -258,7 +265,7 @@ export default function MessageInboxPage() {
             <View
               className={`k-msg-item${item.read_at ? '' : ' k-msg-item--unread'}`}
               key={item.id}
-              onClick={() => void openDetail(item).catch(() => undefined)}
+              onClick={canOpenDetail ? () => openDetail(item) : undefined}
             >
               <View className='k-msg-item__head'>
                 <View className='k-msg-item__icon'>
@@ -276,11 +283,10 @@ export default function MessageInboxPage() {
                   </View>
                 </View>
               </View>
-              {(selectedView === NotificationView.NOTIFICATION_VIEW_ARCHIVED ||
-                item.allow_archive ||
-                item.allow_delete) && (
+              {((item.archived_at ? buttons.has('app:message:restore') : item.allow_archive && buttons.has('app:message:archive')) ||
+                (item.allow_delete && buttons.has('app:message:delete'))) && (
                 <View className='k-msg-item__actions'>
-                  {selectedView !== NotificationView.NOTIFICATION_VIEW_ARCHIVED && item.allow_archive && (
+                  {!item.archived_at && item.allow_archive && buttons.has('app:message:archive') && (
                     <Text
                       className='k-msg-item__action'
                       onClick={(event) => {
@@ -291,7 +297,7 @@ export default function MessageInboxPage() {
                       {t('system.notification.action.archive')}
                     </Text>
                   )}
-                  {selectedView === NotificationView.NOTIFICATION_VIEW_ARCHIVED && (
+                  {item.archived_at && buttons.has('app:message:restore') && (
                     <Text
                       className='k-msg-item__action'
                       onClick={(event) => {
@@ -302,7 +308,7 @@ export default function MessageInboxPage() {
                       {t('system.notification.action.restore')}
                     </Text>
                   )}
-                  {item.allow_delete && (
+                  {item.allow_delete && buttons.has('app:message:delete') && (
                     <Text
                       className='k-msg-item__action'
                       onClick={(event) => {

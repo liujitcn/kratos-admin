@@ -1,10 +1,5 @@
 <template>
   <div v-loading="loading" class="assistant-config">
-    <header class="assistant-config__heading">
-      <h2>{{ t(aiAssistantConfig.titleKey) }}</h2>
-      <p>{{ t(aiAssistantConfig.descriptionKey) }}</p>
-    </header>
-
     <div v-if="configRecord" class="assistant-config__grid">
       <section class="assistant-config__card">
         <ProForm
@@ -30,17 +25,14 @@
           <h3>{{ t("system.ai.config.preview") }}</h3>
           <el-tag v-if="dirty" type="warning" size="small">{{ t("system.ai.config.unsaved") }}</el-tag>
         </div>
-        <div class="assistant-config__welcome">
-          <el-image v-if="form.assistant_icon_url" :src="formatSrc(form.assistant_icon_url)" class="assistant-config__icon" fit="contain">
-            <template #error><el-icon><ChatDotRound /></el-icon></template>
-          </el-image>
-          <el-icon v-else class="assistant-config__icon"><ChatDotRound /></el-icon>
-          <div v-if="form.assistant_name && form.welcome_message.trim()" class="assistant-config__name">{{ form.assistant_name }}</div>
-          <strong>{{ welcome }}</strong>
-          <p>{{ t("system.ai.chat.welcome_description") }}</p>
-        </div>
+        <AssistantWelcome
+          class="assistant-config__welcome"
+          :icon-url="form.assistant_icon_url"
+          :name="form.assistant_name"
+          :message="form.welcome_message"
+        />
         <div class="assistant-config__composer" aria-hidden="true">
-          {{ t("system.ai.chat.placeholder.input") }}
+          {{ form.input_placeholder }}
         </div>
       </aside>
     </div>
@@ -56,7 +48,6 @@ import { t } from "@liujitcn/kratos-admin-core";
 import { useAuthButtons } from "@liujitcn/kratos-admin-core/auth";
 import ProForm from "@liujitcn/kratos-admin-core/components/ProForm/index.vue";
 import type { ProFormInstance } from "@liujitcn/kratos-admin-core/components/ProForm/interface";
-import { formatSrc } from "@liujitcn/kratos-admin-core/format";
 import { encryptSecret } from "@liujitcn/kratos-admin-core/security";
 import { defBaseConfigService } from "@liujitcn/kratos-admin-system/api/system/admin/v1/base_config";
 import { aiAssistantConfig, aiAssistantFields, localizeRuntimeConfigFields } from "@liujitcn/kratos-admin-system/config";
@@ -64,7 +55,7 @@ import { BaseConfigSite } from "@liujitcn/kratos-admin-system/rpc/base/v1/config
 import { Status } from "@liujitcn/kratos-admin-system/rpc/common/v1/enum";
 import { BaseConfigType, type BaseConfigForm } from "@liujitcn/kratos-admin-system/rpc/system/admin/v1/base_config";
 import type { AiAssistantConfig } from "@liujitcn/kratos-admin-system/rpc/system/config/v1/system_config";
-import { resolveAssistantWelcome } from "../../../components/ai/assistant-appearance";
+import AssistantWelcome from "../../../components/ai/AssistantWelcome.vue";
 
 defineOptions({ name: "AiAssistantConfig" });
 
@@ -82,7 +73,6 @@ const loading = ref(false);
 const configRecord = ref<BaseConfigForm>();
 const saving = ref(false);
 const dirty = computed(() => JSON.stringify(form) !== JSON.stringify(saved.value));
-const welcome = computed(() => resolveAssistantWelcome(form.assistant_name, form.welcome_message));
 
 /** 通过通用配置接口定位表单记录并加载详细值。 */
 async function load() {
@@ -121,7 +111,7 @@ function reset() {
   formRef.value?.clearValidate();
 }
 
-/** 验证并一起保存四项配置。 */
+/** 保存助手配置，清空指令后回读服务端恢复的默认内容。 */
 async function save() {
   if (saving.value || iconUploading.value || !canSave.value || !dirty.value) return;
   const record = configRecord.value;
@@ -135,6 +125,7 @@ async function save() {
     });
     saved.value = payload;
     ElMessage.success(t("system.ai.config.saved"));
+    if (!payload.assistant_instructions && !dirty.value) await load();
   } finally {
     saving.value = false;
   }
@@ -155,33 +146,24 @@ onBeforeRouteLeave(async () => {
 
 <style scoped lang="scss">
 .assistant-config {
-  min-height: 100%;
-  padding: 24px;
-  color: var(--el-text-color-primary);
-}
-.assistant-config__heading,
-.assistant-config__preview-heading {
-  h2,
-  h3 {
-    margin: 0;
-  }
-  p {
-    margin: 8px 0 0;
-    color: var(--el-text-color-secondary);
-  }
+  color: var(--admin-page-text-primary);
 }
 .assistant-config__grid {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  gap: 20px;
+  gap: 12px;
   align-items: start;
-  margin-top: 24px;
 }
 .assistant-config__card {
-  padding: 24px;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
+  min-width: 0;
+  padding: 16px;
+  background: var(--admin-page-card-bg);
+  border: 1px solid var(--admin-page-card-border);
   border-radius: var(--admin-page-radius);
+}
+.assistant-config__preview-heading h3 {
+  margin: 0;
+  font-size: 16px;
 }
 .assistant-config__actions,
 .assistant-config__preview-heading {
@@ -194,36 +176,18 @@ onBeforeRouteLeave(async () => {
   justify-content: flex-end;
 }
 .assistant-config__welcome {
-  display: grid;
-  gap: 8px;
-  justify-items: center;
+  align-content: center;
   min-height: 190px;
-  padding: 28px 12px 12px;
-  text-align: center;
-  overflow-wrap: anywhere;
-  strong {
-    font-size: 22px;
-  }
-  p,
-  .assistant-config__name {
-    margin: 0;
-    color: var(--el-text-color-secondary);
-  }
-}
-.assistant-config__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 42px;
-  height: 42px;
-  font-size: 22px;
-  color: var(--el-color-primary);
-  background: var(--el-color-primary-light-9);
-  border-radius: var(--admin-page-radius);
+  padding: 24px 0;
 }
 .assistant-config__composer {
+  box-sizing: border-box;
+  min-height: 56px;
   padding: 16px;
-  color: var(--el-text-color-secondary);
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  color: var(--el-text-color-placeholder);
   border: 1px solid var(--el-border-color);
   border-radius: var(--admin-page-radius);
 }

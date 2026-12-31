@@ -6,7 +6,7 @@ import { useSettingStore } from '@liujitcn/kratos-uni-app-core/stores'
 import { computed } from 'vue'
 import { formatSrc } from '@liujitcn/kratos-uni-app-core/utils/index'
 import { navigateToLogin } from '@liujitcn/kratos-uni-app-core/utils/navigation'
-import { navigateAppRoute } from '@liujitcn/kratos-uni-app-core'
+import { useAppNavigation } from '@liujitcn/kratos-uni-app-core'
 import KratosNavBar from '@liujitcn/kratos-uni-app-core/components/KratosNavBar.uvue'
 import defaultAvatar from '@liujitcn/kratos-uni-app-core/static/images/avatar.png'
 import { useI18n } from '@liujitcn/kratos-uni-app-core'
@@ -30,36 +30,35 @@ const profile = computed(() => userStore.userInfo)
 /** 昵称或占位账号首字符，用于渐变头像兜底。 */
 const avatarText = computed(() => (profile.value?.nick_name || 'U').slice(0, 1))
 
-/** 个人卡账号行：登录展示账号，未登录提示去登录。 */
+const { menus, navigate, buttons } = useAppNavigation()
+const settings = computed(() => menus.value.find((item) => item.viewKey === 'SETTINGS'))
+const profileMenu = computed(() => menus.value.find((item) => item.viewKey === 'PROFILE'))
+const login = computed(() => menus.value.find((item) => item.viewKey === 'LOGIN'))
+/** 个人卡账号行：仅在有登录入口时展示登录提示。 */
 const accountText = computed(() => {
   if (isLoggedIn.value && profile.value) {
     return profile.value.user_name || profile.value.nick_name || ''
   }
-  return t('system.profile.login_prompt')
+  return login.value ? t('system.profile.login_prompt') : ''
 })
 
 // #ifndef MP-WEIXIN
-/** 打开移动端 AI 助手静态页，未登录时先进入登录流程。 */
-const navigateToAi = () => {
-  if (!userStore.ensureAuthenticated()) {
-    navigateToLogin()
-    return
-  }
-  navigateAppRoute('app/ai')
-}
+const ai = computed(() => menus.value.find((item) => item.viewKey === 'AI'))
+const canAsk = computed(() =>
+  buttons.value.has('app:ai:message:send') && buttons.value.has('app:ai:session:create'),
+)
 // #endif
 
-/** 打开设置页，未登录时先进入登录流程。 */
-const navigateToSettings = () => {
-  if (!userStore.ensureAuthenticated()) {
-    navigateToLogin()
-    return
-  }
-  navigateAppRoute('app/settings')
+/** 仅在服务端提供对应入口时打开资料或登录。 */
+function navigateToProfile() {
+  if (!isLoggedIn.value && login.value) return navigateToLogin()
+  if (profileMenu.value) navigate(profileMenu.value.path)
 }
 
-/** 打开当前用户资料。 */
-const navigateToProfile = () => navigateAppRoute('app/profile')
+/** 设置入口随个人中心菜单配置变化。 */
+function navigateToSettings() {
+  if (settings.value) navigate(settings.value.path)
+}
 </script>
 
 <template>
@@ -68,11 +67,11 @@ const navigateToProfile = () => navigateAppRoute('app/profile')
       <KratosNavBar
         :title="t('core.navigation.my')"
         variant="tab"
-        :action="{
+        :action="settings ? {
           icon: 'settings',
-          label: t('core.settings.title'),
+          label: settings.title,
           onClick: navigateToSettings,
-        }"
+        } : undefined"
       />
 
       <view class="my-stack">
@@ -90,20 +89,20 @@ const navigateToProfile = () => navigateAppRoute('app/profile')
               <text class="k-pfx__nm">
                 {{ isLoggedIn && profile ? profile.nick_name : t('system.profile.not_logged_in') }}
               </text>
-              <text class="k-pfx__ac">{{ accountText }}</text>
+              <text v-if="accountText" class="k-pfx__ac">{{ accountText }}</text>
             </view>
           </view>
-          <text class="k-pfx__ent">{{ t('system.profile.title') }} ›</text>
+          <text v-if="profileMenu || login" class="k-pfx__ent">{{ profileMenu?.title || login?.title }} ›</text>
         </view>
 
         <!-- #ifndef MP-WEIXIN -->
-        <view v-if="settingStore.aiEnabled" class="k-aix" @tap="navigateToAi">
+        <view v-if="settingStore.aiEnabled && ai" class="k-aix" @tap="navigate(ai.path)">
           <text class="k-aix__ic">AI</text>
           <view class="my-aix-copy">
-            <text class="k-aix__t">{{ t('system.settings.ai_title') }}</text>
-            <text class="k-aix__d">{{ t('system.settings.ai_description') }}</text>
+            <text class="k-aix__t">{{ ai.title }}</text>
+            <text class="k-aix__d">{{ t(canAsk ? 'system.settings.ai_description' : 'system.ai.browse_description') }}</text>
           </view>
-          <text class="k-aix__b">{{ t('system.settings.go_ask') }}</text>
+          <text class="k-aix__b">{{ t(canAsk ? 'system.settings.go_ask' : 'common.action.view') }}</text>
         </view>
         <!-- #endif -->
 
@@ -146,6 +145,7 @@ const navigateToProfile = () => navigateAppRoute('app/profile')
 
 .my-pfx-meta {
   min-width: 0;
+  word-break: break-all;
 }
 
 /* #ifndef MP-WEIXIN */

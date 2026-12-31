@@ -2317,6 +2317,11 @@
         "name": "update:imageUrl",
         "description": "",
         "type": "(value: string) => void"
+      },
+      {
+        "name": "uploading-change",
+        "description": "",
+        "type": "(value: boolean) => void"
       }
     ],
     "slots": [

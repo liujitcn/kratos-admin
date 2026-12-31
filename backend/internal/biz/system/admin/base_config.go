@@ -176,7 +176,7 @@ func (c *BaseConfigCase) PageBaseConfig(ctx context.Context, req *adminv1.PageBa
 	}, nil
 }
 
-// GetBaseConfig 根据主键查询配置
+// GetBaseConfig 根据主键查询配置，表单仅返回仍在使用的配置项。
 func (c *BaseConfigCase) GetBaseConfig(ctx context.Context, id int64) (*adminv1.BaseConfigForm, error) {
 	baseConfig, err := c.FindByID(ctx, id)
 	if err != nil {
@@ -191,12 +191,15 @@ func (c *BaseConfigCase) GetBaseConfig(ctx context.Context, id int64) (*adminv1.
 	res.Value = &commonv1.SecretCrypto{}
 	// 敏感配置不回显明文；表单配置回脱敏 JSON；其余配置回明文供编辑。
 	if baseConfig.Type == int32(adminv1.BaseConfigType_BASE_CONFIG_TYPE_FORM) {
-		var masked string
-		masked, err = runtimeconfig.RedactJSON(baseConfig.Key, baseConfig.Value)
+		var value string
+		value, err = storedFormConfigValue(baseConfig)
+		if err != nil {
+			return nil, errorsx.Internal("查询系统配置失败").WithCause(err)
+		}
+		res.Value.Text, err = runtimeconfig.RedactJSON(baseConfig.Key, value)
 		if err != nil {
 			return nil, errorsx.Internal("脱敏系统配置失败").WithCause(err)
 		}
-		res.Value.Text = masked
 	} else if !kit.IsSecretConfigKey(baseConfig.Key) {
 		res.Value.Text = baseConfig.Value
 	}
@@ -561,7 +564,7 @@ func (c *BaseConfigCase) refreshBaseConfigSite(ctx context.Context, site int32) 
 	return nil
 }
 
-// refreshFormBaseConfig 初始化并刷新表单系统配置缓存。
+// refreshFormBaseConfig 初始化表单配置并将有效字段刷新到缓存。
 func (c *BaseConfigCase) refreshFormBaseConfig(ctx context.Context) error {
 	query := c.Query(ctx).BaseConfig
 	var err error
@@ -605,11 +608,36 @@ func (c *BaseConfigCase) refreshFormBaseConfig(ctx context.Context) error {
 		if entity.Status != coreconst.STATUS_STATUS_ENABLE {
 			return fmt.Errorf("系统配置 %s 未启用", key)
 		}
-		if err = runtimeconfig.SaveJSON(c.Cache, key, entity.Value); err != nil {
+		var value string
+		value, err = storedFormConfigValue(entity)
+		if err != nil {
+			return fmt.Errorf("读取表单系统配置失败: %w", err)
+		}
+		if err = runtimeconfig.SaveJSON(c.Cache, key, value); err != nil {
 			return fmt.Errorf("刷新表单系统配置缓存失败: %w", err)
 		}
 	}
 	return nil
+}
+
+// storedFormConfigValue 移除存量助手说明，使编辑表单与对话缓存读取相同的有效指令。
+func storedFormConfigValue(config *models.BaseConfig) (string, error) {
+	if config.Key != runtimeconfig.AiAssistantConfigKey {
+		return config.Value, nil
+	}
+	var fields map[string]json.RawMessage
+	err := json.Unmarshal([]byte(config.Value), &fields)
+	if err != nil {
+		return "", fmt.Errorf("解析助手配置失败: %w", err)
+	}
+	delete(fields, "welcome_description")
+	delete(fields, "welcomeDescription")
+	var data []byte
+	data, err = json.Marshal(fields)
+	if err != nil {
+		return "", fmt.Errorf("序列化助手配置失败: %w", err)
+	}
+	return runtimeconfig.CanonicalJSON(config.Key, string(data))
 }
 
 // wrapRuntimeConfigValidationError 将运行配置 Proto 校验错误转换为可国际化的业务错误。

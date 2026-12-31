@@ -1,6 +1,6 @@
 import { Button, Input, Picker, ScrollView, Text, View } from '@tarojs/components'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
-import { t, useI18n, useThemeStore } from '@liujitcn/kratos-taro-app-core'
+import { t, useAppNavigation, useI18n, useThemeStore } from '@liujitcn/kratos-taro-app-core'
 import { UniIcon } from '@liujitcn/kratos-taro-app-ui'
 import { defAiAutomationService } from '../../../../api/base/v1/ai_automation'
 import {
@@ -128,6 +128,9 @@ const WorkspacePanel = forwardRef<AiWorkspaceHandle, WorkspacePanelProps>(functi
   ref,
 ) {
   const { locale } = useI18n()
+  const buttons = useAppNavigation((state) => state.buttons)
+  const canDecideMemory = buttons.has('app:ai:memory:decide')
+  const canDeleteMemory = buttons.has('app:ai:memory:delete')
   const theme = useThemeStore()
   const [state, setState] = useState<WorkspaceState>({
     keyword: '',
@@ -391,15 +394,21 @@ const WorkspacePanel = forwardRef<AiWorkspaceHandle, WorkspacePanelProps>(functi
     closeDetails()
     patch({ recordsTask: task, run: undefined, runs: [], keyword: '' })
   }
+  /** 确认或拒绝候选记忆。 */
   const decideMemory = async (item: AiMemory, decision: AiMemoryDecision) => {
+    if (!canDecideMemory) return
     await defAiMemoryService.DecideAiMemory({ id: item.id, version: item.version, decision, reason: '' })
     await load()
   }
+  /** 删除指定记忆。 */
   const deleteMemory = async (item: AiMemory) => {
+    if (!canDeleteMemory) return
     await defAiMemoryService.DeleteAiMemory({ id: item.id, version: item.version, reason: t('system.ai.memory.delete_reason') })
     await load()
   }
+  /** 清空当前用户的个人记忆。 */
   const clearMemories = async () => {
+    if (!buttons.has('app:ai:memory:clear')) return
     await defAiMemoryService.ClearAiMemory({
       scope_type: AiMemoryScopeType.AI_MEMORY_SCOPE_TYPE_USER,
       scope_id: '',
@@ -502,31 +511,39 @@ const WorkspacePanel = forwardRef<AiWorkspaceHandle, WorkspacePanelProps>(functi
           {state.loading ? <Meta>{t('system.ai.workspace.loading')}</Meta> : null}
           {view === 'memory' ? (
             <>
-              <View className='ai-workspace-actions'>
-                <Action primary disabled={state.loading} onClick={() => void clearMemories()}>
-                  {t('system.ai.memory.clear')}
-                </Action>
-              </View>
+              {buttons.has('app:ai:memory:clear') && (
+                <View className='ai-workspace-actions'>
+                  <Action primary disabled={state.loading} onClick={() => void clearMemories()}>
+                    {t('system.ai.memory.clear')}
+                  </Action>
+                </View>
+              )}
               {state.memories.map((item) => (
                 <View className='ai-workspace-card' key={item.id}>
                   <View className='ai-workspace-head'>
                     <View className='ai-workspace-title'>{item.display_content}</View>
-                    {tag(item.status === 1 ? 'candidate' : item.status === 2 ? 'active' : 'other')}
+                    <Text className='ai-workspace-tag'>
+                      {t(`system.ai.memory.status.${item.status === 1 ? 'candidate' : item.status === 2 ? 'active' : 'other'}`)}
+                    </Text>
                   </View>
                   <Meta>{item.memory_key}</Meta>
-                  <View className='ai-workspace-actions'>
-                    {item.status === 1 ? (
-                      <Action primary onClick={() => void decideMemory(item, AiMemoryDecision.AI_MEMORY_DECISION_CONFIRM)}>
-                        {t('system.ai.memory.confirm')}
-                      </Action>
-                    ) : null}
-                    {item.status === 1 ? (
-                      <Action onClick={() => void decideMemory(item, AiMemoryDecision.AI_MEMORY_DECISION_REJECT)}>
-                        {t('system.ai.memory.reject')}
-                      </Action>
-                    ) : null}
-                    <Action onClick={() => void deleteMemory(item)}>{t('common.action.delete')}</Action>
-                  </View>
+                  {(canDeleteMemory || (item.status === 1 && canDecideMemory)) && (
+                    <View className='ai-workspace-actions'>
+                      {item.status === 1 && canDecideMemory && (
+                        <>
+                          <Action primary onClick={() => void decideMemory(item, AiMemoryDecision.AI_MEMORY_DECISION_CONFIRM)}>
+                            {t('system.ai.memory.confirm')}
+                          </Action>
+                          <Action onClick={() => void decideMemory(item, AiMemoryDecision.AI_MEMORY_DECISION_REJECT)}>
+                            {t('system.ai.memory.reject')}
+                          </Action>
+                        </>
+                      )}
+                      {canDeleteMemory && (
+                        <Action onClick={() => void deleteMemory(item)}>{t('common.action.delete')}</Action>
+                      )}
+                    </View>
+                  )}
                 </View>
               ))}
               {noItems(!state.memories.length, 'no_memories')}

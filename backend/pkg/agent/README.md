@@ -2,6 +2,10 @@
 
 其他 Backend 模块不需要引用 `internal` 路径，直接使用 `pkg/agent` 即可接入 AI。
 
+## 助手行为指令
+
+管理端普通对话从「AI 助手 → 助手配置」读取 `aiAssistantConfig.assistant_instructions`，通过 `RuntimeInput.AssistantInstructions` 传入。设置该字段后，`resolvePrompt` 只使用传入的行为指令。未传入时沿用当前语言的 `base.ai.prompt.instruction`。工具路由、数据权限与审批始终独立生效。清空恢复和初始化脚本维护方式见[AI 助手配置](../../../docs/AI助手配置设计.md)。
+
 ## 添加工具
 
 优先使用 Eino 的 `InferTool`，输入结构会自动生成工具参数 schema：

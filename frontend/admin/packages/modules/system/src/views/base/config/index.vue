@@ -534,9 +534,8 @@ const columns = computed<ColumnProps[]>(() => [
   }
 ]);
 
-/** 渲染系统配置名称翻译预览。 */
+/** 统一展示配置名称，按编辑权限提供译文查看或编辑入口。 */
 function renderConfigNameCell(row: BaseConfig) {
-  if (row.key === aiAssistantConfig.key) return t(aiAssistantConfig.titleKey);
   return h(DynamicI18nCell, {
     source: row.name,
     targetKey: "base_config.name",

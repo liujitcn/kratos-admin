@@ -55,6 +55,11 @@ type SecurityIdentityConfig = runtimeconfig.SecurityIdentityConfig
 // SecurityMigrationConfig 表示一次性安全迁移配置。
 type SecurityMigrationConfig = runtimeconfig.SecurityMigrationConfig
 
+// DefaultAiAssistantConfig 返回管理端普通对话的默认助手配置。
+func DefaultAiAssistantConfig() *AiAssistantConfig {
+	return runtimeconfig.DefaultAiAssistantConfig()
+}
+
 // DefaultBaseLogFallbackConfig 返回日志入库回退配置默认值。
 func DefaultBaseLogFallbackConfig() BaseLogFallbackConfig {
 	return runtimeconfig.DefaultBaseLogFallbackConfig()

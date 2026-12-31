@@ -18,5 +18,5 @@ func AppDictCacheKey(revision, code string) string {
 
 // AppMenuCacheKey 生成指定版本的应用端菜单缓存键。
 func AppMenuCacheKey(revision string) string {
-	return "app:menu:tree:" + revision
+	return "app:menu:rows:" + revision
 }

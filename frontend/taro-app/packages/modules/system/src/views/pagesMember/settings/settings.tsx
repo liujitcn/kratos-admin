@@ -6,6 +6,7 @@ import {
   navigateToLogin,
   navigateAppView,
   type SupportedLocale,
+  useAppNavigation,
   useI18n,
   useThemeStore,
   useUserStore,
@@ -20,6 +21,8 @@ import './settings.scss'
 /** SettingsPage 展示应用设置与账号安全操作。 */
 export default function SettingsPage() {
   const { locale, setLocale, t } = useI18n()
+  const buttons = useAppNavigation((state) => state.buttons)
+  const canManageMfa = buttons.has('app:settings:mfa')
   const themeStore = useThemeStore()
   const themeModeOptions: ThemeMode[] = ['auto', 'dark', 'light']
   const themeModeLabels = [
@@ -38,7 +41,8 @@ export default function SettingsPage() {
   const authenticated = useUserStore((state) => state.isAuthenticated())
   const miniReset = process.env.TARO_ENV === 'weapp'
   const profile = useUserStore((state) => state.userInfo)
-  const showPasswordEntry = authenticated && (!miniReset || (
+  const hasPasswordPage = useAppNavigation((state) => state.menus.some((menu) => menu.viewKey === 'PASSWORD'))
+  const showPasswordEntry = hasPasswordPage && buttons.has('app:password:save') && authenticated && (!miniReset || (
     profile?.wechat_mini_bound === true && profile.h5_password_set === false
   ))
   const ensureAuthenticated = useUserStore((state) => state.ensureAuthenticated)
@@ -98,7 +102,9 @@ export default function SettingsPage() {
       })
     : t('system.settings.mfa_disabled')
 
+  /** 按当前认证状态打开绑定或禁用操作。 */
   const onMfaTap = async () => {
+    if (!canManageMfa) return
     if (!ensureAuthenticated()) {
       navigateToLogin()
       return
@@ -187,9 +193,9 @@ export default function SettingsPage() {
         <KratosNavBar title={t('system.settings.title')} />
 
         <View className='settings-content'>
-          <View className='k-set-cat'>{t('system.settings.section_security')}</View>
+          {authenticated && <View className='k-set-cat'>{t('system.settings.section_security')}</View>}
           {authenticated ? (
-            <View className='k-set-row k-set-row--arrow' onClick={onMfaTap}>
+            <View className={canManageMfa ? 'k-set-row k-set-row--arrow' : 'k-set-row'} onClick={canManageMfa ? onMfaTap : undefined}>
               <View className='k-set-row__lead'>
                 <View className='k-set-row__icon'>
                   <Image className='settings-row__icon' src={settingsIcons.mfa} mode='aspectFit' />
@@ -341,7 +347,7 @@ export default function SettingsPage() {
         </View>
       </View>
       <PasswordVerifyDialog
-        open={mfaDialogOpen}
+        open={canManageMfa && mfaDialogOpen}
         mode={mfaDialogMode}
         method={mfaMethod}
         onClose={() => setMfaDialogOpen(false)}

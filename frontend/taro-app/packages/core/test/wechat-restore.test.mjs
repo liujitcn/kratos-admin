@@ -239,6 +239,23 @@ test('Taro 引导页先进入游客首页，微信恢复成功后再更新资料
   assert.deepEqual(notices, [])
 })
 
+test('微信会话先于游客菜单恢复时等待新菜单，避免误入不可用页', async (t) => {
+  const { StatusPage, backend, launches, rememberExpiredAgreement, useAppNavigation } = await loadRuntime(t)
+  const guest = defer()
+  const loggedIn = defer()
+  rememberExpiredAgreement()
+  backend.set('/v1/app/base/menu', ({ header }) => header.Authorization ? loggedIn.promise : guest.promise)
+  StatusPage()
+  await flush()
+  guest.resolve(success(makeMenus('游客')))
+  await flush()
+  assert.deepEqual(launches, [])
+  assert.equal(useAppNavigation.getState().ready, false)
+  loggedIn.resolve(success({ items: makeMenus('我的').items.slice(1) }))
+  await flush()
+  assert.deepEqual(launches, ['/pagesMember/my/index'])
+})
+
 test('未绑定账号、需要交互或请求失败时保持 Taro 游客态', async (t) => {
   for (const scenario of ['unbound', 'mfa', 'unauthorized', 'network']) {
     await t.test(scenario, async (subtest) => {

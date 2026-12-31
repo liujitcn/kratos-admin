@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import defaultLogo from '@liujitcn/kratos-taro-app-core/static/images/logo_icon.png'
 import { defLoginService } from '../../../api/base/v1/login'
 import { defMfaService } from '../../../api/base/v1/mfa'
-import { navigateAppRoute } from '../../../navigation'
+import { navigateAppRoute, resolveAppLoginTarget } from '../../../navigation'
 import { LoginStatus, type LoginRequest, type LoginResponse } from '../../../rpc/base/v1/login'
 import { useSettingStore, useThemeStore, useUserStore } from '../../../stores'
 import { formatSrc } from '../../../utils'
@@ -327,7 +327,7 @@ export default function LoginPage() {
     }
     await Taro.showToast({ icon: 'success', title: t('core.login.login_success') })
     await new Promise<void>((resolve) => setTimeout(resolve, 500))
-    await restoreLoginRedirect()
+    await restoreLoginRedirect(resolveAppLoginTarget)
   }
 
   const validateLoginForm = async () => {

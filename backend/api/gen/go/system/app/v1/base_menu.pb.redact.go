@@ -100,6 +100,8 @@ func (x *BaseMenu) Redact() {
 	// Safe field: Name
 
 	// Safe field: Meta
+
+	// Safe field: Buttons
 }
 
 // Ensure BaseMenuMeta implements the Redactor interface at compile time.

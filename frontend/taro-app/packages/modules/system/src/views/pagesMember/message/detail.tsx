@@ -1,7 +1,7 @@
 import { useLoad } from '@tarojs/taro'
 import { RichText, Text, View } from '@tarojs/components'
 import { useState } from 'react'
-import { KratosNavBar, t, useThemeStore } from '@liujitcn/kratos-taro-app-core'
+import { KratosNavBar, t, useAppNavigation, useThemeStore } from '@liujitcn/kratos-taro-app-core'
 import { UniIcon } from '@liujitcn/kratos-taro-app-ui'
 import { defNotificationService } from '../../../api/base/v1/notification'
 import type { NotificationDetail } from '../../../rpc/base/v1/notification'
@@ -29,7 +29,7 @@ export default function MessageDetailPage() {
   async function loadDetail(id: number) {
     const value = await defNotificationService.GetNotification({ id }).finally(() => setLoading(false))
     setDetail(value)
-    if (!value.read_at) await defNotificationService.MarkNotificationRead({ ids: [id] })
+    if (!value.read_at && useAppNavigation.getState().buttons.has('app:message:read')) await defNotificationService.MarkNotificationRead({ ids: [id] })
   }
 
   return (

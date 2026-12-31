@@ -7,7 +7,7 @@ import { matchLogicalPath, parseLogicalQuery } from './navigation-pattern.mjs'
 import { buildMenuTree, resolveRootMenuId } from './navigation-tree.mjs'
 import { getSessionVersion, hasValidToken, prepareWechatRequest } from './utils/auth'
 import { redirectToLogin } from './utils/navigation'
-import { getCurrentLocale, t } from './locales'
+import { t } from './locales'
 import { useSettingStore } from './stores'
 
 /** 移动菜单访问模式。 */
@@ -25,6 +25,8 @@ export interface AppMenu {
   inTabBar: boolean
   icon?: string
   selectedIcon?: string
+  /** 当前身份在此页面可用的按钮权限标识。 */
+  buttons?: string[]
 }
 
 /** Taro 运行时使用的树形菜单节点。 */
@@ -51,6 +53,8 @@ export interface AppNavigationState {
   ready: boolean
   menuTree: AppMenuNode[]
   tabBar: AppMenuNode[]
+  /** 当前身份在可见页面上的全部按钮权限。 */
+  buttons: Set<string>
 }
 
 /** 移动端菜单未读 badge 状态。 */
@@ -71,151 +75,22 @@ export function setAppMenuBadge(viewKey: string, count: number): void {
   })
 }
 
-const ANONYMOUS_CACHE_KEY = 'kratos-taro-app:navigation:anonymous'
-const AUTHENTICATED_CACHE_KEY = 'kratos-taro-app:navigation:authenticated'
 /** 固定移动端菜单根目录编号。 */
 export const APP_MENU_ROOT_ID = 99000000
-/** 本地兜底移动菜单。 */
-export const defaultAppMenus: AppMenu[] = [
-  {
-    id: 99010000,
-    parentId: APP_MENU_ROOT_ID,
-    name: 'AppHome',
-    path: 'app/home',
-    viewKey: 'HOME',
-    title: '',
-    access: 'PUBLIC',
-    inTabBar: true,
-    icon: 'HOME_DEFAULT',
-    selectedIcon: 'HOME_SELECTED',
-  },
-  {
-    id: 99040000,
-    parentId: APP_MENU_ROOT_ID,
-    name: 'AppMessage',
-    path: 'app/message',
-    viewKey: 'MESSAGE_INBOX',
-    title: '',
-    access: 'AUTHENTICATED',
-    inTabBar: true,
-    icon: 'MESSAGE_DEFAULT',
-    selectedIcon: 'MESSAGE_SELECTED',
-  },
-  {
-    id: 99050100,
-    parentId: 99040000,
-    name: 'AppMessageDetail',
-    path: 'app/message/detail',
-    viewKey: 'MESSAGE_DETAIL',
-    title: '',
-    access: 'AUTHENTICATED',
-    inTabBar: false,
-  },
-  {
-    id: 99090000,
-    parentId: APP_MENU_ROOT_ID,
-    name: 'AppMy',
-    path: 'app/my',
-    viewKey: 'PROFILE_HOME',
-    title: '',
-    access: 'PUBLIC',
-    inTabBar: true,
-    icon: 'USER_DEFAULT',
-    selectedIcon: 'USER_SELECTED',
-  },
-  {
-    id: 99010100,
-    parentId: 99010000,
-    name: 'AppLogin',
-    path: 'app/login',
-    viewKey: 'LOGIN',
-    title: '',
-    access: 'GUEST_ONLY',
-    inTabBar: false,
-  },
-  {
-    id: 99010101,
-    parentId: 99010100,
-    name: 'AppProtocol',
-    path: 'app/protocol/:type',
-    viewKey: 'PROTOCOL',
-    title: '',
-    access: 'PUBLIC',
-    inTabBar: false,
-  },
-  {
-    id: 99090100,
-    parentId: 99090000,
-    name: 'AppProfile',
-    path: 'app/profile',
-    viewKey: 'PROFILE',
-    title: '',
-    access: 'AUTHENTICATED',
-    inTabBar: false,
-  },
-  {
-    id: 99090200,
-    parentId: 99090000,
-    name: 'AppSettings',
-    path: 'app/settings',
-    viewKey: 'SETTINGS',
-    title: '',
-    access: 'AUTHENTICATED',
-    inTabBar: false,
-  },
-  ...(process.env.TARO_ENV !== 'weapp'
-    ? [{
-        id: 99090300,
-        parentId: 99090000,
-        name: 'AppAi',
-        path: 'app/ai',
-        viewKey: 'AI',
-        title: '',
-        access: 'AUTHENTICATED' as const,
-        inTabBar: false,
-      }]
-    : []),
-  {
-    id: 99010200,
-    parentId: 99010000,
-    name: 'AppWebView',
-    path: 'app/webview',
-    viewKey: 'WEBVIEW',
-    title: '',
-    access: 'PUBLIC',
-    inTabBar: false,
-  },
-]
-
-const defaultMenuTitleKeys: Record<string, string> = {
-  AppHome: 'core.navigation.home',
-  AppMessage: 'core.navigation.message',
-  AppMy: 'core.navigation.my',
-  AppLogin: 'common.action.login',
-  AppProtocol: 'core.navigation.protocol',
-  AppProfile: 'system.profile.title',
-  AppSettings: 'system.settings.title',
-  ...(process.env.TARO_ENV !== 'weapp' ? { AppAi: 'system.ai.chat_title' } : {}),
-}
-
 let tabNavigationTarget: string | undefined
 let navigationRequest = 0
+let pendingNavigation: Promise<void> | undefined
 
-function localizedDefaultAppMenus(): AppMenu[] {
-  return defaultAppMenus.map((menu) => ({
-    ...menu,
-    title: defaultMenuTitleKeys[menu.name] ? t(defaultMenuTitleKeys[menu.name]) : menu.title,
-  }))
-}
-
+/** 从同一份菜单同时构造路由、底栏和按钮权限。 */
 function createNavigationState(menus: AppMenu[], ready: boolean): AppNavigationState {
   const menuTree = buildMenuTree(menus, APP_MENU_ROOT_ID) as AppMenuNode[]
-  return { menus, ready, menuTree, tabBar: menuTree.filter((menu) => menu.inTabBar) }
+  const buttons = new Set(menus.flatMap((menu) => menu.buttons ?? []))
+  return { menus, ready, menuTree, buttons, tabBar: menuTree.filter((menu) => menu.inTabBar) }
 }
 
 /** 应用导航 Zustand Store。 */
 export const useAppNavigation = create<AppNavigationState>(() =>
-  createNavigationState(defaultAppMenus, false),
+  createNavigationState([], false),
 )
 
 /**
@@ -240,41 +115,36 @@ export function setAppNavigationAdapter(nextAdapter: AppNavigationAdapter): void
   adapter = nextAdapter
 }
 
-/** 初始化导航，远端失败时保留当前身份最后成功配置。 */
-export async function initializeAppNavigation(): Promise<void> {
-  const request = ++navigationRequest
-  const session = getSessionVersion()
-  const cacheKey = resolveCacheKey()
-  const cached = readCachedMenus(cacheKey)
-  useAppNavigation.setState(createNavigationState(filterUnavailableMenus(cached ?? localizedDefaultAppMenus()), false))
-  try {
-    const nextMenus = validateMenus(
-      filterUnavailableMenus(normalizeMenuResponse(await adapter.list())),
-    )
-    // 启动时匿名菜单的迟到响应不能盖过静默登录后的菜单。
-    if (request !== navigationRequest || session !== getSessionVersion()) return
-    Taro.setStorageSync(resolveCacheKey(), nextMenus)
-    useAppNavigation.setState(createNavigationState(nextMenus, true))
-  } catch (error) {
-    if (request !== navigationRequest || session !== getSessionVersion()) return
-    if (!cached) console.warn('navigation fallback to local defaults', error)
-    useAppNavigation.setState((state) => ({ ...state, ready: true }))
-  }
+/** 刷新时先清空旧权限，启动页和登录流程都等待当前会话的菜单。 */
+export function initializeAppNavigation(): Promise<void> {
+  pendingNavigation = loadAppNavigation(++navigationRequest, getSessionVersion())
+  return pendingNavigation
 }
 
-/** 根据已注册视图和服务端开关过滤 AI 菜单。 */
-function filterUnavailableMenus(nextMenus: AppMenu[]): AppMenu[] {
-  if (process.env.TARO_ENV !== 'weapp' && (!resolveStaticView('AI') || !useSettingStore.getState().aiEnabled)) {
-    return nextMenus.filter((menu) => menu.viewKey !== 'AI')
+/** 旧请求完成时跟随新请求，不能将刷新中的空列表当成最终结果。 */
+async function loadAppNavigation(request: number, session: number): Promise<void> {
+  useAppNavigation.setState(createNavigationState([], false))
+  let nextMenus: AppMenu[] = []
+  try {
+    const response = await adapter.list()
+    if (request === navigationRequest && session === getSessionVersion()) {
+      nextMenus = validateMenus(normalizeMenuResponse(response))
+    }
+  } catch (error) {
+    if (request === navigationRequest && session === getSessionVersion()) {
+      console.warn('navigation unavailable', error)
+    }
   }
-  return nextMenus
+  if (request !== navigationRequest) return pendingNavigation
+  if (session !== getSessionVersion()) return initializeAppNavigation()
+  useAppNavigation.setState(createNavigationState(nextMenus, true))
 }
 
 /** 使用已经校验的整份配置进行原子切换。 */
 export function installAppNavigation(nextMenus: AppMenu[]): void {
   const snapshot = validateMenus(nextMenus).map((menu) => ({ ...menu }))
   navigationRequest++
-  Taro.setStorageSync(resolveCacheKey(), snapshot)
+  pendingNavigation = undefined
   useAppNavigation.setState(createNavigationState(snapshot, true))
 }
 
@@ -295,10 +165,33 @@ export function resolveAppRoute(rawRoute: string): ResolvedAppRoute | undefined 
   }
 }
 
+/** 登录后仅恢复新菜单中可达的目标，失效时改用首个可见标签页。 */
+export function resolveAppLoginTarget(url: string): string {
+  const current = useAppNavigation.getState().menus
+  const [path, query = ''] = url.slice(1).split('?', 2)
+  if (path === 'pages/bootstrap/index') {
+    const target = parseLogicalQuery(query).route
+    if (target && resolveAppRoute(target)) return url
+  } else if (current.some((menu) => resolveStaticView(menu.viewKey) === path)) {
+    return url
+  }
+  const first = current.find((menu) => menu.inTabBar)
+  return first ? `/${resolveStaticView(first.viewKey)}` : '/pages/bootstrap/index'
+}
+
 /** 跳转逻辑路由，并执行登录访问控制。 */
 export function navigateAppRoute(rawRoute: string, options: { replace?: boolean } = {}): void {
   const resolved = resolveAppRoute(rawRoute)
   if (!resolved) {
+    // 游客快照不含受保护的路由，登录后再按新身份解析站内深链接。
+    if (
+      !hasValidToken() &&
+      /^\/?app\/[^?]+/.test(rawRoute) &&
+      useAppNavigation.getState().menus.some((menu) => menu.viewKey === 'LOGIN')
+    ) {
+      redirectToLogin(`/pages/bootstrap/index?route=${encodeURIComponent(rawRoute)}`)
+      return
+    }
     launchAppStatus('NOT_FOUND')
     return
   }
@@ -410,34 +303,12 @@ export function launchAppStatus(state: import('./module').BootstrapViewKey, deta
   void Taro.reLaunch({ url: `/${route}?${query}` })
 }
 
-function resolveCacheKey(): string {
-  const identity = hasValidToken() ? AUTHENTICATED_CACHE_KEY : ANONYMOUS_CACHE_KEY
-  return `${identity}:${getCurrentLocale()}`
-}
-
-function readCachedMenus(cacheKey: string): AppMenu[] | undefined {
-  const cached = Taro.getStorageSync<unknown>(cacheKey)
-  if (!Array.isArray(cached)) return
-  try {
-    const cachedMenus = (cached as AppMenu[]).map((menu) => ({
-      ...menu,
-      title:
-        menu.viewKey === 'HOME'
-          ? t('core.navigation.home')
-          : menu.viewKey === 'MESSAGE_INBOX'
-            ? t('core.navigation.message')
-            : menu.title,
-    }))
-    return validateMenus(cachedMenus)
-  } catch {
-    Taro.removeStorageSync(cacheKey)
-  }
-}
-
+/** 将菜单响应转换为客户端导航项。 */
 function normalizeMenuResponse(response: ListBaseMenuResponse): AppMenu[] {
-  return response.items.map(normalizeMenu)
+  return (response.items ?? []).map(normalizeMenu)
 }
 
+/** 保留服务端标题、页面和按钮配置。 */
 function normalizeMenu(item: BaseMenu): AppMenu {
   const meta = item.meta
   const app = meta?.app
@@ -447,26 +318,42 @@ function normalizeMenu(item: BaseMenu): AppMenu {
     name: item.name,
     path: item.path,
     viewKey: app?.view_key ?? '',
-    title:
-      app?.view_key === 'HOME'
+    title: meta?.title || (app?.view_key === 'HOME'
         ? t('core.navigation.home')
         : app?.view_key === 'MESSAGE_INBOX'
           ? t('core.navigation.message')
-          : meta?.title ?? '',
+          : ''),
     access: (app?.access ?? 'AUTHENTICATED') as AppMenuAccess,
     inTabBar: app?.in_tab_bar ?? false,
     icon: meta?.icon,
     selectedIcon: app?.selected_icon,
+    buttons: item.buttons ?? [],
   }
 }
 
+/** 验证当前身份可见的菜单层级和标签数量。 */
 function validateMenus(nextMenus: AppMenu[]): AppMenu[] {
-  // 多端共用后端时菜单可能携带本应用未注册的视图键，过滤跳过而不是让整份菜单失效。
-  const knownMenus = nextMenus.filter((menu) => {
-    if (resolveStaticView(menu.viewKey)) return true
-    console.warn(t('core.navigation.error.view_key', { viewKey: menu.viewKey }))
-    return false
-  })
+  // 本端未注册或未启用的页面连同后代一起移除，保留对真正缺失父节点的校验。
+  const hidden = new Set<number>()
+  const children = new Map<number, number[]>()
+  for (const menu of nextMenus) {
+    if (!resolveStaticView(menu.viewKey)) {
+      console.warn(t('core.navigation.error.view_key', { viewKey: menu.viewKey }))
+      hidden.add(menu.id)
+    }
+    if (process.env.TARO_ENV !== 'weapp' && menu.viewKey === 'AI' && !useSettingStore.getState().aiEnabled) {
+      hidden.add(menu.id)
+    }
+    if (menu.parentId !== undefined) {
+      const siblings = children.get(menu.parentId) ?? []
+      siblings.push(menu.id)
+      children.set(menu.parentId, siblings)
+    }
+  }
+  for (const parent of hidden) {
+    for (const child of children.get(parent) ?? []) hidden.add(child)
+  }
+  const knownMenus = nextMenus.filter((menu) => !hidden.has(menu.id))
   const ids = new Set<number>()
   const names = new Set<string>()
   const paths = new Set<string>()
@@ -510,6 +397,6 @@ function validateMenus(nextMenus: AppMenu[]): AppMenu[] {
     }
   }
   const tabCount = knownMenus.filter((menu) => menu.parentId === APP_MENU_ROOT_ID).length
-  if (tabCount === 1 || tabCount > 5) throw new Error(t('core.navigation.error.tab_count'))
+  if (tabCount > 5) throw new Error(t('core.navigation.error.tab_count'))
   return knownMenus
 }

@@ -31,6 +31,7 @@ type AiAssistantConfig struct {
 	WelcomeMessage        string                 `protobuf:"bytes,2,opt,name=welcome_message,json=welcomeMessage,proto3" json:"welcome_message,omitempty"`                      // AI 首页欢迎语
 	AssistantInstructions string                 `protobuf:"bytes,3,opt,name=assistant_instructions,json=assistantInstructions,proto3" json:"assistant_instructions,omitempty"` // AI 助手行为指令
 	AssistantIconUrl      string                 `protobuf:"bytes,4,opt,name=assistant_icon_url,json=assistantIconUrl,proto3" json:"assistant_icon_url,omitempty"`              // AI 助手图标的本地上传地址
+	InputPlaceholder      string                 `protobuf:"bytes,5,opt,name=input_placeholder,json=inputPlaceholder,proto3" json:"input_placeholder,omitempty"`                // AI 输入框提示语
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -89,6 +90,13 @@ func (x *AiAssistantConfig) GetAssistantInstructions() string {
 func (x *AiAssistantConfig) GetAssistantIconUrl() string {
 	if x != nil {
 		return x.AssistantIconUrl
+	}
+	return ""
+}
+
+func (x *AiAssistantConfig) GetInputPlaceholder() string {
+	if x != nil {
+		return x.InputPlaceholder
 	}
 	return ""
 }
@@ -501,7 +509,7 @@ var File_system_config_v1_system_config_proto protoreflect.FileDescriptor
 
 const file_system_config_v1_system_config_proto_rawDesc = "" +
 	"\n" +
-	"$system/config/v1/system_config.proto\x12\x10system.config.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\"\xd2\a\n" +
+	"$system/config/v1/system_config.proto\x12\x10system.config.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\"\xa4\t\n" +
 	"\x11AiAssistantConfig\x12\xf7\x01\n" +
 	"\x0eassistant_name\x18\x01 \x01(\tB\xcf\x01\xbaG\x12\x92\x02\x0fAI 助手名称\xbaH\xb6\x01\xba\x01\xb2\x01\n" +
 	".system.admin.runtime.ai_assistant.name.invalid\x12=AI 助手名称不能超过 32 字，也不能只包含空白\x1aAthis == '' || (this.size() <= 32 && this.matches('[^\\\\s\\\\p{Z}]'))R\rassistantName\x12\xba\x01\n" +
@@ -510,7 +518,9 @@ const file_system_config_v1_system_config_proto_rawDesc = "" +
 	"\x16assistant_instructions\x18\x03 \x01(\tB\x9d\x01\xbaG\x18\x92\x02\x15AI 助手行为指令\xbaH\x7f\xba\x01|\n" +
 	"9system.admin.runtime.ai_assistant.instructions.max_length\x12*AI 助手行为指令不能超过 4000 字\x1a\x13this.size() <= 4000R\x15assistantInstructions\x12\xad\x02\n" +
 	"\x12assistant_icon_url\x18\x04 \x01(\tB\xfe\x01\xbaG'\x92\x02$AI 助手图标的本地上传地址\xbaH\xd0\x01\xba\x01\xcc\x01\n" +
-	".system.admin.runtime.ai_assistant.icon.invalid\x12\"请上传有效的 AI 助手图标\x1avthis == '' || this.matches('^/data/ai-assistant-icon/images/[0-9]{4}/[0-9]{2}/[0-9]{2}/[0-9]+[.](?i:png|jpe?g|webp)$')R\x10assistantIconUrl\"\xda\x01\n" +
+	".system.admin.runtime.ai_assistant.icon.invalid\x12\"请上传有效的 AI 助手图标\x1avthis == '' || this.matches('^/data/ai-assistant-icon/images/[0-9]{4}/[0-9]{2}/[0-9]{2}/[0-9]+[.](?i:png|jpe?g|webp)$')R\x10assistantIconUrl\x12\xcf\x01\n" +
+	"\x11input_placeholder\x18\x05 \x01(\tB\xa1\x01\xbaG\x18\x92\x02\x15AI 输入框提示语\xbaH\x82\x01\xba\x01\x7f\n" +
+	">system.admin.runtime.ai_assistant.input_placeholder.max_length\x12)AI 输入框提示语不能超过 100 字\x1a\x12this.size() <= 100R\x10inputPlaceholder\"\xda\x01\n" +
 	"\x15BaseLogFallbackConfig\x12\xc0\x01\n" +
 	"\tfile_path\x18\x01 \x01(\tB\xa2\x01\xbaG!\x92\x02\x1e日志入库回退目录路径\xbaH{\xba\x01x\n" +
 	"9system.admin.runtime.base_log_fallback.file_path.required\x12*日志入库回退目录路径不能为空\x1a\x0fthis.size() > 0R\bfilePath\"\xb5\x01\n" +

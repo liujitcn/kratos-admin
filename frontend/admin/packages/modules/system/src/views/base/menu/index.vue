@@ -129,6 +129,7 @@ const i18nValues = ref<DynamicI18nValue[]>(normalizeDynamicI18ns(undefined));
 
 const dialog = reactive({
   editing: false,
+  hasChildren: false,
   visible: false,
   parentType: BaseMenuType.BASE_MENU_TYPE_UNSPECIFIED,
   parentLocked: true
@@ -216,7 +217,8 @@ function getMenuLevel(menuId: number) {
 /** 判断当前菜单是否还能继续新增下级节点。 */
 function canCreateChild(menu: BaseMenu) {
   const level = getMenuLevel(menu.id);
-  if (menu.id === APP_MENU_ROOT_ID || isAppMenu(menu.parent_id)) return level >= 1 && level < 4;
+  if (menu.id === APP_MENU_ROOT_ID) return true;
+  if (isAppMenu(menu.parent_id)) return menu.type === BaseMenuType.BASE_MENU_TYPE_MENU && level >= 2 && level < 4;
   if (menu.type === BaseMenuType.BASE_MENU_TYPE_FOLDER) return level === 1 || level === 2 || level === 3;
   if (menu.type === BaseMenuType.BASE_MENU_TYPE_MENU) return level === 2 || level === 3 || level === 4;
   return false;
@@ -228,7 +230,12 @@ const availableMenuTypeOptions = computed(() => {
 
   if (formData.id === APP_MENU_ROOT_ID)
     return menuTypeOptions.value.filter(item => item.value === BaseMenuType.BASE_MENU_TYPE_FOLDER);
-  if (isAppMenu(formData.parent_id)) return menuTypeOptions.value.filter(item => item.value === BaseMenuType.BASE_MENU_TYPE_MENU);
+  if (isAppMenu(formData.parent_id))
+    return menuTypeOptions.value.filter(
+      item =>
+        item.value === BaseMenuType.BASE_MENU_TYPE_MENU ||
+        (!isAppTab(formData.parent_id) && !dialog.hasChildren && item.value === BaseMenuType.BASE_MENU_TYPE_BUTTON)
+    );
   if (formData.id > 0 && parentLevel === 0)
     return menuTypeOptions.value.filter(item => item.value === BaseMenuType.BASE_MENU_TYPE_FOLDER);
   if (dialog.parentType === BaseMenuType.BASE_MENU_TYPE_FOLDER && (parentLevel === 1 || parentLevel === 2))
@@ -388,7 +395,7 @@ const columns = computed<ColumnProps[]>(() => [
         link: true,
         icon: EditPen,
         hidden: () => !BUTTONS.value["base:menu:update"],
-        onClick: scope => handleOpenDialog(undefined, (scope.row as BaseMenu).id)
+        onClick: scope => handleOpenDialog(undefined, scope.row as BaseMenu)
       },
       {
         label: t("common.action.delete"),
@@ -511,7 +518,7 @@ const formFields = computed<ProFormField[]>(() => [
       required: Boolean(model.meta?.app?.in_tab_bar)
     }),
     props: { placeholder: t("system.base.menu.placeholder.default_icon") },
-    visible: model => isAppMenu(model.parent_id)
+    visible: model => isAppMenu(model.parent_id) && model.type === BaseMenuType.BASE_MENU_TYPE_MENU
   },
   {
     prop: "name",
@@ -537,7 +544,7 @@ const formFields = computed<ProFormField[]>(() => [
     labelTooltip: t("system.base.menu.tooltip.view_key"),
     itemProps: { required: true },
     props: { placeholder: t("system.base.menu.placeholder.view_key") },
-    visible: model => isAppMenu(model.parent_id)
+    visible: model => isAppMenu(model.parent_id) && model.type === BaseMenuType.BASE_MENU_TYPE_MENU
   },
   {
     prop: "meta.app.access",
@@ -737,7 +744,7 @@ const rules = computed<FormRules>(() => ({
   "meta.app.view_key": [
     {
       validator: (_rule, value, callback) => {
-        if (!isAppMenu(formData.parent_id) || value) return callback();
+        if (formData.type === BaseMenuType.BASE_MENU_TYPE_BUTTON || !isAppMenu(formData.parent_id) || value) return callback();
         callback(new Error(t("system.base.menu.validation.view_key")));
       },
       trigger: "blur"
@@ -785,7 +792,7 @@ const rules = computed<FormRules>(() => ({
             )
           );
         }
-        if (isAppMenu(formData.parent_id) && !String(value).startsWith("app/")) {
+        if (formData.type !== BaseMenuType.BASE_MENU_TYPE_BUTTON && isAppMenu(formData.parent_id) && !String(value).startsWith("app/")) {
           return callback(new Error(t("system.base.menu.validation.app_path_prefix")));
         }
         callback();
@@ -862,16 +869,16 @@ const rules = computed<FormRules>(() => ({
 
 /** 计算当前路径字段文案。 */
 function getPathFieldLabel() {
-  if (isAppMenu(formData.parent_id)) return t("system.base.menu.field.logical_path");
   if (formData.type === BaseMenuType.BASE_MENU_TYPE_BUTTON) return t("system.base.menu.field.permission");
+  if (isAppMenu(formData.parent_id)) return t("system.base.menu.field.logical_path");
   if (formData.type === BaseMenuType.BASE_MENU_TYPE_EXT_LINK) return t("system.base.menu.field.internal_path");
   return t("system.base.menu.field.path");
 }
 
 /** 计算当前路径字段占位文案。 */
 function getPathFieldPlaceholder() {
-  if (isAppMenu(formData.parent_id)) return t("system.base.menu.placeholder.logical_path");
   if (formData.type === BaseMenuType.BASE_MENU_TYPE_BUTTON) return t("system.base.menu.placeholder.permission");
+  if (isAppMenu(formData.parent_id)) return t("system.base.menu.placeholder.logical_path");
   if (formData.type === BaseMenuType.BASE_MENU_TYPE_EXT_LINK) return "external/baidu";
   if (formData.type === BaseMenuType.BASE_MENU_TYPE_FOLDER) return "base";
   return "user";
@@ -879,8 +886,8 @@ function getPathFieldPlaceholder() {
 
 /** 计算当前路径字段提示文案。 */
 function getPathFieldTooltip() {
-  if (isAppMenu(formData.parent_id)) return t("system.base.menu.tooltip.logical_path");
   if (formData.type === BaseMenuType.BASE_MENU_TYPE_BUTTON) return t("system.base.menu.tooltip.permission");
+  if (isAppMenu(formData.parent_id)) return t("system.base.menu.tooltip.logical_path");
   if (formData.type === BaseMenuType.BASE_MENU_TYPE_EXT_LINK) return t("system.base.menu.tooltip.internal_path");
   if (formData.type === BaseMenuType.BASE_MENU_TYPE_FOLDER) return t("system.base.menu.tooltip.folder_path");
   return t("system.base.menu.tooltip.route_path");
@@ -1013,6 +1020,7 @@ function buildSubmitPayload(): BaseMenuForm {
   }
 
   if (payload.type === BaseMenuType.BASE_MENU_TYPE_BUTTON) {
+    if (payload.meta.app) payload.meta.app.view_key = "";
     payload.name = "";
     payload.component = "";
     payload.redirect = "";
@@ -1120,14 +1128,14 @@ function refreshTable() {
 
 /**
  * 打开菜单弹窗。
- * parentMenu 为新增时的固定父节点，menuId 为编辑时的菜单 ID。
+ * parentMenu 为新增时的固定父节点，menu 为编辑时的当前行。
  */
-async function handleOpenDialog(parentMenu?: BaseMenu, menuId?: number) {
+async function handleOpenDialog(parentMenu?: BaseMenu, menu?: BaseMenu) {
   await formDialogRef.value?.open({
     load: async () => {
       const [resources, data] = await Promise.all([
         loadDialogResources(),
-        menuId ? defBaseMenuService.GetBaseMenu({ id: menuId }) : Promise.resolve(undefined),
+        menu ? defBaseMenuService.GetBaseMenu({ id: menu.id }) : Promise.resolve(undefined),
         loadDynamicI18nLanguages()
       ]);
       return { resources, data };
@@ -1136,10 +1144,11 @@ async function handleOpenDialog(parentMenu?: BaseMenu, menuId?: number) {
       menuOptions.value = resources.menuOptions;
       apiList.value = resources.apiList;
       apiOptions.value = resources.apiOptions;
-      dialog.parentLocked = Boolean(parentMenu || menuId);
-      dialog.editing = Boolean(menuId);
+      dialog.parentLocked = Boolean(parentMenu || menu);
+      dialog.editing = Boolean(menu);
+      dialog.hasChildren = Boolean(menu?.has_children);
       dialog.parentType = parentMenu?.type ?? BaseMenuType.BASE_MENU_TYPE_UNSPECIFIED;
-      resetForm(data ?? (menuId ? undefined : { parent_id: parentMenu?.id }));
+      resetForm(data ?? { parent_id: parentMenu?.id });
     }
   });
 }

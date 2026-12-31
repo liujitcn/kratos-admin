@@ -28,19 +28,35 @@ test("运行日志自动滚动使用已解包的 wrapRef 并响应重新开启",
   assert.match(source, /watch\(autoScroll, enabled => \{[\s\S]*?if \(enabled\) scrollToBottom\(\);[\s\S]*?\}\);/);
 });
 
-test("AI chat welcome copy and composer placeholder use the registered system locale bundle", async () => {
-  const [chatPanel, sender, moduleSource, generatedLocales, hostManifest, bootstrapSource] = await Promise.all([
+test("AI 欢迎区与普通输入框只显示配置文案，快捷提问保留补充提示", async () => {
+  const [fields, page, welcome, chatPanel, sender] = await Promise.all([
+    readSource("src/config/ai-assistant.ts"),
+    readSource("src/views/ai/config/index.vue"),
+    readSource("src/components/ai/AssistantWelcome.vue"),
     readSource("src/views/ai/chat/components/ChatPanel.vue"),
-    readSource("src/views/ai/chat/components/ChatComposer.vue"),
+    readSource("src/views/ai/chat/components/ChatComposer.vue")
+  ]);
+
+  for (const source of [page, chatPanel]) {
+    assert.match(source, /<AssistantWelcome\b[^>]*:message="[^"]*\.welcome_message"/);
+    assert.ok(source.includes(".input_placeholder"));
+  }
+  assert.doesNotMatch(fields + page + chatPanel, /welcome_description|aiAssistantWelcomeDescription/);
+  assert.match(welcome, /v-if="message"[^>]*>\{\{ message \}\}/);
+  assert.doesNotMatch(welcome, /\bdescription\b/);
+  assert.match(chatPanel, /input_placeholder: values\.get\("aiAssistantInputPlaceholder"\)/);
+  assert.match(sender, /:placeholder="inputPlaceholder"/);
+  assert.match(sender, /draftValue\.value\.shortcut \? t\("system\.ai\.chat\.shortcut\.supplement"\) : props\.placeholder/);
+});
+
+test("AI 配置标签及快捷提问沿用 System 多语言资源", async () => {
+  const [moduleSource, generatedLocales, hostManifest, bootstrapSource] = await Promise.all([
     readSource("src/module.ts"),
     readSource("src/locales/generated.ts"),
     readSource("../../../apps/admin/src/module-manifest.ts"),
     readSource("../../core/src/bootstrap.ts")
   ]);
 
-  assert.match(chatPanel, /\{\{ t\("system\.ai\.chat\.welcome_description"\) \}\}/);
-  assert.match(sender, /:placeholder="inputPlaceholder"/);
-  assert.match(sender, /draftValue\.value\.shortcut \? "system\.ai\.chat\.shortcut\.supplement" : "system\.ai\.chat\.placeholder\.input"/);
   assert.match(moduleSource, /messages: LOCALE_MESSAGES/);
   assert.match(generatedLocales, /from ['"]\.\/zh-CN\.json['"]/);
   assert.match(hostManifest, /systemAdminModule/);
@@ -48,8 +64,11 @@ test("AI chat welcome copy and composer placeholder use the registered system lo
 
   for (const locale of ["zh-CN", "en-US", "ja-JP", "zh-TW"]) {
     const messages = JSON.parse(await readSource(`src/locales/${locale}.json`)) as Record<string, string>;
-    assert.ok(messages["system.ai.chat.welcome_description"], `missing welcome text in ${locale}`);
-    assert.ok(messages["system.ai.chat.placeholder.input"], `missing input placeholder in ${locale}`);
+    assert.ok(messages["system.ai.config.field.welcome_message"], `missing welcome message label in ${locale}`);
+    assert.ok(messages["system.ai.config.field.input_placeholder"], `missing input placeholder label in ${locale}`);
+    assert.ok(messages["system.ai.config.instructions_help"], `missing instructions help in ${locale}`);
+    assert.ok(messages["system.ai.config.instructions_placeholder"], `missing instructions example in ${locale}`);
+    assert.ok(messages["system.ai.chat.label.message_input"], `missing input label in ${locale}`);
     for (const key of ["details", "remove", "supplement"]) {
       assert.ok(messages[`system.ai.chat.shortcut.${key}`], `missing shortcut ${key} in ${locale}`);
     }
@@ -687,7 +706,8 @@ test("角色权限树默认展开且可切换父子联动", async () => {
   assert.match(source, /:check-strictly="!parentChildLinked"/);
   assert.match(source, /const parentChildLinked = ref\(false\)/);
   assert.match(source, /handelParentChildLinkedChange/);
-  assert.match(source, /checkStrictly: false/);
+  assert.match(source, /checkStrictly: independentMenus.value/);
+  assert.match(source, /submitData.menus = roleMenuSelection\(menuPermOptions.value, formData.menus\).menus/);
   assert.match(source, /defaultExpandAll: true/);
   assert.match(source, /menus: \[\]/);
   assert.match(source, /formData\.menus = \[\]/);

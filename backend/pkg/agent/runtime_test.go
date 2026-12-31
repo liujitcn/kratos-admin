@@ -66,15 +66,38 @@ func TestResolvePromptRoutesUnmatchedPrivateMetricsToBI(t *testing.T) {
 	}
 }
 
-// TestResolvePromptIncludesAssistantConfiguration 验证助手自称和行为指令保留原工具规则。
+// TestResolvePromptIncludesAssistantConfiguration 验证自定义行为只出现一次，并保留工具和审批规则。
 func TestResolvePromptIncludesAssistantConfiguration(t *testing.T) {
 	prompt := (&Runtime{}).resolvePrompt(t.Context(), RuntimeInput{
 		Terminal: "admin", AssistantName: "能源助手", AssistantInstructions: "用简体中文说明数据口径。",
 	})
 	for _, expected := range []string{"能源助手", "用简体中文说明数据口径。", "bi_query_service_ask_bi_query", "approval rules above"} {
-		if !strings.Contains(prompt, expected) {
-			t.Fatalf("系统提示词缺少 %q", expected)
+		if strings.Count(prompt, expected) != 1 {
+			t.Fatalf("系统提示词应恰好包含一次 %q", expected)
 		}
+	}
+	if strings.Contains(prompt, fallbackAIInstruction) {
+		t.Fatal("自定义指令不应与通用角色重复拼接")
+	}
+}
+
+// TestResolvePromptSelectsInstructions 验证传入指令替换通用角色，未传入时仍使用本地化行为。
+func TestResolvePromptSelectsInstructions(t *testing.T) {
+	runtime := &Runtime{localizeMessage: func(_ context.Context, key string, _ map[string]any, fallback string) string {
+		if key == "base.ai.prompt.instruction" {
+			return "本地化通用角色"
+		}
+		return fallback
+	}}
+	for _, terminal := range []string{"admin", "app"} {
+		prompt := runtime.resolvePrompt(t.Context(), RuntimeInput{Terminal: terminal})
+		if strings.Count(prompt, "本地化通用角色") != 1 {
+			t.Fatalf("%s 未传入行为指令时应沿用本地化角色", terminal)
+		}
+	}
+	prompt := runtime.resolvePrompt(t.Context(), RuntimeInput{Terminal: "admin", AssistantInstructions: "先回答结论"})
+	if strings.Contains(prompt, "本地化通用角色") || strings.Count(prompt, "先回答结论") != 1 {
+		t.Fatal("指定行为指令后不应继续使用本地化角色")
 	}
 }
 

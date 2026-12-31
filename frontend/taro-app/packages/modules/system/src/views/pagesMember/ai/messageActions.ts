@@ -30,6 +30,7 @@ export function resolveMessageActions(
   messages: Bubble[],
   readOnly: boolean,
   canSpeak: boolean,
+  buttons: ReadonlySet<string>,
 ): MessageAction[] {
   if (item.status === Status.AI_MESSAGE_STATUS_GENERATING) return []
   const actions: MessageAction[] = item.content ? ['copy'] : []
@@ -38,7 +39,8 @@ export function resolveMessageActions(
     if (reply && !item.localOnly) actions.push('info')
     return actions
   }
-  if (item.status === Status.AI_MESSAGE_STATUS_WAITING_APPROVAL) return ['delete']
+  const canDelete = buttons.has('app:ai:message:delete')
+  if (item.status === Status.AI_MESSAGE_STATUS_WAITING_APPROVAL) return canDelete ? ['delete'] : []
   if (item.localOnly) return [...actions, 'delete']
 
   const latest = messages[messages.length - 1]
@@ -65,16 +67,23 @@ export function resolveMessageActions(
       outcome.state === 'approved' ||
       (outcome.state === 'expired' && outcome.retryable === true))
 
-  if (!reply && current && !unsafe && !item.input_content?.shortcut_prompt) actions.push('edit')
-  if (item.status === Status.AI_MESSAGE_STATUS_FAILED && retryable)
-    actions.push(reply ? 'regenerate' : 'retry')
-  if (reply && item.status === Status.AI_MESSAGE_STATUS_SUCCESS) {
-    if (retryable) actions.push('regenerate')
-    if (!unsafe && !outcome) actions.push('branch')
-    if (item.content && canSpeak) actions.push('speak')
-    if (item.content) actions.push('remember')
+  // 编辑、重试和重新生成都会再次提交模型请求。
+  const canSend = buttons.has('app:ai:message:send')
+  const canRegenerate = canSend && buttons.has('app:ai:message:regenerate')
+  if (!reply && current && !unsafe && !item.input_content?.shortcut_prompt && canSend && buttons.has('app:ai:message:edit'))
+    actions.push('edit')
+  if (item.status === Status.AI_MESSAGE_STATUS_FAILED && retryable) {
+    if (reply && canRegenerate) actions.push('regenerate')
+    if (!reply && canSend && buttons.has('app:ai:message:retry')) actions.push('retry')
   }
-  actions.push('delete')
+  if (reply && item.status === Status.AI_MESSAGE_STATUS_SUCCESS) {
+    if (retryable && canRegenerate) actions.push('regenerate')
+    if (!unsafe && !outcome && buttons.has('app:ai:session:create') && buttons.has('app:ai:session:branch'))
+      actions.push('branch')
+    if (item.content && canSpeak) actions.push('speak')
+    if (item.content && buttons.has('app:ai:memory:create')) actions.push('remember')
+  }
+  if (canDelete) actions.push('delete')
   if (reply) actions.push('info')
   return actions
 }

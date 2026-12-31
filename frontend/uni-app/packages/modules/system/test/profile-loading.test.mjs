@@ -12,7 +12,7 @@ const fromVue = createRequire(require.resolve('vue/package.json'))
 const { renderToString } = fromVue('@vue/server-renderer')
 
 /** loadProfile 编译真实模板，用可控请求检查加载前后渲染内容。 */
-async function loadProfile() {
+async function loadProfile(allowed = ['app:profile:update', 'app:profile:avatar']) {
   const source = await readFile(
     new URL('../src/views/pagesMember/profile/profile.uvue', import.meta.url),
     'utf8',
@@ -82,7 +82,11 @@ async function loadProfile() {
             ].map((name, value) => [`BASE_USER_ID_TYPE_${name}`, value]),
           ),
         }
-      if (name === '@liujitcn/kratos-uni-app-core') return { useI18n: () => ({ t: (key) => key }) }
+      if (name === '@liujitcn/kratos-uni-app-core')
+        return {
+          useI18n: () => ({ t: (key) => key }),
+          useAppNavigation: () => ({ buttons: vue.ref(new Set(allowed)) }),
+        }
       if (name.endsWith('KratosNavBar.uvue')) return { default: 'nav' }
       if (name.endsWith('KratosSubmitButton.uvue')) return { default: 'submit-button' }
       return {}
@@ -132,6 +136,29 @@ test('资料和字典加载齐之前不显示空表单，加载后一次展示�
   assert.match(html, /class="[^"]*profile-form/)
   assert.match(html, /profile@example\.test/)
   assert.match(html, /system\.profile\.id_type\.id_card/)
+})
+
+test('没有修改权限时以文本展示资料，空值不显示输入提示，单独授权上传也不提供修改入口', async () => {
+  for (const allowed of [[], ['app:profile:avatar']]) {
+    const runtime = await loadProfile(allowed)
+    runtime.start()
+    runtime.resolveProfile({
+      user_name: 'tester',
+      user_name_editable: true,
+      email: 'profile@example.test',
+      gender: 2,
+    })
+    runtime.resolveGender({ items: [{ value: '2', label: '女' }] })
+    await new Promise(setImmediate)
+    const html = await runtime.render()
+    assert.match(html, /profile@example\.test/)
+    assert.match(html, /system\.profile\.read_only/)
+    assert.match(html, />女<\/text>/)
+    assert.match(html, />—<\/text>/)
+    assert.doesNotMatch(html, /<input|<picker|<radio|submit-button|system\.profile\.avatar_change/)
+    assert.doesNotMatch(html, /placeholder/)
+    assert.deepEqual(runtime.requests, [])
+  }
 })
 
 test('资料加载失败时保留错误提示，不开放默认值表单', async () => {

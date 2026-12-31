@@ -7,6 +7,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -76,7 +77,7 @@ func TestRequiredProtocolRejectsDestructiveEdits(t *testing.T) {
 	}
 }
 
-// TestAiAssistantConfigSharedEditors 验证双入口共同写入同一条记录并刷新展示配置。
+// TestAiAssistantConfigSharedEditors 验证存量配置、双入口编辑、清空恢复和工作台展示范围。
 func TestAiAssistantConfigSharedEditors(t *testing.T) {
 	client, database := newSecurityData(t, new(models.BaseConfig), new(models.BaseLanguage), new(models.BaseI18N), new(models.BaseFile))
 	cache, cleanup, err := memory.NewMemory()
@@ -125,12 +126,28 @@ func TestAiAssistantConfigSharedEditors(t *testing.T) {
 		t.Fatalf("通用列表应定位唯一的助手表单且不返回表单值：%v，错误 %v", page, err)
 	}
 	recordID := page.GetBaseConfigs()[0].GetId()
+	if err = configRepo.UpdateByID(t.Context(), &models.BaseConfig{
+		ID: recordID, Value: `{"welcome_message":"开始问数","welcome_description":"旧说明","input_placeholder":"输入楼栋名称"}`,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err = admin.RefreshBaseConfig(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	var form *adminv1.BaseConfigForm
 	form, err = admin.GetBaseConfig(readCtx, recordID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	form.Value.Text = `{"assistant_name":"能源助手","welcome_message":"开始问数","assistant_instructions":"只使用已授权的数据。","assistant_icon_url":"` + iconURL + `"}`
+	text := form.GetValue().GetText()
+	defaultInstructions := runtimeconfig.DefaultAiAssistantConfig().GetAssistantInstructions()
+	if !strings.Contains(text, strconv.Quote(defaultInstructions)) {
+		t.Fatal("缺少行为指令的存量配置应回填默认指令")
+	}
+	if strings.Contains(text, "welcome_description") || !strings.Contains(text, "开始问数") || !strings.Contains(text, "输入楼栋名称") {
+		t.Fatalf("助手配置未正确移除废弃说明：%s", text)
+	}
+	form.Value.Text = `{"assistant_name":"能源助手","welcome_message":"开始问数","input_placeholder":"输入楼栋名称","assistant_instructions":"只使用已授权的数据。","assistant_icon_url":"` + iconURL + `"}`
 	if err = admin.UpdateBaseConfig(writeCtx, form); err != nil {
 		t.Fatal(err)
 	}
@@ -141,16 +158,22 @@ func TestAiAssistantConfigSharedEditors(t *testing.T) {
 		t.Fatal("通用列表不应返回已经填写的助手表单内容")
 	}
 	form, err = admin.GetBaseConfig(readCtx, recordID)
-	if err != nil || !strings.Contains(form.GetValue().GetText(), "能源助手") || !strings.Contains(form.GetValue().GetText(), iconURL) {
-		t.Fatalf("通用详情未读取到已保存助手配置：%v，错误 %v", form, err)
+	if err != nil {
+		t.Fatal(err)
 	}
-	form.Value.Text = `{"assistant_name":"问数助手","assistant_instructions":"按权限读取数据。","assistant_icon_url":"` + iconURL + `"}`
+	text = form.GetValue().GetText()
+	if !strings.Contains(text, "能源助手") || !strings.Contains(text, iconURL) ||
+		!strings.Contains(text, "开始问数") || !strings.Contains(text, "输入楼栋名称") {
+		t.Fatalf("通用详情未读取到已保存助手配置：%v", form)
+	}
+	form.Value.Text = `{"assistant_name":"问数助手","input_placeholder":"请输入月份","assistant_instructions":"按权限读取数据。","assistant_icon_url":"` + iconURL + `"}`
 	if err = admin.UpdateBaseConfig(writeCtx, form); err != nil {
 		t.Fatal(err)
 	}
 	saved := new(runtimeconfig.AiAssistantConfig)
 	err = runtimeconfig.LoadJSON(cache, runtimeconfig.AiAssistantConfigKey, saved)
 	if err != nil || saved.GetAssistantName() != "问数助手" || saved.GetWelcomeMessage() != "" ||
+		saved.GetInputPlaceholder() != "请输入月份" ||
 		saved.GetAssistantInstructions() != "按权限读取数据。" || saved.GetAssistantIconUrl() != iconURL {
 		t.Fatalf("运行配置缓存未读取到通用表单保存值：%v，错误 %v", saved, err)
 	}
@@ -162,22 +185,38 @@ func TestAiAssistantConfigSharedEditors(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var name, displayIcon string
+		values := make(map[string]string)
 		for _, item := range result.GetConfigs() {
-			if item.GetKey() == "aiAssistantName" {
-				name = item.GetValue()
-			}
-			if item.GetKey() == "aiAssistantIconUrl" {
-				displayIcon = item.GetValue()
-			}
+			values[item.GetKey()] = item.GetValue()
 			if item.GetKey() == runtimeconfig.AiAssistantConfigKey || strings.Contains(item.GetValue(), "按权限读取数据。") {
 				t.Fatalf("站点 %d 下发了助手私有配置", site)
 			}
 		}
-		if site == basev1.BaseConfigSite_BASE_CONFIG_SITE_ADMIN && (name != "问数助手" || displayIcon != iconURL) ||
-			site == basev1.BaseConfigSite_BASE_CONFIG_SITE_APP && (name != "" || displayIcon != "") {
-			t.Fatalf("站点 %d 返回了错误的助手名称 %q 或图标 %q", site, name, displayIcon)
+		for key, want := range map[string]string{
+			"aiAssistantName": "问数助手", "aiAssistantIconUrl": iconURL, "aiAssistantWelcomeMessage": "",
+			"aiAssistantInputPlaceholder": "请输入月份",
+		} {
+			got, found := values[key]
+			if site == basev1.BaseConfigSite_BASE_CONFIG_SITE_ADMIN && (!found || got != want) ||
+				site == basev1.BaseConfigSite_BASE_CONFIG_SITE_APP && found {
+				t.Errorf("站点 %d 返回的助手配置 %s 不符合预期，存在 %t，值 %q", site, key, found, got)
+			}
 		}
+	}
+
+	form.Value.Text = `{"assistant_name":"问数助手","welcome_message":"","input_placeholder":"请输入月份","assistant_instructions":""}`
+	if err = admin.UpdateBaseConfig(writeCtx, form); err != nil {
+		t.Fatal(err)
+	}
+	if err = runtimeconfig.LoadJSON(cache, runtimeconfig.AiAssistantConfigKey, saved); err != nil {
+		t.Fatal(err)
+	}
+	if saved.GetAssistantInstructions() != defaultInstructions || saved.GetWelcomeMessage() != "" || saved.GetInputPlaceholder() != "请输入月份" {
+		t.Fatal("清空行为指令应只恢复通用指令，不应改变展示配置")
+	}
+	form, err = admin.GetBaseConfig(readCtx, recordID)
+	if err != nil || !strings.Contains(form.GetValue().GetText(), strconv.Quote(defaultInstructions)) {
+		t.Fatalf("编辑表单没有回填恢复后的默认指令：%v", err)
 	}
 
 	other := &authdata.UserTokenPayload{TenantId: 2, TenantCode: "other", UserId: 2, RoleCode: coreconst.BASE_ROLE_CODE_ADMIN}
@@ -199,7 +238,7 @@ type assistantConfigTransport struct {
 // Operation 返回调用的配置接口操作名。
 func (tr assistantConfigTransport) Operation() string { return tr.operation }
 
-// TestAiAssistantConfigValidation 验证名称字数、空白、上传路径和图标限制。
+// TestAiAssistantConfigValidation 验证助手文案长度、空白、上传路径和图标限制。
 func TestAiAssistantConfigValidation(t *testing.T) {
 	for _, test := range []struct {
 		value string
@@ -209,6 +248,10 @@ func TestAiAssistantConfigValidation(t *testing.T) {
 		{value: `{"assistant_name":"能源助手","assistant_icon_url":"/data/ai-assistant-icon/images/2026/12/31/123.png"}`, valid: true},
 		{value: `{"assistant_name":"　 "}`},
 		{value: `{"assistant_name":"` + strings.Repeat("能", 33) + `"}`},
+		{value: `{"welcome_description":"旧说明"}`},
+		{value: `{"welcome_message":"` + strings.Repeat("问", 100) + `","input_placeholder":"` + strings.Repeat("答", 100) + `"}`, valid: true},
+		{value: `{"welcome_message":"` + strings.Repeat("问", 101) + `"}`},
+		{value: `{"input_placeholder":"` + strings.Repeat("答", 101) + `"}`},
 		{value: `{"assistant_icon_url":"https://example.invalid/icon.png"}`},
 		{value: `{"assistant_icon_url":"/data/config/images/2026/12/31/123.png"}`},
 	} {

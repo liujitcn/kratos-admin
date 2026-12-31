@@ -27,7 +27,11 @@ export interface BaseMenu {
   /** 逻辑路由名称 */
   name: string;
   /** 移动端菜单元信息 */
-  meta: BaseMenuMeta | undefined;
+  meta:
+    | BaseMenuMeta
+    | undefined;
+  /** 按钮权限标识列表 */
+  buttons: string[];
 }
 
 /** 移动端菜单元信息 */

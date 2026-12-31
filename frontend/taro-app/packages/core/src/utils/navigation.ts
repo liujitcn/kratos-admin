@@ -75,12 +75,12 @@ export async function returnFromLogin(): Promise<void> {
   await Taro.reLaunch({ url: homeTabPage })
 }
 
-/** restoreLoginRedirect 替换到本次访问目标，跳转成功后才清理保存的地址。 */
-export async function restoreLoginRedirect(): Promise<void> {
+/** restoreLoginRedirect 按登录后的可见菜单校验本次回跳，跳转成功后才清理保存的地址。 */
+export async function restoreLoginRedirect(resolveTarget?: (url: string) => string): Promise<void> {
   const savedRoute = Taro.getStorageSync<string>(LAST_ROUTE_KEY) || ''
   const normalizedRoute = normalizeRouteUrl(savedRoute)
-  const targetRoute =
-    savedRoute && !normalizedRoute.startsWith(LOGIN_PAGE) ? normalizedRoute : homeTabPage
+  const requested = savedRoute && !normalizedRoute.startsWith(LOGIN_PAGE) ? normalizedRoute : homeTabPage
+  const targetRoute = resolveTarget ? resolveTarget(requested) : requested
   if (targetRoute.startsWith(homeTabPage)) Taro.setStorageSync('SwitchTabIndex', true)
   await Taro.reLaunch({ url: targetRoute })
   if (savedRoute && Taro.getStorageSync<string>(LAST_ROUTE_KEY) === savedRoute) {

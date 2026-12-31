@@ -202,14 +202,20 @@ func (c *BaseMenuCase) CreateBaseMenu(ctx context.Context, req *adminv1.BaseMenu
 	return nil
 }
 
-// UpdateBaseMenu 更新菜单
+// UpdateBaseMenu 更新菜单，确保转为按钮的页面没有子项。
 func (c *BaseMenuCase) UpdateBaseMenu(ctx context.Context, req *adminv1.BaseMenuForm) error {
 	baseMenu := c.formMapper.ToEntity(req)
 	normalizeBaseMenuJSON(baseMenu)
 	var err error
 	err = c.tx.Transaction(ctx, func(ctx context.Context) error {
+		// 与新增子项时的父节点锁互斥，避免检查后又挂入子项。
+		query := c.Query(ctx).BaseMenu
+		opts := []repository.QueryOption{
+			repository.Where(query.ID.Eq(req.GetId())),
+			repository.Clauses(clause.Locking{Strength: "UPDATE"}),
+		}
 		var currentMenu *models.BaseMenu
-		currentMenu, err = c.FindByID(ctx, req.GetId())
+		currentMenu, err = c.Find(ctx, opts...)
 		if err != nil {
 			return err
 		}
@@ -229,6 +235,17 @@ func (c *BaseMenuCase) UpdateBaseMenu(ctx context.Context, req *adminv1.BaseMenu
 			}
 			if err = validateBaseMenuChild(parentMenu, int32(req.GetType())); err != nil {
 				return err
+			}
+			if currentMenu.Type != _const.BASE_MENU_TYPE_BUTTON && baseMenu.Type == _const.BASE_MENU_TYPE_BUTTON {
+				opts = []repository.QueryOption{repository.Where(query.ParentID.Eq(currentMenu.ID))}
+				var count int64
+				count, err = c.Count(ctx, opts...)
+				if err != nil {
+					return errorsx.Internal("查询子菜单失败").WithCause(err)
+				}
+				if count > 0 {
+					return errorsx.HasChildrenConflict("按钮或外链不能作为父级菜单", "base_menu", "base_menu")
+				}
 			}
 		}
 		baseMenu.ID = currentMenu.ID
@@ -621,7 +638,7 @@ func (c *BaseMenuCase) buildBaseMenuOption(
 	return res
 }
 
-// listBaseMenuParentIDsWithChildren 查询存在可选子节点的菜单父级编号。
+// listBaseMenuParentIDsWithChildren 查询存在可见子项（含按钮）的菜单父级编号。
 func (c *BaseMenuCase) listBaseMenuParentIDsWithChildren(
 	ctx context.Context,
 	list []*models.BaseMenu,
@@ -643,6 +660,7 @@ func (c *BaseMenuCase) listBaseMenuParentIDsWithChildren(
 	opts = append(opts, repository.Where(query.Type.In(
 		int32(adminv1.BaseMenuType_BASE_MENU_TYPE_FOLDER),
 		int32(adminv1.BaseMenuType_BASE_MENU_TYPE_MENU),
+		int32(adminv1.BaseMenuType_BASE_MENU_TYPE_BUTTON),
 	)))
 	if !isSuperRole {
 		opts = append(opts, repository.Where(query.ID.In(allowedMenuIDs...)))
@@ -666,13 +684,16 @@ func validateBaseMenuChild(parentMenu *models.BaseMenu, menuType int32) error {
 		return errorsx.InvalidArgument("移动端根目录下只能创建标签页菜单")
 	}
 	if isAppMenuID(parentMenu.ID) {
+		if parentMenu.Type != _const.BASE_MENU_TYPE_MENU {
+			return errorsx.InvalidArgument("按钮或外链不能作为父级菜单")
+		}
 		if baseMenuIDLevel(parentMenu.ID) >= baseMenuMaxLevel {
 			return errorsx.InvalidArgument("移动端页面菜单已达到最大层级")
 		}
-		if menuType == _const.BASE_MENU_TYPE_MENU {
+		if menuType == _const.BASE_MENU_TYPE_MENU || menuType == _const.BASE_MENU_TYPE_BUTTON {
 			return nil
 		}
-		return errorsx.InvalidArgument("移动端页面下只能创建页面菜单")
+		return errorsx.InvalidArgument("父级菜单类型与层级不匹配")
 	}
 	if parentMenu.Type == _const.BASE_MENU_TYPE_BUTTON || parentMenu.Type == _const.BASE_MENU_TYPE_EXT_LINK {
 		return errorsx.InvalidArgument("按钮或外链不能作为父级菜单")

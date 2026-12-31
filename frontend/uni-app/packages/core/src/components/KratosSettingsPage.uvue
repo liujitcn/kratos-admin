@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useThemeStore, useUserStore, type ThemeMode } from '../stores'
+import { useAppNavigation } from '../navigation'
 import { navigateToLogin } from '../utils/navigation'
 import { getLanguageOptions, useI18n, type SupportedLocale } from '../locales'
 import { isAuthExpiredError } from '../utils/http'
@@ -18,6 +19,8 @@ defineSlots<{
 }>()
 
 const userStore = useUserStore()
+const { buttons } = useAppNavigation()
+const canManageMfa = computed(() => buttons.value.has('app:settings:mfa'))
 const themeStore = useThemeStore()
 const { locale, setLocale, t } = useI18n()
 
@@ -115,6 +118,7 @@ const mfaStatusText = computed(() => {
 
 /** 根据当前状态打开多因素认证操作组件。 */
 const onMfaTap = async () => {
+  if (!canManageMfa.value) return
   if (!userStore.ensureAuthenticated()) {
     navigateToLogin()
     return
@@ -207,8 +211,8 @@ const onLogout = () => {
     <slot name="extensions" />
     <KratosNavBar :title="t('core.settings.title')" />
     <view class="settings-content">
-      <text class="k-set-cat">{{ t('core.settings.section_security') }}</text>
-      <view v-if="userStore.isAuthenticated()" class="k-set-row k-set-row--arrow" @tap="onMfaTap">
+      <text v-if="userStore.isAuthenticated()" class="k-set-cat">{{ t('core.settings.section_security') }}</text>
+      <view v-if="userStore.isAuthenticated()" class="k-set-row" :class="{ 'k-set-row--arrow': canManageMfa }" @tap="onMfaTap">
         <view class="k-set-row__lead">
           <view class="k-set-row__icon">
             <image class="settings-row__icon" :src="settingsIcons.mfa" mode="aspectFit" />
@@ -220,7 +224,7 @@ const onLogout = () => {
           :class="{ 'k-set-row__value--on': mfaEnabled }"
           >{{ mfaStatusText }}</text
         >
-        <view class="k-set-row__arrow" aria-hidden="true" />
+        <view v-if="canManageMfa" class="k-set-row__arrow" aria-hidden="true" />
       </view>
       <slot name="security" />
 
@@ -302,6 +306,7 @@ const onLogout = () => {
     </view>
   </view>
   <MfaManageDialog
+    v-if="canManageMfa"
     v-model="mfaDialogVisible"
     :mode="mfaDialogMode"
     :method="mfaMethod"

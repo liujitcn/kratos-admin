@@ -394,11 +394,11 @@ func runtimeConfigIDsPresent(configs []*basev1.ConfigItem) bool {
 
 // appendRuntimeConfig 附加宿主版本、原始协议摘要和管理端可展示的助手配置。
 func (c *ConfigCase) appendRuntimeConfig(configs []*basev1.ConfigItem, site int32, enabled bool) []*basev1.ConfigItem {
-	result := make([]*basev1.ConfigItem, 0, len(configs)+6)
+	result := make([]*basev1.ConfigItem, 0, len(configs)+7)
 	seen := make(map[string]bool)
 	for _, item := range configs {
 		switch item.GetKey() {
-		case "aiAssistantName", "aiAssistantWelcomeMessage", "aiAssistantIconUrl":
+		case "aiAssistantName", "aiAssistantWelcomeMessage", "aiAssistantInputPlaceholder", "aiAssistantIconUrl":
 			// 这些键只能来自已保存表单的展示投影。
 			continue
 		}
@@ -423,6 +423,7 @@ func (c *ConfigCase) appendRuntimeConfig(configs []*basev1.ConfigItem, site int3
 			result = append(result,
 				&basev1.ConfigItem{Key: "aiAssistantName", Value: config.GetAssistantName()},
 				&basev1.ConfigItem{Key: "aiAssistantWelcomeMessage", Value: config.GetWelcomeMessage()},
+				&basev1.ConfigItem{Key: "aiAssistantInputPlaceholder", Value: config.GetInputPlaceholder()},
 				&basev1.ConfigItem{Key: "aiAssistantIconUrl", Value: config.GetAssistantIconUrl()},
 			)
 		}

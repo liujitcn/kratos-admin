@@ -3,7 +3,7 @@ import KratosEmpty from '@liujitcn/kratos-uni-app-core/components/KratosEmpty.uv
 import KratosNavBar from '@liujitcn/kratos-uni-app-core/components/KratosNavBar.uvue'
 import { onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
-import { navigateAppView, t } from '@liujitcn/kratos-uni-app-core'
+import { navigateAppView, t, useAppNavigation } from '@liujitcn/kratos-uni-app-core'
 import { useThemeStore } from '@liujitcn/kratos-uni-app-core/stores'
 import { defNotificationService } from '../../../api/base/v1/notification'
 import type { Notification, NotificationCategory } from '../../../rpc/base/v1/notification'
@@ -12,6 +12,8 @@ import { notificationUnreadTotal, refreshNotificationSummary } from '../../../no
 import { resolvePersistedMessage } from '../../../utils/persisted-message'
 import { resolveMessageCategoryIcon } from './icons'
 
+const { menus, buttons } = useAppNavigation()
+const canOpenDetail = computed(() => menus.value.some((menu) => menu.viewKey === 'MESSAGE_DETAIL'))
 const themeStore = useThemeStore()
 const items = ref<Notification[]>([])
 const loading = ref(false)
@@ -65,6 +67,7 @@ function changeCategory(id?: number) {
 
 /** 标记当前水位线之前的消息为已读。 */
 async function markAllRead() {
+  if (!buttons.value.has('app:message:readAll')) return
   const beforeDeliveryId = items.value.reduce((max, item) => Math.max(max, item.id), 0)
   if (beforeDeliveryId <= 0) return
   await defNotificationService.MarkAllNotificationRead({ before_delivery_id: beforeDeliveryId })
@@ -74,6 +77,7 @@ async function markAllRead() {
 
 /** toggleArchive 确认后归档消息，恢复操作沿用原有流程。 */
 async function toggleArchive(item: Notification) {
+  if (!buttons.value.has(item.archived_at ? 'app:message:restore' : 'app:message:archive')) return
   if (item.archived_at) await defNotificationService.RestoreNotification({ id: item.id })
   else {
     if (!item.allow_archive) return
@@ -94,7 +98,7 @@ async function toggleArchive(item: Notification) {
 
 /** deleteItem 确认后删除消息并刷新列表和未读数。 */
 async function deleteItem(item: Notification) {
-  if (!item.allow_delete) return
+  if (!item.allow_delete || !buttons.value.has('app:message:delete')) return
   const result = await uni.showModal({
     title: t('system.notification.action.delete'),
     content: t('system.notification.delete_confirm'),
@@ -133,8 +137,8 @@ async function loadMore() {
 }
 
 /** 打开站内信详情。 */
-async function openDetail(item: Notification) {
-  if (!item.read_at) await defNotificationService.MarkNotificationRead({ ids: [item.id] })
+function openDetail(item: Notification) {
+  if (!canOpenDetail.value) return
   navigateAppView('MESSAGE_DETAIL', { id: String(item.id) })
 }
 
@@ -154,7 +158,7 @@ const emptyHintKey = computed(() => {
       :title="t('system.notification.title')"
       variant="tab"
       :action="
-        selectedView !== NotificationView.NOTIFICATION_VIEW_ARCHIVED && notificationUnreadTotal > 0
+        buttons.has('app:message:readAll') && selectedView !== NotificationView.NOTIFICATION_VIEW_ARCHIVED && notificationUnreadTotal > 0
           ? {
               display: 'text',
               label: t('system.notification.mark_all_read'),
@@ -163,7 +167,7 @@ const emptyHintKey = computed(() => {
           : undefined
       "
     />
-    <view class="k-chips">
+    <view v-if="categoryOptions.length" class="k-chips">
       <view class="k-ch" :class="{ 'k-ch--pri': categoryId === undefined }" @tap="changeCategory()">
         {{ t('system.notification.view.inbox') }}
       </view>
@@ -233,15 +237,14 @@ const emptyHintKey = computed(() => {
         </view>
         <view
           v-if="
-            selectedView === NotificationView.NOTIFICATION_VIEW_ARCHIVED ||
-            item.allow_archive ||
-            item.allow_delete
+            (item.archived_at ? buttons.has('app:message:restore') : item.allow_archive && buttons.has('app:message:archive')) ||
+            (item.allow_delete && buttons.has('app:message:delete'))
           "
           class="k-msg-item__actions"
         >
           <text
             v-if="
-              selectedView !== NotificationView.NOTIFICATION_VIEW_ARCHIVED && item.allow_archive
+              !item.archived_at && item.allow_archive && buttons.has('app:message:archive')
             "
             class="k-msg-item__action"
             @tap.stop="toggleArchive(item)"
@@ -249,13 +252,13 @@ const emptyHintKey = computed(() => {
             {{ t('system.notification.action.archive') }}
           </text>
           <text
-            v-if="selectedView === NotificationView.NOTIFICATION_VIEW_ARCHIVED"
+            v-if="item.archived_at && buttons.has('app:message:restore')"
             class="k-msg-item__action"
             @tap.stop="toggleArchive(item)"
           >
             {{ t('system.notification.action.restore') }}
           </text>
-          <text v-if="item.allow_delete" class="k-msg-item__action" @tap.stop="deleteItem(item)">
+          <text v-if="item.allow_delete && buttons.has('app:message:delete')" class="k-msg-item__action" @tap.stop="deleteItem(item)">
             {{ t('system.notification.action.delete') }}
           </text>
         </view>
@@ -287,7 +290,7 @@ const emptyHintKey = computed(() => {
 .message-tabs {
   display: flex;
   flex-direction: row;
-  margin-top: 0;
+  margin: 0 0 20rpx;
 }
 .message-category__label {
   font-size: 22rpx;

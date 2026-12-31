@@ -16,6 +16,8 @@ export interface AiAssistantConfig {
   assistant_instructions: string;
   /** AI 助手图标的本地上传地址 */
   assistant_icon_url: string;
+  /** AI 输入框提示语 */
+  input_placeholder: string;
 }
 
 /**

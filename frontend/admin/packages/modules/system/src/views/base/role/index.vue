@@ -102,6 +102,7 @@ import { Status } from "@liujitcn/kratos-admin-system/rpc/common/v1/enum";
 import { buildPageRequest, normalizeSelectedIds } from "@liujitcn/kratos-admin-core/table";
 import { useTenantScope } from "@liujitcn/kratos-admin-core/tenant";
 import { t } from "@liujitcn/kratos-admin-core";
+import { roleMenuSelection } from "./menu-selection";
 
 defineOptions({
   name: "BaseRole",
@@ -132,6 +133,7 @@ const dialog = reactive({
 });
 
 const menuPermOptions = ref<TreeOptionResponse_Option[]>([]);
+const independentMenus = ref(false);
 const statusOptions = computed<ProFormOption[]>(() => [
   { label: t("common.status.enabled"), value: Status.STATUS_ENABLE },
   { label: t("common.status.disabled"), value: Status.STATUS_DISABLE }
@@ -269,10 +271,9 @@ const formFields = computed<ProFormField[]>(() => [
       props: { label: "label", children: "children" },
       multiple: true,
       showCheckbox: true,
-      checkStrictly: false,
+      checkStrictly: independentMenus.value,
       defaultExpandAll: true,
-      style: { width: "100%" },
-      onCheck: handleCheck
+      style: { width: "100%" }
     }
   },
   {
@@ -412,6 +413,7 @@ async function requestMenuPermOptions(roleId?: number, tenantId?: number) {
  * 切换角色所属租户时，清空已选菜单并重新加载当前可分配权限。
  */
 async function handleFormTenantChange() {
+  independentMenus.value = false;
   formData.menus = [];
   await loadMenuPermOptions(undefined, formData.tenant_id);
 }
@@ -433,7 +435,11 @@ async function handleOpenDialog(roleId?: number) {
       resetForm();
       dialog.editing = Boolean(roleId);
       menuPermOptions.value = menuOptions;
-      if (data) Object.assign(formData, data);
+      if (data) {
+        const selection = roleMenuSelection(menuOptions, data.menus ?? []);
+        independentMenus.value = selection.independent;
+        Object.assign(formData, data, { menus: selection.checked });
+      }
     }
   });
 }
@@ -457,17 +463,11 @@ function resetForm() {
   formData.name = "";
   formData.code = "";
   formData.data_scope = 1;
+  independentMenus.value = false;
   formData.menus = [];
   formData.status = Status.STATUS_ENABLE;
   formData.remark = "";
   menuPermOptions.value = [];
-}
-
-/**
- * 同步树选择组件已勾选菜单到表单值。
- */
-function handleCheck(currentNode: unknown, { checkedNodes }: { checkedNodes: Array<{ value: number }> }) {
-  formData.menus = checkedNodes.map(node => node.value);
 }
 
 /**
@@ -478,6 +478,7 @@ function handleSubmit() {
     if (!valid) return;
 
     const submitData = JSON.parse(JSON.stringify(formData)) as BaseRoleForm;
+    if (!independentMenus.value) submitData.menus = roleMenuSelection(menuPermOptions.value, formData.menus).menus;
     const request = submitData.id
       ? defBaseRoleService.UpdateBaseRole({ base_role: submitData })
       : defBaseRoleService.CreateBaseRole({ base_role: submitData });
@@ -591,6 +592,7 @@ async function handleOpenAssignPermDialog(row: BaseRole) {
     load: () => requestMenuPermOptions(row.id),
     commit: options => {
       checkedBaseRole.value = { id: row.id, name: row.name };
+      parentChildLinked.value = false;
       menuPermOptions.value = options;
       permKeywords.value = "";
       isExpanded.value = true;

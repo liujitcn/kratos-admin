@@ -38,13 +38,11 @@
         </section>
 
         <section v-if="isEmptyState" class="agent-chat-empty">
-          <el-image v-if="assistantAppearance.icon" :src="formatSrc(assistantAppearance.icon)" class="agent-chat-empty__icon" fit="contain">
-            <template #error><el-icon class="agent-chat-empty__icon"><ChatDotRound /></el-icon></template>
-          </el-image>
-          <el-icon v-else class="agent-chat-empty__icon"><ChatDotRound /></el-icon>
-          <p v-if="!branchOrigin && assistantAppearance.name && assistantAppearance.welcome.trim()">{{ assistantAppearance.name }}</p>
-          <h2>{{ branchOrigin ? t("system.ai.chat.branch.continue") : welcomeTitle }}</h2>
-          <p>{{ t("system.ai.chat.welcome_description") }}</p>
+          <AssistantWelcome
+            :icon-url="assistantAppearance.assistant_icon_url"
+            :name="branchOrigin ? undefined : assistantAppearance.assistant_name"
+            :message="branchOrigin ? t('system.ai.chat.branch.continue') : assistantAppearance.welcome_message"
+          />
           <div v-if="shortcutVisibleList.length" class="agent-empty-shortcuts">
             <el-button
               v-for="shortcut in shortcutVisibleList"
@@ -58,7 +56,7 @@
           </div>
         </section>
 
-        <ol v-else-if="messages.length" class="agent-message-list" :aria-label="assistantAppearance.name || t('system.ai.chat.title.assistant')">
+        <ol v-else-if="messages.length" class="agent-message-list" :aria-label="assistantAppearance.assistant_name || t('system.ai.chat.title.assistant')">
           <li
             v-for="item in visibleMessages"
             :key="item.key"
@@ -333,6 +331,7 @@
     <div v-if="!activeSession?.read_only" ref="composerDockRef" class="agent-reading-column agent-composer-dock">
       <ChatComposer
         ref="composerRef"
+        :placeholder="assistantAppearance.input_placeholder"
         :blocked-reason="blockedReason"
         :key="senderKey"
         :draft="draft"
@@ -430,7 +429,6 @@ import type { Component } from "vue";
 import { useElementBounding, useResizeObserver } from "@vueuse/core";
 import {
   ArrowDown,
-  ChatDotRound,
   Check,
   Collection,
   CopyDocument,
@@ -448,7 +446,7 @@ import type { ButtonInstance } from "element-plus";
 import { getCurrentLocale, t } from "@liujitcn/kratos-admin-core";
 import { copyText } from "@liujitcn/kratos-admin-core/utils";
 import { defConfigService } from "@liujitcn/kratos-admin-core/api/base/v1/config";
-import { formatDateTime, formatSrc } from "@liujitcn/kratos-admin-core/format";
+import { formatDateTime } from "@liujitcn/kratos-admin-core/format";
 import { BaseConfigSite } from "@liujitcn/kratos-admin-core/rpc/base/v1/config";
 import type { AiAction } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_message";
 import { AiMessageStatus, type AiSession } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_session";
@@ -456,7 +454,8 @@ import type { AiProviderModelOption } from "@liujitcn/kratos-admin-system/rpc/ba
 import type { AiKnowledgeOption } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_knowledge";
 import type { AiShortcut, AiToolCall } from "@liujitcn/kratos-admin-system/rpc/base/v1/ai_tool";
 import { resolveModelDisplayName } from "@liujitcn/kratos-admin-system/components/AiModelSelector/modelDisplay";
-import { resolveAssistantWelcome } from "../../../../components/ai/assistant-appearance";
+import type { AiAssistantConfig } from "@liujitcn/kratos-admin-system/rpc/system/config/v1/system_config";
+import AssistantWelcome from "../../../../components/ai/AssistantWelcome.vue";
 import { resolvePersistedMessage } from "../../../../utils/persisted-message";
 import { isAIGeneratedAttachment } from "../attachment";
 import { resolveTimestamp } from "../message";
@@ -608,21 +607,21 @@ function scrollToLatest() {
   if (container) container.scrollTop = container.scrollHeight;
 }
 
-const assistantAppearance = ref({ name: "", welcome: "", icon: "" });
-const welcomeTitle = computed(() => resolveAssistantWelcome(assistantAppearance.value.name, assistantAppearance.value.welcome));
+const assistantAppearance = ref<Partial<AiAssistantConfig>>({});
 
-/** 每次打开工作台时读取当前的助手展示配置，获取失败时沿用内置外观。 */
+/** 每次打开工作台读取助手展示配置，未配置的文案留空。 */
 async function loadAssistantAppearance() {
   try {
     const { configs } = await defConfigService.GetConfig({ site: BaseConfigSite.BASE_CONFIG_SITE_ADMIN });
     const values = new Map(configs.map(({ key, value }) => [key, value]));
     assistantAppearance.value = {
-      name: values.get("aiAssistantName") ?? "",
-      welcome: values.get("aiAssistantWelcomeMessage") ?? "",
-      icon: values.get("aiAssistantIconUrl") ?? ""
+      assistant_name: values.get("aiAssistantName"),
+      welcome_message: values.get("aiAssistantWelcomeMessage"),
+      input_placeholder: values.get("aiAssistantInputPlaceholder"),
+      assistant_icon_url: values.get("aiAssistantIconUrl")
     };
   } catch {
-    assistantAppearance.value = { name: "", welcome: "", icon: "" };
+    assistantAppearance.value = {};
   }
 }
 
@@ -1094,28 +1093,6 @@ async function handleCopyToolRequest(tool: AiToolCall) {
 .agent-chat-empty {
   padding: 24px 0;
   text-align: center;
-
-  h2 {
-    margin: 12px 0 8px;
-    font-size: clamp(22px, 4cqw, 32px);
-    font-weight: 650;
-    line-height: 1.3;
-  }
-
-  p {
-    margin: 0;
-    color: var(--admin-page-text-secondary);
-    font-size: 14px;
-  }
-}
-
-.agent-chat-empty__icon {
-  width: 42px;
-  height: 42px;
-  color: var(--el-color-primary);
-  background: var(--el-color-primary-light-9);
-  border-radius: var(--admin-page-radius);
-  font-size: 22px;
 }
 
 .agent-empty-shortcuts,

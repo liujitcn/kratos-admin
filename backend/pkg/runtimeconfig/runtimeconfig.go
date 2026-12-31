@@ -2,6 +2,7 @@ package runtimeconfig
 
 import (
 	"context"
+	_ "embed"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -47,6 +48,11 @@ const (
 
 // AiAssistantConfig 表示 AI 助手展示与行为配置。
 type AiAssistantConfig = configv1.AiAssistantConfig
+
+// 清空指令或补建配置时使用与两种数据库 default_data.up.sql 中 aiAssistantConfig 相同的默认文案。
+//
+//go:embed assistant_instructions.txt
+var assistantInstructions string
 
 // BaseLogFallbackConfig 表示日志入库回退配置。
 type BaseLogFallbackConfig = configv1.BaseLogFallbackConfig
@@ -433,6 +439,11 @@ func MergeSensitiveJSON(key, current, incoming string) (string, error) {
 	return defaultRegistry.MergeSensitiveJSON(key, current, incoming)
 }
 
+// DefaultAiAssistantConfig 返回独立的助手默认配置，展示文案仍由站点初始化数据决定。
+func DefaultAiAssistantConfig() *AiAssistantConfig {
+	return &AiAssistantConfig{AssistantInstructions: strings.TrimSuffix(assistantInstructions, "\n")}
+}
+
 // DefaultBaseLogFallbackConfig 返回日志入库回退配置默认值。
 func DefaultBaseLogFallbackConfig() BaseLogFallbackConfig {
 	return BaseLogFallbackConfig{FilePath: "./logs/base-log-fallback"}
@@ -463,7 +474,7 @@ func DefaultSecurityMigrationConfig() SecurityMigrationConfig {
 	return SecurityMigrationConfig{}
 }
 
-// decodeJSON 解析指定 key 的运行配置 JSON：以注册的默认值打底深合并用户值，再反序列化并执行 protovalidate 校验。
+// decodeJSON 合并表单默认值，解析配置并校验实际生效的内容。
 func (r *Registry) decodeJSON(key, value string) (proto.Message, error) {
 	if strings.TrimSpace(value) == "" || strings.TrimSpace(value) == "null" {
 		return nil, errors.New("系统配置 JSON 不能为空")
@@ -473,7 +484,8 @@ func (r *Registry) decodeJSON(key, value string) (proto.Message, error) {
 		return nil, err
 	}
 	message := definition.Default()
-	defaults, err := marshalJSON(message)
+	var defaults string
+	defaults, err = marshalJSON(message)
 	if err != nil {
 		return nil, err
 	}
@@ -485,6 +497,10 @@ func (r *Registry) decodeJSON(key, value string) (proto.Message, error) {
 	options := protojson.UnmarshalOptions{DiscardUnknown: false}
 	if err = options.Unmarshal(merged, message); err != nil {
 		return nil, fmt.Errorf("解析系统配置 JSON 失败: %w", err)
+	}
+	// 只有行为指令清空表示恢复默认，欢迎语等展示字段仍允许留空。
+	if config, ok := message.(*AiAssistantConfig); ok && strings.TrimSpace(config.GetAssistantInstructions()) == "" {
+		config.AssistantInstructions = DefaultAiAssistantConfig().GetAssistantInstructions()
 	}
 	if err = protovalidate.Validate(message); err != nil {
 		return nil, err
@@ -665,13 +681,13 @@ func isRedactedJSONValue(value json.RawMessage) bool {
 	return text == RedactedValue
 }
 
-// builtinDefinitions 返回内置运行配置定义清单，作为 Registry 的初始注册项。
+// builtinDefinitions 注册系统表单及其初始化默认值。
 func builtinDefinitions() []Definition {
 	return []Definition{
 		{
 			Key:            AiAssistantConfigKey,
 			New:            func() proto.Message { return new(AiAssistantConfig) },
-			Default:        func() proto.Message { return new(AiAssistantConfig) },
+			Default:        func() proto.Message { return DefaultAiAssistantConfig() },
 			Owner:          "admin",
 			NameKey:        "system.ai.config.title",
 			DescriptionKey: "system.ai.config.description",

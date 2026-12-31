@@ -5,6 +5,7 @@ import {
   initializeAppNavigation,
   launchAppStatus,
   navigateAppRoute,
+  useAppNavigation,
 } from '../../../navigation'
 import type { BootstrapViewKey } from '../../../module'
 import { useI18n } from '../../../locales'
@@ -30,9 +31,9 @@ export default function StatusPage() {
         return initializeAppNavigation()
       })
       .then(() => {
-        navigateAppRoute(options?.route ? decodeURIComponent(options.route) : 'app/home', {
-          replace: true,
-        })
+        const target = options?.route ? decodeURIComponent(options.route) : useAppNavigation.getState().tabBar[0]?.path
+        if (!target) return launchAppStatus('PAGE_UNAVAILABLE')
+        navigateAppRoute(target, { replace: true })
       })
       .catch((error: unknown) => {
         launchAppStatus('CONFIG_ERROR', resolveErrorMessage(error))
@@ -40,7 +41,8 @@ export default function StatusPage() {
   })
 
   const title = state === 'BOOTSTRAP_LOADING' ? t('core.status.loading') : t(`core.status.${state}`)
-  return <BootstrapStatus title={title} detail={detail} />
+  const hint = state === 'PAGE_UNAVAILABLE' ? t('core.status.no_entry_hint') : ''
+  return <BootstrapStatus title={title} detail={detail || hint} />
 }
 
 /** 将请求错误转换为可展示的文本，避免直接显示 Object。 */

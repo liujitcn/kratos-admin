@@ -1,5 +1,5 @@
 <template>
-  <section class="chat-composer" :aria-label="t('system.ai.chat.placeholder.input')" :aria-busy="sending">
+  <section class="chat-composer" :aria-label="t('system.ai.chat.label.message_input')" :aria-busy="sending">
     <p v-if="blockedReason" class="chat-composer__notice" role="status">
       <Info :size="15" aria-hidden="true" />
       <span>{{ blockedReason }}</span>
@@ -69,7 +69,7 @@
         rows="1"
         :disabled="sending"
         :readonly="recording"
-        :aria-label="inputPlaceholder"
+        :aria-label="inputPlaceholder || t('system.ai.chat.label.message_input')"
         :placeholder="inputPlaceholder"
         @keydown.enter="handleEnter"
         @paste="handlePaste"
@@ -234,6 +234,8 @@ interface ComposerUpload {
 }
 
 const props = defineProps<{
+  /** 工作台普通提问的输入框提示语。 */
+  placeholder?: string;
   /** 当前会话是否正在生成回复。 */
   sending: boolean;
   /** 无可用模型或待确认操作时展示的原因。 */
@@ -274,7 +276,7 @@ const aiKnowledgeRoute = computed(() => authStore.flatMenuListGet.find(item => i
 const emptyDraft: SubmitPayload = { text: "", attachments: [] };
 const draftValue = shallowRef(props.draft ?? emptyDraft);
 const inputPlaceholder = computed(() =>
-  t(draftValue.value.shortcut ? "system.ai.chat.shortcut.supplement" : "system.ai.chat.placeholder.input")
+  draftValue.value.shortcut ? t("system.ai.chat.shortcut.supplement") : props.placeholder
 );
 const inputText = computed({
   get: () => draftValue.value.text,

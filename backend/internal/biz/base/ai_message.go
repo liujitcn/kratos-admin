@@ -1674,7 +1674,7 @@ func (c *AiMessageCase) expireAiPendingApprovals(ctx context.Context, session *m
 	return nil
 }
 
-// runAiRuntime 在会话锁内创建运行记录，并按会话类型选择模型执行策略。
+// runAiRuntime 在会话锁内创建运行记录，仅为管理端普通对话加载助手配置。
 func (c *AiMessageCase) runAiRuntime(ctx context.Context, session *models.AiSession, messageID int64, input ai.RuntimeInput, onDelta func(string)) (*ai.Response, error) {
 	var run *models.AiToolApproval
 	var err error
@@ -1697,11 +1697,12 @@ func (c *AiMessageCase) runAiRuntime(ctx context.Context, session *models.AiSess
 	var reply *ai.Response
 	if session.Terminal == ai.TerminalAdmin && session.AutomationRunID == 0 {
 		config := new(runtimeconfig.AiAssistantConfig)
-		// 缓存暂不可用时沿用内置设定，允许本轮正常生成。
-		if err = runtimeconfig.LoadJSON(c.Cache, runtimeconfig.AiAssistantConfigKey, config); err == nil {
-			input.AssistantName = config.GetAssistantName()
-			input.AssistantInstructions = config.GetAssistantInstructions()
+		// 在「AI 助手 → 助手配置」修改行为指令，下一轮读取。缓存不可用时仍按初始化指令回答。
+		if err = runtimeconfig.LoadJSON(c.Cache, runtimeconfig.AiAssistantConfigKey, config); err != nil {
+			config = runtimeconfig.DefaultAiAssistantConfig()
 		}
+		input.AssistantName = config.GetAssistantName()
+		input.AssistantInstructions = config.GetAssistantInstructions()
 		reply, err = c.aiRuntime.RunChat(ctx, input, onDelta)
 	} else if onDelta == nil {
 		reply, err = c.aiRuntime.Run(ctx, input)

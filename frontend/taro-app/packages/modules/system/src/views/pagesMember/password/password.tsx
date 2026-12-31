@@ -2,9 +2,11 @@ import { Text, View } from '@tarojs/components'
 import Taro, { useLoad } from '@tarojs/taro'
 import { useRef, useState } from 'react'
 import {
+  useAppNavigation,
   useI18n,
   useThemeStore,
   useUserStore,
+  KratosEmpty,
   KratosNavBar,
   KratosSubmitButton,
   type KratosSubmitButtonRef,
@@ -18,11 +20,13 @@ import {
   fetchSecretPublicKey,
 } from '@liujitcn/kratos-taro-app-core/utils/secretCrypto'
 import type { CurrentPasswordPolicy } from '@liujitcn/kratos-taro-app-core/rpc/base/v1/account'
+import { UniIcon } from '@liujitcn/kratos-taro-app-ui'
 import './password.scss'
 
 /** ChangePasswordPage 提供独立修改密码页面，与 uni 端 app/password 形态对齐。 */
 export default function ChangePasswordPage() {
   const { t } = useI18n()
+  const canSave = useAppNavigation((state) => state.buttons.has('app:password:save'))
   const themeStore = useThemeStore()
   const ensureAuthenticated = useUserStore((state) => state.ensureAuthenticated)
   const clearUserData = useUserStore((state) => state.clearUserData)
@@ -63,7 +67,7 @@ export default function ChangePasswordPage() {
 
   /** 校验并提交修改密码请求；成功后清空登录态重新登录。 */
   const handleSubmit = async () => {
-    if (!resetAvailable) return
+    if (!canSave || !resetAvailable) return
     if ((!miniReset && !oldPassword) || !newPassword || !confirmPassword) {
       setErrorMessage(t('system.settings.password_required'))
       return
@@ -114,7 +118,13 @@ export default function ChangePasswordPage() {
     >
       <KratosNavBar title={t(miniReset ? 'system.settings.password_reset_title' : 'system.settings.password_title')} />
       <View className='change-password-page__content'>
-        {!resetAvailable ? (
+        {!canSave ? (
+          <KratosEmpty
+            icon={<UniIcon type='locked-filled' size={26} color='var(--kratos-color-primary)' />}
+            title={t('core.status.FORBIDDEN')}
+            description={t('system.settings.password_denied')}
+          />
+        ) : !resetAvailable ? (
           <View className='k-glass change-password-card'>
             <Text className='change-password-card__description'>{t('system.settings.password_already_set')}</Text>
           </View>

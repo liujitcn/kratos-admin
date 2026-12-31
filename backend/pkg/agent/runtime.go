@@ -24,6 +24,7 @@ const (
 	maxHistoryToolText = 2000
 )
 
+// 未提供行为指令和语言目录的独立运行时使用英文兜底。管理端普通对话由 aiAssistantConfig 提供指令。
 const fallbackAIInstruction = "You are a general-purpose AI assistant. Answer naturally, helpfully, and accurately. Use internal tools for private system data, do not fabricate results, and reply in the user's current language."
 
 // Runtime 封装流式 AI 助手运行时。
@@ -517,11 +518,15 @@ func (r *Runtime) allToolInfos(ctx context.Context, input RuntimeInput) []*tool.
 	return infos
 }
 
-// resolvePrompt 渲染 AI 助手提示词。
+// resolvePrompt 只使用一份行为指令，工具路由和会话上下文独立组装。
 func (r *Runtime) resolvePrompt(ctx context.Context, input RuntimeInput) string {
 	now := time.Now().In(time.Local)
-	lines := []string{
-		r.localizePrompt(ctx, "base.ai.prompt.instruction", nil, fallbackAIInstruction),
+	var lines []string
+	// 移动端、自动化和未指定行为的外部调用继续使用当前语言的通用指令。
+	if input.AssistantInstructions == "" {
+		lines = append(lines, r.localizePrompt(ctx, "base.ai.prompt.instruction", nil, fallbackAIInstruction))
+	}
+	lines = append(lines,
 		r.localizePrompt(ctx, "base.ai.prompt.tool_routing_rules", nil,
 			"Use internal tools for private project data. When an internal tool matches this request, answer only with internal tools and do not use web search. Follow tool descriptions and parameter defaults; do not add or remove query conditions without instruction. For a clarified follow-up, reuse the latest relevant tool and preserve other conditions, changing only the clarified condition. If no exposed tool matches a request about internal project data, call tool_search first to locate the correct internal tool; never answer such requests from memory or web search alone. For statistics, counts, grouping, trends, rankings, or other analysis of private project data where no direct API clearly returns the aggregate, prefer the BI natural-language query tool `bi_admin_v1_bi_query_service_ask_bi_query`; do not chain raw user, department, position, or role list APIs to calculate it. Use `bi_admin_v1_bi_query_service_preview_bi_query` only when a complete BI query plan already exists, never as the natural-language entry point. When the user asks to save, download, or export text, CSV, or other supported generated content as a file, use the available file upload tool with the complete UTF-8 content and do not tell the user to copy it manually. Ask if the target or condition is ambiguous."),
 		"",
@@ -532,7 +537,7 @@ func (r *Runtime) resolvePrompt(ctx context.Context, input RuntimeInput) string 
 		r.localizePrompt(ctx, "base.ai.prompt.summary", map[string]any{"Value": input.Summary}, "- Summary: {{.Value}}"),
 		r.localizePrompt(ctx, "base.ai.prompt.business_date", map[string]any{"Value": now.Format("2006-01-02")}, "- Business date: {{.Value}}"),
 		r.localizePrompt(ctx, "base.ai.prompt.business_timezone", map[string]any{"Location": now.Location(), "Offset": now.Format("-07:00")}, "- Business time zone: {{.Location}} (UTC{{.Offset}})"),
-	}
+	)
 	if len(input.Attachments) > 0 {
 		lines = append(lines, "", r.localizePrompt(ctx, "base.ai.prompt.attachment_notice", nil, "Attachments are included in the user message; refer to them when relevant."))
 	}

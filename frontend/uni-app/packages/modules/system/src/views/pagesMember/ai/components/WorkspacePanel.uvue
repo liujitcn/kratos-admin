@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useI18n } from '@liujitcn/kratos-uni-app-core'
+import { useAppNavigation, useI18n } from '@liujitcn/kratos-uni-app-core'
 import { useThemeStore } from '@liujitcn/kratos-uni-app-core/stores'
 import { defAiAutomationService } from '../../../../api/base/v1/ai_automation'
 import {
@@ -45,6 +45,9 @@ const emit = defineEmits<{
   title: [key: string]
 }>()
 const { locale, t } = useI18n()
+const { buttons } = useAppNavigation()
+const canDecideMemory = computed(() => buttons.value.has('app:ai:memory:decide'))
+const canDeleteMemory = computed(() => buttons.value.has('app:ai:memory:delete'))
 const theme = useThemeStore()
 const keyword = ref('')
 const status = ref('')
@@ -293,18 +296,21 @@ async function load() {
 
 /** 处理移动端候选记忆决策。 */
 async function decideMemory(item: AiMemory, decision: AiMemoryDecision) {
+  if (!canDecideMemory.value) return
   await defAiMemoryService.DecideAiMemory({ id: item.id, version: item.version, decision, reason: '' })
   await load()
 }
 
 /** 删除移动端当前可见的记忆。 */
 async function deleteMemory(item: AiMemory) {
+  if (!canDeleteMemory.value) return
   await defAiMemoryService.DeleteAiMemory({ id: item.id, version: item.version, reason: t('system.ai.memory.delete_reason') })
   await load()
 }
 
 /** 清空当前用户的个人记忆。 */
 async function clearMemories() {
+  if (!buttons.value.has('app:ai:memory:clear')) return
   await defAiMemoryService.ClearAiMemory({ scope_type: AiMemoryScopeType.AI_MEMORY_SCOPE_TYPE_USER, scope_id: '', reason: t('system.ai.memory.clear_reason') })
   await load()
 }
@@ -498,7 +504,7 @@ defineExpose({ goBack })
         >
         <view v-if="loading" class="ai-workspace-meta">{{ t('system.ai.workspace.loading') }}</view>
         <template v-if="view === 'memory'">
-          <view class="ai-workspace-actions"
+          <view v-if="buttons.has('app:ai:memory:clear')" class="ai-workspace-actions"
             ><button class="ai-workspace-button is-primary" :disabled="loading" @tap="clearMemories">
               {{ t('system.ai.memory.clear') }}</button
             ></view
@@ -509,20 +515,17 @@ defineExpose({ goBack })
               ><text class="ai-workspace-tag">{{ t(`system.ai.memory.status.${item.status === 1 ? 'candidate' : item.status === 2 ? 'active' : 'other'}`) }}</text></view
             >
             <view class="ai-workspace-meta">{{ item.memory_key }}</view>
-            <view class="ai-workspace-actions"
-              ><button
-                v-if="item.status === 1"
-                class="ai-workspace-button is-primary"
-                @tap="decideMemory(item, AiMemoryDecision.AI_MEMORY_DECISION_CONFIRM)"
-              >{{ t('system.ai.memory.confirm') }}</button
-              ><button
-                v-if="item.status === 1"
-                class="ai-workspace-button"
-                @tap="decideMemory(item, AiMemoryDecision.AI_MEMORY_DECISION_REJECT)"
-              >{{ t('system.ai.memory.reject') }}</button
-              ><button class="ai-workspace-button" @tap="deleteMemory(item)">{{ t('common.action.delete') }}</button
-            ></view
-            >
+            <view v-if="canDeleteMemory || (item.status === 1 && canDecideMemory)" class="ai-workspace-actions">
+              <template v-if="item.status === 1 && canDecideMemory">
+                <button class="ai-workspace-button is-primary" @tap="decideMemory(item, AiMemoryDecision.AI_MEMORY_DECISION_CONFIRM)">
+                  {{ t('system.ai.memory.confirm') }}
+                </button>
+                <button class="ai-workspace-button" @tap="decideMemory(item, AiMemoryDecision.AI_MEMORY_DECISION_REJECT)">
+                  {{ t('system.ai.memory.reject') }}
+                </button>
+              </template>
+              <button v-if="canDeleteMemory" class="ai-workspace-button" @tap="deleteMemory(item)">{{ t('common.action.delete') }}</button>
+            </view>
           </view>
           <view v-if="!loading && !memories.length" class="ai-workspace-empty">{{ t('system.ai.memory.empty') }}</view>
         </template>

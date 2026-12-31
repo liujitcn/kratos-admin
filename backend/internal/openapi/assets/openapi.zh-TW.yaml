@@ -24209,6 +24209,11 @@ components:
                     description: 邏輯路由名稱
                 meta:
                     $ref: '#/components/schemas/system.app.v1.BaseMenuMeta'
+                buttons:
+                    type: array
+                    items:
+                        type: string
+                    description: 按鈕許可權標識列表
             description: 移動端選單
         system.app.v1.BaseMenuAppMeta:
             type: object

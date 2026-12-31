@@ -12,6 +12,8 @@ test('生成默认 system、本地模块和发布模块', () => {
   const root = mkdtempSync(resolve(tmpdir(), 'kratos-uni-app-cli-'))
   const target = resolve(root, 'demo')
   scaffoldKratosApp(target, { modules: ['orders'], packages: ['@acme/pay'] })
+  const bootstrap = readFileSync(resolve(target, 'apps/uni-app/pages/bootstrap/index.uvue'), 'utf8')
+  assert.match(bootstrap, /decodeURIComponent\(options.route\) : ''/)
   const manifest = readFileSync(resolve(target, 'apps/uni-app/module-manifest.ts'), 'utf8')
   const main = readFileSync(resolve(target, 'apps/uni-app/main.ts'), 'utf8')
   const indexHtml = readFileSync(resolve(target, 'apps/uni-app/index.html'), 'utf8')

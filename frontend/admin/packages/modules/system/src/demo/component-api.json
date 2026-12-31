@@ -193,6 +193,31 @@
     "slots": [],
     "methods": []
   },
+  "ai/AssistantWelcome.vue": {
+    "props": [
+      {
+        "name": "iconUrl",
+        "description": "",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "name",
+        "description": "",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "message",
+        "description": "",
+        "type": "string",
+        "required": false
+      }
+    ],
+    "events": [],
+    "slots": [],
+    "methods": []
+  },
   "ai/ChatPanel.vue": {
     "props": [
       {

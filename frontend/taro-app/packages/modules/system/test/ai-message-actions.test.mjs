@@ -25,11 +25,30 @@ async function loadActions() {
   )
 }
 
+const allButtons = new Set([
+  'app:ai:message:send', 'app:ai:message:edit', 'app:ai:message:retry',
+  'app:ai:message:regenerate', 'app:ai:message:delete', 'app:ai:memory:create',
+  'app:ai:session:create', 'app:ai:session:branch',
+])
+
 const user = { role: 'user', id: '9007199254740993', status: 2, content: '问题' }
 const reply = { ...user, role: 'ai', content: '回复' }
 
+test('未授权时保留本地操作，分支和重新生成还需新建和发送权限', async () => {
+  const { resolveMessageActions } = await loadActions()
+  const buttons = new Set(['app:ai:message:regenerate', 'app:ai:session:branch'])
+  const actions = (item) => resolveMessageActions(item, [user, reply], false, true, buttons)
+  assert.deepEqual(actions(user), ['copy'])
+  assert.deepEqual(actions(reply), ['copy', 'speak', 'info'])
+  assert.deepEqual(actions({ ...reply, status: 4 }), [])
+  buttons.add('app:ai:session:create')
+  buttons.add('app:ai:message:send')
+  assert.deepEqual(actions(reply), ['copy', 'regenerate', 'branch', 'speak', 'info'])
+})
+
 test('消息操作区分角色、最新轮次、朗读能力和只读会话', async () => {
-  const { resolveMessageActions: actions } = await loadActions()
+  const { resolveMessageActions } = await loadActions()
+  const actions = (...args) => resolveMessageActions(...args, allButtons)
   const list = [user, reply]
   assert.deepEqual(actions(user, list, false, true), ['copy', 'edit', 'delete'])
   const shortcut = { ...user, input_content: { shortcut_prompt: '原提示词' } }
@@ -58,7 +77,8 @@ test('消息操作区分角色、最新轮次、朗读能力和只读会话', as
 })
 
 test('失败消息仅允许重试可安全重放的最新持久化轮次', async () => {
-  const { resolveMessageActions: actions } = await loadActions()
+  const { resolveMessageActions } = await loadActions()
+  const actions = (...args) => resolveMessageActions(...args, allButtons)
   const failed = { ...user, status: 3 }
   assert.ok(actions(failed, [failed], false, false).includes('retry'))
   assert.deepEqual(actions({ ...failed, localOnly: true }, [failed], false, false), [

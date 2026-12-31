@@ -88,6 +88,21 @@ const props = defineProps<InstanceType<typeof AiFlowBlocks>["$props"]>();
     related: ["ChatPanel"]
   },
   {
+    id: "AssistantWelcome",
+    label: "AI 助手欢迎区",
+    file: "ai/AssistantWelcome.vue",
+    description: "在助手配置预览和工作台中展示图标、名称和欢迎语。",
+    usage: "图标按原比例显示，未上传时使用内置图标。留空的文案不占位。",
+    code: `<script setup lang="ts">
+import AssistantWelcome from "@liujitcn/kratos-admin-system/components/ai/AssistantWelcome.vue";
+</script>
+
+<template>
+  <AssistantWelcome name="数据助手" message="今天想了解哪些数据？" />
+</template>`,
+    related: ["ChatPanel"]
+  },
+  {
     id: "ChatPanel",
     label: "AI 聊天面板",
     file: "ai/ChatPanel.vue",

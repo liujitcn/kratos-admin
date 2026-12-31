@@ -24209,6 +24209,11 @@ components:
                     description: 論理ルート名称
                 meta:
                     $ref: '#/components/schemas/system.app.v1.BaseMenuMeta'
+                buttons:
+                    type: array
+                    items:
+                        type: string
+                    description: ボタン权限識別子一覧
             description: モバイルメニュー
         system.app.v1.BaseMenuAppMeta:
             type: object

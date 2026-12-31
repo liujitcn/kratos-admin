@@ -16,6 +16,7 @@ import './composer.scss'
 type ComposerProps = {
   value: string
   attachments: AiAttachment[]
+  canUpload: boolean
   /** 当前可供选择的供应商与模型。 */
   modelProviders: AiProviderModelOption[]
   /** 当前选中的供应商编号和模型名称。 */
@@ -130,9 +131,11 @@ export default function Composer(props: ComposerProps) {
         />
       ) : null}
       <View className='composer-main'>
-        <Button className='attach-button' hoverClass='none' onClick={props.onAttach}>
-          <UniIcon type='plusempty' size={30} color={iconColor} />
-        </Button>
+        {props.canUpload && (
+          <Button className='attach-button' hoverClass='none' onClick={props.onAttach}>
+            <UniIcon type='plusempty' size={30} color={iconColor} />
+          </Button>
+        )}
         <View className='composer-card'>
           {props.attachments.length ? (
             <View className='composer-attachments'>

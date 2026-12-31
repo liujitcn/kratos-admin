@@ -1,21 +1,23 @@
 import { ChatDotRound } from "@element-plus/icons-vue";
+import { t } from "@liujitcn/kratos-admin-core";
 import { BaseFileAccessMode } from "@liujitcn/kratos-admin-core/rpc/base/v1/file";
 import type { AiAssistantConfig } from "../rpc/system/config/v1/system_config";
 import type { RuntimeConfigDefinition, RuntimeConfigField } from "./types";
 
-/** 助手文本字段的共同长度校验，按 Unicode 码点计数。 */
-function textField(
-  prop: keyof AiAssistantConfig,
-  limit: number,
-  component: RuntimeConfigField["component"] = "input"
-): RuntimeConfigField {
+/** 配置助手文本字段，行为指令使用带填写示例的多行输入框。 */
+function textField(prop: keyof AiAssistantConfig, limit: number): RuntimeConfigField {
   const labelKey = `system.ai.config.field.${prop}`;
+  const isInstructions = prop === "assistant_instructions";
+  const inputProps = { showWordLimit: true, maxlength: limit };
   return {
     prop,
     labelKey,
-    component,
+    labelTooltipKey: isInstructions ? "system.ai.config.instructions_help" : undefined,
+    component: isInstructions ? "textarea" : "input",
     colSpan: 24,
-    props: { showWordLimit: true, maxlength: limit, ...(component === "textarea" ? { rows: 7 } : {}) },
+    props: isInstructions
+      ? () => ({ ...inputProps, rows: 7, placeholder: t("system.ai.config.instructions_placeholder") })
+      : inputProps,
     rules: [
       {
         trigger: "blur",
@@ -38,10 +40,17 @@ export const aiAssistantConfig: RuntimeConfigDefinition<AiAssistantConfig> = {
   titleKey: "system.ai.config.title",
   descriptionKey: "system.ai.config.description",
   icon: ChatDotRound,
-  createModel: () => ({ assistant_name: "", welcome_message: "", assistant_instructions: "", assistant_icon_url: "" }),
+  createModel: () => ({
+    assistant_name: "",
+    welcome_message: "",
+    input_placeholder: "",
+    assistant_icon_url: "",
+    assistant_instructions: ""
+  }),
   fields: [
     textField("assistant_name", 32),
     textField("welcome_message", 100),
+    textField("input_placeholder", 100),
     {
       prop: "assistant_icon_url",
       labelKey: "system.ai.config.field.assistant_icon_url",
@@ -52,12 +61,10 @@ export const aiAssistantConfig: RuntimeConfigDefinition<AiAssistantConfig> = {
         uploadType: "ai-assistant-icon",
         accessMode: BaseFileAccessMode.BASE_FILE_ACCESS_MODE_PUBLIC,
         fileSize: 2,
-        fileType: ["image/png", "image/jpeg", "image/webp"],
-        width: "94px",
-        height: "94px"
+        fileType: ["image/png", "image/jpeg", "image/webp"]
       }
     },
-    textField("assistant_instructions", 4000, "textarea")
+    textField("assistant_instructions", 4000)
   ]
 };
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import KratosEmpty from '@liujitcn/kratos-uni-app-core/components/KratosEmpty.uvue'
 import KratosNavBar from '@liujitcn/kratos-uni-app-core/components/KratosNavBar.uvue'
 import { onHide, onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
@@ -37,7 +38,7 @@ import { parseAiResultParams } from './resultLink'
 import { defAiAutomationService } from '../../../api/base/v1/ai_automation'
 import type { AiAutomationRun } from '../../../rpc/base/v1/ai_automation'
 import WelcomePanel from './components/WelcomePanel.uvue'
-import { useAppTabBar, useI18n } from '@liujitcn/kratos-uni-app-core'
+import { useAppNavigation, useAppTabBar, useI18n } from '@liujitcn/kratos-uni-app-core'
 import { useThemeStore } from '@liujitcn/kratos-uni-app-core/stores'
 import {
   type AiStreamEvent,
@@ -96,6 +97,7 @@ const PENDING_MESSAGE_ID = 'pending'
 const MAX_ATTACHMENT_COUNT = 6
 const STARTER_PROMPT_PAGE_SIZE = 4
 const { locale, t } = useI18n()
+const { buttons, ready } = useAppNavigation()
 const themeStore = useThemeStore()
 /** 底部导航是否真实渲染；未渲染时不预留导航高度，避免输入区下方出现空白带。 */
 const hasTabBar = useAppTabBar('pagesMember/ai/index')
@@ -167,7 +169,15 @@ const currentSession = computed(() =>
   sessions.value.find((session) => session.id === activeSessionID.value),
 )
 const currentSessionReadOnly = computed(() => Boolean(currentSession.value?.read_only))
+const canSend = computed(() =>
+  !currentSessionReadOnly.value && buttons.value.has('app:ai:message:send') &&
+  (!!activeSessionID.value || buttons.value.has('app:ai:session:create')),
+)
+const canUpload = computed(() => canSend.value && buttons.value.has('app:ai:message:upload'))
 const hasMessages = computed(() => currentMessages.value.length > 0)
+const busySessionIds = computed(() => sessions.value
+  .filter(({ id }) => isSessionSending(id) || messageTasks.value[id] || loadingSessionID.value === id)
+  .map(({ id }) => id))
 const currentSessionSending = computed(() => isSessionSending(activeSessionID.value))
 const currentMessageTask = computed(() => messageTasks.value[activeSessionID.value])
 const messageActionsDisabled = computed(() =>
@@ -215,7 +225,7 @@ const composerPlaceholder = computed(() => {
 })
 const sendBlocked = computed(
   () =>
-    currentSessionReadOnly.value ||
+    !canSend.value ||
     loadingSessions.value ||
     !!loadingSessionID.value ||
     uploadingAttachment.value ||
@@ -316,21 +326,47 @@ const selectSession = (sessionID: string) => {
   scrollChatToBottom()
 }
 
+/** 确认后删除可写会话，清理对应草稿，保留用户在等待期间切换到的会话。 */
+async function deleteSession(session: AiSession) {
+  const { id, title } = session
+  if (session.read_only || !buttons.value.has('app:ai:session:delete')) return
+  if (busySessionIds.value.includes(id)) return
+  messageTasks.value[id] = {}
+  try {
+    const result = await uni.showModal({
+      title: t('system.ai.delete_session'),
+      content: t('system.ai.delete_session_confirm', { title }),
+      confirmText: t('common.action.delete'),
+      cancelText: t('common.action.cancel'),
+      confirmColor: themeStore.colors.danger,
+    })
+    if (!result.confirm || !buttons.value.has('app:ai:session:delete')) return
+    await defAiSessionService.DeleteAiSession({ id })
+    sessions.value = sessions.value.filter((item) => item.id !== id)
+    delete messages.value[id]
+    if (activeSessionID.value === id) {
+      // 直接切换，草稿监听器才能从已删除会话恢复到下一会话的草稿。
+      const next = sessions.value[0]?.id ?? ''
+      activeSessionID.value = next
+      if (next && !messages.value[next]?.length) await loadMessages(next)
+    }
+    draftCache.delete(id)
+  } catch (error) {
+    showError(error, t('system.ai.delete_session_failed'))
+  } finally {
+    delete messageTasks.value[id]
+  }
+}
+
 /** 新建远端会话并切换为当前会话。 */
 const createSession = async () => {
-  try {
-    const sessionID = await createRemoteSession()
-    if (!sessionID) {
-      return
-    }
-    activeFunction.value = 'chat'
-    activeSessionID.value = sessionID
-    messages.value[sessionID] = []
-    sessionKeyword.value = ''
-    showSessionDrawer.value = false
-  } catch (error) {
-    showError(error, t('system.ai.create_session_failed'))
-  }
+  const sessionID = await createRemoteSession()
+  if (!sessionID) return
+  activeFunction.value = 'chat'
+  activeSessionID.value = sessionID
+  messages.value[sessionID] = []
+  sessionKeyword.value = ''
+  showSessionDrawer.value = false
 }
 
 /** 统一停止朗读并复位当前气泡的播放状态。 */
@@ -348,6 +384,7 @@ function messageActions(item: ChatMessageItem): MessageAction[] {
     currentMessages.value,
     currentSessionReadOnly.value,
     speech.supported,
+    buttons.value,
   )
   return currentSessionSending.value || generatingID
     ? actions.filter((action) => action === 'copy')
@@ -494,7 +531,7 @@ const handleToggleRecord = () => {
 
 /** 选择图片并上传为会话附件，总数不超过 MAX_ATTACHMENT_COUNT。 */
 const handleAttachment = () => {
-  if (currentSessionReadOnly.value || uploadingAttachment.value || currentSessionSending.value) {
+  if (!canUpload.value || uploadingAttachment.value || currentSessionSending.value) {
     return
   }
   const target = draft.value
@@ -525,6 +562,7 @@ const handleAttachment = () => {
           t('system.ai.image_name', { index: index + 1 }),
         size: Number((tempFiles[index] as { size?: number } | undefined)?.size || 0),
       }))
+      if (!canUpload.value) return
       uploadingAttachment.value = true
       try {
         const uploaded = await Promise.all(files.map((file) => uploadFile('ai', file.path)))
@@ -1022,7 +1060,7 @@ async function ensureSessionsLoaded() {
   try {
     const response = await defAiSessionService.ListAiSession({})
     sessions.value = normalizeSessionList(response.sessions)
-    await ensureActiveSession()
+    if (sessions.value.length) await ensureActiveSession()
   } catch (error) {
     showError(error, t('system.ai.load_sessions_failed'))
   } finally {
@@ -1053,17 +1091,24 @@ async function ensureActiveSession() {
 
 /** 调用服务端创建新会话并写入本地会话列表。 */
 async function createRemoteSession() {
-  const response = await defAiSessionService.CreateAiSession({
-    title: t('system.ai.new_session'),
-    terminal: AI_TERMINAL,
-    plugins: [],
-  })
-  const session = response.session ? normalizeSession(response.session) : undefined
-  if (!session) {
+  if (loadingSessions.value || !buttons.value.has('app:ai:session:create')) return ''
+  loadingSessions.value = true
+  try {
+    const response = await defAiSessionService.CreateAiSession({
+      title: t('system.ai.new_session'),
+      terminal: AI_TERMINAL,
+      plugins: [],
+    })
+    if (!response.session) return ''
+    const session = normalizeSession(response.session)
+    upsertSession(session)
+    return session.id
+  } catch (error) {
+    showError(error, t('system.ai.create_session_failed'))
     return ''
+  } finally {
+    loadingSessions.value = false
   }
-  upsertSession(session)
-  return session.id
 }
 
 /** 刷新后只补读已有执行，切换会话、隐藏或卸载时丢弃晚到结果。 */
@@ -1611,16 +1656,30 @@ watch(
       }}{{ currentRun ? ` · ${t(`system.ai.workspace.${currentRun.status}`)}` : ''
       }}{{ currentRun?.result_unknown ? ` · ${t('system.ai.workspace.unknown_result')}` : '' }}
     </view>
+    <view v-else-if="activeFunction === 'chat' && ready && hasMessages && !canSend" class="loading-session">
+      {{ t('system.ai.send_denied') }}
+    </view>
     <scroll-view
       v-show="activeFunction === 'chat'"
       class="ai-body"
+      :class="{ 'ai-body--no-composer': !canSend }"
       scroll-y
       scroll-with-animation
       :scroll-into-view="chatBottomAnchor"
       :show-scrollbar="false"
     >
+      <template v-if="!hasMessages && !canSend">
+        <KratosEmpty
+          v-if="ready && !loadingSessionID && !loadingSessions"
+          icon="chatboxes-filled"
+          :title="t('system.ai.empty_chat')"
+          :description="currentSessionReadOnly ? '' : t(buttons.has('app:ai:message:send') ? 'system.ai.create_denied' : 'system.ai.send_denied')"
+        >
+          <button class="k-empty__act" hover-class="none" @tap="toggleSessionDrawer">{{ t('system.ai.history') }}</button>
+        </KratosEmpty>
+      </template>
       <WelcomePanel
-        v-if="!hasMessages"
+        v-else-if="!hasMessages"
         :greeting-message="aiGreetingMessage"
         :loading="loadingSessions || loadingShortcuts"
         :shortcuts="starterPrompts"
@@ -1712,7 +1771,7 @@ watch(
       }}</view>
     </scroll-view>
     <Composer
-      v-if="activeFunction === 'chat' && !currentSessionReadOnly"
+      v-if="activeFunction === 'chat' && canSend"
       :key="activeSessionID"
       v-model="draft.text"
       :attachments="draft.attachments"
@@ -1730,6 +1789,7 @@ watch(
       :recording="isRecording"
       :sending="currentSessionSending"
       :disabled="isSubmitDisabled"
+      :can-upload="canUpload"
       @attach="handleAttachment"
       @record="handleToggleRecord"
       @send="handleSend"
@@ -1740,7 +1800,7 @@ watch(
       @remove-attachment="removeSelectedAttachment"
     />
     <DetailsSheet
-      v-if="showShortcuts && starterShortcuts.length"
+      v-if="canSend && showShortcuts && starterShortcuts.length"
       :title="t('system.ai.shortcuts')"
       @close="showShortcuts = false"
     >
@@ -1765,8 +1825,10 @@ watch(
       :loading="loadingSessions"
       :sessions="filteredSessions"
       :active-session-id="activeSessionID"
+      :busy-ids="busySessionIds"
       @close="showSessionDrawer = false"
       @create="createSession"
+      @delete="deleteSession"
       @workspace="changeWorkspace"
       @select="selectSession"
       @update:keyword="sessionKeyword = $event"
@@ -1908,6 +1970,11 @@ uni-app :where(.ai-page) :deep(.approval-card) {
   padding: 0 20rpx;
 }
 
+/* 没有输入区时由滚动区避开底栏，最后一条消息仍可完整查看。 */
+.ai-body--no-composer {
+  margin-bottom: var(--kratos-tab-bar-space, calc(104rpx + env(safe-area-inset-bottom)));
+}
+
 .ai-body {
   flex: 1;
   min-height: 0;
@@ -1928,6 +1995,12 @@ uni-app :where(.ai-page) :deep(.approval-card) {
   padding: 28rpx 20rpx 10rpx;
 }
 /* #endif */
+
+.ai-body .k-empty__act {
+  width: auto;
+  min-width: 200rpx;
+  line-height: 1.5;
+}
 
 .chat-list {
   padding-bottom: 24rpx;

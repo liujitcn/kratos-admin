@@ -19,7 +19,9 @@ async function loadNavigationRuntime(state) {
     getStorageSync(key) {
       return key === 'refresh_token' ? state.refreshToken : undefined
     },
-    setStorageSync() {},
+    setStorageSync(key, value) {
+      if (key === 'lastRoute') state.savedRoute = value
+    },
     removeStorageSync() {},
     navigateTo(options) {
       state.navigateCalls.push(options)
@@ -507,4 +509,96 @@ test('访问令牌过期时保留可续期的业务路由，无刷新令牌时�
   state.refreshToken = ''
   runtime.navigateAppRoute('app/message')
   assert.equal(state.redirectCalls.at(-1).url, '/pages/login/login?redirect=1')
+})
+
+test('未注册的父菜单连同后代和按钮一起过滤，保留独立标签页', async () => {
+  const runtime = await loadNavigationRuntime(createState([]))
+  runtime.installAppNavigation([
+    { ...menus[2], parentId: menus[1].id, inTabBar: false, buttons: ['hidden'] },
+    { ...menus[1], viewKey: 'OTHER_CLIENT' },
+    { ...menus[0], buttons: ['visible'] },
+  ])
+  const navigation = runtime.useAppNavigation()
+  assert.deepEqual(
+    navigation.tabBar.value.map((item) => item.path),
+    ['app/home'],
+  )
+  assert.deepEqual([...navigation.buttons.value], ['visible'])
+  assert.throws(() =>
+    runtime.installAppNavigation([{ ...menus[0], parentId: 123, inTabBar: false }]),
+  )
+})
+
+test('登录前保存站内深链接，登录后按新菜单校验逻辑和物理回跳地址', async () => {
+  const state = {
+    ...createState([{ route: 'pages/status/index' }]),
+    viewRoutes: {
+      LOGIN: 'pages/login/login',
+      MESSAGE_DETAIL: 'pagesMember/message/detail',
+    },
+  }
+  const runtime = await loadNavigationRuntime(state)
+  const login = {
+    id: 99010100,
+    parentId: menus[0].id,
+    name: 'AppLogin',
+    path: 'app/login',
+    viewKey: 'LOGIN',
+    access: 'GUEST_ONLY',
+    inTabBar: false,
+  }
+  runtime.installAppNavigation([menus[0], login])
+  const target = 'app/message/detail?id=42&from=inbox'
+  runtime.navigateAppRoute(target, { replace: true })
+  assert.equal(state.savedRoute, `/pages/bootstrap/index?route=${encodeURIComponent(target)}`)
+  assert.equal(state.reLaunchCalls.length, 0)
+  runtime.installAppNavigation([
+    menus[2],
+    {
+      id: 99040100,
+      parentId: menus[2].id,
+      name: 'AppMessageDetail',
+      path: 'app/message/detail',
+      viewKey: 'MESSAGE_DETAIL',
+      access: 'AUTHENTICATED',
+      inTabBar: false,
+    },
+  ])
+  assert.equal(runtime.resolveAppLoginTarget(state.savedRoute), state.savedRoute)
+  assert.equal(runtime.resolveAppLoginTarget('/pages/my/my'), '/pagesMember/message/index')
+  const allowed = '/pagesMember/message/detail?id=42'
+  assert.equal(runtime.resolveAppLoginTarget(allowed), allowed)
+  runtime.installAppNavigation([menus[0]])
+  assert.equal(runtime.resolveAppLoginTarget(state.savedRoute), '/pages/index/index')
+  runtime.navigateAppRoute(target)
+  assert.match(state.reLaunchCalls.at(-1).url, /NOT_FOUND/)
+})
+
+test('启动请求被新菜单请求替换后等待当前菜单加载完成', async () => {
+  const runtime = await loadNavigationRuntime(createState([]))
+  const guest = Promise.withResolvers()
+  const login = Promise.withResolvers()
+  runtime.setAppNavigationAdapter({ list: () => guest.promise })
+  let finished = false
+  const startup = runtime.initializeAppNavigation().then(() => {
+    finished = true
+  })
+  runtime.setAppNavigationAdapter({ list: () => login.promise })
+  const current = runtime.initializeAppNavigation()
+  guest.resolve({ items: [] })
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(finished, false)
+  login.resolve({
+    items: [
+      {
+        id: 99100000,
+        parent_id: 99000000,
+        name: 'AppMy',
+        path: 'app/my',
+        meta: { app: { view_key: 'PROFILE_HOME', access: 'PUBLIC', in_tab_bar: true } },
+      },
+    ],
+  })
+  await Promise.all([startup, current])
+  assert.equal(runtime.useAppNavigation().tabBar.value[0].path, 'app/my')
 })

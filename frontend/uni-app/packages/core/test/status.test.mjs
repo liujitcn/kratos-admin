@@ -56,6 +56,7 @@ test('微信登录仍在等待时已进入首页，恢复后不再次跳转', as
       },
     },
     '../../../navigation': {
+      useAppNavigation: () => ({ tabBar: { value: [{ path: 'app/first' }] } }),
       async initializeAppNavigation() {
         navigationCount++
       },
@@ -72,7 +73,7 @@ test('微信登录仍在等待时已进入首页，恢复后不再次跳转', as
   load({ state: 'NOT_FOUND' })
   assert.equal(restoreCount, 0)
   load({ bootstrap: '1' })
-  assert.deepEqual(await opened.promise, { route: 'app/home', replace: true })
+  assert.deepEqual(await opened.promise, { route: 'app/first', replace: true })
   assert.equal(restoreCount, 1)
   assert.equal(navigationCount, 1)
   assert.equal(opens, 1)
