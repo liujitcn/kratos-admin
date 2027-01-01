@@ -34,6 +34,8 @@ import (
 	_const "github.com/liujitcn/kratos-core/const"
 	configv1 "github.com/liujitcn/kratos-kit/api/gen/go/config/v1"
 	"github.com/liujitcn/kratos-kit/database/gorm"
+	"github.com/liujitcn/kratos-kit/oss"
+	"github.com/liujitcn/kratos-kit/oss/local"
 	"github.com/liujitcn/kratos-kit/transport/cron"
 )
 
@@ -208,16 +210,14 @@ func (t *TableBackupTask) backupOne(ctx context.Context, config *models.BaseTabl
 	if t.baseCase.OSS == nil {
 		return t.failBackupRecord(ctx, record, fmt.Errorf("OSS 未配置"))
 	}
-	_, err = t.baseCase.OSS.Upload(objectName, objectDirectory, encryptedPath)
+	err = uploadVerifiedObject(t.baseCase.OSS, objectName, objectDirectory, encryptedPath, sizeBytes, digest)
 	if err != nil {
-		_ = t.baseCase.OSS.DeleteFile(objectKey)
 		return t.failBackupRecord(ctx, record, fmt.Errorf("上传数据库备份失败: %w", err))
 	}
 	record.ObjectKey = objectKey
 	record.SizeBytes = sizeBytes
 	record.Sha256 = digest
 	record.Hmac = hmacValue
-	// 摘要已在上传前对本地加密文件流式计算；OSS 接口的回读方法返回整块字节，不能用于大备份校验。
 	record.Status = int32(adminv1.BaseTableBackupRecordStatus_BASE_TABLE_BACKUP_RECORD_STATUS_SUCCESS)
 	record.FinishedAt = time.Now()
 	record.VerifiedAt = record.FinishedAt
@@ -291,6 +291,37 @@ func databaseConfigByName(baseCase *biz.BaseCase, sourceName string) (*configv1.
 		return nil, fmt.Errorf("数据源 %s 未配置", sourceName)
 	}
 	return databaseConfig, nil
+}
+
+// uploadVerifiedObject 用恢复时的对象路径回读比对上传前的摘要，失败时不允许轮转或删除在线记录。
+func uploadVerifiedObject(storage oss.OSS, name, directory, filePath string, size int64, digest string) error {
+	key := buildObjectPath(directory, name)
+	_, err := storage.Upload(name, directory, filePath)
+	if err == nil {
+		var actualSize int64
+		var actualDigest string
+		if disk, ok := storage.(*local.Local); ok {
+			actualSize, actualDigest, _, err = fileDigest(filepath.Join(disk.RootDirectory, key), "")
+		} else {
+			// 当前通用 OSS 只提供整对象回读，不再为校验额外复制内容。
+			var content []byte
+			content, err = storage.GetFileByte(key)
+			if err == nil {
+				actualSize = int64(len(content))
+				sum := sha256.Sum256(content)
+				actualDigest = hex.EncodeToString(sum[:])
+			}
+		}
+		if err == nil && (actualSize != size || actualDigest != digest) {
+			err = fmt.Errorf("回读对象大小或 SHA-256 校验失败")
+		}
+	}
+	if err != nil {
+		if cleanupErr := storage.DeleteFile(key); cleanupErr != nil {
+			return errors.Join(err, fmt.Errorf("清理未通过校验的对象失败: %w", cleanupErr))
+		}
+	}
+	return err
 }
 
 // buildObjectPath 按对象存储目录和文件名拼接规范化对象路径。

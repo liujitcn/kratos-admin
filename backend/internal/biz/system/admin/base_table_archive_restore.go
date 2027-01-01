@@ -165,8 +165,22 @@ func restoreInternalArchive(ctx context.Context, baseCase *biz.BaseCase, archive
 	driverName := client.Driver()
 	source := QuoteSQLIdentifier(driverName, archiveRecord.TableName_)
 	archive := QuoteSQLIdentifier(driverName, archiveRecord.ArchiveTableName)
-	//nolint:forbidigo // 表名来自归档记录并通过白名单校验，恢复范围值使用参数绑定。
-	query := CopyRowsIgnoreConflictSQL(driverName, source, archive, whereSQL)
+	var columns []string
+	if archiveRecord.ArchiveTableName == ArchiveHistoryPrefix+archiveRecord.TableName_ {
+		columns, err = ArchiveSourceColumns(ctx, client, archiveRecord.TableName_)
+		if err != nil {
+			return 0, err
+		}
+		if whereSQL == "" {
+			whereSQL = " WHERE "
+		} else {
+			whereSQL += " AND "
+		}
+		whereSQL += QuoteSQLIdentifier(driverName, ArchiveBatchColumn) + " = ?"
+		values = append(values, archiveRecord.ID)
+	}
+	query := copyRowsIgnoreConflictSQL(driverName, source, archive, whereSQL, columns)
+	//nolint:forbidigo // 动态归档表和字段通过白名单校验，恢复范围与批次编号使用参数绑定。
 	result := gorm.SkipDataIsolation(client.DB.WithContext(ctx)).Exec(query, values...)
 	if result.Error != nil {
 		return 0, fmt.Errorf("恢复内部归档数据失败: %w", result.Error)

@@ -1,8 +1,10 @@
 package admin
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -27,6 +29,7 @@ import (
 	"github.com/liujitcn/kratos-kit/database/gorm"
 	"github.com/liujitcn/kratos-kit/oss"
 	"github.com/liujitcn/kratos-kit/transport/cron"
+	db "gorm.io/gorm"
 )
 
 const (
@@ -128,17 +131,23 @@ func (t *TableArchiveTask) archiveOne(ctx context.Context, config *models.BaseTa
 	if err != nil {
 		return 0, 0, err
 	}
+	internal := config.ArchiveMode == int32(adminv1.BaseTableArchiveMode_BASE_TABLE_ARCHIVE_MODE_INTERNAL_DATABASE)
 	var databaseConfig *configv1.Data_Database
-	databaseConfig, err = databaseConfigByName(t.baseCase, config.SourceName)
-	if err != nil {
-		return 0, 0, err
+	if !internal && biz.MysqlFamilyDriver(client.Driver()) {
+		databaseConfig, err = databaseConfigByName(t.baseCase, config.SourceName)
+		if err != nil {
+			return 0, 0, err
+		}
 	}
 	cutoff := time.Now().AddDate(0, 0, -int(config.OnlineRetentionDays))
 	record := &models.BaseTableArchiveRecord{
 		ArchiveID: config.ID, SourceName: config.SourceName, TableName_: config.TableName_, ArchiveMode: config.ArchiveMode, CutoffAt: cutoff,
-		Cursor: "", ArchiveTableName: resource.archiveTableName, ObjectKey: "", SizeBytes: 0, Sha256: "",
+		Cursor: "", ObjectKey: "", SizeBytes: 0, Sha256: "",
 		Status: int32(adminv1.BaseTableArchiveRecordStatus_BASE_TABLE_ARCHIVE_RECORD_STATUS_RUNNING), Error: "",
 		StartedAt: time.Now(), FinishedAt: time.Now(),
+	}
+	if internal {
+		record.ArchiveTableName = resource.archiveTableName
 	}
 	err = t.recordRepo.Create(ctx, record)
 	if err != nil {
@@ -146,39 +155,50 @@ func (t *TableArchiveTask) archiveOne(ctx context.Context, config *models.BaseTa
 	}
 	var archivedRows int64
 	var deletedRows int64
-	if config.ArchiveMode == int32(adminv1.BaseTableArchiveMode_BASE_TABLE_ARCHIVE_MODE_INTERNAL_DATABASE) {
+	if internal {
+		resource.recordID = record.ID
 		archivedRows, deletedRows, err = archiveIntoCurrentDatabase(ctx, client, resource, cutoff, config.BatchSize, config.DeleteAfterVerify != 0)
 	} else if config.ArchiveMode == int32(adminv1.BaseTableArchiveMode_BASE_TABLE_ARCHIVE_MODE_OSS) {
 		archivedRows, deletedRows, record.ObjectKey, record.SizeBytes, record.Sha256, err = archiveIntoOSS(ctx, t.baseCase.OSS, client, databaseConfig, resource, config, cutoff, config.DeleteAfterVerify != 0)
 	} else {
 		err = fmt.Errorf("表 %s 的归档模式无效", config.TableName_)
 	}
-	if err != nil {
-		record.Status = int32(adminv1.BaseTableArchiveRecordStatus_BASE_TABLE_ARCHIVE_RECORD_STATUS_FAILED)
-		record.Error = i18n.EncodeMessage("system.backup.error.archive_task_failed", nil)
-		record.FinishedAt = time.Now()
-		updateErr := t.recordRepo.UpdateByID(ctx, record)
-		if updateErr != nil {
-			return 0, 0, fmt.Errorf("归档表 %s 失败: %w；更新失败归档记录失败: %v", config.TableName_, err, updateErr)
-		}
-		return 0, 0, fmt.Errorf("归档表 %s 失败: %w", config.TableName_, err)
-	}
-	record.ScannedRows = archivedRows
-	record.ArchivedRows = archivedRows
-	record.DeletedRows = deletedRows
-	record.Status = int32(adminv1.BaseTableArchiveRecordStatus_BASE_TABLE_ARCHIVE_RECORD_STATUS_SUCCESS)
 	record.FinishedAt = time.Now()
-	err = t.recordRepo.UpdateByID(ctx, record)
-	if err != nil {
-		return archivedRows, deletedRows, fmt.Errorf("更新表归档记录失败: %w", err)
+	// 内部归档按批提交。后续批次失败时，原编号必须仍能恢复已提交的数据，失败单独留痕。
+	if err == nil || (internal && archivedRows > 0) {
+		completed := *record
+		completed.ScannedRows = archivedRows
+		completed.ArchivedRows = archivedRows
+		completed.DeletedRows = deletedRows
+		completed.Status = int32(adminv1.BaseTableArchiveRecordStatus_BASE_TABLE_ARCHIVE_RECORD_STATUS_SUCCESS)
+		if updateErr := t.recordRepo.UpdateByID(ctx, &completed); updateErr != nil {
+			return archivedRows, deletedRows, errors.Join(err, fmt.Errorf("更新表归档记录失败: %w", updateErr))
+		}
+		if err == nil {
+			return archivedRows, deletedRows, nil
+		}
+		record.ID = 0
 	}
-	return archivedRows, deletedRows, nil
+	record.Status = int32(adminv1.BaseTableArchiveRecordStatus_BASE_TABLE_ARCHIVE_RECORD_STATUS_FAILED)
+	record.Error = i18n.EncodeMessage("system.backup.error.archive_task_failed", nil)
+	var recordErr error
+	if record.ID == 0 {
+		recordErr = t.recordRepo.Create(ctx, record)
+	} else {
+		recordErr = t.recordRepo.UpdateByID(ctx, record)
+	}
+	err = fmt.Errorf("归档表 %s 失败: %w", config.TableName_, err)
+	if recordErr != nil {
+		return archivedRows, deletedRows, errors.Join(err, fmt.Errorf("保存失败归档记录失败: %w", recordErr))
+	}
+	return archivedRows, deletedRows, err
 }
 
 type archiveResourceDefinition struct {
 	tableName        string
 	timeColumn       string
 	archiveTableName string
+	recordID         int64
 }
 
 // archiveResource 解析可归档资源：校验表名白名单、按表名约定确定时间列（日志表用 occurred_at），并推导归档表名。
@@ -190,78 +210,129 @@ func archiveResource(tableName string) (archiveResourceDefinition, error) {
 	if strings.HasSuffix(tableName, "_log") {
 		timeColumn = "occurred_at"
 	}
-	return archiveResourceDefinition{tableName: tableName, timeColumn: timeColumn, archiveTableName: "base_table_archive_" + tableName}, nil
+	return archiveResourceDefinition{tableName: tableName, timeColumn: timeColumn, archiveTableName: biz.ArchiveHistoryPrefix + tableName}, nil
 }
 
-// archiveIntoCurrentDatabase 将过期数据复制到内部归档表，仅在受控整表维护会话中豁免请求级隔离。
+// archiveIntoCurrentDatabase 在同一事务内锁定、复制、核对并按配置删除每批在线记录。
+//
+//nolint:forbidigo // 动态归档表无生成模型，表名和列名来自受控定义，主键、批次和时间使用绑定参数。
 func archiveIntoCurrentDatabase(ctx context.Context, client *gorm.Client, resource archiveResourceDefinition, cutoff time.Time, batchSize int32, deleteAfterVerify bool) (int64, int64, error) {
+	if resource.recordID <= 0 || resource.archiveTableName != biz.ArchiveHistoryPrefix+resource.tableName || len(resource.archiveTableName) > 63 {
+		return 0, 0, fmt.Errorf("内部归档表名或批次编号无效")
+	}
 	if batchSize <= 0 {
 		batchSize = archiveBatchSize
 	}
-	driverName := client.Driver()
-	quotedSource := biz.QuoteSQLIdentifier(driverName, resource.tableName)
-	quotedArchive := biz.QuoteSQLIdentifier(driverName, resource.archiveTableName)
-	quotedTime := biz.QuoteSQLIdentifier(driverName, resource.timeColumn)
-	quotedID := biz.QuoteSQLIdentifier(driverName, "id")
-	database := gorm.SkipDataIsolation(client.DB.WithContext(ctx))
-	//nolint:forbidigo // 表名和字段名来自受控归档资源定义，时间值通过参数绑定。
-	err := database.Exec(biz.CreateArchiveTableSQL(driverName, quotedArchive, quotedSource)).Error
+	driver := client.Driver()
+	source := biz.QuoteSQLIdentifier(driver, resource.tableName)
+	archive := biz.QuoteSQLIdentifier(driver, resource.archiveTableName)
+	batch := biz.QuoteSQLIdentifier(driver, biz.ArchiveBatchColumn)
+	database := gorm.SkipDataIsolation(client.DB.WithContext(ctx)).Session(&db.Session{})
+	columns, err := biz.ArchiveSourceColumns(ctx, client, resource.tableName)
 	if err != nil {
+		return 0, 0, err
+	}
+	if err = database.Exec(biz.CreateArchiveTableSQL(driver, archive, source)).Error; err != nil {
 		return 0, 0, fmt.Errorf("创建内部归档表失败: %w", err)
 	}
-	if !deleteAfterVerify {
-		var archivedRows int64
-		var lastID int64
-		for {
-			ids, listErr := listArchiveIDs(ctx, client, resource, cutoff, batchSize, lastID)
-			if listErr != nil {
-				return archivedRows, 0, listErr
-			}
-			if len(ids) == 0 {
-				return archivedRows, 0, nil
-			}
-			idList := archiveIDList(ids)
-			//nolint:forbidigo // 表名来自受控归档资源定义，主键来自同一数据源的查询结果。
-			result := database.Exec(biz.CopyRowsIgnoreConflictSQL(driverName, quotedArchive, quotedSource, " WHERE "+quotedID+" IN ("+idList+")"))
-			if result.Error != nil {
-				return archivedRows, 0, fmt.Errorf("复制内部归档数据失败: %w", result.Error)
-			}
-			archivedRows += result.RowsAffected
-			lastID = ids[len(ids)-1]
+	if !database.Migrator().HasColumn(resource.archiveTableName, biz.ArchiveBatchColumn) {
+		if err = database.Exec("ALTER TABLE " + archive + " ADD COLUMN " + batch + " BIGINT NOT NULL DEFAULT 0").Error; err != nil {
+			return 0, 0, fmt.Errorf("创建归档批次字段失败: %w", err)
 		}
 	}
-	var archivedRows int64
-	var deletedRows int64
+	// 过期清理和全批次恢复均按批次查询，避免每次遍历整张历史表。
+	indexName := "idx_" + resource.tableName + "_archive_record"
+	if !database.Migrator().HasIndex(resource.archiveTableName, indexName) {
+		if err = database.Exec("CREATE INDEX " + biz.QuoteSQLIdentifier(driver, indexName) + " ON " + archive + " (" + batch + ")").Error; err != nil {
+			return 0, 0, fmt.Errorf("创建归档批次索引失败: %w", err)
+		}
+	}
+	fields := strings.Join(columns, ", ")
+	insert := "INSERT INTO " + archive + " (" + fields + ", " + batch + ") SELECT " + fields + ", ? FROM " + source + " WHERE id IN ?"
+	if driver == biz.SqlDriverPostgres {
+		insert += " ON CONFLICT (id) DO NOTHING"
+	} else {
+		insert += " ON DUPLICATE KEY UPDATE id = " + archive + ".id"
+	}
+	var archivedRows, deletedRows, lastID int64
 	for {
-		ids, listErr := listArchiveIDs(ctx, client, resource, cutoff, batchSize, 0)
-		if listErr != nil {
-			return archivedRows, deletedRows, listErr
+		var ids []int64
+		var copied int64
+		err = database.Transaction(func(tx *db.DB) error {
+			ids, err = readArchiveIDs(tx, driver, resource, cutoff, batchSize, lastID, deleteAfterVerify)
+			if err != nil || len(ids) == 0 {
+				return err
+			}
+			result := tx.Exec(insert, resource.recordID, ids)
+			if result.Error != nil {
+				return fmt.Errorf("复制内部归档数据失败: %w", result.Error)
+			}
+			copied = result.RowsAffected
+			if !deleteAfterVerify {
+				return nil
+			}
+			if err = verifyArchiveRows(tx, source, archive, columns, ids); err != nil {
+				return err
+			}
+			// 曾经只复制而未删源的行，保留期从本次确认删源起重新计算。
+			if err = tx.Exec("UPDATE "+archive+" SET "+batch+" = ? WHERE id IN ?", resource.recordID, ids).Error; err != nil {
+				return fmt.Errorf("更新归档批次失败: %w", err)
+			}
+			result = tx.Exec("DELETE FROM "+source+" WHERE id IN ? AND "+biz.QuoteSQLIdentifier(driver, resource.timeColumn)+" < ?", ids, cutoff)
+			if result.Error != nil {
+				return fmt.Errorf("删除在线归档数据失败: %w", result.Error)
+			}
+			if result.RowsAffected != int64(len(ids)) {
+				return fmt.Errorf("在线记录数量已变化，取消本批归档")
+			}
+			copied = result.RowsAffected
+			return nil
+		})
+		if err != nil || len(ids) == 0 {
+			return archivedRows, deletedRows, err
 		}
-		if len(ids) == 0 {
-			break
+		archivedRows += copied
+		if deleteAfterVerify {
+			deletedRows += copied
 		}
-		idList := archiveIDList(ids)
-		//nolint:forbidigo // 表名来自受控归档资源定义，主键来自同一数据源的查询结果。
-		result := database.Exec(biz.CopyRowsIgnoreConflictSQL(driverName, quotedArchive, quotedSource, " WHERE "+quotedID+" IN ("+idList+")"))
-		if result.Error != nil {
-			return archivedRows, deletedRows, fmt.Errorf("复制内部归档数据失败: %w", result.Error)
-		}
-		verifiedRows, verifyErr := countArchiveIDs(ctx, client, driverName, resource.archiveTableName, ids)
-		if verifyErr != nil {
-			return archivedRows, deletedRows, verifyErr
-		}
-		if verifiedRows != int64(len(ids)) {
-			return archivedRows, deletedRows, fmt.Errorf("内部归档数据校验数量不一致")
-		}
-		//nolint:forbidigo // 表名和字段名来自受控归档资源定义，主键来自同一数据源的查询结果。
-		deleteResult := database.Exec("DELETE FROM "+quotedSource+" WHERE "+quotedID+" IN ("+idList+") AND "+quotedTime+" < ?", cutoff)
-		if deleteResult.Error != nil {
-			return archivedRows, deletedRows, fmt.Errorf("删除在线归档数据失败: %w", deleteResult.Error)
-		}
-		archivedRows += int64(len(ids))
-		deletedRows += deleteResult.RowsAffected
+		lastID = ids[len(ids)-1]
 	}
-	return archivedRows, deletedRows, nil
+}
+
+// verifyArchiveRows 锁定归档副本并逐行逐字段核对，区分空值、空字符串和大小写差异。
+func verifyArchiveRows(tx *db.DB, source, archive string, columns []string, ids []int64) error {
+	projection := "s." + strings.Join(columns, ", s.") + ", a." + strings.Join(columns, ", a.")
+	//nolint:forbidigo // 动态表按已验证的相同列顺序读取两份记录，主键参数绑定。
+	rows, err := tx.Raw("SELECT "+projection+" FROM "+source+" s JOIN "+archive+" a ON a.id=s.id WHERE s.id IN ? FOR UPDATE", ids).Rows()
+	if err != nil {
+		return fmt.Errorf("查询归档副本失败: %w", err)
+	}
+	defer rows.Close()
+	values := make([][]byte, 2*len(columns))
+	targets := make([]any, len(values))
+	for i := range values {
+		targets[i] = &values[i]
+	}
+	count := 0
+	for rows.Next() {
+		if err = rows.Scan(targets...); err != nil {
+			return fmt.Errorf("读取归档副本失败: %w", err)
+		}
+		for i := range columns {
+			left, right := values[i], values[i+len(columns)]
+			if (left == nil) != (right == nil) || !bytes.Equal(left, right) {
+				return fmt.Errorf("内部归档数据与在线记录不一致，取消删除")
+			}
+		}
+		count++
+	}
+	if err = rows.Err(); err != nil {
+		return fmt.Errorf("遍历归档副本失败: %w", err)
+	}
+	if count != len(ids) {
+		return fmt.Errorf("内部归档数据校验数量不一致")
+	}
+	return nil
 }
 
 // archiveIntoOSS 将过期数据导出并上传到 OSS，仅对受控归档删除语句豁免请求级隔离。
@@ -297,7 +368,8 @@ func archiveIntoOSS(ctx context.Context, storage oss.OSS, client *gorm.Client, d
 		}
 		where = quotedTime + " < '" + cutoff.UTC().Format("2006-01-02 15:04:05") + "'"
 	}
-	temporary, err := os.CreateTemp("", "kratos-table-archive-*.sql")
+	var temporary *os.File
+	temporary, err = os.CreateTemp("", "kratos-table-archive-*.sql")
 	if err != nil {
 		return 0, 0, "", 0, "", fmt.Errorf("创建表归档临时文件失败: %w", err)
 	}
@@ -309,12 +381,14 @@ func archiveIntoOSS(ctx context.Context, storage oss.OSS, client *gorm.Client, d
 	if biz.MysqlFamilyDriver(driverName) {
 		err = dumpMysqlArchiveFile(ctx, databaseConfig, resource.tableName, where, temporaryPath)
 	} else {
-		err = dumpPostgresArchiveFile(ctx, client, databaseConfig, resource.tableName, where, temporaryPath)
+		err = dumpPostgresArchiveFile(ctx, client, resource.tableName, where, temporaryPath)
 	}
 	if err != nil {
 		return 0, 0, "", 0, "", err
 	}
-	fileSize, digest, _, err := fileDigest(temporaryPath, "")
+	var fileSize int64
+	var digest string
+	fileSize, digest, _, err = fileDigest(temporaryPath, "")
 	if err != nil {
 		return 0, 0, "", 0, "", fmt.Errorf("计算表归档校验值失败: %w", err)
 	}
@@ -322,16 +396,14 @@ func archiveIntoOSS(ctx context.Context, storage oss.OSS, client *gorm.Client, d
 	objectDirectory := buildObjectPath(prefix, config.SourceName, resource.tableName)
 	objectName := id.NewGUIDv7NoHyphen() + ".sql"
 	objectKey := buildObjectPath(objectDirectory, objectName)
-	_, err = storage.Upload(objectName, objectDirectory, temporaryPath)
+	err = uploadVerifiedObject(storage, objectName, objectDirectory, temporaryPath, fileSize, digest)
 	if err != nil {
-		_ = storage.DeleteFile(objectKey)
 		return 0, 0, objectKey, fileSize, digest, fmt.Errorf("上传表归档对象失败: %w", err)
 	}
-	// 摘要已在上传前对导出文件流式计算；OSS 接口的回读方法返回整块字节，不能用于大归档校验。
 	var deletedRows int64
 	if deleteAfterVerify {
 		//nolint:forbidigo // 表名和字段名来自受控归档资源定义，主键来自同一数据源的查询结果。
-		deleteResult := gorm.SkipDataIsolation(client.DB.WithContext(ctx)).Exec("DELETE FROM "+biz.QuoteSQLIdentifier(driverName, resource.tableName)+" WHERE "+quotedID+" IN ("+archiveIDList(ids)+") AND "+quotedTime+" < ?", cutoff)
+		deleteResult := gorm.SkipDataIsolation(client.DB.WithContext(ctx)).Exec("DELETE FROM "+biz.QuoteSQLIdentifier(driverName, resource.tableName)+" WHERE "+quotedID+" IN ? AND "+quotedTime+" < ?", ids, cutoff)
 		if deleteResult.Error != nil {
 			return count, 0, objectKey, fileSize, digest, fmt.Errorf("删除在线归档数据失败: %w", deleteResult.Error)
 		}
@@ -413,33 +485,8 @@ func dumpMysqlArchiveFile(ctx context.Context, databaseConfig *configv1.Data_Dat
 	return nil
 }
 
-// dumpPostgresArchiveFile 使用 pg_dump 命令或 Go 导出器生成单表数据归档 SQL 文件。
-func dumpPostgresArchiveFile(ctx context.Context, client *gorm.Client, databaseConfig *configv1.Data_Database, tableName, where, output string) error {
-	if backup.CommandAvailable(backup.PgdumpCommand) {
-		dsn, err := backup.ParsePostgresDSN(databaseConfig.GetSource())
-		if err != nil {
-			return err
-		}
-		args := []string{"--data-only", "--inserts", "--no-owner", "--no-privileges", "--schema=public", "--table=" + tableName, "--where=" + where, "--file=" + output}
-		if dsn.Host != "" {
-			args = append(args, "--host="+dsn.Host)
-		}
-		if dsn.Port != "" {
-			args = append(args, "--port="+dsn.Port)
-		}
-		if dsn.User != "" {
-			args = append(args, "--username="+dsn.User)
-		}
-		if dsn.Database != "" {
-			args = append(args, dsn.Database)
-		}
-		command := exec.CommandContext(ctx, backup.PgdumpCommand, args...)
-		command.Env = append(os.Environ(), "PGPASSWORD="+dsn.Password)
-		if err = command.Run(); err != nil {
-			return fmt.Errorf("导出表归档数据失败: %w", err)
-		}
-		return nil
-	}
+// dumpPostgresArchiveFile 归档需要逐行筛选，pg_dump 不支持该条件，统一使用 Go 导出器。
+func dumpPostgresArchiveFile(ctx context.Context, client *gorm.Client, tableName, where, output string) error {
 	var sqlDB *sql.DB
 	var err error
 	sqlDB, err = client.DB.DB()
@@ -452,7 +499,6 @@ func dumpPostgresArchiveFile(ctx context.Context, client *gorm.Client, databaseC
 		return fmt.Errorf("创建 Go 表归档文件失败: %w", err)
 	}
 	dumpErr := backup.DumpPostgres(ctx, sqlDB, backup.PostgresDumpOptions{
-		Schema:      "public",
 		Table:       tableName,
 		Where:       where,
 		IncludeData: true,
@@ -483,9 +529,14 @@ func countArchiveRows(ctx context.Context, client *gorm.Client, resource archive
 
 // listArchiveIDs 在受控归档查询中豁免请求级隔离，按游标读取本次归档候选记录主键。
 func listArchiveIDs(ctx context.Context, client *gorm.Client, resource archiveResourceDefinition, cutoff time.Time, batchSize int32, afterID int64) ([]int64, error) {
-	quotedID := biz.QuoteSQLIdentifier(client.Driver(), "id")
-	quotedTime := biz.QuoteSQLIdentifier(client.Driver(), resource.timeColumn)
-	query := "SELECT " + quotedID + " FROM " + biz.QuoteSQLIdentifier(client.Driver(), resource.tableName) + " WHERE " + quotedTime + " < ?"
+	return readArchiveIDs(gorm.SkipDataIsolation(client.DB.WithContext(ctx)), client.Driver(), resource, cutoff, batchSize, afterID, false)
+}
+
+// readArchiveIDs 在调用方的数据源会话内读取候选主键，删源前持有行锁直到本批事务提交。
+func readArchiveIDs(database *db.DB, driver string, resource archiveResourceDefinition, cutoff time.Time, batchSize int32, afterID int64, lock bool) ([]int64, error) {
+	quotedID := biz.QuoteSQLIdentifier(driver, "id")
+	quotedTime := biz.QuoteSQLIdentifier(driver, resource.timeColumn)
+	query := "SELECT " + quotedID + " FROM " + biz.QuoteSQLIdentifier(driver, resource.tableName) + " WHERE " + quotedTime + " < ?"
 	args := []any{cutoff}
 	if afterID > 0 {
 		query += " AND " + quotedID + " > ?"
@@ -493,8 +544,11 @@ func listArchiveIDs(ctx context.Context, client *gorm.Client, resource archiveRe
 	}
 	query += " ORDER BY " + quotedID + " ASC LIMIT ?"
 	args = append(args, batchSize)
+	if lock {
+		query += " FOR UPDATE"
+	}
 	//nolint:forbidigo // 表名和字段名来自受控归档资源定义，时间值和批量大小通过参数绑定。
-	rows, err := gorm.SkipDataIsolation(client.DB.WithContext(ctx)).Raw(query, args...).Rows()
+	rows, err := database.Raw(query, args...).Rows()
 	if err != nil {
 		return nil, fmt.Errorf("查询待归档记录主键失败: %w", err)
 	}
@@ -511,17 +565,6 @@ func listArchiveIDs(ctx context.Context, client *gorm.Client, resource archiveRe
 		return nil, fmt.Errorf("遍历待归档记录主键失败: %w", err)
 	}
 	return ids, nil
-}
-
-// countArchiveIDs 在受控归档查询中豁免请求级隔离，校验归档表中已存在本次候选主键。
-func countArchiveIDs(ctx context.Context, client *gorm.Client, driverName string, archiveTableName string, ids []int64) (int64, error) {
-	var count int64
-	//nolint:forbidigo // 表名和主键来自受控归档资源定义及同一数据源查询结果。
-	row := gorm.SkipDataIsolation(client.DB.WithContext(ctx)).Raw("SELECT COUNT(*) FROM " + biz.QuoteSQLIdentifier(driverName, archiveTableName) + " WHERE " + biz.QuoteSQLIdentifier(driverName, "id") + " IN (" + archiveIDList(ids) + ")").Row()
-	if err := row.Scan(&count); err != nil {
-		return 0, fmt.Errorf("校验归档记录失败: %w", err)
-	}
-	return count, nil
 }
 
 // archiveIDList 将已查询的主键集合编码为安全的 SQL 数字列表。
@@ -558,26 +601,26 @@ func (t *TableArchiveTask) cleanupArchiveRetention(ctx context.Context, config *
 				return fmt.Errorf("删除过期归档对象失败: %w", err)
 			}
 		}
-		if record.ArchiveTableName != "" && config.ArchiveMode == int32(adminv1.BaseTableArchiveMode_BASE_TABLE_ARCHIVE_MODE_INTERNAL_DATABASE) {
-			var client *gorm.Client
-			client, err = biz.GormClientBySourceName(t.baseCase, record.SourceName)
-			if err != nil {
-				return fmt.Errorf("清理内部归档表失败: %w", err)
-			}
+		if record.ArchiveMode == int32(adminv1.BaseTableArchiveMode_BASE_TABLE_ARCHIVE_MODE_INTERNAL_DATABASE) {
 			var resource archiveResourceDefinition
 			resource, err = archiveResource(record.TableName_)
 			if err != nil {
 				return err
 			}
-			if !archiveTableNamePattern.MatchString(record.ArchiveTableName) {
-				return fmt.Errorf("内部归档表名不合法: %s", record.ArchiveTableName)
+			// 旧共享表没有批次归属，不按业务发生时间猜测删除范围，保留原记录供恢复。
+			if record.ArchiveTableName != resource.archiveTableName || record.ID <= 0 {
+				continue
 			}
-			driverName := client.Driver()
-			quotedArchive := biz.QuoteSQLIdentifier(driverName, record.ArchiveTableName)
-			quotedTime := biz.QuoteSQLIdentifier(driverName, resource.timeColumn)
-			//nolint:forbidigo // 表名和字段名来自受控归档资源定义，时间值通过参数绑定。
-			if result := gorm.SkipDataIsolation(client.DB.WithContext(ctx)).Exec("DELETE FROM "+quotedArchive+" WHERE "+quotedTime+" < ?", cutoff); result.Error != nil {
-				return fmt.Errorf("删除内部归档数据失败: %w", result.Error)
+			var client *gorm.Client
+			client, err = biz.GormClientBySourceName(t.baseCase, record.SourceName)
+			if err != nil {
+				return fmt.Errorf("清理内部归档表失败: %w", err)
+			}
+			archive := biz.QuoteSQLIdentifier(client.Driver(), record.ArchiveTableName)
+			batch := biz.QuoteSQLIdentifier(client.Driver(), biz.ArchiveBatchColumn)
+			//nolint:forbidigo // 动态表名必须与受控资源定义完全一致，仅清理绑定的过期批次。
+			if err = gorm.SkipDataIsolation(client.DB.WithContext(ctx)).Exec("DELETE FROM "+archive+" WHERE "+batch+" = ?", record.ID).Error; err != nil {
+				return fmt.Errorf("删除内部归档数据失败: %w", err)
 			}
 		}
 		record.Status = int32(adminv1.BaseTableArchiveRecordStatus_BASE_TABLE_ARCHIVE_RECORD_STATUS_DELETED)

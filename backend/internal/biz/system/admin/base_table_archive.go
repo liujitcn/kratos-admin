@@ -2,6 +2,7 @@ package biz
 
 import (
 	"context"
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -17,6 +18,8 @@ import (
 	"github.com/liujitcn/kratos-core/biz"
 	_const "github.com/liujitcn/kratos-core/const"
 	"github.com/liujitcn/kratos-core/errorsx"
+	authdata "github.com/liujitcn/kratos-kit/auth/data"
+	"github.com/liujitcn/kratos-kit/database/gorm"
 )
 
 var tableNamePattern = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
@@ -89,14 +92,17 @@ func (c *BaseTableArchiveCase) CreateBaseTableArchive(ctx context.Context, req *
 
 // UpdateBaseTableArchive 更新表归档配置。
 func (c *BaseTableArchiveCase) UpdateBaseTableArchive(ctx context.Context, req *adminv1.BaseTableArchiveForm) error {
-	if err := validateTableArchiveForm(c.BaseCase, req); err != nil {
-		return err
-	}
-	old, err := c.FindByID(ctx, req.GetId())
+	err := validateTableArchiveForm(c.BaseCase, req)
 	if err != nil {
 		return err
 	}
-	authInfo, err := c.GetAuthInfo(ctx)
+	var old *models.BaseTableArchive
+	old, err = c.FindByID(ctx, req.GetId())
+	if err != nil {
+		return err
+	}
+	var authInfo *authdata.UserTokenPayload
+	authInfo, err = c.GetAuthInfo(ctx)
 	if err != nil {
 		return err
 	}
@@ -104,13 +110,15 @@ func (c *BaseTableArchiveCase) UpdateBaseTableArchive(ctx context.Context, req *
 	if status == 0 {
 		status = old.Status
 	}
-	entity := &models.BaseTableArchive{
-		ID: req.GetId(), SourceName: req.GetSourceName(), TableName_: req.GetTableName(), ArchiveMode: int32(req.GetArchiveMode()),
-		OnlineRetentionDays: req.GetOnlineRetentionDays(), ArchiveRetentionDays: req.GetArchiveRetentionDays(), BatchSize: req.GetBatchSize(),
-		DeleteAfterVerify: boolToTinyint(req.GetDeleteAfterVerify()), OSSPrefix: req.GetOssPrefix(), Status: status,
-		UpdatedBy: authInfo.UserId,
-	}
-	return c.UpdateByID(ctx, entity)
+	query := c.Query(ctx).BaseTableArchive
+	_, err = query.WithContext(ctx).Where(query.ID.Eq(old.ID)).UpdateSimple(
+		query.SourceName.Value(req.GetSourceName()), query.TableName_.Value(req.GetTableName()),
+		query.ArchiveMode.Value(int32(req.GetArchiveMode())), query.OnlineRetentionDays.Value(req.GetOnlineRetentionDays()),
+		query.ArchiveRetentionDays.Value(req.GetArchiveRetentionDays()), query.BatchSize.Value(req.GetBatchSize()),
+		query.DeleteAfterVerify.Value(boolToTinyint(req.GetDeleteAfterVerify())), query.OSSPrefix.Value(req.GetOssPrefix()),
+		query.Status.Value(status), query.UpdatedBy.Value(authInfo.UserId),
+	)
+	return err
 }
 
 // DeleteBaseTableArchive 删除表归档配置。
@@ -129,10 +137,11 @@ func (c *BaseTableArchiveCase) SetBaseTableArchiveStatus(ctx context.Context, re
 	return c.UpdateByID(ctx, &models.BaseTableArchive{ID: req.GetId(), Status: req.GetStatus()})
 }
 
-// 表归档与恢复的跨数据库方言辅助：内部归档模式需要在 MySQL 与 PostgreSQL 上生成等价的
-// 建表、复制和标识符引用 SQL；OSS 导出依赖 mysqldump，仅 MySQL/TiDB 系数据源支持。
-
 const (
+	// ArchiveBatchColumn 是内部归档数据所属的执行记录编号，不属于在线表。
+	ArchiveBatchColumn = "kratos_archive_record_id"
+	// ArchiveHistoryPrefix 区分按批次管理的归档表和没有批次信息的历史表。
+	ArchiveHistoryPrefix = "base_table_history_"
 	// SqlDriverPostgres 是 PostgreSQL 驱动名。
 	SqlDriverPostgres = "postgres"
 )
@@ -142,7 +151,10 @@ func validateTableArchiveForm(baseCase *biz.BaseCase, req *adminv1.BaseTableArch
 	if req.GetArchiveMode() != adminv1.BaseTableArchiveMode_BASE_TABLE_ARCHIVE_MODE_INTERNAL_DATABASE && req.GetArchiveMode() != adminv1.BaseTableArchiveMode_BASE_TABLE_ARCHIVE_MODE_OSS {
 		return errorsx.InvalidArgument("归档模式无效")
 	}
-	if !tableNamePattern.MatchString(req.GetTableName()) || strings.HasPrefix(req.GetTableName(), "base_table_") {
+	// 内部表名同时满足 PostgreSQL 的 63 字节限制；归档表名仅包含 ASCII 字符。
+	internal := req.GetArchiveMode() == adminv1.BaseTableArchiveMode_BASE_TABLE_ARCHIVE_MODE_INTERNAL_DATABASE
+	if !tableNamePattern.MatchString(req.GetTableName()) || strings.HasPrefix(req.GetTableName(), "base_table_") ||
+		internal && len(ArchiveHistoryPrefix+req.GetTableName()) > 63 {
 		return errorsx.InvalidArgument("数据表名称不合法")
 	}
 	client, err := GormClientBySourceName(baseCase, req.GetSourceName())
@@ -193,6 +205,25 @@ func QuoteSQLIdentifier(driverName string, name string) string {
 	return `"` + name + `"`
 }
 
+// ArchiveSourceColumns 读取动态归档源表的列名，校验后按方言引用，供复制和恢复共用。
+func ArchiveSourceColumns(ctx context.Context, client *gorm.Client, tableName string) ([]string, error) {
+	columns, err := dbmeta.ListColumns(ctx, gorm.SkipDataIsolation(client.DB), client.Driver(), "", []string{tableName}, false)
+	if err != nil {
+		return nil, fmt.Errorf("获取归档源表字段失败: %w", err)
+	}
+	if len(columns) == 0 {
+		return nil, fmt.Errorf("归档源表 %s 缺少字段", tableName)
+	}
+	names := make([]string, 0, len(columns))
+	for _, column := range columns {
+		if !tableNamePattern.MatchString(column.Name) || strings.EqualFold(column.Name, ArchiveBatchColumn) {
+			return nil, fmt.Errorf("不支持归档字段 %s", column.Name)
+		}
+		names = append(names, QuoteSQLIdentifier(client.Driver(), column.Name))
+	}
+	return names, nil
+}
+
 // CreateArchiveTableSQL 生成与源表结构一致的归档表建表 SQL。
 func CreateArchiveTableSQL(driverName string, archive string, source string) string {
 	if driverName == SqlDriverPostgres {
@@ -202,10 +233,16 @@ func CreateArchiveTableSQL(driverName string, archive string, source string) str
 	return "CREATE TABLE IF NOT EXISTS " + archive + " LIKE " + source
 }
 
-// CopyRowsIgnoreConflictSQL 生成跨表复制数据的 SQL，目标表已存在的记录按方言跳过冲突。
-func CopyRowsIgnoreConflictSQL(driverName string, target string, source string, condition string) string {
-	if driverName == SqlDriverPostgres {
-		return "INSERT INTO " + target + " SELECT * FROM " + source + condition + " ON CONFLICT DO NOTHING"
+// copyRowsIgnoreConflictSQL 只恢复在线表字段，旧归档表无批次列时沿用全列复制。
+func copyRowsIgnoreConflictSQL(driverName, target, source, condition string, columns []string) string {
+	fields := "*"
+	if len(columns) > 0 {
+		fields = strings.Join(columns, ", ")
+		target += " (" + fields + ")"
 	}
-	return "INSERT IGNORE INTO " + target + " SELECT * FROM " + source + condition
+	statement := target + " SELECT " + fields + " FROM " + source + condition
+	if driverName == SqlDriverPostgres {
+		return "INSERT INTO " + statement + " ON CONFLICT DO NOTHING"
+	}
+	return "INSERT IGNORE INTO " + statement
 }
