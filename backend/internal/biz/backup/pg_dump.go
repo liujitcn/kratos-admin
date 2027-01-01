@@ -15,7 +15,7 @@ import (
 
 // PostgresDumpOptions 描述 Go PostgreSQL 导出的内容范围。
 type PostgresDumpOptions struct {
-	// Schema 是需要导出的模式名称，当前固定使用 public。
+	// Schema 是需要导出的模式名称，单表归档未指定时跟随源表的实际模式。
 	Schema string
 	// Table 是可选的数据表名称，为空时导出模式中的全部表。
 	Table string
@@ -38,7 +38,7 @@ func DumpPostgres(ctx context.Context, db *sql.DB, options PostgresDumpOptions, 
 	if target == nil {
 		return fmt.Errorf("SQL 导出目标为空")
 	}
-	if options.Schema == "" {
+	if options.Schema == "" && options.Table == "" {
 		options.Schema = "public"
 	}
 	tx, err := db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
@@ -46,15 +46,27 @@ func DumpPostgres(ctx context.Context, db *sql.DB, options PostgresDumpOptions, 
 		return fmt.Errorf("开启 PostgreSQL 导出事务失败: %w", err)
 	}
 	defer tx.Rollback()
+	if options.Schema == "" {
+		// 归档的选行和删源使用未限定表名，按同一搜索路径解析；找不到源表时不得产出空归档。
+		err = tx.QueryRowContext(ctx, `SELECT n.nspname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE c.oid=$1::regclass`, quotePostgresIdentifier(options.Table)).Scan(&options.Schema)
+		if err != nil {
+			return fmt.Errorf("解析 PostgreSQL 归档表模式失败: %w", err)
+		}
+	}
 	if err = writeSQL(target, "-- kratos-admin Go PostgreSQL dump\n"); err != nil {
 		return err
 	}
-	tables, err := listPostgresDumpTables(ctx, tx, options)
+	var tables []string
+	tables, err = listPostgresDumpTables(ctx, tx, options)
 	if err != nil {
 		return err
 	}
+	if options.Table != "" && len(tables) == 0 {
+		return fmt.Errorf("未找到 PostgreSQL 导出表 %s", options.Table)
+	}
+	sequences := make(map[string]bool)
 	for _, table := range tables {
-		if err = dumpPostgresTable(ctx, tx, options, table, target); err != nil {
+		if err = dumpPostgresTable(ctx, tx, options, table, target, sequences); err != nil {
 			return err
 		}
 	}
@@ -71,20 +83,24 @@ func DumpPostgres(ctx context.Context, db *sql.DB, options PostgresDumpOptions, 
 }
 
 // dumpPostgresTable 导出单张表的结构和数据。
-func dumpPostgresTable(ctx context.Context, tx *sql.Tx, options PostgresDumpOptions, tableName string, target io.Writer) error {
+func dumpPostgresTable(ctx context.Context, tx *sql.Tx, options PostgresDumpOptions, tableName string, target io.Writer, exported map[string]bool) error {
 	qualified := qualifiedPostgresName(options.Schema, tableName)
+	var err error
 	if options.IncludeSchema {
-		sequences, createSQL, err := buildPostgresTableSchema(ctx, tx, options.Schema, tableName)
+		var sequences []string
+		var createSQL string
+		sequences, createSQL, err = buildPostgresTableSchema(ctx, tx, options.Schema, tableName)
 		if err != nil {
 			return err
 		}
 		for _, sequence := range sequences {
-			if err = writeSQL(target, "DROP SEQUENCE IF EXISTS "+sequence+" CASCADE;\n"); err != nil {
-				return fmt.Errorf("写入序列删除语句失败: %w", err)
+			if exported[sequence] {
+				continue
 			}
-			if err = writeSQL(target, "CREATE SEQUENCE "+sequence+";\n"); err != nil {
-				return fmt.Errorf("写入序列创建语句失败: %w", err)
+			if err = dumpPostgresSequence(ctx, tx, sequence, options.IncludeData, target); err != nil {
+				return err
 			}
+			exported[sequence] = true
 		}
 		if err = writeSQL(target, "DROP TABLE IF EXISTS "+qualified+" CASCADE;\n"); err != nil {
 			return fmt.Errorf("写入表删除语句失败: %w", err)
@@ -92,7 +108,8 @@ func dumpPostgresTable(ctx context.Context, tx *sql.Tx, options PostgresDumpOpti
 		if err = writeSQL(target, createSQL+";\n"); err != nil {
 			return fmt.Errorf("写入表 %s 结构创建语句失败: %w", tableName, err)
 		}
-		indexes, err := listPostgresIndexes(ctx, tx, options.Schema, tableName)
+		var indexes []string
+		indexes, err = listPostgresIndexes(ctx, tx, options.Schema, tableName)
 		if err != nil {
 			return err
 		}
@@ -105,7 +122,8 @@ func dumpPostgresTable(ctx context.Context, tx *sql.Tx, options PostgresDumpOpti
 	if !options.IncludeData {
 		return nil
 	}
-	columns, err := listPostgresColumns(ctx, tx, options.Schema, tableName)
+	var columns []string
+	columns, err = listPostgresColumns(ctx, tx, options.Schema, tableName)
 	if err != nil {
 		return err
 	}
@@ -120,12 +138,14 @@ func dumpPostgresTable(ctx context.Context, tx *sql.Tx, options PostgresDumpOpti
 	if options.Where != "" {
 		query += " WHERE " + options.Where
 	}
-	rows, err := tx.QueryContext(ctx, query)
+	var rows *sql.Rows
+	rows, err = tx.QueryContext(ctx, query)
 	if err != nil {
 		return fmt.Errorf("查询 PostgreSQL 表 %s 数据失败: %w", tableName, err)
 	}
 	defer rows.Close()
-	columnTypes, err := rows.ColumnTypes()
+	var columnTypes []*sql.ColumnType
+	columnTypes, err = rows.ColumnTypes()
 	if err != nil {
 		return fmt.Errorf("读取 PostgreSQL 表 %s 字段类型失败: %w", tableName, err)
 	}
@@ -151,6 +171,40 @@ func dumpPostgresTable(ctx context.Context, tx *sql.Tx, options PostgresDumpOpti
 		return fmt.Errorf("遍历 PostgreSQL 表 %s 数据失败: %w", tableName, err)
 	}
 	return nil
+}
+
+// dumpPostgresSequence 只从系统目录取得限定名称和参数，保留序列状态而不调用 nextval。
+func dumpPostgresSequence(ctx context.Context, tx *sql.Tx, sequence string, includeData bool, target io.Writer) error {
+	var schema, name, kind string
+	var start, step, minValue, maxValue, cache int64
+	var cycle bool
+	err := tx.QueryRowContext(ctx, `SELECT n.nspname, c.relname, s.seqtypid::regtype::text, s.seqstart, s.seqincrement, s.seqmin, s.seqmax, s.seqcache, s.seqcycle
+FROM pg_catalog.pg_sequence s JOIN pg_catalog.pg_class c ON c.oid=s.seqrelid
+JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE s.seqrelid=$1::regclass`, sequence).
+		Scan(&schema, &name, &kind, &start, &step, &minValue, &maxValue, &cache, &cycle)
+	if err != nil {
+		return fmt.Errorf("读取 PostgreSQL 序列 %s 定义失败: %w", sequence, err)
+	}
+	qualified := qualifiedPostgresName(schema, name)
+	definition := fmt.Sprintf("DROP SEQUENCE IF EXISTS %s CASCADE;\nCREATE SEQUENCE %s AS %s INCREMENT BY %d MINVALUE %d MAXVALUE %d START WITH %d CACHE %d", qualified, qualified, kind, step, minValue, maxValue, start, cache)
+	if cycle {
+		definition += " CYCLE"
+	}
+	if err = writeSQL(target, definition+";\n"); err != nil {
+		return err
+	}
+	if !includeData {
+		return nil
+	}
+	var last int64
+	var called bool
+	// 序列是动态关系，限定名来自上方系统目录并逐段转义，不能使用占位符替代。
+	err = tx.QueryRowContext(ctx, "SELECT last_value, is_called FROM "+qualified).Scan(&last, &called)
+	if err != nil {
+		return fmt.Errorf("读取 PostgreSQL 序列 %s 状态失败: %w", sequence, err)
+	}
+	// 恢复数据时显式插入 ID，不会消耗序列值。保留 is_called 避免未使用序列跳过起始值。
+	return writeSQL(target, fmt.Sprintf("SELECT pg_catalog.setval(%s::regclass, %d, %t);\n", quotePostgresString(qualified), last, called))
 }
 
 // listPostgresDumpTables 按名称序查询需要导出的表。
@@ -373,6 +427,10 @@ func formatPostgresValue(value any, dataType string) string {
 	}
 	switch item := value.(type) {
 	case []byte:
+		// pgx 对 JSON 和 BYTEA 都可能返回 []byte，只有二进制列应使用 bytea 字面量。
+		if !strings.EqualFold(dataType, "bytea") {
+			return quotePostgresString(string(item))
+		}
 		return "'\\x" + hex.EncodeToString(item) + "'::bytea"
 	case string:
 		return quotePostgresString(item)

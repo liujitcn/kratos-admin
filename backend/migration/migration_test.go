@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"maps"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -82,4 +83,44 @@ func mobileButtonPermissions(t *testing.T, dialect string, operations map[string
 		}
 	}
 	return buttons
+}
+
+// TestSecuritySeedParity 对比新装环境的默认脱敏、归档、改密和 BI 预览授权，避免数据库方言遗漏。
+func TestSecuritySeedParity(t *testing.T) {
+	row := regexp.MustCompile(`^INSERT (?:IGNORE )?INTO .(base_redact_output_policy|base_redact_storage_policy|base_table_archive|base_job|base_user|base_menu). .*? VALUES \((\d+), (.*)\)(?: ON CONFLICT DO NOTHING)?;$`)
+	var expected []string
+	for _, dialect := range []string{"mysql", "postgres"} {
+		script, err := fs.ReadFile(Assets(), "v0.0.1/"+dialect+"/default_data.up.sql")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for line := range strings.SplitSeq(string(script), "\n") {
+			m := row.FindStringSubmatch(line)
+			if m == nil {
+				continue
+			}
+			if m[1] == "base_menu" && m[2] != "91050100" && m[2] != "91050200" || m[1] == "base_job" && m[2] != "1002" {
+				continue
+			}
+			if m[1] == "base_user" {
+				// 从固定的尾部列定位 must_change_password，不依赖密码历史的初始值。
+				fields := strings.Split(m[3], ", ")
+				if len(fields) < 10 || fields[len(fields)-10] != "1" {
+					t.Errorf("%s 初始账号 %s 应要求首登改密", dialect, m[2])
+				}
+				got = append(got, m[1]+m[2])
+				continue
+			}
+			got = append(got, m[1]+m[2]+m[3])
+		}
+		if len(got) == 0 {
+			t.Fatal("未找到需验证的初始化记录")
+		}
+		if dialect == "mysql" {
+			expected = got
+		} else if !slices.Equal(expected, got) {
+			t.Error("两种数据库的默认安全策略、归档或 BI 权限不一致")
+		}
+	}
 }

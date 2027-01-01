@@ -159,7 +159,9 @@ make -C backend fmt
 make -C backend menu-sort
 ```
 
-归档及归档恢复的 MySQL 集成回归默认跳过。设置 `KRATOS_ARCHIVE_TEST_DSN` 指向独立测试库后，运行 `go test ./internal/task/system/admin ./internal/biz/system/admin -run 'Test(ArchiveWithAuthenticatedContext|RestoreInternalArchiveWithAuthenticatedContext)$' -count=1`；测试仅创建并清理专用临时表，覆盖手工调度的批量归档、校验后删除、选择性恢复和幂等恢复，同时验证受控 SQL 的隔离豁免不会污染原客户端。
+内部归档写入 `base_table_history_<源表名>`，按归档执行记录隔离恢复范围，保留期从该批次完成时起算。旧 `base_table_archive_<源表名>` 没有批次信息，仍可按原方式恢复，不会自动清理。OSS 归档和数据库备份在上传后回读校验大小及 SHA-256；本地磁盘采用流式读取，远端存储需为整个对象预留回读内存。
+
+归档、恢复和序列集成回归默认跳过。将 `KRATOS_ARCHIVE_TEST_DSN`（MySQL）和/或 `KRATOS_POSTGRES_TEST_DSN`（PostgreSQL）指向独立测试库后，运行 `go test ./internal/task/system/admin ./internal/biz/system/admin ./internal/biz/backup -run 'Test(ArchiveWithAuthenticatedContext|RestoreInternalArchiveWithAuthenticatedContext|PostgresSequenceRoundTrip)$' -count=1`。测试会创建并清理专用表或模式，覆盖条件导出、批量归档、校验后删除、跨批次隔离、幂等恢复和序列续号，并验证受控 SQL 的隔离豁免不会污染原客户端。
 
 涉及 Proto、Wire、前端调用或初始化权限时，完成后在仓库根目录执行 `make gen`、`make check` 和 `make menu-sort`。
 
