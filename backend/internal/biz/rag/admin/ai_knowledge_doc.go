@@ -18,6 +18,7 @@ import (
 	ai "github.com/liujitcn/kratos-admin/backend/internal/biz/base/ai"
 	"github.com/liujitcn/kratos-core/biz"
 	"github.com/liujitcn/kratos-core/errorsx"
+	"github.com/liujitcn/kratos-kit/oss"
 	"gorm.io/gorm"
 
 	"github.com/go-kratos/kratos/v3/log"
@@ -113,7 +114,7 @@ func (c *AiKnowledgeDocCase) DeleteAiKnowledgeDoc(ctx context.Context, docID int
 	if err = c.engine.DeleteDoc(ctx, docID); err != nil {
 		return err
 	}
-	c.deleteDocFile(item.FilePath)
+	deleteDocFile(c.OSS, item.FilePath)
 	return nil
 }
 
@@ -191,20 +192,6 @@ func (c *AiKnowledgeDocCase) storeDocFile(fileName string, content []byte) (stri
 	return path.Join(directory, storedName), hex.EncodeToString(sum[:]), nil
 }
 
-// docObjectCategory 按扩展名归类对象存储目录，目录取值与通用文件上传的约定一致。
-func docObjectCategory(extension string) string {
-	switch strings.TrimPrefix(strings.ToLower(extension), ".") {
-	case "bmp", "gif", "jpeg", "jpg", "png", "webp":
-		return "images"
-	case "mp3", "wav":
-		return "audios"
-	case "mp4":
-		return "videos"
-	default:
-		return "docs"
-	}
-}
-
 // readDocFile 从对象存储读取原始文件并校验 sha256 防篡改。
 func (c *AiKnowledgeDocCase) readDocFile(filePath, fileHash string) ([]byte, error) {
 	if c.OSS == nil {
@@ -221,16 +208,6 @@ func (c *AiKnowledgeDocCase) readDocFile(filePath, fileHash string) ([]byte, err
 	return content, nil
 }
 
-// deleteDocFile 尽力删除对象存储中的原始文件，失败仅记录不阻断。
-func (c *AiKnowledgeDocCase) deleteDocFile(filePath string) {
-	if c.OSS == nil || filePath == "" {
-		return
-	}
-	if err := c.OSS.DeleteFile(filePath); err != nil {
-		log.Warn("删除知识库文档原始文件失败", "file_path", filePath, "error", err)
-	}
-}
-
 // ensureKnowledge 校验知识库存在。
 func (c *AiKnowledgeDocCase) ensureKnowledge(ctx context.Context, id int64) error {
 	if _, err := c.engine.GetKnowledge(ctx, id); err != nil {
@@ -240,4 +217,28 @@ func (c *AiKnowledgeDocCase) ensureKnowledge(ctx context.Context, id int64) erro
 		return err
 	}
 	return nil
+}
+
+// docObjectCategory 按扩展名归类对象存储目录，目录取值与通用文件上传的约定一致。
+func docObjectCategory(extension string) string {
+	switch strings.TrimPrefix(strings.ToLower(extension), ".") {
+	case "bmp", "gif", "jpeg", "jpg", "png", "webp":
+		return "images"
+	case "mp3", "wav":
+		return "audios"
+	case "mp4":
+		return "videos"
+	default:
+		return "docs"
+	}
+}
+
+// deleteDocFile 尽力删除对象存储中的原始文件，失败仅记录不阻断。
+func deleteDocFile(storage oss.OSS, filePath string) {
+	if storage == nil || filePath == "" {
+		return
+	}
+	if err := storage.DeleteFile(filePath); err != nil {
+		log.Warn("删除知识库文档原始文件失败", "file_path", filePath, "error", err)
+	}
 }

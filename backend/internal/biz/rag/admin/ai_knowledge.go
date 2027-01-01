@@ -16,6 +16,7 @@ import (
 	commonv1 "github.com/liujitcn/kratos-core/api/gen/go/common/v1"
 	"github.com/liujitcn/kratos-core/biz"
 	"github.com/liujitcn/kratos-core/errorsx"
+	authdata "github.com/liujitcn/kratos-kit/auth/data"
 	"gorm.io/gorm"
 )
 
@@ -113,12 +114,18 @@ func (c *AiKnowledgeCase) UpdateAiKnowledge(ctx context.Context, form *adminv1.A
 			return err
 		}
 		// 向量化模型变更会使已入库切片失效，存在文档时禁止修改。
-		if c.hasDocs(ctx, form.GetId()) {
+		var total int64
+		_, total, err = c.engine.ListDocs(ctx, oldItem.ID, 1, 1)
+		if err != nil {
+			return fmt.Errorf("检查知识库文档失败: %w", err)
+		}
+		if total > 0 {
 			return errorsx.InvalidArgument("知识库下已有文档，请先删除全部文档再修改向量化模型")
 		}
 		oldItem.EmbeddingDimensions = dimensions
 	}
-	authInfo, err := c.GetAuthInfo(ctx)
+	var authInfo *authdata.UserTokenPayload
+	authInfo, err = c.GetAuthInfo(ctx)
 	if err != nil {
 		return err
 	}
@@ -136,15 +143,24 @@ func (c *AiKnowledgeCase) UpdateAiKnowledge(ctx context.Context, form *adminv1.A
 	return nil
 }
 
-// DeleteAiKnowledge 删除AI知识库，级联删除文档与切片。
+// DeleteAiKnowledge 删除AI知识库，提交级联删除后再清理原始文件。
 func (c *AiKnowledgeCase) DeleteAiKnowledge(ctx context.Context, id int64) error {
-	if _, err := c.engine.GetKnowledge(ctx, id); err != nil {
+	_, err := c.engine.GetKnowledge(ctx, id)
+	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return errorsx.ResourceNotFound("AI知识库不存在")
 		}
 		return err
 	}
-	return c.engine.DeleteKnowledge(ctx, id)
+	var paths []string
+	paths, err = c.engine.DeleteKnowledge(ctx, id)
+	if err != nil {
+		return err
+	}
+	for _, filePath := range paths {
+		deleteDocFile(c.OSS, filePath)
+	}
+	return nil
 }
 
 // ListAiKnowledgeModels 查询已启用的embedding模型选项。
@@ -232,12 +248,6 @@ func (c *AiKnowledgeCase) providerNames(ctx context.Context, items []*models.AiM
 		names[provider.ID] = provider.Name
 	}
 	return names, nil
-}
-
-// hasDocs 判断知识库下是否存在文档。
-func (c *AiKnowledgeCase) hasDocs(ctx context.Context, knowledgeBaseID int64) bool {
-	_, total, err := c.engine.ListDocs(ctx, knowledgeBaseID, 1, 1)
-	return err == nil && total > 0
 }
 
 // validateEmbeddingModel 校验embedding模型存在、分类正确、模型与供应商均启用，

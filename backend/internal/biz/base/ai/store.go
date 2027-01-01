@@ -144,38 +144,47 @@ func (e *KnowledgeEngine) CreateKnowledge(ctx context.Context, item *Knowledge) 
 	return e.knowledgeRepo.Create(ctx, item)
 }
 
-// UpdateKnowledge 更新知识库可维护字段，允许清空描述。
+// UpdateKnowledge 同步更新知识库模型与维度快照，允许清空描述。
 func (e *KnowledgeEngine) UpdateKnowledge(ctx context.Context, item *Knowledge) error {
-	if err := e.require(); err != nil {
+	err := e.require()
+	if err != nil {
 		return err
 	}
 	query := e.knowledgeRepo.Query(ctx).AiKnowledge
-	_, err := query.WithContext(ctx).
+	_, err = query.WithContext(ctx).
 		Where(query.ID.Eq(item.ID)).
-		Select(query.Name, query.Description, query.ModelID, query.UpdatedBy).
+		Select(query.Name, query.Description, query.ModelID, query.EmbeddingDimensions, query.UpdatedBy).
 		Updates(map[string]any{
-			"name":        item.Name,
-			"description": item.Description,
-			"model_id":    item.ModelID,
-			"updated_by":  item.UpdatedBy,
+			"name":                 item.Name,
+			"description":          item.Description,
+			"model_id":             item.ModelID,
+			"embedding_dimensions": item.EmbeddingDimensions,
+			"updated_by":           item.UpdatedBy,
 		})
 	return err
 }
 
-// DeleteKnowledge 删除知识库：硬删切片、软删文档与知识库。
-func (e *KnowledgeEngine) DeleteKnowledge(ctx context.Context, id int64) error {
-	if err := e.require(); err != nil {
-		return err
+// DeleteKnowledge 在事务中删除知识库、文档与切片，提交成功后返回待清理的原始文件路径。
+func (e *KnowledgeEngine) DeleteKnowledge(ctx context.Context, id int64) ([]string, error) {
+	err := e.require()
+	if err != nil {
+		return nil, err
 	}
-	return e.data.Transaction(ctx, func(txCtx context.Context) error {
+	var paths []string
+	err = e.data.Transaction(ctx, func(txCtx context.Context) error {
 		docQuery := e.docRepo.Query(txCtx).AiKnowledgeDoc
-		docs, err := e.docRepo.List(txCtx, repository.Where(docQuery.KnowledgeBaseID.Eq(id)))
+		opts := []repository.QueryOption{repository.Select(docQuery.ID, docQuery.FilePath), repository.Where(docQuery.KnowledgeBaseID.Eq(id))}
+		var docs []*Doc
+		docs, err = e.docRepo.List(txCtx, opts...)
 		if err != nil {
 			return err
 		}
 		docIDs := make([]int64, 0, len(docs))
 		for _, doc := range docs {
 			docIDs = append(docIDs, doc.ID)
+			if doc.FilePath != "" {
+				paths = append(paths, doc.FilePath)
+			}
 		}
 		if len(docIDs) > 0 {
 			chunkQuery := e.chunkRepo.Query(txCtx).AiKnowledgeChunk
@@ -189,6 +198,10 @@ func (e *KnowledgeEngine) DeleteKnowledge(ctx context.Context, id int64) error {
 		knowledgeQuery := e.knowledgeRepo.Query(txCtx).AiKnowledge
 		return e.knowledgeRepo.Delete(txCtx, repository.Where(knowledgeQuery.ID.Eq(id)))
 	})
+	if err != nil {
+		return nil, err
+	}
+	return paths, nil
 }
 
 // ListDocs 分页查询知识库下未删除的文档。

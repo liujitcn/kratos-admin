@@ -19,6 +19,7 @@ import (
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/data"
 	"github.com/liujitcn/kratos-admin/backend/internal/data/gen/models"
 	"github.com/liujitcn/kratos-admin/backend/internal/i18n"
+	"gorm.io/gen"
 	"gorm.io/gen/field"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -79,7 +80,7 @@ func (t *AiMemoryTask) Exec(ctx context.Context, args map[string]string) ([]stri
 	return []string{i18n.EncodeMessage("system.base.job.result.ai_memory_completed", map[string]string{"Count": strconv.Itoa(processed)})}, nil
 }
 
-// claim 原子领取一条待处理任务并设置租约。
+// claim 原子领取待处理任务，无新任务时也要提交已回收的过期租约。
 func (t *AiMemoryTask) claim(ctx context.Context, options aiMemoryTaskOptions) (*models.AiMemoryJob, error) {
 	var item *models.AiMemoryJob
 	var err error
@@ -95,36 +96,38 @@ func (t *AiMemoryTask) claim(ctx context.Context, options aiMemoryTaskOptions) (
 				Order(query.NextAttemptAt.Asc(), query.ID.Asc()).
 				Clauses(clause.Locking{Strength: "UPDATE"}).
 				First()
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				item = nil
+				return nil
+			}
 			if err != nil {
 				return err
 			}
+			var result gen.ResultInfo
 			if item.Status == int32(basev1.AiMemoryJobStatus_AI_MEMORY_JOB_STATUS_RUNNING) {
 				attempts := item.Attempts + 1
 				status := int32(basev1.AiMemoryJobStatus_AI_MEMORY_JOB_STATUS_FAILED)
 				if attempts >= options.maxAttempts {
 					status = int32(basev1.AiMemoryJobStatus_AI_MEMORY_JOB_STATUS_DEAD)
 				}
-				result, updateErr := query.WithContext(txCtx).
+				result, err = query.WithContext(txCtx).
 					Where(query.ID.Eq(item.ID), query.Status.Eq(int32(basev1.AiMemoryJobStatus_AI_MEMORY_JOB_STATUS_RUNNING))).
 					Updates(map[string]any{"status": status, "attempts": attempts, "next_attempt_at": now.Add(options.retryDelay(attempts)), "lock_token": "", "locked_until": nil, "last_error": "AI记忆任务租约超时", "updated_at": now})
-				if updateErr != nil {
-					return updateErr
+				if err != nil {
+					return err
 				}
 				if result.RowsAffected != 1 {
 					return gorm.ErrRecordNotFound
-				}
-				if status == int32(basev1.AiMemoryJobStatus_AI_MEMORY_JOB_STATUS_DEAD) {
-					continue
 				}
 				continue
 			}
 			lease := now.Add(options.lease)
 			lockToken := fmt.Sprintf("%d:%d", item.ID, id.GenSnowflakeID())
-			result, updateErr := query.WithContext(txCtx).
+			result, err = query.WithContext(txCtx).
 				Where(query.ID.Eq(item.ID), query.Status.In(int32(basev1.AiMemoryJobStatus_AI_MEMORY_JOB_STATUS_PENDING), int32(basev1.AiMemoryJobStatus_AI_MEMORY_JOB_STATUS_FAILED))).
 				UpdateSimple(query.Status.Value(int32(basev1.AiMemoryJobStatus_AI_MEMORY_JOB_STATUS_RUNNING)), query.LockToken.Value(lockToken), query.LockedUntil.Value(lease), query.UpdatedAt.Value(now))
-			if updateErr != nil {
-				return updateErr
+			if err != nil {
+				return err
 			}
 			if result.RowsAffected != 1 {
 				return gorm.ErrRecordNotFound
@@ -136,6 +139,9 @@ func (t *AiMemoryTask) claim(ctx context.Context, options aiMemoryTaskOptions) (
 			return nil
 		}
 	})
+	if err == nil && item == nil {
+		return nil, gorm.ErrRecordNotFound
+	}
 	return item, err
 }
 
