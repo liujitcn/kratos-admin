@@ -19,49 +19,51 @@ async function loadActions(
   function visit(node) {
     if (
       ts.isFunctionDeclaration(node) &&
-      ['toggleArchive', 'deleteItem', 'openDetail'].includes(node.name?.text)
+      ['toggleArchive', 'deleteItem', 'openDetail', 'markAllRead'].includes(node.name?.text)
     )
       methods.push(node.getText(file))
     ts.forEachChild(node, visit)
   }
   visit(file)
-  assert.equal(methods.length, 3)
+  assert.equal(methods.length, 4)
   const { outputText } = ts.transpileModule(methods.join('\n'), {
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
   })
   const calls = []
   const dialogs = []
   let resolveModal
-  const actions = runInNewContext(`${outputText}\n({ toggleArchive, deleteItem, openDetail })`, {
-    uni: {
-      showModal: (options) => {
-        dialogs.push(options)
-        return new Promise((resolve) => {
-          resolveModal = resolve
-        })
+  const actions = runInNewContext(
+    `${outputText}\n({ toggleArchive, deleteItem, openDetail, markAllRead })`,
+    {
+      uni: {
+        showModal: (options) => {
+          dialogs.push(options)
+          return new Promise((resolve) => {
+            resolveModal = resolve
+          })
+        },
+      },
+      t: (key) => key,
+      themeStore: { colors: {} },
+      canOpenDetail: { value: detailVisible },
+      navigateAppView: (view, params) => calls.push(`${view}:${params.id}`),
+      buttons: { value: new Set(allowed) },
+      defNotificationService: {
+        ArchiveNotification: async ({ id }) => calls.push(`ArchiveNotification:${id}`),
+        RestoreNotification: async ({ id }) => calls.push(`RestoreNotification:${id}`),
+        DeleteNotification: async ({ id }) => calls.push(`DeleteNotification:${id}`),
+        GetNotificationSummary: async () => ({ latest_delivery_id: 42 }),
+        MarkAllNotificationRead: async ({ before_delivery_id: id }) => calls.push(`readAll:${id}`),
+      },
+      refresh: async () => {
+        calls.push('refresh')
+      },
+      refreshNotificationSummary: async () => {
+        calls.push('summary')
+        return 0
       },
     },
-    t: (key) => key,
-    themeStore: { colors: {} },
-    canOpenDetail: { value: detailVisible },
-    navigateAppView: (view, params) => calls.push(`${view}:${params.id}`),
-    buttons: { value: new Set(allowed) },
-    defNotificationService: Object.fromEntries(
-      ['ArchiveNotification', 'RestoreNotification', 'DeleteNotification'].map((name) => [
-        name,
-        async ({ id }) => {
-          calls.push(`${name}:${id}`)
-        },
-      ]),
-    ),
-    refresh: async () => {
-      calls.push('refresh')
-    },
-    refreshNotificationSummary: async () => {
-      calls.push('summary')
-      return 0
-    },
-  })
+  )
   return { ...actions, calls, dialogs, respond: (confirm) => resolveModal({ confirm }) }
 }
 
@@ -110,4 +112,10 @@ test('没有详情权限时不跳转，已读操作留给详情页加载成功�
     await runtime.openDetail({ id: 7 })
     assert.deepEqual(runtime.calls, visible ? ['MESSAGE_DETAIL:7'] : [])
   }
+})
+
+test('全部已读使用全局汇总水位，即使当前分类没有可见消息', async () => {
+  const runtime = await loadActions(['app:message:readAll'])
+  await runtime.markAllRead()
+  assert.deepEqual(runtime.calls, ['readAll:42', 'refresh', 'summary'])
 })

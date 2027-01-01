@@ -35,11 +35,20 @@ async function loadProfile(allowed = ['app:profile:update', 'app:profile:avatar'
   })
   const store = { ensureAuthenticated: () => true, userInfo: {} }
   const requests = []
+  let resolveUpload
+  const uploadFile = () =>
+    new Promise((resolve) => {
+      resolveUpload = resolve
+    })
   const toasts = []
   const exports = {}
   runInNewContext(outputText, {
     exports,
-    uni: { showToast: ({ title }) => toasts.push(title) },
+    uni: {
+      showToast: ({ title }) => toasts.push(title),
+      chooseImage: ({ success }) => success({ tempFiles: [{ path: 'avatar.jpg', size: 100 }] }),
+      chooseMedia: () => {},
+    },
     setTimeout: () => 0,
     require(name) {
       if (name === 'vue')
@@ -60,6 +69,8 @@ async function loadProfile(allowed = ['app:profile:update', 'app:profile:avatar'
           useUserStore: () => store,
           useThemeStore: () => ({ themeClass: 'theme-light', colors: {} }),
         }
+      if (name.endsWith('/utils/file')) return { uploadFile }
+      if (name.endsWith('/utils/index')) return { formatSrc: (url) => url }
       if (name.endsWith('/auth'))
         return {
           defAuthService: {
@@ -102,6 +113,7 @@ async function loadProfile(allowed = ['app:profile:update', 'app:profile:avatar'
     resolveProfile,
     rejectProfile,
     resolveGender,
+    resolveUpload: (file) => resolveUpload(file),
     store,
     requests,
     toasts,
@@ -195,4 +207,30 @@ test('用户名留空时可以保存资料，保留已保存的用户名', async
     assert.equal(runtime.requests[0].email, 'profile@example.test')
     assert.equal(runtime.store.userInfo.user_name, existingName)
   }
+})
+
+test('慢速上传期间拒绝保存，头像与最新输入仅在点击保存后一起提交', async () => {
+  const runtime = await loadProfile()
+  runtime.start()
+  runtime.resolveProfile({ user_name: 'tester', nick_name: 'old' })
+  runtime.resolveGender({ items: [] })
+  await new Promise(setImmediate)
+  await runtime.render()
+  runtime.find((node) => node.props?.class?.endsWith(' profile-id')).props.onTap()
+  await runtime.render()
+  const save = runtime.find((node) => node.type === 'submit-button')
+  assert.equal(save.props.disabled, true)
+  await save.props['on-submit']()
+  const nick = runtime.find(
+    (node) => node.props?.placeholder === 'system.profile.nick_name_placeholder',
+  )
+  nick.props['onUpdate:modelValue']('edited')
+  runtime.resolveUpload({ url: 'avatar.jpg' })
+  await new Promise(setImmediate)
+  assert.equal(runtime.requests.length, 0)
+  await runtime.render()
+  await runtime.find((node) => node.type === 'submit-button').props['on-submit']()
+  assert.equal(runtime.requests.length, 1)
+  assert.equal(runtime.requests[0].nick_name, 'edited')
+  assert.equal(runtime.requests[0].avatar, 'avatar.jpg')
 })

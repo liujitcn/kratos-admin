@@ -47,7 +47,7 @@ export default function MessageInboxPage() {
 
   useDidShow(() => {
     void loadCategories().catch(() => undefined)
-    void refresh().catch(() => undefined)
+    void refresh(selectedView, categoryId).catch(() => undefined)
     void refreshNotificationSummary()
       .then(setUnreadTotal)
       .catch(() => undefined)
@@ -60,7 +60,7 @@ export default function MessageInboxPage() {
   }
 
   /** 刷新站内信列表。 */
-  async function refresh(view = selectedView, category = categoryId) {
+  async function refresh(view: NotificationView, category: number | undefined) {
     const seq = ++requestSeqRef.current
     loadingRef.current = true
     finishedRef.current = false
@@ -130,13 +130,15 @@ export default function MessageInboxPage() {
     void refresh(selectedView, id).catch(() => undefined)
   }
 
-  /** 标记当前水位线之前的消息为已读。 */
+  /** 按全局投递水位标记全部已读，不受当前分类和分页限制。 */
   async function markAllRead() {
     if (!buttons.has('app:message:readAll')) return
-    const beforeDeliveryId = items.reduce((max, item) => Math.max(max, item.id), 0)
-    if (beforeDeliveryId <= 0) return
-    await defNotificationService.MarkAllNotificationRead({ before_delivery_id: beforeDeliveryId })
-    await refresh()
+    const summary = await defNotificationService.GetNotificationSummary({})
+    if (!summary.latest_delivery_id) return
+    await defNotificationService.MarkAllNotificationRead({
+      before_delivery_id: summary.latest_delivery_id,
+    })
+    await refresh(selectedView, categoryId)
     setUnreadTotal(await refreshNotificationSummary())
   }
 
@@ -157,7 +159,7 @@ export default function MessageInboxPage() {
       if (!result.confirm) return
       await defNotificationService.ArchiveNotification({ id: item.id })
     }
-    await refresh()
+    await refresh(selectedView, categoryId)
     setUnreadTotal(await refreshNotificationSummary())
   }
 
@@ -174,7 +176,7 @@ export default function MessageInboxPage() {
     })
     if (!result.confirm) return
     await defNotificationService.DeleteNotification({ id: item.id })
-    await refresh()
+    await refresh(selectedView, categoryId)
     setUnreadTotal(await refreshNotificationSummary())
   }
 

@@ -24,6 +24,7 @@ const themeStore = useThemeStore()
 const { t } = useI18n()
 
 const imgMaxSize = ref(1024 * 1024)
+const busy = ref(false)
 let navigateBackTimer: ReturnType<typeof setTimeout> | undefined
 
 onBeforeUnmount(() => {
@@ -111,76 +112,59 @@ onLoad(() => {
 
   void loadData()
 })
-/** 允许更新头像时打开系统选图。 */
-const onAvatarChange = async () => {
-  if (!canUpload.value) return
+/** 从打开选图开始阻止保存，取消选图时也要释放锁。 */
+const onAvatarChange = () => {
+  if (!canUpload.value || busy.value || navigateBackTimer) return
   if (!userStore.ensureAuthenticated()) {
     navigateToLogin()
     return
   }
-
-  // 调用拍照/选择图片
-  // 选择图片条件编译
+  busy.value = true
+  const fail = () => {
+    busy.value = false
+  }
   // #ifdef H5 || APP
-  // 微信小程序从基础库 2.21.0 开始， wx.chooseImage 停止维护，请使用 uni.chooseMedia 代替
   uni.chooseImage({
     count: 1,
-    success: async (res: any) => {
+    success: (res: any) => {
       const { path, size } = res.tempFiles[0]
-      if (size > imgMaxSize.value) {
-        await uni.showToast({
-          title: t('system.profile.photo_limit'),
-          icon: 'none',
-          duration: 1500,
-        })
-        return
-      }
-      // 上传
-      await uploadAvatar(path)
+      return uploadAvatar(path, size)
     },
+    fail,
   })
   // #endif
-
   // #ifdef MP-WEIXIN
-  // uni.chooseMedia 仅支持微信小程序端
   uni.chooseMedia({
-    // 文件个数
     count: 1,
-    // 文件类型
     mediaType: ['image'],
-    success: async (res: any) => {
-      // 本地路径
+    success: (res: any) => {
       const { tempFilePath, size } = res.tempFiles[0]
-      if (size > imgMaxSize.value) {
-        await uni.showToast({
-          title: t('system.profile.photo_limit'),
-          icon: 'none',
-          duration: 1500,
-        })
-        return
-      }
-      await uploadAvatar(tempFilePath)
+      return uploadAvatar(tempFilePath, size)
     },
+    fail,
   })
   // #endif
 }
 
-// 上传头像并同步个人资料与用户 Store。
-const uploadAvatar = async (file: string) => {
-  if (!canUpload.value) return
-  if (!userStore.ensureAuthenticated()) {
-    navigateToLogin()
-    return
-  }
-
+/** 上传只更新头像预览，和其他表单字段一起保存。 */
+const uploadAvatar = async (file: string, size: number) => {
   try {
+    if (size > imgMaxSize.value) {
+      await uni.showToast({ title: t('system.profile.photo_limit'), icon: 'none', duration: 1500 })
+      return
+    }
+    if (!canUpload.value) return
+    if (!userStore.ensureAuthenticated()) {
+      navigateToLogin()
+      return
+    }
     const fileInfo = await uploadFile('avatar', file)
     userInfo.value.avatar = fileInfo.url
-    await defAuthService.UpdateUserProfile({ user_profile: userInfo.value })
-    syncUserStoreProfile(userInfo.value)
-    await uni.showToast({ icon: 'success', title: t('system.profile.update_success') })
+    await uni.showToast({ icon: 'none', title: t('system.profile.avatar_pending') })
   } catch {
     await uni.showToast({ icon: 'error', title: t('system.profile.avatar_upload_failed') })
+  } finally {
+    busy.value = false
   }
 }
 
@@ -196,11 +180,9 @@ const onIdTypeChange: UniHelper.SelectorPickerOnChange = (ev) => {
     BaseUserIDType.BASE_USER_ID_TYPE_UNSPECIFIED
 }
 
-
-
 /** 校验并保存可编辑的个人资料。 */
 const onSubmit = async () => {
-  if (!canEdit.value) return
+  if (!canEdit.value || busy.value || navigateBackTimer) return
   if (!userStore.ensureAuthenticated()) {
     navigateToLogin()
     return
@@ -215,31 +197,36 @@ const onSubmit = async () => {
     return
   }
 
-  const { nick_name, gender, email, id_type, id_code, user_name } = userInfo.value
-  const userName = user_name?.trim() ? user_name : ''
-  await defAuthService.UpdateUserProfile({
-    user_profile: {
-      nick_name: nick_name,
-      gender: gender,
-      avatar: userInfo.value.avatar,
-      phone: userInfo.value.phone,
-      user_name: userName,
-      email,
-      id_type,
-      id_code,
-    },
-  })
-  // 用户名留空时服务端保留原值，本地状态也保留已保存的用户名。
-  syncUserStoreProfile({
-    ...userInfo.value,
-    user_name: userName || userStore.userInfo?.user_name || '',
-  })
-  await uni.showToast({ icon: 'success', title: t('system.profile.save_success') })
-  if (navigateBackTimer) clearTimeout(navigateBackTimer)
-  navigateBackTimer = setTimeout(() => {
-    navigateBackTimer = undefined
-    uni.navigateBack()
-  }, 400)
+  busy.value = true
+  try {
+    const profile = { ...userInfo.value }
+    const { nick_name, gender, email, id_type, id_code, user_name } = profile
+    const userName = user_name?.trim() ? user_name : ''
+    await defAuthService.UpdateUserProfile({
+      user_profile: {
+        nick_name: nick_name,
+        gender: gender,
+        avatar: profile.avatar,
+        phone: profile.phone,
+        user_name: userName,
+        email,
+        id_type,
+        id_code,
+      },
+    })
+    // 用户名留空时服务端保留原值，本地状态也保留已保存的用户名。
+    syncUserStoreProfile({
+      ...profile,
+      user_name: userName || userStore.userInfo?.user_name || '',
+    })
+    await uni.showToast({ icon: 'success', title: t('system.profile.save_success') })
+    navigateBackTimer = setTimeout(() => {
+      navigateBackTimer = undefined
+      uni.navigateBack()
+    }, 400)
+  } finally {
+    busy.value = false
+  }
 }
 </script>
 
@@ -363,7 +350,7 @@ const onSubmit = async () => {
           </view>
 
           <!-- 提交按钮 -->
-          <KratosSubmitButton v-if="canEdit" :on-submit="onSubmit">{{ t('common.action.save') }}</KratosSubmitButton>
+          <KratosSubmitButton v-if="canEdit" :disabled="busy" :on-submit="onSubmit">{{ t('common.action.save') }}</KratosSubmitButton>
         </view>
       </template>
       <view v-else class="profile-loading">

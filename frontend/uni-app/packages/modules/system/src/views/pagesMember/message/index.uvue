@@ -65,12 +65,14 @@ function changeCategory(id?: number) {
   void refresh()
 }
 
-/** 标记当前水位线之前的消息为已读。 */
+/** 按全局投递水位标记全部已读，不受当前分类和分页限制。 */
 async function markAllRead() {
   if (!buttons.value.has('app:message:readAll')) return
-  const beforeDeliveryId = items.value.reduce((max, item) => Math.max(max, item.id), 0)
-  if (beforeDeliveryId <= 0) return
-  await defNotificationService.MarkAllNotificationRead({ before_delivery_id: beforeDeliveryId })
+  const summary = await defNotificationService.GetNotificationSummary({})
+  if (!summary.latest_delivery_id) return
+  await defNotificationService.MarkAllNotificationRead({
+    before_delivery_id: summary.latest_delivery_id,
+  })
   await refresh()
   await refreshNotificationSummary()
 }

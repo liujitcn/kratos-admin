@@ -53,6 +53,8 @@ export default function ProfilePage() {
   })
   const [genderList, setGenderList] = useState<BaseDictForm_DictItem[]>([])
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const busyRef = useRef(false)
+  const [busy, setBusy] = useState(false)
   const navigateBackTimerRef = useRef<ReturnType<typeof setTimeout>>()
   const ensureAuthenticated = useUserStore((state) => state.ensureAuthenticated)
   const idTypeOptions = [
@@ -101,39 +103,44 @@ export default function ProfilePage() {
     if (requireAuth()) void loadData()
   })
 
-  /** 上传头像并保存个人资料。 */
-  const uploadAvatar = async (filePath: string) => {
+  /** 选图、上传和保存互斥，使用同步锁挡住重新渲染前的连续点击。 */
+  const runExclusive = async (action: () => Promise<void>) => {
+    if (busyRef.current || navigateBackTimerRef.current) return
+    busyRef.current = true
+    setBusy(true)
+    try {
+      await action()
+    } finally {
+      busyRef.current = false
+      setBusy(false)
+    }
+  }
+
+  /** 上传只更新头像预览，其他字段保留上传期间的编辑，由保存按钮统一提交。 */
+  const onAvatarChange = () => runExclusive(async () => {
     if (!canUpload || !requireAuth()) return
     try {
+      const selected =
+        process.env.TARO_ENV === 'weapp'
+          ? await Taro.chooseMedia({ count: 1, mediaType: ['image'] })
+          : await Taro.chooseImage({ count: 1 })
+      const file = selected.tempFiles[0]
+      const filePath = 'tempFilePath' in file ? file.tempFilePath : file.path
+      if (file.size > IMG_MAX_SIZE) {
+        await Taro.showToast({ title: t('system.profile.photo_limit'), icon: 'none', duration: 1500 })
+        return
+      }
       const fileInfo = await uploadFile('avatar', filePath)
-      const nextProfile = { ...userInfo, avatar: fileInfo.url }
-      await defAuthService.UpdateUserProfile({ user_profile: nextProfile })
-      setUserInfo(nextProfile)
-      await useUserStore.getState().getUserProfile()
-      await Taro.showToast({ icon: 'success', title: t('system.profile.update_success') })
-    } catch {
+      setUserInfo((current) => ({ ...current, avatar: fileInfo.url }))
+      await Taro.showToast({ icon: 'none', title: t('system.profile.avatar_pending') })
+    } catch (error) {
+      if ((error as { errMsg?: string })?.errMsg?.includes('cancel')) return
       await Taro.showToast({ icon: 'error', title: t('system.profile.avatar_upload_failed') })
     }
-  }
-
-  /** 允许更新头像时打开系统选图。 */
-  const onAvatarChange = async () => {
-    if (!canUpload || !requireAuth()) return
-    const selected =
-      process.env.TARO_ENV === 'weapp'
-        ? await Taro.chooseMedia({ count: 1, mediaType: ['image'] })
-        : await Taro.chooseImage({ count: 1 })
-    const file = selected.tempFiles[0]
-    const filePath = 'tempFilePath' in file ? file.tempFilePath : file.path
-    if (file.size > IMG_MAX_SIZE) {
-      await Taro.showToast({ title: t('system.profile.photo_limit'), icon: 'none', duration: 1500 })
-      return
-    }
-    await uploadAvatar(filePath)
-  }
+  })
 
   /** 校验并保存可编辑的个人资料。 */
-  const onSubmit = async () => {
+  const onSubmit = () => runExclusive(async () => {
     if (!canEdit || !requireAuth()) return
     if (userInfo.email && !EMAIL_PATTERN.test(userInfo.email)) {
       await Taro.showToast({ icon: 'none', title: t('system.profile.email_invalid') })
@@ -151,9 +158,11 @@ export default function ProfilePage() {
     })
     await useUserStore.getState().getUserProfile()
     await Taro.showToast({ icon: 'success', title: t('system.profile.save_success') })
-    if (navigateBackTimerRef.current) clearTimeout(navigateBackTimerRef.current)
-    navigateBackTimerRef.current = setTimeout(() => void Taro.navigateBack(), 400)
-  }
+    navigateBackTimerRef.current = setTimeout(() => {
+      navigateBackTimerRef.current = undefined
+      void Taro.navigateBack()
+    }, 400)
+  })
 
   return (
     <View
@@ -164,7 +173,7 @@ export default function ProfilePage() {
 
         {loadState === 'ready' ? (
           <>
-            <View className='k-glass k-glass--lit k-pfx profile-id' onClick={canUpload ? onAvatarChange : undefined}>
+            <View className='k-glass k-glass--lit k-pfx profile-id' onClick={canUpload && !busy ? onAvatarChange : undefined}>
               <View className='profile-id__main'>
                 <View className='k-pfx__av'>
                   <Image className='profile-av-img' src={userInfo.avatar ? formatSrc(userInfo.avatar) : defaultAvatar} mode='aspectFill' />
@@ -249,7 +258,7 @@ export default function ProfilePage() {
                 ) : <Text className='k-field__v'>{genderLabel || '—'}</Text>}
               </View>
 
-              {canEdit && <KratosSubmitButton onSubmit={onSubmit}>{t('common.action.save')}</KratosSubmitButton>}
+              {canEdit && <KratosSubmitButton disabled={busy} onSubmit={onSubmit}>{t('common.action.save')}</KratosSubmitButton>}
             </View>
           </>
         ) : (

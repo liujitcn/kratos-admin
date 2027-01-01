@@ -76,7 +76,7 @@ func (c *WorkflowTaskCase) PageMyWorkflowTask(ctx context.Context, req *adminv1.
 	return &adminv1.PageMyWorkflowTaskResponse{Items: items, Total: int32(total)}, nil
 }
 
-// pageMyAll 分页查询当前用户全部审批视角，并按最新活动时间合并排序。
+// pageMyAll 分页查询当前用户全部审批视角，并按任务创建时间或申请提交时间合并排序。
 func (c *WorkflowTaskCase) pageMyAll(ctx context.Context, tenantID, userID int64, req *adminv1.PageMyWorkflowTaskRequest) ([]*adminv1.MyWorkflowTaskItem, int64, error) {
 	pageNum := max(req.GetPageNum(), 1)
 	pageSize := req.GetPageSize()
@@ -88,25 +88,20 @@ func (c *WorkflowTaskCase) pageMyAll(ctx context.Context, tenantID, userID int64
 	pageReq.PageNum = 1
 	pageReq.PageSize = limit
 
-	pendingReq := proto.CloneOf(pageReq)
-	pendingReq.ListType = adminv1.WorkflowListType_WORKFLOW_LIST_TYPE_PENDING
-	pendingItems, pendingTotal, err := c.pageMyPending(ctx, tenantID, userID, pendingReq)
+	// 子查询截取前 N 条之前，必须使用与合并排序相同的时间字段；同秒保留各分组内的稳定顺序。
+	pendingItems, pendingTotal, err := c.pageMyPending(ctx, tenantID, userID, pageReq)
 	if err != nil {
 		return nil, 0, err
 	}
-	doneReq := proto.CloneOf(pageReq)
-	doneReq.ListType = adminv1.WorkflowListType_WORKFLOW_LIST_TYPE_DONE
 	var doneItems []*adminv1.MyWorkflowTaskItem
 	var doneTotal int64
-	doneItems, doneTotal, err = c.pageMyDone(ctx, tenantID, userID, doneReq)
+	doneItems, doneTotal, err = c.pageMyDone(ctx, tenantID, userID, pageReq)
 	if err != nil {
 		return nil, 0, err
 	}
-	submittedReq := proto.CloneOf(pageReq)
-	submittedReq.ListType = adminv1.WorkflowListType_WORKFLOW_LIST_TYPE_SUBMITTED
 	var submittedItems []*adminv1.MyWorkflowTaskItem
 	var submittedTotal int64
-	submittedItems, submittedTotal, err = c.pageMySubmitted(ctx, tenantID, userID, submittedReq)
+	submittedItems, submittedTotal, err = c.pageMySubmitted(ctx, tenantID, userID, pageReq)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -150,7 +145,7 @@ func (c *WorkflowTaskCase) pageMyPending(ctx context.Context, tenantID, userID i
 		}
 		opts = append(opts, repository.Where(taskQuery.InstanceID.In(instanceIDs...)))
 	}
-	opts = append(opts, repository.Order(taskQuery.CreatedAt.Desc()))
+	opts = append(opts, repository.Order(taskQuery.CreatedAt.Desc(), taskQuery.ID.Desc()))
 	var tasks []*models.WorkflowTask
 	var total int64
 	tasks, total, err = c.Page(ctx, req.GetPageNum(), req.GetPageSize(), opts...)
@@ -165,7 +160,7 @@ func (c *WorkflowTaskCase) pageMyPending(ctx context.Context, tenantID, userID i
 	return items, total, nil
 }
 
-// pageMyDone 分页查询我已审批的任务，按任务办结时间倒序。
+// pageMyDone 已办单页按办结时间排序，全部视角按任务创建时间排序。
 func (c *WorkflowTaskCase) pageMyDone(ctx context.Context, tenantID, userID int64, req *adminv1.PageMyWorkflowTaskRequest) ([]*adminv1.MyWorkflowTaskItem, int64, error) {
 	taskQuery := c.Query(ctx).WorkflowTask
 	opts := make([]repository.QueryOption, 0, 5)
@@ -184,7 +179,11 @@ func (c *WorkflowTaskCase) pageMyDone(ctx context.Context, tenantID, userID int6
 		}
 		opts = append(opts, repository.Where(taskQuery.InstanceID.In(instanceIDs...)))
 	}
-	opts = append(opts, repository.Order(taskQuery.UpdatedAt.Desc()))
+	order := taskQuery.UpdatedAt.Desc()
+	if req.GetListType() == adminv1.WorkflowListType_WORKFLOW_LIST_TYPE_UNSPECIFIED {
+		order = taskQuery.CreatedAt.Desc()
+	}
+	opts = append(opts, repository.Order(order, taskQuery.ID.Desc()))
 	var tasks []*models.WorkflowTask
 	var total int64
 	tasks, total, err = c.Page(ctx, req.GetPageNum(), req.GetPageSize(), opts...)
@@ -199,7 +198,7 @@ func (c *WorkflowTaskCase) pageMyDone(ctx context.Context, tenantID, userID int6
 	return items, total, nil
 }
 
-// pageMySubmitted 分页查询我发起的申请。
+// pageMySubmitted 分页查询我发起的申请，全部视角按提交时间倒序，未提交的排在最后。
 func (c *WorkflowTaskCase) pageMySubmitted(ctx context.Context, tenantID, userID int64, req *adminv1.PageMyWorkflowTaskRequest) ([]*adminv1.MyWorkflowTaskItem, int64, error) {
 	instanceQuery := c.instanceRepo.Query(ctx).WorkflowInstance
 	opts := make([]repository.QueryOption, 0, 4)
@@ -217,7 +216,11 @@ func (c *WorkflowTaskCase) pageMySubmitted(ctx context.Context, tenantID, userID
 		}
 		opts = append(opts, repository.Where(instanceQuery.ID.In(instanceIDs...)))
 	}
-	opts = append(opts, repository.Order(instanceQuery.CreatedAt.Desc()))
+	if req.GetListType() == adminv1.WorkflowListType_WORKFLOW_LIST_TYPE_UNSPECIFIED {
+		opts = append(opts, repository.Order(instanceQuery.SubmitAt.IsNull().Asc(), instanceQuery.SubmitAt.Desc(), instanceQuery.ID.Desc()))
+	} else {
+		opts = append(opts, repository.Order(instanceQuery.CreatedAt.Desc(), instanceQuery.ID.Desc()))
+	}
 	var instances []*models.WorkflowInstance
 	var total int64
 	instances, total, err = c.instanceRepo.Page(ctx, req.GetPageNum(), req.GetPageSize(), opts...)

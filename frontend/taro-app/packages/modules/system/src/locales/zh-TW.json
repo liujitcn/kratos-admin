@@ -84,6 +84,7 @@
   "system.ai.upload_failed": "附件上傳失敗",
   "system.profile.user_name": "使用者名稱",
   "system.profile.avatar_change": "點選修改頭像",
+  "system.profile.avatar_pending": "頭像已上傳，請儲存資料",
   "system.profile.avatar_upload_failed": "上傳頭像失敗",
   "system.profile.gender": "性別",
   "system.profile.email": "電子郵件",

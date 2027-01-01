@@ -509,25 +509,31 @@ func (c *BaseMessageCase) UpdateBaseMessage(ctx context.Context, req *adminv1.Ba
 	})
 }
 
-// DeleteBaseMessage 删除消息草稿。
+// DeleteBaseMessage 在同一事务内锁定并复核草稿，避免并发发布后误删消息及投递任务。
 func (c *BaseMessageCase) DeleteBaseMessage(ctx context.Context, id string) error {
 	ids := _string.ConvertStringToInt64Array(id)
-	list, err := c.ListByIDs(ctx, ids)
-	if err != nil {
-		return err
-	}
-	if len(list) != len(ids) {
-		return errorsx.ResourceNotFound("删除消息失败，消息不存在")
-	}
-	for _, item := range list {
-		if err = c.ensureTenantAccess(ctx, item.TenantID); err != nil {
+	return c.tx.Transaction(ctx, func(txCtx context.Context) error {
+		query := c.Query(txCtx).BaseMessage
+		opts := []repository.QueryOption{
+			repository.Where(query.ID.In(ids...)),
+			repository.Order(query.ID.Asc()),
+			repository.Clauses(clause.Locking{Strength: "UPDATE"}),
+		}
+		list, err := c.List(txCtx, opts...)
+		if err != nil {
 			return err
 		}
-		if item.Status != int32(basev1.MessageStatus_MESSAGE_STATUS_DRAFT) {
-			return errorsx.Conflict("只有草稿消息可以删除")
+		if len(list) != len(ids) {
+			return errorsx.ResourceNotFound("删除消息失败，消息不存在")
 		}
-	}
-	return c.tx.Transaction(ctx, func(txCtx context.Context) error {
+		for _, item := range list {
+			if err = c.ensureTenantAccess(txCtx, item.TenantID); err != nil {
+				return err
+			}
+			if item.Status != int32(basev1.MessageStatus_MESSAGE_STATUS_DRAFT) {
+				return errorsx.Conflict("只有草稿消息可以删除")
+			}
+		}
 		dispatchQuery := c.dispatchRepo.Query(txCtx).BaseMessageDispatch
 		err = c.dispatchRepo.Delete(txCtx, repository.Where(dispatchQuery.MessageID.In(ids...)))
 		if err != nil {

@@ -84,6 +84,7 @@
   "system.ai.upload_failed": "添付ファイルのアップロードに失敗しました",
   "system.profile.user_name": "ユーザー名",
   "system.profile.avatar_change": "クリックしてアバターを変更します",
+  "system.profile.avatar_pending": "アバターをアップロードしました。プロフィールを保存してください。",
   "system.profile.avatar_upload_failed": "アバターのアップロードに失敗しました",
   "system.profile.gender": "性別",
   "system.profile.email": "メールアドレス",

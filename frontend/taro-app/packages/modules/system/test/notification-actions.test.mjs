@@ -10,16 +10,17 @@ async function loadActions(allowed = ['app:message:archive', 'app:message:restor
   const file = ts.createSourceFile('message.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
   const methods = []
   function visit(node) {
-    if (ts.isFunctionDeclaration(node) && ['toggleArchive', 'deleteItem', 'openDetail'].includes(node.name?.text)) methods.push(node.getText(file))
+    if (ts.isFunctionDeclaration(node) && ['toggleArchive', 'deleteItem', 'openDetail', 'markAllRead', 'refresh', 'changeCategory'].includes(node.name?.text)) methods.push(node.getText(file))
     ts.forEachChild(node, visit)
   }
   visit(file)
-  assert.equal(methods.length, 3)
+  assert.equal(methods.length, 6)
   const { outputText } = ts.transpileModule(methods.join('\n'), { compilerOptions: { target: ts.ScriptTarget.ES2022 } })
   const calls = []
   const dialogs = []
+  const categories = []
   let resolveModal
-  const actions = runInNewContext(`${outputText}\n({ toggleArchive, deleteItem, openDetail })`, {
+  const actions = runInNewContext(`${outputText}\n({ toggleArchive, deleteItem, openDetail, markAllRead, refresh, changeCategory })`, {
     Taro: { showModal: (options) => {
       dialogs.push(options)
       return new Promise((resolve) => { resolveModal = resolve })
@@ -29,12 +30,32 @@ async function loadActions(allowed = ['app:message:archive', 'app:message:restor
     canOpenDetail: detailVisible,
     navigateAppView: (view, params) => calls.push(`${view}:${params.id}`),
     buttons: new Set(allowed),
-    defNotificationService: Object.fromEntries(['ArchiveNotification', 'RestoreNotification', 'DeleteNotification'].map(name => [name, async ({ id }) => { calls.push(`${name}:${id}`) }])),
-    refresh: async () => { calls.push('refresh') },
+    selectedView: 1,
+    categoryId: 4,
+    requestSeqRef: { current: 0 },
+    loadingRef: { current: false },
+    finishedRef: { current: false },
+    setCategoryId: () => {},
+    setItems: () => {},
+    setCursorId: () => {},
+    setFinished: () => {},
+    setLoading: () => {},
+    defNotificationService: {
+      ArchiveNotification: async ({ id }) => calls.push(`ArchiveNotification:${id}`),
+      RestoreNotification: async ({ id }) => calls.push(`RestoreNotification:${id}`),
+      DeleteNotification: async ({ id }) => calls.push(`DeleteNotification:${id}`),
+      GetNotificationSummary: async () => ({ latest_delivery_id: 42 }),
+      MarkAllNotificationRead: async ({ before_delivery_id: id }) => calls.push(`readAll:${id}`),
+      PageNotification: async ({ category_id: id }) => {
+        categories.push(id)
+        calls.push('refresh')
+        return { notifications: [], next_cursor_id: 0, has_more: false }
+      },
+    },
     refreshNotificationSummary: async () => { calls.push('summary'); return 0 },
     setUnreadTotal: () => {},
   })
-  return { ...actions, calls, dialogs, respond: (confirm) => resolveModal({ confirm }) }
+  return { ...actions, calls, dialogs, categories, respond: (confirm) => resolveModal({ confirm }) }
 }
 
 for (const [method, api] of [['toggleArchive', 'ArchiveNotification'], ['deleteItem', 'DeleteNotification']]) {
@@ -79,4 +100,17 @@ test('没有详情权限时不跳转，已读操作留给详情页加载成功�
     await runtime.openDetail({ id: 7 })
     assert.deepEqual(runtime.calls, visible ? ['MESSAGE_DETAIL:7'] : [])
   }
+})
+
+test('全部已读使用全局汇总水位，即使当前分类没有可见消息', async () => {
+  const runtime = await loadActions(['app:message:readAll'])
+  await runtime.markAllRead()
+  assert.deepEqual(runtime.calls, ['readAll:42', 'refresh', 'summary'])
+})
+
+test('重置分类后首屏不再携带先前的分类编号', async () => {
+  const runtime = await loadActions()
+  runtime.changeCategory(4)
+  runtime.changeCategory()
+  assert.deepEqual(runtime.categories, [4, undefined])
 })

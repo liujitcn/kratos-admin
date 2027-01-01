@@ -84,6 +84,7 @@
   "system.ai.upload_failed": "Attachment upload failed",
   "system.profile.user_name": "Username",
   "system.profile.avatar_change": "Tap to change avatar",
+  "system.profile.avatar_pending": "Avatar uploaded. Save your profile to apply it.",
   "system.profile.avatar_upload_failed": "Avatar upload failed",
   "system.profile.gender": "Gender",
   "system.profile.email": "Email",
