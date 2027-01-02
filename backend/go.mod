@@ -8,7 +8,7 @@ replace modernc.org/libc v1.83.0 => modernc.org/libc v1.22.6
 require (
 	buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.12-20261204210525-474a40234d2e.2
 	buf.build/go/protovalidate v1.4.1
-	github.com/cloudwego/eino v0.9.23
+	github.com/cloudwego/eino v0.9.24
 	github.com/cloudwego/eino-ext/components/model/agenticopenai v0.2.5
 	github.com/dop251/goja v0.0.0-20261203221755-2444fb574d84
 	github.com/eino-contrib/jsonschema v1.0.3
